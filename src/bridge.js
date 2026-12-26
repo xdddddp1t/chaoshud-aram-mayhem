@@ -95,13 +95,13 @@ export const rustBridge = {
           spell2Id: Number(spell2Id)
         })
       : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
-  exportItemSet: (title, blocks) =>
+  exportItemSet: (championId, title, blocks) =>
     isTauri
-      ? invoke('export_item_set', { title, blocks })
+      ? invoke('export_item_set', { championId, title, blocks })
       : Promise.resolve({ ok: false, error: 'Not desktop' }),
-  exportItemSets: (sets) =>
+  exportItemSets: (championId, sets) =>
     isTauri
-      ? invoke('export_item_sets', { sets })
+      ? invoke('export_item_sets', { championId, sets })
       : Promise.resolve({ ok: false, count: 0, error: 'Not desktop' }),
   loadFavorites: () =>
     isTauri

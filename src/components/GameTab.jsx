@@ -32,14 +32,13 @@ import {
 } from '../engine/matchHelpers';
 import LobbyControlsPanel from './LobbyControlsPanel';
 import AugmentCard from './AugmentCard';
+import { getItemIconUrl } from '../utils/ddragon';
 
-const DDRAGON_VER = '16.24.1';
 const AUG_MILESTONE_LEVELS = [3, 7, 11, 15];
 
 function itemIconUrl(numId) {
   const known = getItemByNumericId(numId);
-  if (known && known.icon) return known.icon;
-  return `https://ddragon.leagueoflegends.com/cdn/${DDRAGON_VER}/img/item/${numId}.png`;
+  return getItemIconUrl(numId, known?.icon || null);
 }
 
 function itemLabel(numId, languageMode) {

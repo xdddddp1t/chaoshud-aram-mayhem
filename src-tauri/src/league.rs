@@ -2,10 +2,34 @@ use base64::Engine;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::PathBuf;
-use std::time::Duration;
+use std::sync::{Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+/// ARAM: Mayhem official Riot Queue ID.
+pub const QUEUE_ID_ARAM_MAYHEM: i64 = 2400;
+
+static CUSTOM_LOL_INSTALL_DIR: OnceLock<Mutex<Option<PathBuf>>> = OnceLock::new();
+
+pub fn set_custom_league_install_dir(path: Option<String>) {
+    let lock = CUSTOM_LOL_INSTALL_DIR.get_or_init(|| Mutex::new(None));
+    let parsed = path
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+    if let Ok(mut guard) = lock.lock() {
+        *guard = parsed;
+    }
+}
+
+fn get_custom_league_install_dir() -> Option<PathBuf> {
+    CUSTOM_LOL_INSTALL_DIR
+        .get()
+        .and_then(|m| m.lock().ok())
+        .and_then(|g| g.clone())
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -147,7 +171,12 @@ pub struct EogMatchResult {
 #[serde(rename_all = "camelCase")]
 pub struct LeagueStatus {
     pub connected: bool,
-    pub phase: String, // "offline" | "lobby" | "matchmaking" | "ready_check" | "champ_select" | "in_game"
+    /// Normalized UI phase: "offline" | "menu" | "lobby" | "matchmaking" | "ready_check" | "champ_select" | "game_start" | "loading" | "in_game" | "reconnect" | "end_of_game" | "error"
+    pub phase: String,
+    /// Exact raw string returned by LCU `/lol-gameflow/v1/gameflow-phase` (e.g. "None", "Lobby", "ChampSelect", "EndOfGame")
+    pub raw_gameflow_phase: String,
+    pub queue_id: Option<i64>,
+    pub client_patch: Option<String>,
     pub ready_check_active: bool,
     pub ready_check_response: String, // "None" | "Accepted" | "Declined"
     pub in_queue: bool,
@@ -186,6 +215,9 @@ impl LeagueStatus {
     pub fn semantically_eq(&self, other: &Self) -> bool {
         self.connected == other.connected
             && self.phase == other.phase
+            && self.raw_gameflow_phase == other.raw_gameflow_phase
+            && self.queue_id == other.queue_id
+            && self.client_patch == other.client_patch
             && self.ready_check_active == other.ready_check_active
             && self.ready_check_response == other.ready_check_response
             && self.in_queue == other.in_queue
@@ -224,6 +256,9 @@ impl Default for LeagueStatus {
         Self {
             connected: false,
             phase: "offline".to_string(),
+            raw_gameflow_phase: "Offline".to_string(),
+            queue_id: None,
+            client_patch: None,
             ready_check_active: false,
             ready_check_response: "None".to_string(),
             in_queue: false,
@@ -259,6 +294,56 @@ impl Default for LeagueStatus {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SelectSource {
+    Action,
+    Bench,
+    OfferedCard,
+}
+
+#[derive(Debug, Clone)]
+pub struct AutoPickPlan {
+    pub candidates: Vec<(i64, SelectSource)>,
+    pub local_action_id: Option<i64>,
+}
+
+/// Lightweight per-poller cache so the 150ms Champ Select tick ONLY fetches fast session/bench/actions
+/// while slow metadata (summoner names, skins, swaps, queue id, pickable pool, patch) refreshes lazily!
+#[derive(Default)]
+pub struct ChampSelectCache {
+    pub summoner_cache: HashMap<i64, (String, String)>,
+    pub skins_champ_id: Option<i64>,
+    pub skins_fetched_at: Option<Instant>,
+    pub cached_skins: Vec<OwnedSkin>,
+    pub swaps_fetched_at: Option<Instant>,
+    pub cached_swap_endpoint: String,
+    pub cached_swaps: Vec<Value>,
+    pub queue_fetched_at: Option<Instant>,
+    pub cached_queue_id: Option<i64>,
+    pub cached_queue_name: Option<String>,
+    pub pickable_fetched_at: Option<Instant>,
+    pub cached_pickable: Option<HashSet<i64>>,
+    pub patch_fetched_at: Option<Instant>,
+    pub cached_client_patch: Option<String>,
+    pub last_in_champ_select: bool,
+}
+
+impl ChampSelectCache {
+    pub fn reset_lobby_caches(&mut self) {
+        self.skins_champ_id = None;
+        self.skins_fetched_at = None;
+        self.cached_skins.clear();
+        self.swaps_fetched_at = None;
+        self.cached_swaps.clear();
+        self.queue_fetched_at = None;
+        self.cached_queue_id = None;
+        self.cached_queue_name = None;
+        self.pickable_fetched_at = None;
+        self.cached_pickable = None;
+        self.last_in_champ_select = false;
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LobbyActionResult {
@@ -269,11 +354,12 @@ pub struct LobbyActionResult {
 pub struct LockfileInfo {
     pub port: String,
     pub password: String,
+    pub protocol: String,
 }
 
 impl LockfileInfo {
     pub fn base_url(&self) -> String {
-        format!("https://127.0.0.1:{}", self.port)
+        format!("{}://127.0.0.1:{}", self.protocol, self.port)
     }
     pub fn auth_header(&self) -> String {
         let token =
@@ -282,7 +368,47 @@ impl LockfileInfo {
     }
 }
 
-pub fn find_league_install_dir() -> Option<PathBuf> {
+/// Parses Riot `lockfile` (`process:pid:port:password:protocol`) safely even if `password` contains `:`.
+pub fn parse_lockfile_contents(raw: &str) -> Option<LockfileInfo> {
+    let parts: Vec<&str> = raw.trim().split(':').collect();
+    if parts.len() < 5 {
+        return None;
+    }
+    let port = parts[2].trim();
+    if port.is_empty() || !port.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let proto_raw = parts.last()?.trim().to_ascii_lowercase();
+    let protocol = if proto_raw == "http" {
+        "http".to_string()
+    } else {
+        "https".to_string()
+    };
+    let password = parts[3..parts.len() - 1].join(":");
+    if password.is_empty() {
+        return None;
+    }
+    Some(LockfileInfo {
+        port: port.to_string(),
+        password,
+        protocol,
+    })
+}
+
+fn collect_league_candidate_dirs() -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    let mut push_unique = |p: PathBuf| {
+        if !dirs.iter().any(|existing| existing == &p) {
+            dirs.push(p);
+        }
+    };
+
+    // 1. User-configured manual install path from config.json
+    if let Some(custom) = get_custom_league_install_dir() {
+        push_unique(custom);
+    }
+
+    // 2. Official RiotClientInstalls.json
     let riot_installs = PathBuf::from(r"C:\ProgramData\Riot Games\RiotClientInstalls.json");
     if let Ok(raw) = fs::read_to_string(&riot_installs) {
         if let Ok(json) = serde_json::from_str::<Value>(&raw) {
@@ -290,66 +416,218 @@ pub fn find_league_install_dir() -> Option<PathBuf> {
                 for (client_path, _) in assoc {
                     let lower = client_path.to_lowercase();
                     if lower.contains("league of legends") {
-                        let p = PathBuf::from(client_path.replace('/', "\\"));
-                        if p.exists() {
-                            return Some(p);
-                        }
+                        push_unique(PathBuf::from(client_path.replace('/', "\\")));
                     }
                 }
             }
         }
     }
 
-    let fallbacks = [
-        PathBuf::from(r"C:\Riot Games\League of Legends"),
-        PathBuf::from(r"D:\Riot Games\League of Legends"),
-        PathBuf::from(r"E:\Riot Games\League of Legends"),
-        PathBuf::from(r"E:\Riot\Riot Games\League of Legends"),
-        PathBuf::from(r"D:\Riot\Riot Games\League of Legends"),
-    ];
-    fallbacks.into_iter().find(|p| p.exists())
+    // 3. Common environment paths
+    for env_key in ["LOCALAPPDATA", "PROGRAMFILES", "PROGRAMFILES(X86)"] {
+        if let Ok(base) = std::env::var(env_key) {
+            push_unique(
+                PathBuf::from(base)
+                    .join("Riot Games")
+                    .join("League of Legends"),
+            );
+        }
+    }
+
+    // 4. Scan all drive letters C:..=Z: (covers F:, G:, etc. even if RiotClientInstalls.json is stale)
+    for letter in b'C'..=b'Z' {
+        let drive = letter as char;
+        push_unique(PathBuf::from(format!(r"{}:\Riot Games\League of Legends", drive)));
+        push_unique(PathBuf::from(format!(
+            r"{}:\Riot\Riot Games\League of Legends",
+            drive
+        )));
+    }
+
+    dirs
+}
+
+pub fn find_league_install_dir() -> Option<PathBuf> {
+    let candidates = collect_league_candidate_dirs();
+    // Prefer an existing folder that currently contains a live `lockfile`
+    if let Some(live) = candidates.iter().find(|p| p.join("lockfile").exists()) {
+        return Some(live.clone());
+    }
+    // Next prefer an existing folder that has a `Config` subdirectory (avoids stale moved folders)
+    if let Some(with_cfg) = candidates.iter().find(|p| p.join("Config").exists()) {
+        return Some(with_cfg.clone());
+    }
+    candidates.into_iter().find(|p| p.exists())
 }
 
 pub fn read_lockfile() -> Option<LockfileInfo> {
-    let mut candidates = Vec::new();
-    if let Some(dir) = find_league_install_dir() {
-        candidates.push(dir.join("lockfile"));
-    }
-    candidates.extend([
-        PathBuf::from(r"C:\Riot Games\League of Legends\lockfile"),
-        PathBuf::from(r"D:\Riot Games\League of Legends\lockfile"),
-        PathBuf::from(r"E:\Riot Games\League of Legends\lockfile"),
-    ]);
-    if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
-        candidates.push(
-            PathBuf::from(local_app_data)
-                .join("Riot Games")
-                .join("League of Legends")
-                .join("lockfile"),
-        );
-    }
-
-    for path in candidates {
+    for dir in collect_league_candidate_dirs() {
+        let path = dir.join("lockfile");
         if let Ok(raw) = fs::read_to_string(&path) {
-            let parts: Vec<&str> = raw.trim().split(':').collect();
-            if parts.len() >= 5 {
-                return Some(LockfileInfo {
-                    port: parts[2].to_string(),
-                    password: parts[3].to_string(),
-                });
+            if let Some(info) = parse_lockfile_contents(&raw) {
+                return Some(info);
             }
         }
     }
     None
 }
 
-pub fn build_insecure_client() -> Client {
+/// Builds a reqwest Client scoped STRICTLY to Riot's self-signed localhost (`127.0.0.1`) APIs
+/// (LCU lockfile port & Live Client Data `:2999`). NEVER use this client for external HTTPS hosts!
+pub fn build_local_lcu_client() -> Client {
     Client::builder()
         .danger_accept_invalid_certs(true)
         .pool_idle_timeout(Duration::from_secs(30))
-        .timeout(Duration::from_millis(2000))
+        .connect_timeout(Duration::from_millis(800))
+        .timeout(Duration::from_millis(1800))
         .build()
-        .expect("Failed to build reqwest client")
+        .unwrap_or_else(|_| Client::new())
+}
+
+/// Normalize Riot `/lol-patch/v1/game-version` (e.g. `"\"16.24.640.1234\""`) -> `"16.24.1"`.
+pub fn normalize_client_patch(raw: &str) -> Option<String> {
+    let trimmed = raw.trim().trim_matches('"').trim();
+    let mut parts = trimmed.split('.');
+    let major: u32 = parts.next()?.parse().ok()?;
+    let minor: u32 = parts.next()?.parse().ok()?;
+    Some(format!("{}.{}.1", major, minor))
+}
+
+pub fn queue_display_name(queue_id: Option<i64>, raw_name: Option<&str>) -> Option<String> {
+    match queue_id {
+        Some(QUEUE_ID_ARAM_MAYHEM) => Some("ARAM: Mayhem".to_string()),
+        Some(450) => Some("Klasyczny ARAM".to_string()),
+        Some(420) => Some("Ranked Solo/Duo".to_string()),
+        Some(440) => Some("Ranked Flex".to_string()),
+        Some(400) => Some("Normal Draft".to_string()),
+        Some(480) | Some(490) => Some("Swiftplay".to_string()),
+        Some(1700) => Some("Arena".to_string()),
+        Some(other) => {
+            if let Some(name) = raw_name.map(str::trim).filter(|s| !s.is_empty()) {
+                Some(name.to_string())
+            } else {
+                Some(format!("Kolejka #{}", other))
+            }
+        }
+        None => raw_name
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|s| s.to_string()),
+    }
+}
+
+/// 1:1 mapping from Riot LCU `/lol-gameflow/v1/gameflow-phase` to normalized UI phase + clean raw string.
+pub fn map_gameflow_phase(raw_response: &str) -> (&'static str, String) {
+    let clean = raw_response.trim().trim_matches('"').trim();
+    let normalized = match clean {
+        "None" => "menu",
+        "Lobby" | "CheckedIntoTournament" => "lobby",
+        "Matchmaking" => "matchmaking",
+        "ReadyCheck" => "ready_check",
+        "ChampSelect" => "champ_select",
+        "GameStart" => "game_start",
+        "InProgress" => "loading",
+        "Reconnect" => "reconnect",
+        "PreEndOfGame" | "EndOfGame" | "WaitingForStats" => "end_of_game",
+        "TerminatedInError" | "FailedToLaunch" => "error",
+        _ => "menu",
+    };
+    (normalized, clean.to_string())
+}
+
+async fn format_lcu_http_error(resp: reqwest::Response) -> String {
+    let status = resp.status();
+    let body = resp.text().await.unwrap_or_default();
+    if let Ok(json) = serde_json::from_str::<Value>(&body) {
+        if let Some(msg) = json
+            .get("message")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            return format!("HTTP {}: {}", status.as_u16(), msg);
+        }
+    }
+    let clean = body.trim();
+    if !clean.is_empty() && clean.len() <= 140 {
+        format!("HTTP {}: {}", status.as_u16(), clean)
+    } else {
+        format!("HTTP {}", status.as_u16())
+    }
+}
+
+async fn fetch_champ_select_session_json(
+    client: &Client,
+    base_url: &str,
+    auth_header: &str,
+) -> Option<Value> {
+    for ep in [
+        "/lol-champ-select/v1/session",
+        "/lol-lobby-team-builder/champ-select/v1/session",
+    ] {
+        if let Ok(resp) = client
+            .get(format!("{}{}", base_url, ep))
+            .header("Authorization", auth_header)
+            .send()
+            .await
+        {
+            let status = resp.status();
+            if status.is_success() {
+                if let Ok(val) = resp.json::<Value>().await {
+                    return Some(val);
+                }
+            }
+            if status.as_u16() != 404 {
+                break;
+            }
+        }
+    }
+    None
+}
+
+async fn fetch_gameflow_queue_info(
+    client: &Client,
+    base_url: &str,
+    auth_header: &str,
+) -> (Option<i64>, Option<String>) {
+    if let Ok(resp) = client
+        .get(format!("{}/lol-gameflow/v1/session", base_url))
+        .header("Authorization", auth_header)
+        .send()
+        .await
+    {
+        if resp.status().is_success() {
+            if let Ok(val) = resp.json::<Value>().await {
+                let queue = val.get("gameData").and_then(|g| g.get("queue"));
+                let qid = queue.and_then(|q| q.get("id")).and_then(|v| v.as_i64());
+                let raw_name = queue
+                    .and_then(|q| q.get("name").or_else(|| q.get("description")))
+                    .and_then(|v| v.as_str());
+                return (qid, queue_display_name(qid, raw_name));
+            }
+        }
+    }
+    (None, None)
+}
+
+async fn fetch_client_patch(
+    client: &Client,
+    base_url: &str,
+    auth_header: &str,
+) -> Option<String> {
+    if let Ok(resp) = client
+        .get(format!("{}/lol-patch/v1/game-version", base_url))
+        .header("Authorization", auth_header)
+        .send()
+        .await
+    {
+        if resp.status().is_success() {
+            if let Ok(raw) = resp.text().await {
+                return normalize_client_patch(&raw);
+            }
+        }
+    }
+    None
 }
 
 /// Read user's real LoL HUD GlobalScale + Resolution from Config/PersistedSettings.json (with game.cfg fallback).
@@ -505,126 +783,173 @@ pub async fn lcu_fetch_match_history(client: &Client) -> LcuMatchHistoryPayload 
     }
 
     let mut matches: Vec<LcuHistoryMatch> = Vec::new();
-    let mh_url = format!(
-        "{}/lol-match-history/v1/products/lol/current-summoner/matches?begIndex=0&endIndex=20",
-        base
-    );
-    match client
-        .get(mh_url)
-        .header("Authorization", &auth)
-        .send()
-        .await
-    {
-        Ok(resp) if resp.status().is_success() => {
-            if let Ok(val) = resp.json::<Value>().await {
+    let mut seen_game_ids: HashSet<i64> = HashSet::new();
+    let mut total_scanned = 0usize;
+    let mut first_page_error: Option<String> = None;
+
+    const PAGE_SIZE: usize = 20;
+    const MAX_SCAN: usize = 100;
+    let mut beg_index = 0usize;
+
+    while beg_index < MAX_SCAN {
+        let end_index = beg_index + PAGE_SIZE - 1;
+        let mh_url = format!(
+            "{}/lol-match-history/v1/products/lol/current-summoner/matches?begIndex={}&endIndex={}",
+            base, beg_index, end_index
+        );
+        match client
+            .get(&mh_url)
+            .header("Authorization", &auth)
+            .send()
+            .await
+        {
+            Ok(resp) if resp.status().is_success() => {
+                let val = match resp.json::<Value>().await {
+                    Ok(v) => v,
+                    Err(_) => break,
+                };
                 let games_arr = val
                     .get("games")
                     .and_then(|g| g.get("games"))
                     .and_then(|v| v.as_array())
                     .or_else(|| val.get("games").and_then(|v| v.as_array()));
 
-                if let Some(games) = games_arr {
-                    for g in games {
-                        let map_id = g.get("mapId").and_then(|v| v.as_i64()).unwrap_or(0);
-                        let queue_id = g.get("queueId").and_then(|v| v.as_i64()).unwrap_or(0);
-                        let game_mode = g
-                            .get("gameMode")
-                            .and_then(|v| v.as_str())
-                            .unwrap_or("")
-                            .to_string();
-                        let is_aram_mode = map_id == 12
-                            || queue_id == 450
-                            || queue_id == 2400
-                            || game_mode.to_uppercase().contains("ARAM")
-                            || game_mode.eq_ignore_ascii_case("KIWI");
-                        if !is_aram_mode {
+                let Some(games) = games_arr else {
+                    break;
+                };
+                if games.is_empty() {
+                    break;
+                }
+                let page_len = games.len();
+                total_scanned += page_len;
+
+                for g in games {
+                    let queue_id = g.get("queueId").and_then(|v| v.as_i64()).unwrap_or(0);
+                    // Strictly ARAM: Mayhem (`queueId == 2400`) — never mix Classic ARAM (`450`) into Mayhem stats!
+                    if queue_id != QUEUE_ID_ARAM_MAYHEM {
+                        continue;
+                    }
+
+                    let game_id = g.get("gameId").and_then(|v| v.as_i64()).unwrap_or(0);
+                    if game_id <= 0 || !seen_game_ids.insert(game_id) {
+                        continue;
+                    }
+
+                    let game_mode = g
+                        .get("gameMode")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("ARAM")
+                        .to_string();
+                    let duration = g.get("gameDuration").and_then(|v| v.as_u64()).unwrap_or(0);
+                    let played_at = g.get("gameCreation").and_then(|v| v.as_u64()).unwrap_or(0);
+
+                    if let Some(p) = g
+                        .get("participants")
+                        .and_then(|v| v.as_array())
+                        .and_then(|arr| arr.first())
+                    {
+                        let champ_key = p.get("championId").and_then(|v| v.as_i64()).unwrap_or(0);
+                        if champ_key <= 0 {
                             continue;
                         }
-
-                        let game_id = g.get("gameId").and_then(|v| v.as_i64()).unwrap_or(0);
-                        let duration = g.get("gameDuration").and_then(|v| v.as_u64()).unwrap_or(0);
-                        let played_at = g.get("gameCreation").and_then(|v| v.as_u64()).unwrap_or(0);
-
-                        if let Some(p) = g
-                            .get("participants")
-                            .and_then(|v| v.as_array())
-                            .and_then(|arr| arr.first())
-                        {
-                            let champ_key = p.get("championId").and_then(|v| v.as_i64()).unwrap_or(0);
-                            if champ_key <= 0 {
-                                continue;
-                            }
-                            let stats = p.get("stats");
-                            let won = stats
-                                .and_then(|s| s.get("win"))
-                                .and_then(|v| v.as_bool())
-                                .unwrap_or(false);
-                            let kills = stats
-                                .and_then(|s| s.get("kills"))
-                                .and_then(|v| v.as_u64())
-                                .unwrap_or(0) as u32;
-                            let deaths = stats
-                                .and_then(|s| s.get("deaths"))
-                                .and_then(|v| v.as_u64())
-                                .unwrap_or(0) as u32;
-                            let assists = stats
-                                .and_then(|s| s.get("assists"))
-                                .and_then(|v| v.as_u64())
-                                .unwrap_or(0) as u32;
-                            let mut items = Vec::new();
-                            for slot in ["item0", "item1", "item2", "item3", "item4", "item5"] {
-                                if let Some(iid) = stats
-                                    .and_then(|s| s.get(slot))
-                                    .and_then(|v| v.as_i64())
-                                {
-                                    if iid > 0 && iid != 2052 {
-                                        items.push(iid);
-                                    }
+                        let stats = p.get("stats");
+                        let won = stats
+                            .and_then(|s| s.get("win"))
+                            .and_then(|v| v.as_bool())
+                            .unwrap_or(false);
+                        let kills = stats
+                            .and_then(|s| s.get("kills"))
+                            .and_then(|v| v.as_u64())
+                            .unwrap_or(0) as u32;
+                        let deaths = stats
+                            .and_then(|s| s.get("deaths"))
+                            .and_then(|v| v.as_u64())
+                            .unwrap_or(0) as u32;
+                        let assists = stats
+                            .and_then(|s| s.get("assists"))
+                            .and_then(|v| v.as_u64())
+                            .unwrap_or(0) as u32;
+                        let mut items = Vec::new();
+                        for slot in ["item0", "item1", "item2", "item3", "item4", "item5"] {
+                            if let Some(iid) = stats
+                                .and_then(|s| s.get(slot))
+                                .and_then(|v| v.as_i64())
+                            {
+                                if iid > 0 && iid != 2052 {
+                                    items.push(iid);
                                 }
                             }
-                            matches.push(LcuHistoryMatch {
-                                game_id,
-                                champion_key: champ_key,
-                                result: if won {
-                                    "Win".to_string()
-                                } else {
-                                    "Lose".to_string()
-                                },
-                                kills,
-                                deaths,
-                                assists,
-                                duration,
-                                played_at,
-                                items,
-                                queue_id,
-                                game_mode,
-                            });
                         }
+                        matches.push(LcuHistoryMatch {
+                            game_id,
+                            champion_key: champ_key,
+                            result: if won {
+                                "Win".to_string()
+                            } else {
+                                "Lose".to_string()
+                            },
+                            kills,
+                            deaths,
+                            assists,
+                            duration,
+                            played_at,
+                            items,
+                            queue_id,
+                            game_mode,
+                        });
                     }
                 }
+
+                if page_len < PAGE_SIZE {
+                    break;
+                }
+                beg_index += PAGE_SIZE;
             }
-            let count = matches.len();
-            LcuMatchHistoryPayload {
-                ok: true,
-                riot_id,
-                region,
-                matches,
-                message: format!("✓ Zsynchronizowano {} meczów ARAM z klienta LoL!", count),
+            Ok(resp) => {
+                if beg_index == 0 {
+                    first_page_error = Some(format!(
+                        "Brak dostępu do historii LCU ({})",
+                        format_lcu_http_error(resp).await
+                    ));
+                }
+                break;
+            }
+            Err(e) => {
+                if beg_index == 0 {
+                    first_page_error = Some(format!("Błąd odczytu historii LCU: {}", e));
+                }
+                break;
             }
         }
-        Ok(resp) => LcuMatchHistoryPayload {
+    }
+
+    if let Some(err_msg) = first_page_error {
+        return LcuMatchHistoryPayload {
             ok: false,
             riot_id,
             region,
             matches,
-            message: format!("Brak dostępu do historii LCU (HTTP {})", resp.status()),
-        },
-        Err(e) => LcuMatchHistoryPayload {
-            ok: false,
-            riot_id,
-            region,
-            matches,
-            message: format!("Błąd odczytu historii LCU: {}", e),
+            message: err_msg,
+        };
+    }
+
+    matches.sort_by_key(|a| std::cmp::Reverse(a.played_at));
+    let count = matches.len();
+    LcuMatchHistoryPayload {
+        ok: true,
+        riot_id,
+        region,
+        matches,
+        message: if count > 0 {
+            format!(
+                "✓ Zsynchronizowano {} meczów ARAM: Mayhem (przeskanowano {} gier)!",
+                count, total_scanned
+            )
+        } else {
+            format!(
+                "Brak meczów ARAM: Mayhem w ostatnich {} grach klienta LoL",
+                total_scanned
+            )
         },
     }
 }
@@ -641,11 +966,28 @@ pub async fn lcu_play_again(client: &Client) -> LobbyActionResult {
         }
     };
     let play_url = format!("{}/lol-lobby/v2/play-again", lock.base_url());
-    let _ = client
+    match client
         .post(play_url)
         .header("Authorization", lock.auth_header())
+        .header("Content-Length", "0")
         .send()
-        .await;
+        .await
+    {
+        Ok(resp) if resp.status().is_success() => {}
+        Ok(resp) => {
+            let reason = format_lcu_http_error(resp).await;
+            return LobbyActionResult {
+                ok: false,
+                message: format!("Nie można wrócić do pokoju ({})", reason),
+            };
+        }
+        Err(e) => {
+            return LobbyActionResult {
+                ok: false,
+                message: format!("Błąd LCU podczas Zagraj ponownie: {}", e),
+            };
+        }
+    }
 
     // Brief wait so lobby initializes, then try starting matchmaking search immediately!
     tokio::time::sleep(Duration::from_millis(450)).await;
@@ -885,7 +1227,7 @@ pub async fn lcu_trade_action(client: &Client, trade_id: i64, action: &str) -> L
                 };
             }
             Ok(resp) => {
-                last_status = format!("HTTP {}", resp.status());
+                last_status = format_lcu_http_error(resp).await;
             }
             Err(e) => {
                 last_status = e.to_string();
@@ -933,7 +1275,7 @@ pub async fn lcu_swap_bench(client: &Client, champion_key: i64) -> LobbyActionRe
                 };
             }
             Ok(resp) => {
-                last_err = format!("HTTP {}", resp.status());
+                last_err = format_lcu_http_error(resp).await;
             }
             Err(e) => {
                 last_err = e.to_string();
@@ -956,26 +1298,65 @@ pub async fn lcu_reroll(client: &Client) -> LobbyActionResult {
             }
         }
     };
-    let url = format!("{}/lol-champ-select/v1/session/rerolls", lock.base_url());
-    match client
-        .post(url)
-        .header("Authorization", lock.auth_header())
-        .header("Content-Length", "0")
-        .send()
-        .await
-    {
-        Ok(resp) if resp.status().is_success() => LobbyActionResult {
-            ok: true,
-            message: "✓ Wylosowano nową postać (Reroll)!".to_string(),
-        },
-        Ok(resp) => LobbyActionResult {
-            ok: false,
-            message: format!("Brak kości lub nie można przelosować (HTTP {})", resp.status()),
-        },
-        Err(e) => LobbyActionResult {
-            ok: false,
-            message: format!("Błąd LCU: {}", e),
-        },
+    let base = lock.base_url();
+    let auth = lock.auth_header();
+
+    // Distinguish "not in champ select" / "0 rerolls remaining" from LCU HTTP rejection!
+    match fetch_champ_select_session_json(client, &base, &auth).await {
+        Some(session) => {
+            let remaining = session
+                .get("rerollsRemaining")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0);
+            if remaining == 0 {
+                return LobbyActionResult {
+                    ok: false,
+                    message: "Brak dostępnych kości (0 rerolli)".to_string(),
+                };
+            }
+        }
+        None => {
+            return LobbyActionResult {
+                ok: false,
+                message: "Nie jesteś obecnie w Champ Select".to_string(),
+            };
+        }
+    }
+
+    let mut last_err = String::new();
+    for ep in [
+        "/lol-champ-select/v1/session/rerolls",
+        "/lol-lobby-team-builder/champ-select/v1/session/rerolls",
+    ] {
+        match client
+            .post(format!("{}{}", base, ep))
+            .header("Authorization", &auth)
+            .header("Content-Length", "0")
+            .send()
+            .await
+        {
+            Ok(resp) if resp.status().is_success() => {
+                return LobbyActionResult {
+                    ok: true,
+                    message: "✓ Wylosowano nową postać (Reroll)!".to_string(),
+                };
+            }
+            Ok(resp) => {
+                let code = resp.status().as_u16();
+                last_err = format_lcu_http_error(resp).await;
+                if code != 404 {
+                    break;
+                }
+            }
+            Err(e) => {
+                last_err = e.to_string();
+            }
+        }
+    }
+
+    LobbyActionResult {
+        ok: false,
+        message: format!("Nie można przelosować postaci ({})", last_err),
     }
 }
 
@@ -996,27 +1377,12 @@ pub async fn lcu_pick_champion(
     let auth = lock.auth_header();
     let base = lock.base_url();
 
-    let session_resp = match client
-        .get(format!("{}/lol-champ-select/v1/session", base))
-        .header("Authorization", &auth)
-        .send()
-        .await
-    {
-        Ok(r) if r.status().is_success() => r,
-        _ => {
+    let session: Value = match fetch_champ_select_session_json(client, &base, &auth).await {
+        Some(v) => v,
+        None => {
             return LobbyActionResult {
                 ok: false,
                 message: "Nie jesteś obecnie w Champ Select".to_string(),
-            }
-        }
-    };
-
-    let session: Value = match session_resp.json().await {
-        Ok(v) => v,
-        Err(_) => {
-            return LobbyActionResult {
-                ok: false,
-                message: "Błąd odczytu sesji lobby".to_string(),
             }
         }
     };
@@ -1029,7 +1395,10 @@ pub async fn lcu_pick_champion(
     if bench_enabled {
         if let Some(bench) = session.get("benchChampions").and_then(|v| v.as_array()) {
             on_bench = bench.iter().any(|b| {
-                b.get("championId").and_then(|v| v.as_i64()).unwrap_or(0) == champion_key
+                b.as_i64()
+                    .or_else(|| b.get("championId").and_then(|v| v.as_i64()))
+                    .unwrap_or(0)
+                    == champion_key
             });
         }
         if !on_bench {
@@ -1070,13 +1439,21 @@ pub async fn lcu_pick_champion(
         }
     }
 
+    let source = if on_bench {
+        SelectSource::Bench
+    } else if action_id.is_some() {
+        SelectSource::Action
+    } else {
+        SelectSource::OfferedCard
+    };
+
     let ok = lcu_try_select_card_or_bench(
         client,
         &base,
         &auth,
         champion_key,
         action_id,
-        on_bench,
+        source,
         lock_in,
     )
     .await;
@@ -1253,105 +1630,103 @@ async fn lcu_verify_current_champion(
     auth_header: &str,
     expected_key: i64,
 ) -> bool {
-    if let Ok(resp) = client
-        .get(format!("{}/lol-champ-select/v1/session", base_url))
-        .header("Authorization", auth_header)
-        .send()
-        .await
-    {
-        if resp.status().is_success() {
-            if let Ok(session) = resp.json::<Value>().await {
-                let local_cell = session
-                    .get("localPlayerCellId")
-                    .and_then(|v| v.as_i64())
-                    .unwrap_or(-1);
-                if let Some(my_team) = session.get("myTeam").and_then(|v| v.as_array()) {
-                    if let Some(me) = my_team.iter().find(|m| {
-                        m.get("cellId").and_then(|v| v.as_i64()).unwrap_or(-2) == local_cell
-                    }) {
-                        let cid = me.get("championId").and_then(|v| v.as_i64()).unwrap_or(0);
-                        return cid == expected_key;
-                    }
-                }
+    if let Some(session) = fetch_champ_select_session_json(client, base_url, auth_header).await {
+        let local_cell = session
+            .get("localPlayerCellId")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(-1);
+        if let Some(my_team) = session.get("myTeam").and_then(|v| v.as_array()) {
+            if let Some(me) = my_team.iter().find(|m| {
+                m.get("cellId").and_then(|v| v.as_i64()).unwrap_or(-2) == local_cell
+            }) {
+                let cid = me.get("championId").and_then(|v| v.as_i64()).unwrap_or(0);
+                return cid == expected_key;
             }
         }
     }
     false
 }
 
-/// Attempts all sanctioned Riot LCU endpoints to select/lock an ARAM initial champion card or swap from bench,
-/// then VERIFIES that the local player actually owns `champion_key` (zero false-positive 204s!).
+/// Attempts the exact Riot LCU endpoint matching `source` (`Action` vs `Bench` vs `OfferedCard`)
+/// — zero wasted POSTs — then verifies that the local player actually owns `champion_key`!
 async fn lcu_try_select_card_or_bench(
     client: &Client,
     base_url: &str,
     auth_header: &str,
     champion_key: i64,
     local_action_id: Option<i64>,
-    is_on_bench: bool,
+    source: SelectSource,
     lock_in: bool,
 ) -> bool {
-    // A. Active pick/subset action in session.actions (PATCH + complete)
-    if let Some(aid) = local_action_id {
-        for prefix in [
-            "/lol-champ-select/v1/session/actions/",
-            "/lol-lobby-team-builder/champ-select/v1/session/actions/",
-        ] {
-            let patch_url = format!("{}{}{}", base_url, prefix, aid);
-            let ok = client
-                .patch(&patch_url)
-                .header("Authorization", auth_header)
-                .json(&json!({ "championId": champion_key, "completed": lock_in }))
-                .send()
-                .await
-                .map(|r| r.status().is_success())
-                .unwrap_or(false);
-            if ok {
-                if lock_in {
-                    let _ = client
-                        .post(format!("{}/complete", patch_url))
-                        .header("Authorization", auth_header)
-                        .header("Content-Length", "0")
-                        .send()
-                        .await;
-                }
-                tokio::time::sleep(Duration::from_millis(65)).await;
-                if lcu_verify_current_champion(client, base_url, auth_header, champion_key).await {
-                    return true;
-                }
-                tokio::time::sleep(Duration::from_millis(65)).await;
-                if lcu_verify_current_champion(client, base_url, auth_header, champion_key).await {
-                    return true;
+    let try_action = matches!(source, SelectSource::Action | SelectSource::OfferedCard);
+    let try_bench = matches!(source, SelectSource::Bench | SelectSource::OfferedCard);
+
+    // A. Active pick/subset action in session.actions (PATCH + optional complete)
+    if try_action {
+        if let Some(aid) = local_action_id {
+            for prefix in [
+                "/lol-champ-select/v1/session/actions/",
+                "/lol-lobby-team-builder/champ-select/v1/session/actions/",
+            ] {
+                let patch_url = format!("{}{}{}", base_url, prefix, aid);
+                let ok = client
+                    .patch(&patch_url)
+                    .header("Authorization", auth_header)
+                    .json(&json!({ "championId": champion_key, "completed": lock_in }))
+                    .send()
+                    .await
+                    .map(|r| r.status().is_success())
+                    .unwrap_or(false);
+                if ok {
+                    if lock_in {
+                        let _ = client
+                            .post(format!("{}/complete", patch_url))
+                            .header("Authorization", auth_header)
+                            .header("Content-Length", "0")
+                            .send()
+                            .await;
+                    }
+                    tokio::time::sleep(Duration::from_millis(65)).await;
+                    if lcu_verify_current_champion(client, base_url, auth_header, champion_key).await
+                    {
+                        return true;
+                    }
+                    tokio::time::sleep(Duration::from_millis(65)).await;
+                    if lcu_verify_current_champion(client, base_url, auth_header, champion_key).await
+                    {
+                        return true;
+                    }
                 }
             }
         }
     }
 
-    // B. Bench swap (works for shared ARAM bench AND ARAM Champion Cards / Mayhem subset swaps!)
-    // Always include explicit Content-Length: 0 for Riot LCU empty POSTs and allow 65ms async state settle before verifying!
-    let _ = is_on_bench;
-    for ep in [
-        format!("/lol-champ-select/v1/session/bench/swap/{}", champion_key),
-        format!(
-            "/lol-lobby-team-builder/champ-select/v1/session/bench/swap/{}",
-            champion_key
-        ),
-    ] {
-        let ok = client
-            .post(format!("{}{}", base_url, ep))
-            .header("Authorization", auth_header)
-            .header("Content-Length", "0")
-            .send()
-            .await
-            .map(|r| r.status().is_success())
-            .unwrap_or(false);
-        if ok {
-            tokio::time::sleep(Duration::from_millis(65)).await;
-            if lcu_verify_current_champion(client, base_url, auth_header, champion_key).await {
-                return true;
-            }
-            tokio::time::sleep(Duration::from_millis(65)).await;
-            if lcu_verify_current_champion(client, base_url, auth_header, champion_key).await {
-                return true;
+    // B. Bench swap (used for shared ARAM bench AND ARAM Champion Cards subset swaps when no action PATCH applied)
+    if try_bench {
+        for ep in [
+            format!("/lol-champ-select/v1/session/bench/swap/{}", champion_key),
+            format!(
+                "/lol-lobby-team-builder/champ-select/v1/session/bench/swap/{}",
+                champion_key
+            ),
+        ] {
+            let ok = client
+                .post(format!("{}{}", base_url, ep))
+                .header("Authorization", auth_header)
+                .header("Content-Length", "0")
+                .send()
+                .await
+                .map(|r| r.status().is_success())
+                .unwrap_or(false);
+            if ok {
+                tokio::time::sleep(Duration::from_millis(65)).await;
+                if lcu_verify_current_champion(client, base_url, auth_header, champion_key).await {
+                    return true;
+                }
+                tokio::time::sleep(Duration::from_millis(65)).await;
+                if lcu_verify_current_champion(client, base_url, auth_header, champion_key).await {
+                    return true;
+                }
             }
         }
     }
@@ -1359,7 +1734,88 @@ async fn lcu_try_select_card_or_bench(
     false
 }
 
-/// Fetch pickable (owned + free rotation) champion IDs in Champ Select so Auto-Pick never stalls on unowned bench champs!
+/// Decoupled non-blocking Auto-Pick runner executed outside the 150ms poll loop!
+/// Returns `(picked_champion_key, failed_champion_keys)`.
+pub async fn execute_auto_pick_plan(
+    client: &Client,
+    plan: AutoPickPlan,
+) -> (Option<i64>, Vec<i64>) {
+    let mut failed = Vec::new();
+    let Some(lock) = read_lockfile() else {
+        return (None, failed);
+    };
+    let base_url = lock.base_url();
+    let auth_header = lock.auth_header();
+
+    // Double-check live queue ID right before locking so Ranked/Draft/Swiftplay can NEVER be touched
+    let (qid, _) = fetch_gameflow_queue_info(client, &base_url, &auth_header).await;
+    if qid != Some(QUEUE_ID_ARAM_MAYHEM) {
+        return (None, failed);
+    }
+
+    for (fav_key, source) in plan.candidates {
+        let ok = lcu_try_select_card_or_bench(
+            client,
+            &base_url,
+            &auth_header,
+            fav_key,
+            plan.local_action_id,
+            source,
+            true,
+        )
+        .await;
+        if ok {
+            return (Some(fav_key), failed);
+        } else {
+            failed.push(fav_key);
+        }
+    }
+    (None, failed)
+}
+
+pub fn is_champion_entry_pickable(item: &Value) -> bool {
+    if item.get("unlocked").and_then(|v| v.as_bool()).unwrap_or(false) {
+        return true;
+    }
+    if item
+        .get("freeToPlay")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false)
+    {
+        return true;
+    }
+    if let Some(own) = item.get("ownership") {
+        if own.get("owned").and_then(|v| v.as_bool()).unwrap_or(false) {
+            return true;
+        }
+        if own
+            .get("loyaltyReward")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
+        {
+            return true;
+        }
+        if own
+            .get("xboxGPReward")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
+        {
+            return true;
+        }
+        if let Some(rental) = own.get("rental") {
+            if rental
+                .get("rented")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false)
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Fetch pickable (owned + free rotation + Xbox Game Pass + loyalty + rentals) champion IDs in Champ Select.
 async fn fetch_pickable_champion_set(
     client: &Client,
     base_url: &str,
@@ -1385,16 +1841,7 @@ async fn fetch_pickable_champion_set(
                                     set.insert(id);
                                 }
                             } else if let Some(id) = item.get("id").and_then(|v| v.as_i64()) {
-                                let owned = item
-                                    .get("ownership")
-                                    .and_then(|o| o.get("owned"))
-                                    .and_then(|v| v.as_bool())
-                                    .unwrap_or(false);
-                                let free = item
-                                    .get("freeToPlay")
-                                    .and_then(|v| v.as_bool())
-                                    .unwrap_or(false);
-                                if id > 0 && (owned || free) {
+                                if id > 0 && is_champion_entry_pickable(item) {
                                     set.insert(id);
                                 }
                             }
@@ -1417,16 +1864,17 @@ pub async fn poll_league_once(
     fav_champ_keys: &[i64],
 ) -> LeagueStatus {
     let empty_skip = HashSet::new();
-    let mut ignored_failed = Vec::new();
-    poll_league_once_ex(
+    let mut cache = ChampSelectCache::default();
+    let (status, _) = poll_league_once_ex(
         client,
         auto_accept,
         auto_pick_favs,
         fav_champ_keys,
         &empty_skip,
-        &mut ignored_failed,
+        &mut cache,
     )
-    .await
+    .await;
+    status
 }
 
 pub async fn poll_league_once_ex(
@@ -1435,8 +1883,8 @@ pub async fn poll_league_once_ex(
     auto_pick_favs: bool,
     fav_champ_keys: &[i64],
     skip_bench_keys: &HashSet<i64>,
-    failed_bench_out: &mut Vec<i64>,
-) -> LeagueStatus {
+    cache: &mut ChampSelectCache,
+) -> (LeagueStatus, Option<AutoPickPlan>) {
     // 1. Check Live Client Data API (in-game on 127.0.0.1:2999)
     if let Ok(resp) = client
         .get("https://127.0.0.1:2999/liveclientdata/allgamedata")
@@ -1449,6 +1897,9 @@ pub async fn poll_league_once_ex(
                     live.get("activePlayer"),
                     live.get("allPlayers").and_then(|v| v.as_array()),
                 ) {
+                    if cache.last_in_champ_select {
+                        cache.reset_lobby_caches();
+                    }
                     let active_name = active
                         .get("summonerName")
                         .or_else(|| active.get("riotIdGameName"))
@@ -1552,12 +2003,14 @@ pub async fn poll_league_once_ex(
                     }
                     enemy_items.sort();
 
+                    // Consistent item filtering with live_roster (skip Poro-Snax 2052 & empty 0!)
                     let player_items = me
                         .and_then(|p| p.get("items"))
                         .and_then(|v| v.as_array())
                         .map(|arr| {
                             arr.iter()
                                 .filter_map(|it| it.get("itemID").and_then(|v| v.as_i64()))
+                                .filter(|&iid| iid > 0 && iid != 2052)
                                 .collect()
                         })
                         .unwrap_or_default();
@@ -1669,26 +2122,32 @@ pub async fn poll_league_once_ex(
                         .and_then(|v| v.as_f64())
                         .unwrap_or(0.0) as u64;
 
-                    return LeagueStatus {
-                        connected: true,
-                        phase: "in_game".to_string(),
-                        champion_name: me
-                            .and_then(|p| p.get("championName"))
-                            .and_then(|v| v.as_str())
-                            .map(|s| s.to_string()),
-                        enemy_champions: enemies,
-                        enemy_items,
-                        ally_champions: allies,
-                        live_roster,
-                        game_mode,
-                        game_time,
-                        game_result,
-                        player_items,
-                        live_abilities,
-                        live_stats,
-                        live_augment_names,
-                        ..Default::default()
-                    };
+                    return (
+                        LeagueStatus {
+                            connected: true,
+                            phase: "in_game".to_string(),
+                            raw_gameflow_phase: "InProgress".to_string(),
+                            queue_id: cache.cached_queue_id,
+                            client_patch: cache.cached_client_patch.clone(),
+                            champion_name: me
+                                .and_then(|p| p.get("championName"))
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_string()),
+                            enemy_champions: enemies,
+                            enemy_items,
+                            ally_champions: allies,
+                            live_roster,
+                            game_mode,
+                            game_time,
+                            game_result,
+                            player_items,
+                            live_abilities,
+                            live_stats,
+                            live_augment_names,
+                            ..Default::default()
+                        },
+                        None,
+                    );
                 }
             }
         }
@@ -1699,363 +2158,426 @@ pub async fn poll_league_once_ex(
         let auth_header = lock.auth_header();
         let base_url = lock.base_url();
 
-        // 2a. Check Champ Select Session
-        if let Ok(resp) = client
-            .get(format!("{}/lol-champ-select/v1/session", base_url))
-            .header("Authorization", &auth_header)
-            .send()
-            .await
+        // Refresh live LoL client patch at most once every 120s
+        let need_patch = cache
+            .patch_fetched_at
+            .map(|t| t.elapsed() >= Duration::from_secs(120))
+            .unwrap_or(true);
+        if need_patch {
+            if let Some(p) = fetch_client_patch(client, &base_url, &auth_header).await {
+                cache.cached_client_patch = Some(p);
+            }
+            cache.patch_fetched_at = Some(Instant::now());
+        }
+
+        // 2a. Check Champ Select Session (supports BOTH `/lol-champ-select/v1` and `/lol-lobby-team-builder/champ-select/v1`)
+        if let Some(session) = fetch_champ_select_session_json(client, &base_url, &auth_header).await
         {
-            if resp.status().is_success() {
-                if let Ok(session) = resp.json::<Value>().await {
-                    if let Some(my_team) = session.get("myTeam").and_then(|v| v.as_array()) {
-                        let local_cell = session
-                            .get("localPlayerCellId")
+            if let Some(my_team) = session.get("myTeam").and_then(|v| v.as_array()) {
+                cache.last_in_champ_select = true;
+
+                // Cached queue ID / mode name (refreshed immediately on entering Champ Select, then every 2.5s)
+                let need_queue = cache
+                    .queue_fetched_at
+                    .map(|t| t.elapsed() >= Duration::from_millis(2500))
+                    .unwrap_or(true);
+                if need_queue {
+                    let (qid, qname) =
+                        fetch_gameflow_queue_info(client, &base_url, &auth_header).await;
+                    cache.cached_queue_id = qid;
+                    cache.cached_queue_name = qname;
+                    cache.queue_fetched_at = Some(Instant::now());
+                }
+                let queue_id = cache.cached_queue_id;
+                let game_mode = cache.cached_queue_name.clone();
+
+                let local_cell = session
+                    .get("localPlayerCellId")
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(-1);
+                let me = my_team.iter().find(|m| {
+                    m.get("cellId").and_then(|v| v.as_i64()).unwrap_or(-2) == local_cell
+                });
+                let champ_id = me.and_then(|m| {
+                    let cid = m.get("championId").and_then(|v| v.as_i64()).unwrap_or(0);
+                    if cid > 0 {
+                        Some(cid)
+                    } else {
+                        let intent = m
+                            .get("championPickIntent")
                             .and_then(|v| v.as_i64())
-                            .unwrap_or(-1);
-                        let me = my_team.iter().find(|m| {
-                            m.get("cellId").and_then(|v| v.as_i64()).unwrap_or(-2) == local_cell
-                        });
-                        let champ_id = me.and_then(|m| {
-                            let cid = m.get("championId").and_then(|v| v.as_i64()).unwrap_or(0);
-                            if cid > 0 {
-                                Some(cid)
-                            } else {
-                                let intent = m
-                                    .get("championPickIntent")
-                                    .and_then(|v| v.as_i64())
-                                    .unwrap_or(0);
-                                if intent > 0 {
-                                    Some(intent)
-                                } else {
-                                    None
+                            .unwrap_or(0);
+                        if intent > 0 {
+                            Some(intent)
+                        } else {
+                            None
+                        }
+                    }
+                });
+
+                let selected_skin_id = me
+                    .and_then(|m| m.get("selectedSkinId"))
+                    .and_then(|v| v.as_i64())
+                    .filter(|&x| x > 0);
+                let spell1_id = me
+                    .and_then(|m| m.get("spell1Id"))
+                    .and_then(|v| v.as_i64())
+                    .filter(|&x| x > 0);
+                let spell2_id = me
+                    .and_then(|m| m.get("spell2Id"))
+                    .and_then(|v| v.as_i64())
+                    .filter(|&x| x > 0);
+
+                // Cached owned skins: only re-fetch when active champion changes OR every 2.5s!
+                let need_skins = champ_id.is_some()
+                    && (cache.skins_champ_id != champ_id
+                        || cache
+                            .skins_fetched_at
+                            .map(|t| t.elapsed() >= Duration::from_millis(2500))
+                            .unwrap_or(true));
+                if need_skins {
+                    cache.cached_skins = fetch_owned_skins(client, &base_url, &auth_header).await;
+                    cache.skins_champ_id = champ_id;
+                    cache.skins_fetched_at = Some(Instant::now());
+                } else if champ_id.is_none() {
+                    cache.cached_skins.clear();
+                    cache.skins_champ_id = None;
+                }
+                let owned_skins = cache.cached_skins.clone();
+
+                let ally_keys: Vec<i64> = my_team
+                    .iter()
+                    .filter_map(|m| {
+                        let c = m.get("championId").and_then(|v| v.as_i64()).unwrap_or(0);
+                        if c > 0 {
+                            Some(c)
+                        } else {
+                            None
+                        }
+                    })
+                    .collect();
+
+                // Cached champion swaps / trades (refreshed every 750ms instead of blocking the 150ms poll!)
+                let need_swaps = cache
+                    .swaps_fetched_at
+                    .map(|t| t.elapsed() >= Duration::from_millis(750))
+                    .unwrap_or(true);
+                if need_swaps {
+                    let mut swap_endpoint_used = "champion-swaps".to_string();
+                    let mut swaps_arr: Vec<Value> = Vec::new();
+
+                    if let Ok(sw_resp) = client
+                        .get(format!(
+                            "{}/lol-champ-select/v1/session/champion-swaps",
+                            base_url
+                        ))
+                        .header("Authorization", &auth_header)
+                        .send()
+                        .await
+                    {
+                        if sw_resp.status().is_success() {
+                            if let Ok(arr) = sw_resp.json::<Vec<Value>>().await {
+                                if !arr.is_empty() {
+                                    swaps_arr = arr;
                                 }
                             }
-                        });
+                        }
+                    }
 
-                        let selected_skin_id = me
-                            .and_then(|m| m.get("selectedSkinId"))
-                            .and_then(|v| v.as_i64())
-                            .filter(|&x| x > 0);
-                        let spell1_id = me
-                            .and_then(|m| m.get("spell1Id"))
-                            .and_then(|v| v.as_i64())
-                            .filter(|&x| x > 0);
-                        let spell2_id = me
-                            .and_then(|m| m.get("spell2Id"))
-                            .and_then(|v| v.as_i64())
-                            .filter(|&x| x > 0);
-
-                        let owned_skins = if champ_id.is_some() {
-                            fetch_owned_skins(client, &base_url, &auth_header).await
-                        } else {
-                            Vec::new()
-                        };
-
-                        let ally_keys: Vec<i64> = my_team
-                            .iter()
-                            .filter_map(|m| {
-                                let c = m.get("championId").and_then(|v| v.as_i64()).unwrap_or(0);
-                                if c > 0 {
-                                    Some(c)
-                                } else {
-                                    None
-                                }
-                            })
-                            .collect();
-
-                        // Parse Teammates + Active Champion Swaps (modern Patch 25/26 `champion-swaps` + legacy `trades`!)
-                        let mut swap_endpoint_used = "champion-swaps".to_string();
-                        let mut swaps_arr: Vec<Value> = Vec::new();
-
-                        // 1. Primary modern Riot LCU endpoint: GET /lol-champ-select/v1/session/champion-swaps
-                        if let Ok(sw_resp) = client
-                            .get(format!(
-                                "{}/lol-champ-select/v1/session/champion-swaps",
-                                base_url
-                            ))
+                    if swaps_arr.is_empty() {
+                        if let Some(arr) = session
+                            .get("championSwaps")
+                            .or_else(|| session.get("swaps"))
+                            .and_then(|v| v.as_array())
+                        {
+                            if !arr.is_empty() {
+                                swaps_arr = arr.clone();
+                            }
+                        }
+                    }
+                    if swaps_arr.is_empty() {
+                        swap_endpoint_used = "trades".to_string();
+                        if let Some(arr) = session.get("trades").and_then(|v| v.as_array()) {
+                            if !arr.is_empty() {
+                                swaps_arr = arr.clone();
+                            }
+                        }
+                    }
+                    if swaps_arr.is_empty() {
+                        if let Ok(tr_resp) = client
+                            .get(format!("{}/lol-champ-select/v1/session/trades", base_url))
                             .header("Authorization", &auth_header)
                             .send()
                             .await
                         {
-                            if sw_resp.status().is_success() {
-                                if let Ok(arr) = sw_resp.json::<Vec<Value>>().await {
+                            if tr_resp.status().is_success() {
+                                if let Ok(arr) = tr_resp.json::<Vec<Value>>().await {
                                     if !arr.is_empty() {
                                         swaps_arr = arr;
                                     }
                                 }
                             }
                         }
+                    }
 
-                        // 2. Fallback: session.championSwaps / session.trades / GET /session/trades
-                        if swaps_arr.is_empty() {
-                            if let Some(arr) = session
-                                .get("championSwaps")
-                                .or_else(|| session.get("swaps"))
-                                .and_then(|v| v.as_array())
+                    cache.cached_swap_endpoint = swap_endpoint_used;
+                    cache.cached_swaps = swaps_arr;
+                    cache.swaps_fetched_at = Some(Instant::now());
+                }
+
+                let mut teammates: Vec<LobbyTeammate> = Vec::new();
+                let mut ally_idx = 0usize;
+                for m in my_team {
+                    let cell_id = m.get("cellId").and_then(|v| v.as_i64()).unwrap_or(-2);
+                    if cell_id == local_cell {
+                        continue;
+                    }
+                    ally_idx += 1;
+                    let ckey = m.get("championId").and_then(|v| v.as_i64()).unwrap_or(0);
+                    let gname = m
+                        .get("gameName")
+                        .or_else(|| m.get("riotIdGameName"))
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("");
+                    let gtag = m
+                        .get("tagLine")
+                        .or_else(|| m.get("riotIdTagLine"))
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("");
+                    let mut riot_id = if !gname.is_empty() && !gtag.is_empty() {
+                        format!("{}#{}", gname, gtag)
+                    } else {
+                        String::new()
+                    };
+                    let mut sname = if !gname.is_empty() {
+                        gname.to_string()
+                    } else {
+                        m.get("displayName")
+                            .and_then(|v| v.as_str())
+                            .filter(|s| !s.is_empty())
+                            .map(|s| s.to_string())
+                            .unwrap_or_else(|| format!("Sojusznik #{}", ally_idx))
+                    };
+                    if riot_id.is_empty() {
+                        if let Some(sid) =
+                            m.get("summonerId").and_then(|v| v.as_i64()).filter(|&x| x > 0)
+                        {
+                            if let Some((cached_name, cached_rid)) = cache.summoner_cache.get(&sid)
                             {
-                                if !arr.is_empty() {
-                                    swaps_arr = arr.clone();
+                                if !cached_name.is_empty() {
+                                    sname = cached_name.clone();
                                 }
-                            }
-                        }
-                        if swaps_arr.is_empty() {
-                            swap_endpoint_used = "trades".to_string();
-                            if let Some(arr) = session.get("trades").and_then(|v| v.as_array()) {
-                                if !arr.is_empty() {
-                                    swaps_arr = arr.clone();
+                                if !cached_rid.is_empty() {
+                                    riot_id = cached_rid.clone();
                                 }
-                            }
-                        }
-                        if swaps_arr.is_empty() {
-                            if let Ok(tr_resp) = client
-                                .get(format!("{}/lol-champ-select/v1/session/trades", base_url))
+                            } else if let Ok(sr) = client
+                                .get(format!(
+                                    "{}/lol-summoner/v1/summoners/{}",
+                                    base_url, sid
+                                ))
                                 .header("Authorization", &auth_header)
                                 .send()
                                 .await
                             {
-                                if tr_resp.status().is_success() {
-                                    if let Ok(arr) = tr_resp.json::<Vec<Value>>().await {
-                                        if !arr.is_empty() {
-                                            swaps_arr = arr;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        let mut teammates: Vec<LobbyTeammate> = Vec::new();
-                        let mut ally_idx = 0usize;
-                        for m in my_team {
-                            let cell_id = m.get("cellId").and_then(|v| v.as_i64()).unwrap_or(-2);
-                            if cell_id == local_cell {
-                                continue;
-                            }
-                            ally_idx += 1;
-                            let ckey = m.get("championId").and_then(|v| v.as_i64()).unwrap_or(0);
-                            let gname = m
-                                .get("gameName")
-                                .or_else(|| m.get("riotIdGameName"))
-                                .and_then(|v| v.as_str())
-                                .unwrap_or("");
-                            let gtag = m
-                                .get("tagLine")
-                                .or_else(|| m.get("riotIdTagLine"))
-                                .and_then(|v| v.as_str())
-                                .unwrap_or("");
-                            let mut riot_id = if !gname.is_empty() && !gtag.is_empty() {
-                                format!("{}#{}", gname, gtag)
-                            } else {
-                                String::new()
-                            };
-                            let mut sname = if !gname.is_empty() {
-                                gname.to_string()
-                            } else {
-                                m.get("displayName")
-                                    .and_then(|v| v.as_str())
-                                    .filter(|s| !s.is_empty())
-                                    .map(|s| s.to_string())
-                                    .unwrap_or_else(|| format!("Sojusznik #{}", ally_idx))
-                            };
-                            if riot_id.is_empty() {
-                                if let Some(sid) =
-                                    m.get("summonerId").and_then(|v| v.as_i64()).filter(|&x| x > 0)
-                                {
-                                    if let Ok(sr) = client
-                                        .get(format!(
-                                            "{}/lol-summoner/v1/summoners/{}",
-                                            base_url, sid
-                                        ))
-                                        .header("Authorization", &auth_header)
-                                        .send()
-                                        .await
-                                    {
-                                        if sr.status().is_success() {
-                                            if let Ok(sj) = sr.json::<Value>().await {
-                                                let gn = sj
-                                                    .get("gameName")
-                                                    .and_then(|v| v.as_str())
-                                                    .unwrap_or("");
-                                                let tl = sj
-                                                    .get("tagLine")
-                                                    .and_then(|v| v.as_str())
-                                                    .unwrap_or("");
-                                                if !gn.is_empty() {
-                                                    sname = gn.to_string();
-                                                    if !tl.is_empty() {
-                                                        riot_id = format!("{}#{}", gn, tl);
-                                                    }
-                                                }
+                                if sr.status().is_success() {
+                                    if let Ok(sj) = sr.json::<Value>().await {
+                                        let gn = sj
+                                            .get("gameName")
+                                            .and_then(|v| v.as_str())
+                                            .unwrap_or("");
+                                        let tl = sj
+                                            .get("tagLine")
+                                            .and_then(|v| v.as_str())
+                                            .unwrap_or("");
+                                        if !gn.is_empty() {
+                                            sname = gn.to_string();
+                                            if !tl.is_empty() {
+                                                riot_id = format!("{}#{}", gn, tl);
                                             }
                                         }
+                                        cache
+                                            .summoner_cache
+                                            .insert(sid, (sname.clone(), riot_id.clone()));
                                     }
                                 }
                             }
-
-                            let trade_match = swaps_arr.iter().find(|t| {
-                                t.get("cellId").and_then(|v| v.as_i64()).unwrap_or(-99) == cell_id
-                            });
-                            let trade_id = trade_match
-                                .and_then(|t| t.get("id"))
-                                .and_then(|v| v.as_i64());
-                            let trade_state = trade_match
-                                .and_then(|t| t.get("state"))
-                                .and_then(|v| v.as_str())
-                                .unwrap_or("NONE")
-                                .to_string();
-
-                            teammates.push(LobbyTeammate {
-                                cell_id,
-                                champion_key: ckey,
-                                summoner_name: sname,
-                                riot_id,
-                                trade_id,
-                                trade_state,
-                                swap_endpoint: swap_endpoint_used.clone(),
-                            });
                         }
+                    }
 
-                        let bench_enabled = session
-                            .get("benchEnabled")
-                            .and_then(|v| v.as_bool())
-                            .unwrap_or(false);
+                    let trade_match = cache.cached_swaps.iter().find(|t| {
+                        t.get("cellId").and_then(|v| v.as_i64()).unwrap_or(-99) == cell_id
+                    });
+                    let trade_id = trade_match
+                        .and_then(|t| t.get("id"))
+                        .and_then(|v| v.as_i64());
+                    let trade_state = trade_match
+                        .and_then(|t| t.get("state"))
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("NONE")
+                        .to_string();
 
-                        let mut bench_keys: Vec<i64> = session
-                            .get("benchChampions")
-                            .and_then(|v| v.as_array())
-                            .map(|arr| {
-                                arr.iter()
-                                    .filter_map(|b| {
-                                        b.as_i64()
-                                            .or_else(|| b.get("championId").and_then(|v| v.as_i64()))
-                                    })
-                                    .filter(|&id| id > 0)
-                                    .collect()
+                    teammates.push(LobbyTeammate {
+                        cell_id,
+                        champion_key: ckey,
+                        summoner_name: sname,
+                        riot_id,
+                        trade_id,
+                        trade_state,
+                        swap_endpoint: cache.cached_swap_endpoint.clone(),
+                    });
+                }
+
+                let bench_enabled = session
+                    .get("benchEnabled")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
+
+                let mut bench_keys: Vec<i64> = session
+                    .get("benchChampions")
+                    .and_then(|v| v.as_array())
+                    .map(|arr| {
+                        arr.iter()
+                            .filter_map(|b| {
+                                b.as_i64()
+                                    .or_else(|| b.get("championId").and_then(|v| v.as_i64()))
                             })
-                            .unwrap_or_default();
+                            .filter(|&id| id > 0)
+                            .collect()
+                    })
+                    .unwrap_or_default();
 
-                        if bench_keys.is_empty() {
-                            if let Some(arr) =
-                                session.get("benchChampionIds").and_then(|v| v.as_array())
-                            {
-                                bench_keys = arr
-                                    .iter()
-                                    .filter_map(|v| v.as_i64())
-                                    .filter(|&id| id > 0)
-                                    .collect();
-                            }
-                        }
-
-                        let offered_keys =
-                            fetch_offered_cards(client, &base_url, &auth_header, &session).await;
-
-                        let rerolls = session
-                            .get("rerollsRemaining")
-                            .and_then(|v| v.as_u64())
-                            .unwrap_or(0) as u32;
-
-                        let mut local_action_id: Option<i64> = None;
-                        if let Some(groups) = session.get("actions").and_then(|v| v.as_array()) {
-                            for g in groups {
-                                if let Some(arr) = g.as_array() {
-                                    for act in arr {
-                                        let actor = act
-                                            .get("actorCellId")
-                                            .and_then(|v| v.as_i64())
-                                            .unwrap_or(-2);
-                                        let atype =
-                                            act.get("type").and_then(|v| v.as_str()).unwrap_or("");
-                                        let done = act
-                                            .get("completed")
-                                            .and_then(|v| v.as_bool())
-                                            .unwrap_or(false);
-                                        if actor == local_cell && atype != "ban" && !done {
-                                            local_action_id =
-                                                act.get("id").and_then(|v| v.as_i64());
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        // AUTO-PICK INITIAL FAVORITE CARD OR INSTANT BENCH SNIPE (multi-favorite safe!)
-                        // Skips unowned/locked bench champions automatically and immediately tries the NEXT starred favorite!
-                        let mut auto_picked_champ_key: Option<i64> = None;
-                        if auto_pick_favs && !fav_champ_keys.is_empty() {
-                            let cur_rank = champ_id
-                                .and_then(|cid| fav_champ_keys.iter().position(|&k| k == cid));
-                            let mut candidate_favs: Vec<(i64, bool)> = Vec::new();
-                            for (rank, &fav_key) in fav_champ_keys.iter().enumerate() {
-                                if let Some(cr) = cur_rank {
-                                    if rank >= cr {
-                                        break;
-                                    }
-                                }
-                                if Some(fav_key) == champ_id || skip_bench_keys.contains(&fav_key) {
-                                    continue;
-                                }
-                                let in_offered = offered_keys.contains(&fav_key);
-                                let in_bench = bench_keys.contains(&fav_key);
-                                if in_offered || in_bench {
-                                    candidate_favs.push((fav_key, in_bench));
-                                }
-                            }
-
-                            if !candidate_favs.is_empty() {
-                                let pickable_set =
-                                    fetch_pickable_champion_set(client, &base_url, &auth_header)
-                                        .await;
-                                for (fav_key, in_bench) in candidate_favs {
-                                    if let Some(ref pickable) = pickable_set {
-                                        if !pickable.contains(&fav_key) {
-                                            failed_bench_out.push(fav_key);
-                                            continue;
-                                        }
-                                    }
-                                    let ok = lcu_try_select_card_or_bench(
-                                        client,
-                                        &base_url,
-                                        &auth_header,
-                                        fav_key,
-                                        local_action_id,
-                                        in_bench,
-                                        true,
-                                    )
-                                    .await;
-                                    if ok {
-                                        auto_picked_champ_key = Some(fav_key);
-                                        break;
-                                    } else {
-                                        failed_bench_out.push(fav_key);
-                                    }
-                                }
-                            }
-                        }
-
-                        let has_offered = !offered_keys.is_empty();
-                        return LeagueStatus {
-                            connected: true,
-                            phase: "champ_select".to_string(),
-                            champion_key: auto_picked_champ_key.or(champ_id),
-                            selected_skin_id,
-                            owned_skins,
-                            spell1_id,
-                            spell2_id,
-                            ally_champion_keys: ally_keys,
-                            teammates,
-                            bench_enabled,
-                            bench_champion_keys: bench_keys,
-                            offered_champion_keys: offered_keys,
-                            rerolls_remaining: rerolls,
-                            can_pick_any: local_action_id.is_some() || has_offered,
-                            local_pick_action_id: local_action_id,
-                            game_mode: Some("ARAM: Mayhem".to_string()),
-                            auto_picked_champ_key,
-                            ..Default::default()
-                        };
+                if bench_keys.is_empty() {
+                    if let Some(arr) =
+                        session.get("benchChampionIds").and_then(|v| v.as_array())
+                    {
+                        bench_keys = arr
+                            .iter()
+                            .filter_map(|v| v.as_i64())
+                            .filter(|&id| id > 0)
+                            .collect();
                     }
                 }
+
+                let offered_keys =
+                    fetch_offered_cards(client, &base_url, &auth_header, &session).await;
+
+                let rerolls = session
+                    .get("rerollsRemaining")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0) as u32;
+
+                let mut local_action_id: Option<i64> = None;
+                if let Some(groups) = session.get("actions").and_then(|v| v.as_array()) {
+                    for g in groups {
+                        if let Some(arr) = g.as_array() {
+                            for act in arr {
+                                let actor = act
+                                    .get("actorCellId")
+                                    .and_then(|v| v.as_i64())
+                                    .unwrap_or(-2);
+                                let atype =
+                                    act.get("type").and_then(|v| v.as_str()).unwrap_or("");
+                                let done = act
+                                    .get("completed")
+                                    .and_then(|v| v.as_bool())
+                                    .unwrap_or(false);
+                                if actor == local_cell && atype != "ban" && !done {
+                                    local_action_id = act.get("id").and_then(|v| v.as_i64());
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // BUILD DECOUPLED AUTO-PICK PLAN STRICTLY FOR ARAM: MAYHEM (`queueId == 2400`)!
+                // Never locks in Ranked, Draft, Swiftplay, or Classic ARAM!
+                let mut auto_pick_plan: Option<AutoPickPlan> = None;
+                if auto_pick_favs
+                    && queue_id == Some(QUEUE_ID_ARAM_MAYHEM)
+                    && !fav_champ_keys.is_empty()
+                {
+                    let cur_rank =
+                        champ_id.and_then(|cid| fav_champ_keys.iter().position(|&k| k == cid));
+                    let mut raw_candidates: Vec<(i64, SelectSource)> = Vec::new();
+                    for (rank, &fav_key) in fav_champ_keys.iter().enumerate() {
+                        if let Some(cr) = cur_rank {
+                            if rank >= cr {
+                                break;
+                            }
+                        }
+                        if Some(fav_key) == champ_id || skip_bench_keys.contains(&fav_key) {
+                            continue;
+                        }
+                        let in_bench = bench_keys.contains(&fav_key);
+                        let in_offered = offered_keys.contains(&fav_key);
+                        if in_bench {
+                            raw_candidates.push((fav_key, SelectSource::Bench));
+                        } else if in_offered {
+                            raw_candidates.push((fav_key, SelectSource::OfferedCard));
+                        }
+                    }
+
+                    if !raw_candidates.is_empty() {
+                        let need_pickable = cache
+                            .pickable_fetched_at
+                            .map(|t| t.elapsed() >= Duration::from_secs(10))
+                            .unwrap_or(true);
+                        if need_pickable {
+                            cache.cached_pickable =
+                                fetch_pickable_champion_set(client, &base_url, &auth_header).await;
+                            cache.pickable_fetched_at = Some(Instant::now());
+                        }
+                        let filtered: Vec<(i64, SelectSource)> = raw_candidates
+                            .into_iter()
+                            .filter(|(fk, _)| {
+                                cache
+                                    .cached_pickable
+                                    .as_ref()
+                                    .map(|set| set.contains(fk))
+                                    .unwrap_or(true)
+                            })
+                            .collect();
+
+                        if !filtered.is_empty() {
+                            auto_pick_plan = Some(AutoPickPlan {
+                                candidates: filtered,
+                                local_action_id,
+                            });
+                        }
+                    }
+                }
+
+                let has_offered = !offered_keys.is_empty();
+                return (
+                    LeagueStatus {
+                        connected: true,
+                        phase: "champ_select".to_string(),
+                        raw_gameflow_phase: "ChampSelect".to_string(),
+                        queue_id,
+                        client_patch: cache.cached_client_patch.clone(),
+                        champion_key: champ_id,
+                        selected_skin_id,
+                        owned_skins,
+                        spell1_id,
+                        spell2_id,
+                        ally_champion_keys: ally_keys,
+                        teammates,
+                        bench_enabled,
+                        bench_champion_keys: bench_keys,
+                        offered_champion_keys: offered_keys,
+                        rerolls_remaining: rerolls,
+                        can_pick_any: local_action_id.is_some() || has_offered,
+                        local_pick_action_id: local_action_id,
+                        game_mode,
+                        ..Default::default()
+                    },
+                    auto_pick_plan,
+                );
             }
+        }
+
+        if cache.last_in_champ_select {
+            cache.reset_lobby_caches();
         }
 
         // 2b. Check Ready-Check (Match Found popup!) & Queue Search State
@@ -2125,28 +2647,38 @@ pub async fn poll_league_once_ex(
         }
 
         if ready_active {
-            return LeagueStatus {
-                connected: true,
-                phase: "ready_check".to_string(),
-                ready_check_active: true,
-                ready_check_response: ready_resp,
-                in_queue: true,
-                queue_time,
-                ..Default::default()
-            };
+            return (
+                LeagueStatus {
+                    connected: true,
+                    phase: "ready_check".to_string(),
+                    raw_gameflow_phase: "ReadyCheck".to_string(),
+                    client_patch: cache.cached_client_patch.clone(),
+                    ready_check_active: true,
+                    ready_check_response: ready_resp,
+                    in_queue: true,
+                    queue_time,
+                    ..Default::default()
+                },
+                None,
+            );
         }
 
         if in_queue {
-            return LeagueStatus {
-                connected: true,
-                phase: "matchmaking".to_string(),
-                in_queue: true,
-                queue_time,
-                ..Default::default()
-            };
+            return (
+                LeagueStatus {
+                    connected: true,
+                    phase: "matchmaking".to_string(),
+                    raw_gameflow_phase: "Matchmaking".to_string(),
+                    client_patch: cache.cached_client_patch.clone(),
+                    in_queue: true,
+                    queue_time,
+                    ..Default::default()
+                },
+                None,
+            );
         }
 
-        // 2c. General LCU client connected check + reliable End-Of-Game Win/Loss stats!
+        // 2c. Exact 1:1 LCU gameflow phase mapping + EOG fetch STRICTLY in post-game phases!
         if let Ok(resp) = client
             .get(format!("{}/lol-gameflow/v1/gameflow-phase", base_url))
             .header("Authorization", &auth_header)
@@ -2154,13 +2686,15 @@ pub async fn poll_league_once_ex(
             .await
         {
             if resp.status().is_success() {
-                let gf_phase = resp.text().await.unwrap_or_default();
+                let raw_text = resp.text().await.unwrap_or_default();
+                let (normalized_phase, clean_raw) = map_gameflow_phase(&raw_text);
                 let mut last_eog_result: Option<EogMatchResult> = None;
 
-                if gf_phase.contains("EndOfGame")
-                    || gf_phase.contains("WaitingForStats")
-                    || gf_phase.contains("Lobby")
-                {
+                // Fetch EOG stats ONLY in actual post-game phases (NEVER in ordinary Lobby/None!)
+                if matches!(
+                    clean_raw.as_str(),
+                    "PreEndOfGame" | "EndOfGame" | "WaitingForStats"
+                ) {
                     if let Ok(eog_resp) = client
                         .get(format!(
                             "{}/lol-end-of-game/v1/eog-stats-block",
@@ -2220,17 +2754,22 @@ pub async fn poll_league_once_ex(
                     }
                 }
 
-                return LeagueStatus {
-                    connected: true,
-                    phase: "lobby".to_string(),
-                    last_eog_result,
-                    ..Default::default()
-                };
+                return (
+                    LeagueStatus {
+                        connected: true,
+                        phase: normalized_phase.to_string(),
+                        raw_gameflow_phase: clean_raw,
+                        client_patch: cache.cached_client_patch.clone(),
+                        last_eog_result,
+                        ..Default::default()
+                    },
+                    None,
+                );
             }
         }
     }
 
-    LeagueStatus::default()
+    (LeagueStatus::default(), None)
 }
 
 #[cfg(test)]
@@ -2259,5 +2798,98 @@ mod tests {
         let cfg = read_lol_hud_config();
         assert!((0.0..=1.0).contains(&cfg.global_scale));
         assert!(cfg.width >= 800 && cfg.height >= 600);
+    }
+
+    #[test]
+    fn test_parse_lockfile_contents_with_colons_and_protocol() {
+        let parsed = parse_lockfile_contents("LeagueClient:1234:54321:abc:def:xyz:https\n")
+            .expect("valid lockfile");
+        assert_eq!(parsed.port, "54321");
+        assert_eq!(parsed.password, "abc:def:xyz");
+        assert_eq!(parsed.protocol, "https");
+        assert_eq!(parsed.base_url(), "https://127.0.0.1:54321");
+
+        let http_lock =
+            parse_lockfile_contents("LeagueClient:1234:29999:secret:http").expect("http lock");
+        assert_eq!(http_lock.base_url(), "http://127.0.0.1:29999");
+
+        assert!(parse_lockfile_contents("bad:format").is_none());
+    }
+
+    #[test]
+    fn test_map_gameflow_phase_all_states() {
+        assert_eq!(map_gameflow_phase("\"None\""), ("menu", "None".to_string()));
+        assert_eq!(
+            map_gameflow_phase("\"Lobby\""),
+            ("lobby", "Lobby".to_string())
+        );
+        assert_eq!(
+            map_gameflow_phase("\"GameStart\""),
+            ("game_start", "GameStart".to_string())
+        );
+        assert_eq!(
+            map_gameflow_phase("\"InProgress\""),
+            ("loading", "InProgress".to_string())
+        );
+        assert_eq!(
+            map_gameflow_phase("\"Reconnect\""),
+            ("reconnect", "Reconnect".to_string())
+        );
+        assert_eq!(
+            map_gameflow_phase("\"EndOfGame\""),
+            ("end_of_game", "EndOfGame".to_string())
+        );
+        assert_eq!(
+            map_gameflow_phase("\"WaitingForStats\""),
+            ("end_of_game", "WaitingForStats".to_string())
+        );
+    }
+
+    #[test]
+    fn test_normalize_client_patch() {
+        assert_eq!(
+            normalize_client_patch("\"16.24.640.1234\""),
+            Some("16.24.1".to_string())
+        );
+        assert_eq!(
+            normalize_client_patch("16.25.1"),
+            Some("16.25.1".to_string())
+        );
+        assert_eq!(normalize_client_patch("invalid"), None);
+    }
+
+    #[test]
+    fn test_is_champion_entry_pickable_flags() {
+        assert!(is_champion_entry_pickable(&json!({"id": 1, "ownership": {"owned": true}})));
+        assert!(is_champion_entry_pickable(&json!({"id": 2, "freeToPlay": true})));
+        assert!(is_champion_entry_pickable(&json!({"id": 3, "unlocked": true})));
+        assert!(is_champion_entry_pickable(
+            &json!({"id": 4, "ownership": {"xboxGPReward": true}})
+        ));
+        assert!(is_champion_entry_pickable(
+            &json!({"id": 5, "ownership": {"loyaltyReward": true}})
+        ));
+        assert!(is_champion_entry_pickable(
+            &json!({"id": 6, "ownership": {"rental": {"rented": true}}})
+        ));
+        assert!(!is_champion_entry_pickable(
+            &json!({"id": 7, "freeToPlay": false, "ownership": {"owned": false}})
+        ));
+    }
+
+    #[test]
+    fn test_queue_display_name() {
+        assert_eq!(
+            queue_display_name(Some(2400), None),
+            Some("ARAM: Mayhem".to_string())
+        );
+        assert_eq!(
+            queue_display_name(Some(450), None),
+            Some("Klasyczny ARAM".to_string())
+        );
+        assert_eq!(
+            queue_display_name(Some(420), None),
+            Some("Ranked Solo/Duo".to_string())
+        );
     }
 }

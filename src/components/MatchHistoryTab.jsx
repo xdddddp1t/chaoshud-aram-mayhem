@@ -17,9 +17,9 @@ import {
   getItemByNumericId
 } from '../engine/recommender';
 import { formatDuration } from '../engine/matchHelpers';
+import { getItemIconUrl } from '../utils/ddragon';
 
 const AUG_BY_ID = Object.fromEntries(ALL_AUGMENTS.map((a) => [a.id, a]));
-const DDRAGON_VER = '16.24.1';
 
 export default function MatchHistoryTab({
   history = [],
@@ -318,9 +318,7 @@ export default function MatchHistoryTab({
                     <span style={{ fontSize: 10, color: 'var(--text-3)' }}>Twoje itemy:</span>
                     {entry.topItems.slice(0, 5).map((ti) => {
                       const it = getItemByNumericId(ti.itemId);
-                      const ico =
-                        it?.icon ||
-                        `https://ddragon.leagueoflegends.com/cdn/${DDRAGON_VER}/img/item/${ti.itemId}.png`;
+                      const ico = getItemIconUrl(ti.itemId, it?.icon || null);
                       const lbl = it
                         ? languageMode === 'en_only'
                           ? it.name
@@ -487,10 +485,7 @@ export default function MatchHistoryTab({
                       {finalItems.slice(0, 6).map((iid, idx) => (
                         <img
                           key={`${iid}-${idx}`}
-                          src={
-                            getItemByNumericId(iid)?.icon ||
-                            `https://ddragon.leagueoflegends.com/cdn/${DDRAGON_VER}/img/item/${iid}.png`
-                          }
+                          src={getItemIconUrl(iid, getItemByNumericId(iid)?.icon || null)}
                           alt=""
                           style={{ width: 16, height: 16, borderRadius: 3 }}
                         />

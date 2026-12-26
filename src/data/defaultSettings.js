@@ -45,5 +45,6 @@ export const DEFAULT_SETTINGS = {
   soundEffects: false,
   soundVolume: 65,
   languageMode: 'pl_dual',
+  lolInstallPath: '',
   themeMigrationVersion: 7
 };

@@ -1,6 +1,9 @@
 use crate::league::find_league_install_dir;
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+static CLEANED_LEGACY_GLOBAL: AtomicBool = AtomicBool::new(false);
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RiotItemEntry {
@@ -38,7 +41,6 @@ struct RiotItemSetFile {
     priority: bool,
     sortrank: i32,
     blocks: Vec<RiotItemBlock>,
-    champion_key: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -50,9 +52,50 @@ pub struct ExportItemSetResult {
     pub error: Option<String>,
 }
 
-/// Writes ALL popular builds for the champion as separate selectable Riot Item Sets
-/// (`!mayhem-0.json`, `!mayhem-1.json`, `!mayhem-2.json`...) into LoL Shop -> "ZESTAWY"!
-pub fn export_item_sets_to_lol(sets: Vec<NamedRiotItemSet>) -> ExportItemSetResult {
+fn sanitize_champion_folder(champion_id: &str) -> String {
+    champion_id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect()
+}
+
+/// Remove any legacy `!mayhem-N.json` sets from `Config/Global/Recommended` left by <= v3.7
+/// so old global builds stop leaking into every champion. Never touches user's own sets!
+fn cleanup_legacy_global_sets(install_dir: &std::path::Path) {
+    if CLEANED_LEGACY_GLOBAL.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let global_rec = install_dir
+        .join("Config")
+        .join("Global")
+        .join("Recommended");
+    if global_rec.exists() {
+        for idx in 0..8 {
+            let legacy = global_rec.join(format!("!mayhem-{}.json", idx));
+            if legacy.exists() {
+                let _ = fs::remove_file(legacy);
+            }
+        }
+    }
+}
+
+/// Writes ALL popular builds for a specific champion into Riot's per-champion directory:
+/// `Config/Champions/<ChampionId>/Recommended/!mayhem-{idx}.json` (without `priority: true`,
+/// never overwriting user-created sets or leaking onto other champions!).
+pub fn export_item_sets_to_lol(
+    champion_id: String,
+    sets: Vec<NamedRiotItemSet>,
+) -> ExportItemSetResult {
+    let clean_champ = sanitize_champion_folder(&champion_id);
+    if clean_champ.is_empty() {
+        return ExportItemSetResult {
+            ok: false,
+            path: None,
+            count: 0,
+            error: Some("Brak prawidłowego ID bohatera do eksportu zestawów".to_string()),
+        };
+    }
+
     let install_dir = match find_league_install_dir() {
         Some(d) => d,
         None => {
@@ -60,14 +103,20 @@ pub fn export_item_sets_to_lol(sets: Vec<NamedRiotItemSet>) -> ExportItemSetResu
                 ok: false,
                 path: None,
                 count: 0,
-                error: Some("Nie znaleziono folderu League of Legends".to_string()),
+                error: Some(
+                    "Nie znaleziono folderu League of Legends (możesz podać ścieżkę w Opcjach)"
+                        .to_string(),
+                ),
             };
         }
     };
 
+    cleanup_legacy_global_sets(&install_dir);
+
     let rec_dir = install_dir
         .join("Config")
-        .join("Global")
+        .join("Champions")
+        .join(&clean_champ)
         .join("Recommended");
 
     if let Err(e) = fs::create_dir_all(&rec_dir) {
@@ -88,10 +137,9 @@ pub fn export_item_sets_to_lol(sets: Vec<NamedRiotItemSet>) -> ExportItemSetResu
             set_type: "custom".to_string(),
             map: "any".to_string(),
             mode: "any".to_string(),
-            priority: idx == 0,
+            priority: false,
             sortrank: idx as i32,
             blocks: s.blocks.clone(),
-            champion_key: String::new(),
         };
         let file_path = rec_dir.join(format!("!mayhem-{}.json", idx));
         if let Ok(json_str) = serde_json::to_string(&payload) {
@@ -104,7 +152,7 @@ pub fn export_item_sets_to_lol(sets: Vec<NamedRiotItemSet>) -> ExportItemSetResu
         }
     }
 
-    // Clean up any leftover !mayhem-N.json files from a previous champion that had more build tabs
+    // Clean up only our own stale `!mayhem-N.json` files inside this champion's folder
     for stale_idx in written..8 {
         let stale_path = rec_dir.join(format!("!mayhem-{}.json", stale_idx));
         if stale_path.exists() {
@@ -129,6 +177,22 @@ pub fn export_item_sets_to_lol(sets: Vec<NamedRiotItemSet>) -> ExportItemSetResu
     }
 }
 
-pub fn export_item_set_to_lol(title: String, blocks: Vec<RiotItemBlock>) -> ExportItemSetResult {
-    export_item_sets_to_lol(vec![NamedRiotItemSet { title, blocks }])
+pub fn export_item_set_to_lol(
+    champion_id: String,
+    title: String,
+    blocks: Vec<RiotItemBlock>,
+) -> ExportItemSetResult {
+    export_item_sets_to_lol(champion_id, vec![NamedRiotItemSet { title, blocks }])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_sanitize_champion_folder() {
+        assert_eq!(sanitize_champion_folder("MonkeyKing"), "MonkeyKing");
+        assert_eq!(sanitize_champion_folder("../Evil/AurelionSol"), "EvilAurelionSol");
+        assert_eq!(sanitize_champion_folder("KSante"), "KSante");
+    }
 }

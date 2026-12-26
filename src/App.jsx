@@ -53,6 +53,7 @@ import {
   applyArgbStepToDocument
 } from './engine/themeAccents';
 import { getNextSkillRecommendation } from './data/skillOrders';
+import { setDdragonVersion, getPatchMismatchInfo } from './utils/ddragon';
 import { DEFAULT_SETTINGS } from './data/defaultSettings';
 import BrandLogo from './components/BrandLogo';
 import GameTab from './components/GameTab';
@@ -292,11 +293,13 @@ export default function App() {
               const ch = getChampionByKey(m.championKey);
               if (!ch) continue;
               const matchId = `lcu_${m.gameId}`;
+              // Match strictly by gameId first; only fall back to 5-min window for local-only records WITHOUT a gameId!
               const existingIdx = merged.findIndex(
                 (x) =>
                   x.id === matchId ||
-                  x.gameId === m.gameId ||
-                  (x.championId === ch.id &&
+                  (x.gameId != null && Number(x.gameId) === Number(m.gameId)) ||
+                  (!x.gameId &&
+                    x.championId === ch.id &&
                     Math.abs(Number(x.playedAt || 0) - Number(m.playedAt || 0)) < 5 * 60 * 1000)
               );
               const inferred = getBuildsForChampion(ch).preferred[0];
@@ -330,7 +333,12 @@ export default function App() {
                 result: m.result,
                 playedAt: m.playedAt || Date.now()
               };
-              if (!newestSummary) newestSummary = lcuRecord;
+              if (
+                !newestSummary ||
+                Number(lcuRecord.playedAt || 0) > Number(newestSummary.playedAt || 0)
+              ) {
+                newestSummary = lcuRecord;
+              }
               if (existingIdx >= 0) {
                 merged[existingIdx] = { ...merged[existingIdx], ...lcuRecord };
               } else {
@@ -629,6 +637,10 @@ export default function App() {
     ) {
       setActiveTab('gra');
       setGraSubView('live');
+    }
+
+    if (st.clientPatch) {
+      setDdragonVersion(st.clientPatch);
     }
 
     const incTrade = (st.teammates || []).find((t) => t.tradeState === 'RECEIVED');
@@ -1203,7 +1215,7 @@ export default function App() {
   const doExportItemSets = useCallback(() => {
     if (!rustBridge.isDesktop) return;
     const allSets = buildAllRiotItemSets(champion, selectedBuild, enemyIds, pickedAugmentIds);
-    rustBridge.exportItemSets(allSets).then((res) => res && setItemSetStatus(res));
+    rustBridge.exportItemSets(champion.id, allSets).then((res) => res && setItemSetStatus(res));
   }, [champion, selectedBuild, enemyIds, pickedAugmentIds]);
 
   useEffect(() => {
@@ -1211,11 +1223,18 @@ export default function App() {
     doExportItemSets();
   }, [doExportItemSets, settings.autoExportItemSet]);
 
-  // One-shot automatic Lobby Summoner Spells (respects user's Flash key 'F' + Snowball / Clarity preference!)
+  // One-shot automatic Lobby Summoner Spells (ONLY in ARAM queues 2400/450 — NEVER overwrite Ranked/SR spells!)
   useEffect(() => {
     if (!rustBridge.isDesktop || !configLoadedFromDisk) return;
     if (leagueStatus.phase !== 'champ_select') {
       autoSpelledChampRef.current = null;
+      return;
+    }
+    if (
+      leagueStatus.queueId != null &&
+      leagueStatus.queueId !== 2400 &&
+      leagueStatus.queueId !== 450
+    ) {
       return;
     }
     if (settings.autoSetLobbySpells === false) return;
@@ -1360,17 +1379,27 @@ export default function App() {
   );
   const aramModPills = formatAramModifiers(champion.aramModifiers);
 
+  const patchInfo = getPatchMismatchInfo(leagueStatus.clientPatch);
+
   const statusHeadline =
     leagueStatus.phase === 'in_game'
       ? `W meczu · ${champion.name}${skillRec.level > 0 ? ` (Poz. ${skillRec.level})` : ''}`
       : leagueStatus.phase === 'champ_select'
-      ? `Lobby · Wybór bohatera`
+      ? `Lobby · ${leagueStatus.gameMode || 'Wybór bohatera'}`
+      : leagueStatus.phase === 'loading' || leagueStatus.phase === 'game_start'
+      ? `Ładowanie meczu...`
+      : leagueStatus.phase === 'reconnect'
+      ? `Mecz w toku (Reconnect)`
+      : leagueStatus.phase === 'end_of_game'
+      ? `Ekran po meczu`
       : leagueStatus.readyCheckActive
       ? `Znaleziono mecz!`
       : leagueStatus.inQueue
       ? `Szukanie meczu...`
+      : leagueStatus.phase === 'lobby'
+      ? `Poczekalnia gry`
       : leagueStatus.connected
-      ? `Klient LoL połączony`
+      ? `Klient LoL (Menu)`
       : `Gotowy do gry`;
 
   return (
@@ -2116,6 +2145,7 @@ export default function App() {
                 favoritesByChamp={favoritesByChamp}
                 rankedAugments={rankedAugments}
                 lolHudInfo={lolHudInfo}
+                clientPatch={leagueStatus.clientPatch}
                 onAutoCalibrateSkillHud={handleAutoCalibrateSkillHud}
                 onImportBackup={async (data) => {
                   if (data.settings) {
@@ -2145,8 +2175,12 @@ export default function App() {
       <footer className="vodka-footer">
         <div className="vodka-footer-left">
           <div className="vodka-ver-box">
-            <span style={{ fontWeight: 700, color: 'var(--text-1)', fontSize: 12 }}>v3.7</span>
-            <span style={{ fontSize: 10.5, color: 'var(--text-3)' }}>ARAM: Mayhem</span>
+            <span style={{ fontWeight: 700, color: 'var(--text-1)', fontSize: 12 }}>v3.8</span>
+            <span style={{ fontSize: 10.5, color: patchInfo.mismatch ? '#fbbf24' : 'var(--text-3)' }}>
+              {patchInfo.mismatch
+                ? `Dane ${patchInfo.dataPatch} · Klient ${patchInfo.clientShort}`
+                : 'ARAM: Mayhem'}
+            </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
             <span

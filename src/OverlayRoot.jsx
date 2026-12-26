@@ -9,6 +9,7 @@ import { DEFAULT_SETTINGS } from './data/defaultSettings';
 import { rustBridge } from './bridge';
 import { playSoftTap } from './engine/sfx';
 import { applyAccentThemeToDocument } from './engine/themeAccents';
+import { setDdragonVersion } from './utils/ddragon';
 
 /**
  * Ultra-lightweight root for the transparent in-game `#overlay` window.
@@ -59,13 +60,21 @@ export default function OverlayRoot() {
 
     if (rustBridge.isDesktop) {
       rustBridge.getOverlayState().then((st) => st && setOverlayStatus(st));
-      rustBridge.getLeagueStatus().then((st) => st && setLeagueStatus(st));
+      rustBridge.getLeagueStatus().then((st) => {
+        if (!st) return;
+        if (st.clientPatch) setDdragonVersion(st.clientPatch);
+        setLeagueStatus(st);
+      });
       rustBridge.loadFavorites().then((p) => p && setFavoritesByChamp(p.favorites || {}));
       rustBridge.getSyncedAppState().then(applyState);
 
       const offSync = rustBridge.onStateSync(applyState);
       const offOverlay = rustBridge.onOverlayStatus((st) => st && setOverlayStatus(st));
-      const offLeague = rustBridge.onLeagueUpdate((st) => st && setLeagueStatus(st));
+      const offLeague = rustBridge.onLeagueUpdate((st) => {
+        if (!st) return;
+        if (st.clientPatch) setDdragonVersion(st.clientPatch);
+        setLeagueStatus(st);
+      });
       const offFavs = rustBridge.onFavoritesUpdated((p) => p && setFavoritesByChamp(p.favorites || {}));
 
       return () => {

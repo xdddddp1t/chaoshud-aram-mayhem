@@ -17,6 +17,7 @@ import { DEFAULT_SETTINGS } from '../data/defaultSettings';
 import { ACCENT_PRESETS } from '../engine/themeAccents';
 import { rustBridge } from '../bridge';
 import { matchAugmentFromText } from '../engine/recommender';
+import { getPatchMismatchInfo } from '../utils/ddragon';
 
 export { DEFAULT_SETTINGS };
 
@@ -43,6 +44,7 @@ export default function SettingsTab({
   favoritesByChamp = {},
   rankedAugments = [],
   lolHudInfo = null,
+  clientPatch = null,
   onAutoCalibrateSkillHud,
   onImportBackup,
   onUpdateSettings,
@@ -706,6 +708,28 @@ export default function SettingsTab({
                       </button>
                     ))}
                   </div>
+                </div>
+
+                <div className="ocr-diag-box" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <span style={{ fontSize: 12, fontWeight: 700 }}>Ścieżka folderu League of Legends (opcjonalnie)</span>
+                    <span style={{ fontSize: 10.5, color: 'var(--text-3)' }}>
+                      {(() => {
+                        const pi = getPatchMismatchInfo(clientPatch);
+                        return pi.clientShort
+                          ? `Baza kart: ${pi.dataPatch} · Klient: ${pi.clientShort}`
+                          : `Baza kart: Patch ${pi.dataPatch}`;
+                      })()}
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    className="search-input"
+                    style={{ paddingLeft: 10, fontSize: 11.5 }}
+                    placeholder="Auto (RiotClientInstalls.json + dyski C:–Z:) — np. F:\Riot Games\League of Legends"
+                    value={settings.lolInstallPath || ''}
+                    onChange={(e) => set('lolInstallPath', e.target.value)}
+                  />
                 </div>
 
                 {/* 1-CLICK LIVE OCR DIAGNOSTIC TOOL */}

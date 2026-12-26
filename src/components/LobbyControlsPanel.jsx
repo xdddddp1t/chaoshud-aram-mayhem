@@ -19,8 +19,7 @@ import {
   getLobbyCandidateTag,
   getRecommendedLobbySpells
 } from '../engine/matchHelpers';
-
-const DDRAGON_VER = '16.24.1';
+import { getSpellIconUrl } from '../utils/ddragon';
 
 // ARAM: Mayhem Summoner Spells (Flash is mandatory, Exhaust is disabled in ARAM: Mayhem!)
 const ARAM_SPELLS = [
@@ -175,7 +174,11 @@ export default function LobbyControlsPanel({
       )}
 
       {/* QUEUE BAR */}
-      {isConnected && leagueStatus.phase !== 'in_game' && !isChampSelect && (
+      {isConnected &&
+        leagueStatus.phase !== 'in_game' &&
+        leagueStatus.phase !== 'loading' &&
+        leagueStatus.phase !== 'game_start' &&
+        !isChampSelect && (
         <div
           className="card-surface"
           style={{
@@ -191,7 +194,13 @@ export default function LobbyControlsPanel({
             <span style={{ fontSize: 12.5, fontWeight: 500 }}>
               {isInQueue
                 ? `Szukanie meczu (${formatTime(leagueStatus.queueTime)})`
-                : 'Połączono z klientem gry'}
+                : leagueStatus.phase === 'end_of_game'
+                ? 'Ekran po meczu'
+                : leagueStatus.phase === 'reconnect'
+                ? 'Mecz w toku (Reconnect)'
+                : leagueStatus.phase === 'lobby'
+                ? 'Poczekalnia gry'
+                : 'Połączono z klientem gry (Menu)'}
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
@@ -226,12 +235,23 @@ export default function LobbyControlsPanel({
               gap: 10
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span className="section-title">Lobby — Wybór bohatera</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span className="section-title">
+                Lobby — {leagueStatus.gameMode || 'Wybór bohatera'}
+              </span>
               {autoPickFavorites && favoriteChampionKeys.length > 0 && (
-                <span className="cyan-chip">
-                  <Zap size={10} /> Auto-Wybór ulubionych aktywny ({favoriteChampionKeys.length})
-                </span>
+                leagueStatus.queueId === 2400 ? (
+                  <span className="cyan-chip">
+                    <Zap size={10} /> Auto-Wybór ulubionych aktywny ({favoriteChampionKeys.length})
+                  </span>
+                ) : (
+                  <span
+                    className="pill-tag"
+                    title="Auto-Pick działa wyłącznie w kolejce ARAM: Mayhem (2400), żeby nie lockować postaci na Rankedach ani innych trybach"
+                  >
+                    Auto-Pick wstrzymany ({leagueStatus.gameMode || 'inna kolejka'})
+                  </span>
+                )
               )}
             </div>
 
@@ -273,7 +293,7 @@ export default function LobbyControlsPanel({
                       }}
                     >
                       <img
-                        src={`https://ddragon.leagueoflegends.com/cdn/${DDRAGON_VER}/img/spell/${sm.icon}.png`}
+                        src={getSpellIconUrl(sm.icon)}
                         alt={sm.name}
                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                       />
@@ -347,7 +367,7 @@ export default function LobbyControlsPanel({
                   }}
                 >
                   <img
-                    src={`https://ddragon.leagueoflegends.com/cdn/${DDRAGON_VER}/img/spell/${sp.icon}.png`}
+                    src={getSpellIconUrl(sp.icon)}
                     alt={sp.name}
                     style={{ width: 18, height: 18, borderRadius: 4 }}
                   />

@@ -16,10 +16,11 @@ use itemsets::{
     RiotItemBlock,
 };
 use league::{
-    build_insecure_client, lcu_fetch_match_history, lcu_pick_champion, lcu_play_again, lcu_reroll,
-    lcu_respond_ready_check, lcu_select_skin, lcu_set_spells, lcu_swap_bench, lcu_toggle_queue,
-    lcu_trade_action, poll_league_once, poll_league_once_ex, read_lol_hud_config,
-    LcuMatchHistoryPayload, LeagueStatus, LobbyActionResult, LolHudConfig,
+    build_local_lcu_client, execute_auto_pick_plan, lcu_fetch_match_history, lcu_pick_champion,
+    lcu_play_again, lcu_reroll, lcu_respond_ready_check, lcu_select_skin, lcu_set_spells,
+    lcu_swap_bench, lcu_toggle_queue, lcu_trade_action, poll_league_once, poll_league_once_ex,
+    read_lol_hud_config, set_custom_league_install_dir, ChampSelectCache, LcuMatchHistoryPayload,
+    LeagueStatus, LobbyActionResult, LolHudConfig,
 };
 use scanner::{
     create_cached_ocr_engine, find_lol_game_window, get_cursor_normalized, get_primary_screen_rect,
@@ -31,7 +32,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::window::Color;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State};
@@ -489,13 +490,17 @@ fn get_synced_app_state(state: State<SharedState>) -> Option<Value> {
 }
 
 #[tauri::command]
-fn export_item_set(title: String, blocks: Vec<RiotItemBlock>) -> ExportItemSetResult {
-    export_item_set_to_lol(title, blocks)
+fn export_item_set(
+    champion_id: String,
+    title: String,
+    blocks: Vec<RiotItemBlock>,
+) -> ExportItemSetResult {
+    export_item_set_to_lol(champion_id, title, blocks)
 }
 
 #[tauri::command]
-fn export_item_sets(sets: Vec<NamedRiotItemSet>) -> ExportItemSetResult {
-    export_item_sets_to_lol(sets)
+fn export_item_sets(champion_id: String, sets: Vec<NamedRiotItemSet>) -> ExportItemSetResult {
+    export_item_sets_to_lol(champion_id, sets)
 }
 
 #[tauri::command]
@@ -537,6 +542,11 @@ fn save_app_config(state: State<SharedState>, config: Value) -> ConfigPayload {
     if let Some(spd) = config.get("scanSpeed").and_then(|v| v.as_str()) {
         *state.scan_speed.lock().unwrap() = spd.to_string();
     }
+    let custom_lol_path = config
+        .get("lolInstallPath")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
+    set_custom_league_install_dir(custom_lol_path);
     save_config_to_disk(config)
 }
 
@@ -594,9 +604,15 @@ fn focus_main_window(app: AppHandle) {
 
 fn main() {
     let initial_rect = get_primary_screen_rect();
-    let shared_http = build_insecure_client();
+    let shared_http = build_local_lcu_client();
 
     let boot_cfg = read_config_from_disk().config;
+    set_custom_league_install_dir(
+        boot_cfg
+            .get("lolInstallPath")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string()),
+    );
     let boot_auto_accept = boot_cfg
         .get("autoAcceptMatch")
         .and_then(|v| v.as_bool())
@@ -1088,33 +1104,72 @@ fn main() {
                 }
             });
 
-            // TASK 3: Ultra-Fast LCU & Live Client Poller (150ms lobby snipe + 4-strike :2999 flicker guard!)
+            // TASK 3: Ultra-Fast LCU & Live Client Poller (lightweight cached 150ms poll + decoupled non-blocking Auto-Pick + 4-strike :2999 flicker guard!)
             let app_league = app.handle().clone();
             tauri::async_runtime::spawn(async move {
-                let client = build_insecure_client();
+                let client = build_local_lcu_client();
+                let mut cache = ChampSelectCache::default();
                 let mut in_game_miss_count: u8 = 0;
-                let mut last_auto_picked_key: Option<i64> = None;
+                let last_auto_picked_shared: Arc<Mutex<Option<i64>>> = Arc::new(Mutex::new(None));
+                let pending_auto_pick_event: Arc<Mutex<Option<i64>>> = Arc::new(Mutex::new(None));
+                let failed_bench_cooldowns: Arc<Mutex<HashMap<i64, Instant>>> =
+                    Arc::new(Mutex::new(HashMap::new()));
+                let auto_pick_in_flight = Arc::new(AtomicBool::new(false));
                 let mut manual_override_strikes: u8 = 0;
-                let mut failed_bench_cooldowns: HashMap<i64, Instant> = HashMap::new();
+
                 loop {
                     let state = app_league.state::<SharedState>();
                     let (auto_acc, auto_pick, fav_keys) = extract_poll_flags(&state);
-                    let now = Instant::now();
-                    failed_bench_cooldowns.retain(|_, until| now < *until);
-                    let skip_set: HashSet<i64> = failed_bench_cooldowns.keys().copied().collect();
-                    let mut newly_failed: Vec<i64> = Vec::new();
-                    let next = poll_league_once_ex(
+                    let skip_set: HashSet<i64> = {
+                        let now = Instant::now();
+                        let mut guard = failed_bench_cooldowns.lock().unwrap();
+                        guard.retain(|_, until| now < *until);
+                        guard.keys().copied().collect()
+                    };
+
+                    let (mut next, auto_pick_plan) = poll_league_once_ex(
                         &client,
                         auto_acc,
                         auto_pick,
                         &fav_keys,
                         &skip_set,
-                        &mut newly_failed,
+                        &mut cache,
                     )
                     .await;
-                    for fk in newly_failed {
-                        failed_bench_cooldowns
-                            .insert(fk, Instant::now() + Duration::from_millis(2200));
+
+                    // Attach any newly confirmed auto-pick key from the decoupled background runner
+                    if let Some(picked_key) = pending_auto_pick_event.lock().unwrap().take() {
+                        next.auto_picked_champ_key = Some(picked_key);
+                        if next.phase == "champ_select" && next.champion_key.is_none() {
+                            next.champion_key = Some(picked_key);
+                        }
+                    }
+
+                    // Spawn decoupled non-blocking Auto-Pick runner so the 150ms state poll NEVER stalls on PATCH/verify sleeps!
+                    if let Some(plan) = auto_pick_plan {
+                        if !auto_pick_in_flight.swap(true, Ordering::SeqCst) {
+                            let client_clone = client.clone();
+                            let in_flight_clone = Arc::clone(&auto_pick_in_flight);
+                            let failed_clone = Arc::clone(&failed_bench_cooldowns);
+                            let last_picked_clone = Arc::clone(&last_auto_picked_shared);
+                            let pending_ev_clone = Arc::clone(&pending_auto_pick_event);
+                            tauri::async_runtime::spawn(async move {
+                                let (picked, newly_failed) =
+                                    execute_auto_pick_plan(&client_clone, plan).await;
+                                if !newly_failed.is_empty() {
+                                    let until = Instant::now() + Duration::from_millis(2200);
+                                    let mut guard = failed_clone.lock().unwrap();
+                                    for fk in newly_failed {
+                                        guard.insert(fk, until);
+                                    }
+                                }
+                                if let Some(pk) = picked {
+                                    *last_picked_clone.lock().unwrap() = Some(pk);
+                                    *pending_ev_clone.lock().unwrap() = Some(pk);
+                                }
+                                in_flight_clone.store(false, Ordering::SeqCst);
+                            });
+                        }
                     }
 
                     // 4-strike flicker guard: a single :2999 timeout during heavy combat/death MUST NEVER exit `in_game`!
@@ -1125,7 +1180,7 @@ fn main() {
                         let explicit_match_ended = next.last_eog_result.is_some()
                             || matches!(
                                 next.phase.as_str(),
-                                "champ_select" | "ready_check" | "matchmaking"
+                                "end_of_game" | "champ_select" | "ready_check" | "matchmaking"
                             );
                         if !explicit_match_ended && in_game_miss_count < 4 {
                             in_game_miss_count += 1;
@@ -1137,28 +1192,30 @@ fn main() {
 
                     if next.phase != "champ_select" {
                         *state.auto_pick_done_in_lobby.lock().unwrap() = false;
-                        last_auto_picked_key = None;
+                        *last_auto_picked_shared.lock().unwrap() = None;
+                        *pending_auto_pick_event.lock().unwrap() = None;
                         manual_override_strikes = 0;
-                        failed_bench_cooldowns.clear();
+                        failed_bench_cooldowns.lock().unwrap().clear();
                     } else if let Some(picked) = next.auto_picked_champ_key {
-                        last_auto_picked_key = Some(picked);
+                        *last_auto_picked_shared.lock().unwrap() = Some(picked);
                         manual_override_strikes = 0;
-                    } else if let (Some(expected), Some(cur)) =
-                        (last_auto_picked_key, next.champion_key)
-                    {
-                        if cur != expected {
-                            manual_override_strikes += 1;
-                            if manual_override_strikes >= 3 {
-                                *state.auto_pick_done_in_lobby.lock().unwrap() = true;
+                    } else {
+                        let expected_opt = *last_auto_picked_shared.lock().unwrap();
+                        if let (Some(expected), Some(cur)) = (expected_opt, next.champion_key) {
+                            if cur != expected {
+                                manual_override_strikes += 1;
+                                if manual_override_strikes >= 3 {
+                                    *state.auto_pick_done_in_lobby.lock().unwrap() = true;
+                                }
+                            } else {
+                                manual_override_strikes = 0;
                             }
-                        } else {
-                            manual_override_strikes = 0;
                         }
                     }
 
                     let poll_ms = match next.phase.as_str() {
                         "champ_select" => 150,
-                        "ready_check" | "matchmaking" => 500,
+                        "ready_check" | "matchmaking" | "game_start" | "loading" => 500,
                         "in_game" => 900,
                         _ => 1800,
                     };

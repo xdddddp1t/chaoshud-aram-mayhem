@@ -42,11 +42,11 @@ import { getNextSkillRecommendation } from '../data/skillOrders';
 import { rustBridge } from '../bridge';
 import { DEFAULT_SETTINGS } from '../data/defaultSettings';
 import { playSoftNotify, playSoftTap, playFavoriteFanfare } from '../engine/sfx';
+import { getItemIconUrl } from '../utils/ddragon';
 
-const DDRAGON_VER = '16.24.1';
 function overlayItemIcon(numId) {
   const known = getItemByNumericId(numId);
-  return (known && known.icon) || `https://ddragon.leagueoflegends.com/cdn/${DDRAGON_VER}/img/item/${numId}.png`;
+  return getItemIconUrl(numId, known?.icon || null);
 }
 
 function stabilizeSlotPositions(slots) {

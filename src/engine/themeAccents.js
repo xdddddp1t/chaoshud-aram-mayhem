@@ -54,7 +54,8 @@ export const ACCENT_PRESETS = [
   { id: 'vodka', label: 'Pure Contrast', hex: '#ffffff', lightHex: '#181715' },
   { id: 'prismatic', label: 'Prismatic Violet', hex: '#c084fc', lightHex: '#7c3aed' },
   { id: 'mint', label: 'Cyber Mint', hex: '#34d399', lightHex: '#059669' },
-  { id: 'crimson', label: 'Crimson Pro', hex: '#fb7185', lightHex: '#e11d48' }
+  { id: 'crimson', label: 'Crimson Pro', hex: '#fb7185', lightHex: '#e11d48' },
+  { id: 'custom', label: 'Własny kolor', hex: null }
 ];
 
 const CHAMPION_PALETTES = {
@@ -146,18 +147,27 @@ export function getChampionAccentHex(champion, isLight = false) {
   return isLight ? LIGHT_PALETTE_HEX[group] || '#0284c7' : PALETTE_HEX[group] || '#38bdf8';
 }
 
-export function resolveAccentTheme(accentPreset = 'vodka', champion = null, isLight = false) {
+export function resolveAccentTheme(
+  accentPreset = 'vodka',
+  champion = null,
+  isLight = false,
+  customHex = ''
+) {
   let hex = isLight ? '#181715' : '#ffffff';
-  if (accentPreset === 'champion') {
+  if (accentPreset === 'custom' && /^#[0-9a-f]{6}$/i.test(String(customHex || '').trim())) {
+    hex = String(customHex).trim();
+  } else if (accentPreset === 'champion') {
     hex = getChampionAccentHex(champion, isLight);
   } else {
     const found = ACCENT_PRESETS.find((p) => p.id === accentPreset);
     hex = isLight ? found?.lightHex || '#181715' : found?.hex || '#ffffff';
   }
   const { r, g, b } = hexToRgb(hex);
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
   return {
     hex,
     rgb: `${r}, ${g}, ${b}`,
+    ink: lum > 0.58 ? '#111113' : '#ffffff',
     soft: `rgba(${r}, ${g}, ${b}, ${isLight ? 0.1 : 0.12})`,
     border: `rgba(${r}, ${g}, ${b}, ${isLight ? 0.34 : 0.38})`,
     glow: `rgba(${r}, ${g}, ${b}, ${isLight ? 0.16 : 0.24})`
@@ -180,14 +190,16 @@ export const LIGHT_ARGB_PALETTE = [
   '#059669'
 ];
 
-function applyHexVars(root, hex, isLight = false) {
+function applyHexVars(root, hex, isLight = false, explicitInk = null) {
   const { r, g, b } = hexToRgb(hex);
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  const ink = explicitInk || (lum > 0.58 ? '#111113' : '#ffffff');
   root.style.setProperty('--cyan', hex);
   root.style.setProperty('--cyan-soft', `rgba(${r}, ${g}, ${b}, ${isLight ? 0.1 : 0.12})`);
   root.style.setProperty('--cyan-border', `rgba(${r}, ${g}, ${b}, ${isLight ? 0.34 : 0.38})`);
   root.style.setProperty('--accent-rgb', `${r}, ${g}, ${b}`);
   root.style.setProperty('--accent-glow', `rgba(${r}, ${g}, ${b}, ${isLight ? 0.16 : 0.24})`);
-  root.style.setProperty('--accent-ink', isLight ? '#ffffff' : '#111113');
+  root.style.setProperty('--accent-ink', ink);
 }
 
 export function applyArgbStepToDocument(stepIndex = 0, uiSkin = 'atelier') {
@@ -203,7 +215,8 @@ export function applyAccentThemeToDocument(
   accentPreset = 'champion',
   champion = null,
   useArgbIdle = false,
-  uiSkin = 'atelier'
+  uiSkin = 'atelier',
+  customHex = ''
 ) {
   if (typeof document === 'undefined') return null;
   const root = document.documentElement;
@@ -215,7 +228,7 @@ export function applyAccentThemeToDocument(
     applyHexVars(root, palette[0], isLight);
     return { hex: palette[0], argb: true };
   }
-  const theme = resolveAccentTheme(accentPreset, champion, isLight);
-  applyHexVars(root, theme.hex, isLight);
+  const theme = resolveAccentTheme(accentPreset, champion, isLight, customHex);
+  applyHexVars(root, theme.hex, isLight, theme.ink);
   return theme;
 }

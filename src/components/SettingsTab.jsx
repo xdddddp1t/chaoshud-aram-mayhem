@@ -13,7 +13,11 @@ import {
   ChevronUp,
   ScanLine,
   Palette,
-  Check
+  Check,
+  RefreshCw,
+  ArrowDownToLine,
+  CheckCircle2,
+  AlertCircle
 } from 'lucide-react';
 import { DEFAULT_SETTINGS } from '../data/defaultSettings';
 import { ACCENT_PRESETS, UI_SKINS, normalizeUiSkin } from '../engine/themeAccents';
@@ -47,6 +51,8 @@ export default function SettingsTab({
   rankedAugments = [],
   lolHudInfo = null,
   clientPatch = null,
+  matchPhase = 'offline',
+  onToast,
   onAutoCalibrateSkillHud,
   onImportBackup,
   onUpdateSettings,
@@ -61,6 +67,36 @@ export default function SettingsTab({
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [ocrDiag, setOcrDiag] = useState(null);
   const [ocrTesting, setOcrTesting] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [installingUpdate, setInstallingUpdate] = useState(false);
+
+  const isMatchBusy = ['champ_select', 'game_start', 'loading', 'in_game', 'reconnect'].includes(
+    matchPhase
+  );
+
+  const handleCheckUpdate = async () => {
+    setCheckingUpdate(true);
+    try {
+      const res = await rustBridge.checkForUpdate();
+      setUpdateInfo(res);
+      if (res?.message && onToast) onToast(res.message);
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
+
+  const handleInstallUpdate = async () => {
+    if (!updateInfo?.updateAvailable || !updateInfo?.hasVerifiedChecksum || isMatchBusy) return;
+    setInstallingUpdate(true);
+    try {
+      const res = await rustBridge.installUpdate();
+      if (res?.message && onToast) onToast(res.message);
+      if (!res?.ok) setInstallingUpdate(false);
+    } catch (_) {
+      setInstallingUpdate(false);
+    }
+  };
 
   const set = (key, val) => onUpdateSettings({ ...settings, [key]: val });
 
@@ -80,6 +116,9 @@ export default function SettingsTab({
       skillSlotCenterXPct: DEFAULT_SETTINGS.skillSlotCenterXPct,
       skillSlotBottomPct: DEFAULT_SETTINGS.skillSlotBottomPct,
       skillSlotScale: 100,
+      skillNudgeXPct: 0,
+      skillNudgeYPct: 0,
+      skillNudgeScale: 0,
       skillHudBottomPct: DEFAULT_SETTINGS.skillHudBottomPct
     });
   };
@@ -281,11 +320,15 @@ export default function SettingsTab({
           <span className="setting-group-label" style={{ marginBottom: 0 }}>
             Kolor akcentu (działa z każdym stylem)
           </span>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
             {ACCENT_PRESETS.map((preset) => {
               const active = (settings.accentTheme || 'champion') === preset.id;
               const swatchHex =
-                activeSkin === 'porcelain' ? preset.lightHex || preset.hex : preset.hex;
+                preset.id === 'custom'
+                  ? settings.customAccentHex || '#38bdf8'
+                  : activeSkin === 'porcelain'
+                  ? preset.lightHex || preset.hex
+                  : preset.hex;
               return (
                 <button
                   key={preset.id}
@@ -304,8 +347,142 @@ export default function SettingsTab({
                 </button>
               );
             })}
+            {(settings.accentTheme || 'champion') === 'custom' && (
+              <label
+                className="custom-color-picker-chip"
+                title="Wybierz dowolny własny kolor akcentu HEX"
+              >
+                <input
+                  type="color"
+                  value={settings.customAccentHex || '#38bdf8'}
+                  onChange={(e) => set('customAccentHex', e.target.value)}
+                />
+                <span>{(settings.customAccentHex || '#38bdf8').toUpperCase()}</span>
+              </label>
+            )}
           </div>
         </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, paddingTop: 6, borderTop: '1px solid var(--border-1)' }}>
+          <span className="setting-group-label" style={{ marginBottom: 0 }}>
+            Gęstość interfejsu
+          </span>
+          <div style={{ display: 'flex', gap: 6 }}>
+            {[
+              ['comfortable', 'Komfortowy (Domyślny)'],
+              ['compact', 'Kompaktowy (Więcej danych)']
+            ].map(([val, label]) => (
+              <button
+                key={val}
+                type="button"
+                className={`pill-btn ${(settings.uiDensity || 'comfortable') === val ? 'active' : ''}`}
+                onClick={() => set('uiDensity', val)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* SMART IN-APP AUTO-UPDATER (GITHUB RELEASES + SHA-256 VERIFICATION) */}
+      <div className="card-surface updater-card">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div className="updater-icon-badge">
+              {updateInfo?.updateAvailable ? (
+                <ArrowDownToLine size={16} />
+              ) : updateInfo?.ok ? (
+                <CheckCircle2 size={16} />
+              ) : (
+                <RefreshCw size={16} />
+              )}
+            </div>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 13.5, fontWeight: 700 }}>
+                  Aktualizacje ChaosHUD
+                </span>
+                <span className="party-region-pill">
+                  v{updateInfo?.currentVersion || '0.4.0'}
+                </span>
+                {updateInfo?.updateAvailable && (
+                  <span className="updater-new-pill">
+                    Dostępna: v{updateInfo.latestVersion}
+                  </span>
+                )}
+              </div>
+              <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 2 }}>
+                {updateInfo?.message ||
+                  'Sprawdza oficjalne wydania na GitHub z weryfikacją sumy kontrolnej SHA-256 (nigdy nie restartuje w trakcie meczu).'}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-xs"
+              disabled={checkingUpdate || installingUpdate}
+              onClick={handleCheckUpdate}
+            >
+              <RefreshCw size={12} className={checkingUpdate ? 'spin-ico' : ''} />
+              {checkingUpdate ? 'Sprawdzanie...' : 'Sprawdź aktualizacje'}
+            </button>
+
+            {updateInfo?.updateAvailable && updateInfo?.hasVerifiedChecksum && (
+              <button
+                type="button"
+                className="btn btn-xs btn-cyan"
+                disabled={installingUpdate || isMatchBusy}
+                onClick={handleInstallUpdate}
+                title={
+                  isMatchBusy
+                    ? 'Zakończ obecny mecz, aby bezpiecznie zainstalować aktualizację'
+                    : 'Pobierz, zweryfikuj SHA-256 i uruchom nową wersję'
+                }
+              >
+                <ArrowDownToLine size={12} />
+                {installingUpdate
+                  ? 'Pobieranie i weryfikacja...'
+                  : isMatchBusy
+                  ? 'Dostępne po meczu'
+                  : `Zainstaluj v${updateInfo.latestVersion}`}
+              </button>
+            )}
+            {updateInfo?.updateAvailable && !updateInfo?.hasVerifiedChecksum && updateInfo?.releaseUrl && (
+              <a
+                href={updateInfo.releaseUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-xs btn-cyan"
+              >
+                Otwórz GitHub Release
+              </a>
+            )}
+          </div>
+        </div>
+
+        {updateInfo?.updateAvailable && (
+          <div className="updater-notes-box">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 4 }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-2)' }}>
+                Co nowego w v{updateInfo.latestVersion}
+                {updateInfo.assetSizeBytes
+                  ? ` (${(updateInfo.assetSizeBytes / (1024 * 1024)).toFixed(1)} MB)`
+                  : ''}
+                :
+              </span>
+              <span style={{ fontSize: 10.5, display: 'inline-flex', alignItems: 'center', gap: 4, color: updateInfo.hasVerifiedChecksum ? 'var(--mint)' : '#fbbf24' }}>
+                {updateInfo.hasVerifiedChecksum ? <CheckCircle2 size={11} /> : <AlertCircle size={11} />}
+                {updateInfo.hasVerifiedChecksum ? 'SHA-256 zweryfikowany' : 'Brak sumy kontrolnej SHA-256'}
+              </span>
+            </div>
+            <pre className="updater-notes-text">
+              {(updateInfo.releaseNotes || 'Nowa wersja ChaosHUD dostępna do pobrania.').slice(0, 480)}
+            </pre>
+          </div>
+        )}
       </div>
 
       {/* PRIMARY 2-COLUMN CLEAN SETTINGS */}
@@ -331,8 +508,28 @@ export default function SettingsTab({
             </div>
           </div>
 
-          <div className="setting-hint-box">
-            Kliknij <strong>„Edytuj pozycje HUD”</strong>, aby przeciągać pasek i ramkę Q/W/E/R bezpośrednio myszką na ekranie gry.
+          <div className="setting-hint-box" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+            <span>
+              Kliknij <strong>„Edytuj pozycje HUD”</strong>, aby przeciągać pasek i dostroić ramkę Q/W/E/R (±0.1%) na ekranie gry.
+            </span>
+            {((settings.skillNudgeXPct || 0) !== 0 ||
+              (settings.skillNudgeYPct || 0) !== 0 ||
+              (settings.skillNudgeScale || 0) !== 0) && (
+              <button
+                type="button"
+                className="btn btn-xs"
+                onClick={() =>
+                  onUpdateSettings({
+                    ...settings,
+                    skillNudgeXPct: 0,
+                    skillNudgeYPct: 0,
+                    skillNudgeScale: 0
+                  })
+                }
+              >
+                <RotateCcw size={10} /> Zeruj korektę QWER ({(settings.skillNudgeXPct || 0).toFixed(1)}% / {(settings.skillNudgeYPct || 0).toFixed(1)}%)
+              </button>
+            )}
           </div>
 
           <div>
@@ -391,6 +588,12 @@ export default function SettingsTab({
               desc="Pokazuje w nakładce ~% paska XP, żebyś wiedział kiedy poczekać na nową kartę."
               checked={settings.showLevelProgressHud !== false}
               onChange={(v) => set('showLevelProgressHud', v)}
+            />
+            <ToggleRow
+              title="Timer Reliktu Leczenia (Heal) na HUD"
+              desc="Pokazuje odliczanie w nakładce do następnego Reliktu Zdrowia na Howling Abyss (3:00, potem co 90 s)."
+              checked={settings.showHealthRelicTimer !== false}
+              onChange={(v) => set('showHealthRelicTimer', v)}
             />
             <ToggleRow
               title="Alerty Power-Spike wrogów i przewagi (5v2 / ACE)"

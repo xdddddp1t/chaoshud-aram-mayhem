@@ -95,7 +95,13 @@ export default function OverlayRoot() {
     // Never apply light Porcelain paper skin to the transparent in-game HUD over Howling Abyss!
     const overlaySkin = settings.uiSkin === 'porcelain' ? 'atelier' : settings.uiSkin || 'atelier';
     applyUiSkinToDocument(overlaySkin);
-    applyAccentThemeToDocument(settings.accentTheme || 'champion', champion, isIdle, overlaySkin);
+    applyAccentThemeToDocument(
+      settings.accentTheme || 'champion',
+      champion,
+      isIdle,
+      overlaySkin,
+      settings.customAccentHex || ''
+    );
     document.documentElement.classList.toggle(
       'no-ui-motion',
       isUltraEco || settings.enableUiAnimations === false
@@ -105,6 +111,7 @@ export default function OverlayRoot() {
   }, [
     settings.uiSkin,
     settings.accentTheme,
+    settings.customAccentHex,
     settings.perfMode,
     settings.enableUiAnimations,
     champion,
@@ -112,8 +119,8 @@ export default function OverlayRoot() {
     overlayStatus?.visible
   ]);
   const selectedBuild = useMemo(
-    () => resolveSelectedBuild(champion, buildId),
-    [champion, buildId]
+    () => resolveSelectedBuild(champion, buildId, settings.customBuilds),
+    [champion, buildId, settings.customBuilds]
   );
   const currentChampFavIds = useMemo(
     () => favoritesByChamp[champion.id] || [],

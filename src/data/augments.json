@@ -14074,7 +14074,7 @@
       "tier": "Gold",
       "icon": "https://wiki.leagueoflegends.com/en-us/images/thumb/Weapon_of_Destiny_mayhem_augment.png/80px-Weapon_of_Destiny_mayhem_augment.png?c35aa",
       "description": "Upon acquiring this augment, the first eligible Legendary item in your inventory is granted the Weapon of Destiny passive effect.\n\nWeapon of Destiny: Scoring a takedown against an enemy champion within 3 seconds of damaging them permanently increases the gold value of all upgradeable stats on this item by exactly 200, shared equally among them. This item can no longer be sold.\n\nWeapon of Destiny scans each item slot in your inventory (from slots 1-6) for an eligible Legendary item, granting the passive effect to the first eligible item that is found.",
-      "notes": "Dodaje +200g statystyk do 1. legendarnego itemu za każdy udział w zabójstwie! Najlepsze 1. itemy: Płomień Cienia (Mag), BotRK/Krwiopijec (ADC), Kieł Węża (Asasyn), Stalowe Serce (Tank), Rdzeń Świtu (Support). Nie kupuj jako 1. Kostura Pustki ani IE.",
+      "notes": "Dodaje +200g statystyk do 1. legendarnego itemu za każdy udział w zabójstwie! Najlepsze 1. itemy: Płomień Cienia (Mag), BotRK / Krwiopijec (ADC), Kieł Węża (Asasyn), Nienasycony Głód / Miecz-Pistolet Hextech (Bruiser), Stalowe Serce (Tank), Rdzeń Świtu (Support). Nie kupuj jako 1. Kostura Pustki ani IE.",
       "tags": [
         "ap",
         "ad"
@@ -14086,11 +14086,14 @@
       "mechanicTags": [],
       "bestUsers": [],
       "synergyItems": [
-        "luden_s_echo",
-        "stormsurge",
         "shadowflame",
-        "hubris",
-        "voltaic_cyclosword"
+        "blade_of_the_ruined_king",
+        "bloodthirster",
+        "serpent_s_fang",
+        "endless_hunger",
+        "hextech_gunblade",
+        "heartsteel",
+        "dawncore"
       ],
       "blitzTier": 1,
       "blitzTopChamps": [

@@ -1,14 +1,14 @@
 import React, { useState, useMemo } from 'react';
-import { Search, Shuffle, X, Swords, Check } from 'lucide-react';
+import { Search, Shuffle, X, Swords, Check, Pencil } from 'lucide-react';
 import {
   ALL_CHAMPIONS,
   getItem,
   getBuildsForChampion,
   getCounterRecommendations
 } from '../engine/recommender';
-import { getEnemyWeaknessProfile } from '../engine/matchHelpers';
+import { getEnemyWeaknessProfile, TIER2_BOOTS_IDS } from '../engine/matchHelpers';
 
-function ItemRow({ label, itemKeys, ownedSet, languageMode }) {
+function ItemRow({ label, itemKeys, ownedSet, hasAnyTier2Boots, languageMode }) {
   const items = (itemKeys || []).map((k) => getItem(k)).filter(Boolean);
   if (items.length === 0) return null;
   return (
@@ -26,7 +26,10 @@ function ItemRow({ label, itemKeys, ownedSet, languageMode }) {
       <div className="item-row">
         {items.map((it) => {
           const dispName = languageMode === 'en_only' ? it.name : it.namePl || it.name;
-          const owned = ownedSet && ownedSet.has(String(it.id));
+          const isBoot = TIER2_BOOTS_IDS.has(String(it.id));
+          const owned = Boolean(
+            ownedSet && (ownedSet.has(String(it.id)) || (isBoot && hasAnyTier2Boots))
+          );
           return (
             <div
               key={it.key}
@@ -50,6 +53,8 @@ export default function ItemsAndCountersTab({
   champion,
   selectedBuild,
   onSelectBuild,
+  customBuilds = null,
+  onOpenBuildEditor = null,
   enemyIds,
   enemyItemIds = [],
   playerItemIds = [],
@@ -57,9 +62,10 @@ export default function ItemsAndCountersTab({
   languageMode = 'pl_dual'
 }) {
   const [enemySearch, setEnemySearch] = useState('');
-  const { preferred } = getBuildsForChampion(champion);
+  const { preferred } = getBuildsForChampion(champion, customBuilds);
   const counters = getCounterRecommendations(enemyIds, selectedBuild, enemyItemIds);
   const ownedSet = new Set((playerItemIds || []).map(String));
+  const hasAnyTier2Boots = Array.from(ownedSet).some((id) => TIER2_BOOTS_IDS.has(id));
 
   const enemyProfiles = useMemo(
     () =>
@@ -103,11 +109,18 @@ export default function ItemsAndCountersTab({
       <div className="panel">
         <div className="panel-header">
           <div className="panel-title">Ścieżka przedmiotów — {selectedBuild.name}</div>
-          <span className="build-badge">{selectedBuild.badge}</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            {onOpenBuildEditor && (
+              <button type="button" className="btn btn-xs" onClick={onOpenBuildEditor}>
+                <Pencil size={11} /> Edytuj build
+              </button>
+            )}
+            <span className="build-badge">{selectedBuild.badge}</span>
+          </div>
         </div>
 
         <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginBottom: 14, lineHeight: 1.5 }}>
-          {selectedBuild.desc}
+          {selectedBuild.desc || selectedBuild.description}
         </p>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 18 }}>
@@ -122,10 +135,10 @@ export default function ItemsAndCountersTab({
           ))}
         </div>
 
-        <ItemRow label="Start" itemKeys={selectedBuild.starter} ownedSet={ownedSet} languageMode={languageMode} />
-        <ItemRow label="Główne przedmioty (Core)" itemKeys={selectedBuild.core} ownedSet={ownedSet} languageMode={languageMode} />
-        <ItemRow label="Buty (po 1. przedmiocie)" itemKeys={selectedBuild.boots} ownedSet={ownedSet} languageMode={languageMode} />
-        <ItemRow label="Sytuacyjne" itemKeys={selectedBuild.situational} ownedSet={ownedSet} languageMode={languageMode} />
+        <ItemRow label="Start (Komponent 1. przedmiotu)" itemKeys={selectedBuild.starter} ownedSet={ownedSet} hasAnyTier2Boots={hasAnyTier2Boots} languageMode={languageMode} />
+        <ItemRow label="Główne przedmioty (Core)" itemKeys={selectedBuild.core} ownedSet={ownedSet} hasAnyTier2Boots={hasAnyTier2Boots} languageMode={languageMode} />
+        <ItemRow label="Buty (po 1. przedmiocie)" itemKeys={selectedBuild.boots} ownedSet={ownedSet} hasAnyTier2Boots={hasAnyTier2Boots} languageMode={languageMode} />
+        <ItemRow label="Sytuacyjne" itemKeys={selectedBuild.situational} ownedSet={ownedSet} hasAnyTier2Boots={hasAnyTier2Boots} languageMode={languageMode} />
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>

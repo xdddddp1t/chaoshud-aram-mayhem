@@ -188,8 +188,62 @@ export function getLobbyCandidateTag(candidateChamp, teamAnalysis) {
 }
 
 /**
+ * All Tier-2 (and Feats Tier-3) LoL Boots IDs — owning ANY of these marks the Boots step completed!
+ * Basic Boots (1001) do NOT complete the Tier-2 Boots step.
+ */
+export const TIER2_BOOTS_IDS = new Set([
+  '3006', // Berserker's Greaves
+  '3009', // Boots of Swiftness
+  '3010', // Symbiotic Soles
+  '3013', // Synchronized Souls
+  '3020', // Sorcerer's Shoes
+  '3047', // Plated Steelcaps
+  '3111', // Mercury's Treads
+  '3158', // Ionian Boots of Lucidity
+  '3170', // Swiftmarch (T3)
+  '3171', // Crimson Lucidity (T3)
+  '3172', // Gunmetal Greaves (T3)
+  '3173', // Chainlaced Crushers (T3)
+  '3174', // Armored Advance (T3)
+  '3175', // Spellslinger's Shoes (T3)
+  '3176'  // Forever Forward (T3)
+]);
+
+/**
+ * Computes Howling Abyss Health Relic (Heal) timer from Live Client `gameTime`.
+ * First spawn is exact at 3:00 (180s); subsequent respawns are ~90s after pickup (estimated cycle).
+ * Pure read-only HUD indicator (100% Riot ToS safe).
+ */
+export function getHealthRelicTimerInfo(gameTime = 0) {
+  const t = Math.max(0, Math.floor(Number(gameTime || 0)));
+  if (t < 180) {
+    const left = 180 - t;
+    return {
+      secondsLeft: left,
+      nextSpawnAt: 180,
+      spawningSoon: left <= 12,
+      readyNow: false,
+      isExactFirstSpawn: true
+    };
+  }
+  const sinceFirst = t - 180;
+  const elapsedInCycle = sinceFirst % 90;
+  const readyNow = elapsedInCycle <= 8;
+  const secondsLeft = readyNow ? 0 : 90 - elapsedInCycle;
+  return {
+    secondsLeft,
+    nextSpawnAt: t + secondsLeft,
+    spawningSoon: !readyNow && secondsLeft <= 12,
+    readyNow,
+    isExactFirstSpawn: false
+  };
+}
+
+/**
  * Computes next unowned item, affordability, and live shopping guidance from Riot Live Client gold & inventory.
- * Automatically prioritizes high-priority Augment-Adapted items (Quests, Upgrades, Weapon of Destiny, etc.)!
+ * - Starts with Core #1's epic component (no Guardian items!) and subtracts owned component gold when finishing Core #1.
+ * - Buying ANY Tier-2 boots marks the boots step owned so you're never told to buy duplicate boots!
+ * - Automatically prioritizes high-priority Augment-Adapted items (Quests, Upgrades, Weapon of Destiny, etc.)!
  */
 export function getNextBuyRecommendation(
   selectedBuild,
@@ -200,9 +254,13 @@ export function getNextBuyRecommendation(
 ) {
   if (!selectedBuild) return null;
   const ownedSet = new Set((playerItemIds || []).map((x) => String(x)));
+  const hasAnyTier2Boots = (playerItemIds || []).some((id) => TIER2_BOOTS_IDS.has(String(id)));
 
   const highPriorityAdaptedKeys = (adaptedItems || [])
-    .filter((r) => r && r.item && (r.priority || 0) >= 82)
+    .filter((r) => r && r.item && (r.priority || 0) >= 90)
+    .map((r) => r.item.key);
+  const midPriorityAdaptedKeys = (adaptedItems || [])
+    .filter((r) => r && r.item && (r.priority || 0) >= 82 && (r.priority || 0) < 90)
     .map((r) => r.item.key);
   const regularAdaptedKeys = (adaptedItems || [])
     .filter((r) => r && r.item && (r.priority || 0) < 82)
@@ -212,13 +270,26 @@ export function getNextBuyRecommendation(
   const firstCore = coreKeys.slice(0, 1);
   const restCore = coreKeys.slice(1);
   const firstBoots = (selectedBuild.boots || []).slice(0, 1);
+  const starterCompKey = (selectedBuild.starter || []).find(
+    (k) => k && !String(k).startsWith('guardian_s_') && !String(k).includes('potion')
+  );
+  const starterCompItem = starterCompKey ? getItem(starterCompKey) : null;
+  const firstCoreItem = firstCore[0] ? getItem(firstCore[0]) : null;
+  const ownsFirstCore = Boolean(firstCoreItem && ownedSet.has(String(firstCoreItem.id)));
+  const ownsStarterComp = Boolean(starterCompItem && ownedSet.has(String(starterCompItem.id)));
 
-  // Boots are NEVER #1 in build — always Core #1 (or high-priority quest/adapted item) BEFORE Boots!
+  // Include starter epic component ONLY before Core #1 is finished!
+  const starterStep =
+    starterCompKey && !ownsFirstCore && !ownsStarterComp ? [starterCompKey] : [];
+
+  // Boots are NEVER #1 in build — always Starter Component -> Core #1 -> Boots (skipped if any T2 boots owned!) -> Adapted/Rest Core
   const buildOrderKeys = [
     ...highPriorityAdaptedKeys.filter((k) => k === 'heartsteel'),
+    ...starterStep,
     ...firstCore,
     ...highPriorityAdaptedKeys.filter((k) => k !== 'heartsteel'),
     ...firstBoots,
+    ...midPriorityAdaptedKeys,
     ...restCore,
     ...regularAdaptedKeys,
     ...(selectedBuild.situational || []).slice(0, 2)
@@ -232,10 +303,13 @@ export function getNextBuyRecommendation(
     const it = getItem(k);
     if (!it || seen.has(it.key)) continue;
     seen.add(it.key);
+    const isBootsStep = TIER2_BOOTS_IDS.has(String(it.id)) || firstBoots.includes(it.key);
+    const owned = ownedSet.has(String(it.id)) || (isBootsStep && hasAnyTier2Boots);
     const adRec = adaptedByKey.get(it.key);
     track.push({
       ...it,
-      owned: ownedSet.has(String(it.id)),
+      owned,
+      isBootsStep,
       adaptedReason: adRec ? adRec.reason : null,
       adaptedAugment: adRec ? adRec.augmentName : null
     });
@@ -270,14 +344,27 @@ export function getNextBuyRecommendation(
       goldMissing: 0,
       progressPct: 100,
       fullBuild: true,
+      hasAnyTier2Boots,
       urgentCounter
     };
   }
 
-  const cost = Number(nextItem.gold || 2800);
-  const goldMissing = Math.max(0, cost - gold);
-  const canAffordNow = gold >= cost;
-  const progressPct = Math.min(100, Math.round((gold / Math.max(1, cost)) * 100));
+  // Subtract owned starter component cost (Core #1) OR Basic Boots 1001 (300g) for T2 boots so goldMissing is accurate!
+  let effectiveCost = Number(nextItem.gold || 2800);
+  if (
+    firstCoreItem &&
+    String(nextItem.id) === String(firstCoreItem.id) &&
+    ownsStarterComp &&
+    starterCompItem &&
+    Number(starterCompItem.gold || 0) < effectiveCost
+  ) {
+    effectiveCost = Math.max(0, effectiveCost - Number(starterCompItem.gold || 0));
+  } else if (nextItem.isBootsStep && ownedSet.has('1001')) {
+    effectiveCost = Math.max(0, effectiveCost - 300);
+  }
+  const goldMissing = Math.max(0, effectiveCost - gold);
+  const canAffordNow = gold >= effectiveCost;
+  const progressPct = Math.min(100, Math.round((gold / Math.max(1, effectiveCost)) * 100));
 
   return {
     track,
@@ -289,6 +376,7 @@ export function getNextBuyRecommendation(
     goldMissing,
     progressPct,
     fullBuild: false,
+    hasAnyTier2Boots,
     urgentCounter
   };
 }

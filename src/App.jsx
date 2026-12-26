@@ -19,7 +19,8 @@ import {
   Layers,
   History,
   SlidersHorizontal,
-  Palette
+  Palette,
+  Pencil
 } from 'lucide-react';
 import {
   ALL_CHAMPIONS,
@@ -41,7 +42,8 @@ import {
   getNextBuyRecommendation,
   getAugmentMilestoneInfo,
   getChampionDeepProfile,
-  getRecommendedLobbySpells
+  getRecommendedLobbySpells,
+  TIER2_BOOTS_IDS
 } from './engine/matchHelpers';
 import {
   buildPlayerLearningProfile,
@@ -57,14 +59,16 @@ import {
   applyAccentThemeToDocument,
   applyArgbStepToDocument,
   applyUiSkinToDocument,
-  normalizeUiSkin
+  normalizeUiSkin,
+  UI_SKINS
 } from './engine/themeAccents';
 import { getNextSkillRecommendation } from './data/skillOrders';
-import { setDdragonVersion, getPatchMismatchInfo } from './utils/ddragon';
+import { setDdragonVersion, getPatchMismatchInfo, getProfileIconUrl } from './utils/ddragon';
 import { DEFAULT_SETTINGS } from './data/defaultSettings';
 import BrandLogo from './components/BrandLogo';
 import GameTab from './components/GameTab';
 import AugmentCard from './components/AugmentCard';
+import BuildEditorModal from './components/BuildEditorModal';
 import { rustBridge } from './bridge';
 import { playSoftTap, playSoftNotify, playFavoriteFanfare } from './engine/sfx';
 
@@ -132,6 +136,7 @@ export default function App() {
   const [graSubView, setGraSubView] = useState('live'); // 'live' | 'planner' | 'counters' | 'autopick'
   const [cardsSubView, setCardsSubView] = useState('tierlist'); // 'tierlist' | 'combos' | 'catalog'
   const [champModalOpen, setChampModalOpen] = useState(false);
+  const [buildEditorOpen, setBuildEditorOpen] = useState(false);
 
   const [championId, setChampionId] = useState('Malphite');
   const [buildId, setBuildId] = useState('');
@@ -261,6 +266,7 @@ export default function App() {
         setChampModalOpen((v) => !v);
       } else if (e.key === 'Escape') {
         setChampModalOpen(false);
+        setBuildEditorOpen(false);
       }
     };
     syncActive();
@@ -309,7 +315,7 @@ export default function App() {
                     x.championId === ch.id &&
                     Math.abs(Number(x.playedAt || 0) - Number(m.playedAt || 0)) < 5 * 60 * 1000)
               );
-              const inferred = getBuildsForChampion(ch).preferred[0];
+              const inferred = getBuildsForChampion(ch, settingsRef.current?.customBuilds).preferred[0];
               const lcuRecord = {
                 id: existingIdx >= 0 ? merged[existingIdx].id : matchId,
                 gameId: m.gameId,
@@ -326,6 +332,7 @@ export default function App() {
                   existingIdx >= 0 && Array.isArray(merged[existingIdx].pickedAugmentIds)
                     ? merged[existingIdx].pickedAugmentIds
                     : [],
+                rawAugmentIds: Array.isArray(m.augmentIds) ? m.augmentIds : [],
                 finalItems:
                   m.items && m.items.length > 0
                     ? m.items
@@ -651,6 +658,18 @@ export default function App() {
       setDdragonVersion(st.clientPatch);
     }
 
+    if (st.summonerProfile?.riotId) {
+      setSummonerInfo((prev) =>
+        prev.riotId === st.summonerProfile.riotId &&
+        prev.region === (st.summonerProfile.region || 'eune')
+          ? prev
+          : {
+              riotId: st.summonerProfile.riotId,
+              region: st.summonerProfile.region || 'eune'
+            }
+      );
+    }
+
     const incTrade = (st.teammates || []).find((t) => t.tradeState === 'RECEIVED');
     const incTradeId = incTrade ? incTrade.tradeId : null;
     if (
@@ -817,7 +836,7 @@ export default function App() {
     if (mappedEnemies.length > 0) setEnemyIds(mappedEnemies);
 
     if (detected) {
-      const { preferred } = getBuildsForChampion(detected);
+      const { preferred } = getBuildsForChampion(detected, settingsRef.current?.customBuilds);
       let inferredBuildId = preferred.length > 0 ? preferred[0].id : '';
       if (settingsRef.current?.enablePersonalLearning !== false && personalProfileRef.current) {
         const learned = getLearnedBuildForChampion(
@@ -931,8 +950,15 @@ export default function App() {
 
   useLayoutEffect(() => {
     applyUiSkinToDocument(uiSkin);
-    applyAccentThemeToDocument(settings.accentTheme || 'champion', champion, useArgbIdle, uiSkin);
-  }, [uiSkin, settings.accentTheme, champion, useArgbIdle]);
+    applyAccentThemeToDocument(
+      settings.accentTheme || 'champion',
+      champion,
+      useArgbIdle,
+      uiSkin,
+      settings.customAccentHex || ''
+    );
+    document.documentElement.classList.toggle('ui-compact', settings.uiDensity === 'compact');
+  }, [uiSkin, settings.accentTheme, settings.customAccentHex, settings.uiDensity, champion, useArgbIdle]);
 
   useEffect(() => {
     const isUltraEco = perfMode === 'ultra_eco';
@@ -984,12 +1010,12 @@ export default function App() {
     [favoritesByChamp, champion.id]
   );
   const { preferred: preferredBuilds, others: otherBuilds } = useMemo(
-    () => getBuildsForChampion(champion),
-    [champion]
+    () => getBuildsForChampion(champion, settings.customBuilds),
+    [champion, settings.customBuilds]
   );
   const selectedBuild = useMemo(
-    () => resolveSelectedBuild(champion, buildId),
-    [champion, buildId]
+    () => resolveSelectedBuild(champion, buildId, settings.customBuilds),
+    [champion, buildId, settings.customBuilds]
   );
   const learnedBuildInfo = useMemo(
     () =>
@@ -1223,6 +1249,10 @@ export default function App() {
     [champion.id, showToast]
   );
   const ownedItemIdSet = useMemo(() => new Set(stablePlayerItems.map(String)), [stablePlayerItems]);
+  const ownedHasAnyTier2Boots = useMemo(
+    () => Array.from(ownedItemIdSet).some((id) => TIER2_BOOTS_IDS.has(id)),
+    [ownedItemIdSet]
+  );
   const liveScannedAugments = useMemo(
     () => liveScannedIds.map((id) => rankedAugments.find((a) => a.id === id)).filter(Boolean),
     [liveScannedIds, rankedAugments]
@@ -1230,9 +1260,15 @@ export default function App() {
 
   const doExportItemSets = useCallback(() => {
     if (!rustBridge.isDesktop) return;
-    const allSets = buildAllRiotItemSets(champion, selectedBuild, enemyIds, pickedAugmentIds);
+    const allSets = buildAllRiotItemSets(
+      champion,
+      selectedBuild,
+      enemyIds,
+      pickedAugmentIds,
+      settings.customBuilds
+    );
     rustBridge.exportItemSets(champion.id, allSets).then((res) => res && setItemSetStatus(res));
-  }, [champion, selectedBuild, enemyIds, pickedAugmentIds]);
+  }, [champion, selectedBuild, enemyIds, pickedAugmentIds, settings.customBuilds]);
 
   useEffect(() => {
     if (!rustBridge.isDesktop || !settings.autoExportItemSet) return;
@@ -1262,7 +1298,9 @@ export default function App() {
     autoSpelledChampRef.current = ckey;
 
     const lobbyBuild =
-      lobbyChamp.id === champion.id ? selectedBuild : resolveSelectedBuild(lobbyChamp, '');
+      lobbyChamp.id === champion.id
+        ? selectedBuild
+        : resolveSelectedBuild(lobbyChamp, '', settings.customBuilds);
     const rec = getRecommendedLobbySpells(lobbyChamp, lobbyBuild, settings);
     if (
       Number(leagueStatus.spell1Id) !== rec.spell1Id ||
@@ -1314,7 +1352,7 @@ export default function App() {
       setChampionId(c.id);
       setChampExplicitlySet(true);
       setChampModalOpen(false);
-      const { preferred } = getBuildsForChampion(c);
+      const { preferred } = getBuildsForChampion(c, settings.customBuilds);
       const learned =
         settings.enablePersonalLearning !== false
           ? getLearnedBuildForChampion(personalProfile, c.id, preferred)
@@ -1335,6 +1373,7 @@ export default function App() {
       settings.soundEffects,
       settings.soundVolume,
       settings.enablePersonalLearning,
+      settings.customBuilds,
       personalProfile,
       leagueStatus.phase,
       leagueStatus.benchChampionKeys,
@@ -1351,6 +1390,43 @@ export default function App() {
       setBuildId(bid);
     },
     [settings.soundEffects, settings.soundVolume]
+  );
+
+  const handleSaveCustomBuild = useCallback(
+    (customBuild) => {
+      const prevMap = settings.customBuilds || {};
+      const existingList = Array.isArray(prevMap[champion.id]) ? prevMap[champion.id] : [];
+      const nextList = [
+        customBuild,
+        ...existingList.filter((b) => b.id !== customBuild.id)
+      ].slice(0, 6);
+      const nextSettings = {
+        ...settings,
+        customBuilds: { ...prevMap, [champion.id]: nextList }
+      };
+      updateSettings(nextSettings);
+      manualBuildSelectedRef.current = true;
+      setBuildId(customBuild.id);
+      setBuildEditorOpen(false);
+      showToast(`Zapisano własny build: ${customBuild.name}`);
+    },
+    [champion.id, settings, updateSettings, showToast]
+  );
+
+  const handleDeleteCustomBuild = useCallback(
+    (bid) => {
+      const prevMap = settings.customBuilds || {};
+      const existingList = Array.isArray(prevMap[champion.id]) ? prevMap[champion.id] : [];
+      const nextList = existingList.filter((b) => b.id !== bid);
+      const nextMap = { ...prevMap };
+      if (nextList.length > 0) nextMap[champion.id] = nextList;
+      else delete nextMap[champion.id];
+      updateSettings({ ...settings, customBuilds: nextMap });
+      setBuildId('');
+      setBuildEditorOpen(false);
+      showToast('Usunięto własny build');
+    },
+    [champion.id, settings, updateSettings, showToast]
   );
 
   const lobbyAction = (fn) => async (...args) => {
@@ -1396,6 +1472,23 @@ export default function App() {
   const aramModPills = formatAramModifiers(champion.aramModifiers);
 
   const patchInfo = getPatchMismatchInfo(leagueStatus.clientPatch);
+
+  // Hide default idle champion chip before/after a match unless user is actively browsing cards/builds or picked one!
+  const showActiveChampChip = Boolean(
+    leagueStatus.phase === 'champ_select' ||
+      leagueStatus.phase === 'in_game' ||
+      champExplicitlySet ||
+      activeTab === 'cards' ||
+      (activeTab === 'gra' && graSubView !== 'live')
+  );
+
+  const sidebarProfile = leagueStatus.summonerProfile || null;
+  const sidebarRiotName =
+    sidebarProfile?.gameName ||
+    (summonerInfo.riotId ? summonerInfo.riotId.split('#')[0] : '') ||
+    'Gracz LoL';
+  const sidebarRegion = (sidebarProfile?.region || summonerInfo.region || 'eune').toUpperCase();
+  const sidebarIconId = sidebarProfile?.profileIconId || 29;
 
   const statusHeadline =
     leagueStatus.phase === 'in_game'
@@ -1475,6 +1568,73 @@ export default function App() {
           </nav>
         </div>
 
+        {/* ATELIER LEFT SIDEBAR HUB — fills empty vertical rail cleanly (hidden on other skins) */}
+        <div className="atelier-sidebar-hub">
+          <div className="atelier-hub-profile">
+            <div className="atelier-hub-ava-wrap">
+              <img
+                src={getProfileIconUrl(sidebarIconId)}
+                alt={sidebarRiotName}
+                className="atelier-hub-ava"
+              />
+              <span
+                className={`atelier-hub-status-dot ${
+                  leagueStatus.phase === 'in_game' || leagueStatus.readyCheckActive
+                    ? 'live'
+                    : leagueStatus.connected
+                    ? 'online'
+                    : ''
+                }`}
+              />
+            </div>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div className="atelier-hub-name" title={sidebarProfile?.riotId || summonerInfo.riotId}>
+                {sidebarRiotName}
+              </div>
+              <div className="atelier-hub-meta">
+                <span>{sidebarRegion}</span>
+                {sidebarProfile?.summonerLevel && <span>· Poz. {sidebarProfile.summonerLevel}</span>}
+              </div>
+            </div>
+          </div>
+
+          <div className="atelier-hub-stats">
+            <div className="atelier-hub-stat">
+              <span className="atelier-hub-stat-v">
+                {personalProfile?.overallWinrate != null ? `${personalProfile.overallWinrate}%` : '—'}
+              </span>
+              <span className="atelier-hub-stat-l">WR</span>
+            </div>
+            <div className="atelier-hub-stat">
+              <span className="atelier-hub-stat-v">{personalProfile?.totalGames || 0}</span>
+              <span className="atelier-hub-stat-l">Gier</span>
+            </div>
+            <div className="atelier-hub-stat">
+              <span className="atelier-hub-stat-v">
+                {(settings.favoriteChampionKeys || []).length}
+              </span>
+              <span className="atelier-hub-stat-l">★ Pick</span>
+            </div>
+          </div>
+
+          <div className="atelier-hub-skins">
+            <span className="atelier-hub-skins-lbl">Styl UI</span>
+            <div className="atelier-hub-skin-dots">
+              {UI_SKINS.map((sk) => (
+                <button
+                  key={sk.id}
+                  type="button"
+                  className={`atelier-skin-pill ${uiSkin === sk.id ? 'active' : ''}`}
+                  onClick={() => updateSettings({ ...settings, uiSkin: sk.id })}
+                  title={`Przełącz styl na: ${sk.name} (${sk.tag})`}
+                >
+                  {sk.name.slice(0, 3)}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
         <div className="vodka-top-right">
           {toastMsg && <span className="toast-badge">{toastMsg}</span>}
 
@@ -1487,19 +1647,35 @@ export default function App() {
             <Palette size={14} />
           </button>
 
-          <button
-            type="button"
-            className="vodka-champ-chip"
-            onClick={() => {
-              setChampSearch('');
-              setChampModalOpen(true);
-            }}
-            title="Zmień postać (Ctrl+K)"
-          >
-            <img src={champion.icon} alt={champion.name} className="vodka-champ-avatar" />
-            <span className="vodka-champ-name">{champion.name}</span>
-            <ChevronDown size={13} />
-          </button>
+          {showActiveChampChip ? (
+            <button
+              type="button"
+              className="vodka-champ-chip"
+              onClick={() => {
+                setChampSearch('');
+                setChampModalOpen(true);
+              }}
+              title="Zmień postać (Ctrl+K)"
+            >
+              <img src={champion.icon} alt={champion.name} className="vodka-champ-avatar" />
+              <span className="vodka-champ-name">{champion.name}</span>
+              <ChevronDown size={13} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="vodka-champ-chip idle-picker"
+              onClick={() => {
+                setChampSearch('');
+                setChampModalOpen(true);
+              }}
+              title="Przeglądaj buildy i karty dla dowolnego bohatera (Ctrl+K)"
+            >
+              <Search size={13} />
+              <span className="vodka-champ-name">Postać</span>
+              <span className="vodka-kbd-hint">Ctrl+K</span>
+            </button>
+          )}
         </div>
       </header>
 
@@ -1554,17 +1730,25 @@ export default function App() {
 
           {(activeTab === 'history' || activeTab === 'settings') && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 12.5, fontWeight: 700 }}>{champion.name}</span>
-              {champion.aramkit && (
-                <span className="ak-tier-pill">
-                  Tier {champion.aramkit.tier} · {champion.aramkit.winRate}% WR
+              {showActiveChampChip ? (
+                <>
+                  <span style={{ fontSize: 12.5, fontWeight: 700 }}>{champion.name}</span>
+                  {champion.aramkit && (
+                    <span className="ak-tier-pill">
+                      Tier {champion.aramkit.tier} · {champion.aramkit.winRate}% WR
+                    </span>
+                  )}
+                  {aramModPills.slice(0, 3).map((m, idx) => (
+                    <span key={idx} className={`mod-chip ${m.pos ? 'pos' : 'neg'}`}>
+                      {m.label}
+                    </span>
+                  ))}
+                </>
+              ) : (
+                <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-2)' }}>
+                  {activeTab === 'history' ? 'Twoja historia ARAM: Mayhem' : 'Konfiguracja ChaosHUD v0.4.0'}
                 </span>
               )}
-              {aramModPills.slice(0, 3).map((m, idx) => (
-                <span key={idx} className={`mod-chip ${m.pos ? 'pos' : 'neg'}`}>
-                  {m.label}
-                </span>
-              ))}
             </div>
           )}
         </div>
@@ -1650,6 +1834,7 @@ export default function App() {
                 teamCompAnalysis={teamCompAnalysis}
                 personalProfile={personalProfile}
                 leagueStatus={leagueStatus}
+                summonerInfo={summonerInfo}
                 region={summonerInfo.region || 'eune'}
                 settings={settings}
                 onUpdateSettings={updateSettings}
@@ -1658,6 +1843,14 @@ export default function App() {
                 onAcceptMatch={lobbyAction(() => rustBridge.lobbyRespondReadyCheck(true))}
                 onDeclineMatch={lobbyAction(() => rustBridge.lobbyRespondReadyCheck(false))}
                 onToggleQueue={lobbyAction((s) => rustBridge.lobbyToggleQueue(s))}
+                onCreateLobby={lobbyAction(() => rustBridge.createMayhemLobby())}
+                onSendChat={async (txt) => {
+                  const res = await rustBridge.sendLobbyChat(txt);
+                  if (res?.message) showToast(res.message);
+                  return res;
+                }}
+                onOpenBuildEditor={() => setBuildEditorOpen(true)}
+                onToast={showToast}
                 onBenchSwap={lobbyAction((k) => rustBridge.lobbySwapBench(k))}
                 onPickOffered={lobbyAction((k) => rustBridge.lobbyPickChampion(k, true))}
                 onTradeAction={lobbyAction((tid, act) => rustBridge.lobbyTradeAction(tid, act))}
@@ -1700,6 +1893,8 @@ export default function App() {
                 champion={champion}
                 selectedBuild={selectedBuild}
                 onSelectBuild={handleSelectBuild}
+                customBuilds={settings.customBuilds}
+                onOpenBuildEditor={() => setBuildEditorOpen(true)}
                 enemyIds={enemyIds}
                 enemyItemIds={stableEnemyItems}
                 playerItemIds={stablePlayerItems}
@@ -1760,6 +1955,14 @@ export default function App() {
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                      <button
+                        type="button"
+                        className="btn btn-xs btn-cyan"
+                        onClick={() => setBuildEditorOpen(true)}
+                        title="Dodaj własne przedmioty lub zmień kolejność builda"
+                      >
+                        <Pencil size={12} /> Edytuj / Własny build
+                      </button>
                       {otherBuilds.length > 0 && (
                         <select
                           className="clean-select"
@@ -1865,7 +2068,7 @@ export default function App() {
                   <div className="clean-items-grid">
                     {[
                       ['Core Build (1. przedmiot)', selectedBuild.core || []],
-                      ['Start i Buty (po 1. Core)', [...(selectedBuild.starter || []), ...(selectedBuild.boots || [])]],
+                      ['Start (Komponent) i Buty (po 1. Core)', [...(selectedBuild.starter || []), ...(selectedBuild.boots || [])]],
                       ['Sytuacyjne', (selectedBuild.situational || []).slice(0, 4)]
                     ].map(([label, keys]) => {
                       const resolved = keys.map((k) => getItem(k)).filter(Boolean);
@@ -1877,7 +2080,9 @@ export default function App() {
                             {resolved.map((it) => {
                               const iname =
                                 settings.languageMode === 'en_only' ? it.name : it.namePl || it.name;
-                              const isOwned = ownedItemIdSet.has(String(it.id));
+                              const isBoot = TIER2_BOOTS_IDS.has(String(it.id));
+                              const isOwned =
+                                ownedItemIdSet.has(String(it.id)) || (isBoot && ownedHasAnyTier2Boots);
                               return (
                                 <div
                                   key={it.key}
@@ -2186,6 +2391,8 @@ export default function App() {
                 rankedAugments={rankedAugments}
                 lolHudInfo={lolHudInfo}
                 clientPatch={leagueStatus.clientPatch}
+                matchPhase={leagueStatus.phase}
+                onToast={showToast}
                 onAutoCalibrateSkillHud={handleAutoCalibrateSkillHud}
                 onImportBackup={async (data) => {
                   if (data.settings) {
@@ -2215,7 +2422,7 @@ export default function App() {
       <footer className="vodka-footer">
         <div className="vodka-footer-left">
           <div className="vodka-ver-box">
-            <span style={{ fontWeight: 700, color: 'var(--text-1)', fontSize: 12 }}>v3.9</span>
+            <span style={{ fontWeight: 700, color: 'var(--text-1)', fontSize: 12 }}>v0.4.0</span>
             <span style={{ fontSize: 10.5, color: patchInfo.mismatch ? '#fbbf24' : 'var(--text-3)' }}>
               {patchInfo.mismatch
                 ? `Dane ${patchInfo.dataPatch} · Klient ${patchInfo.clientShort}`
@@ -2237,8 +2444,10 @@ export default function App() {
                 {statusHeadline}
               </div>
               <div style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
-                {selectedBuild.name} · Max {skillRec.priority.join('›')} · HUD{' '}
-                {overlayStatus.enabled ? 'Aktywny (Alt+M)' : 'Wyłączony'}
+                {showActiveChampChip
+                  ? `${selectedBuild.name} · Max ${skillRec.priority.join('›')} · `
+                  : `${sidebarRegion} · `}
+                HUD {overlayStatus.enabled ? 'Aktywny (Alt+M)' : 'Wyłączony'}
               </div>
             </div>
           </div>
@@ -2265,6 +2474,18 @@ export default function App() {
           </div>
         )}
       </footer>
+
+      {/* CUSTOM BUILD EDITOR MODAL */}
+      {buildEditorOpen && (
+        <BuildEditorModal
+          champion={champion}
+          baseBuild={selectedBuild}
+          languageMode={settings.languageMode}
+          onSave={handleSaveCustomBuild}
+          onDelete={handleDeleteCustomBuild}
+          onClose={() => setBuildEditorOpen(false)}
+        />
+      )}
 
       {/* FAST CHAMPION PICKER MODAL */}
       {champModalOpen && (

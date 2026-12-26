@@ -144,6 +144,39 @@ export const rustBridge = {
   focusMainWindow: () => {
     if (isTauri) invoke('focus_main_window').catch(() => {});
   },
+  getOnlineFriends: () =>
+    isTauri ? invoke('get_online_friends') : Promise.resolve([]),
+  createMayhemLobby: () =>
+    isTauri
+      ? invoke('create_mayhem_lobby')
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  inviteFriend: (summonerId) =>
+    isTauri
+      ? invoke('invite_friend', { summonerId: Number(summonerId) })
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  sendLobbyChat: (message) =>
+    isTauri
+      ? invoke('send_lobby_chat', { message: String(message || '') })
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  getFriendPreview: (summonerId, puuid = '') =>
+    isTauri
+      ? invoke('get_friend_preview', { summonerId: Number(summonerId), puuid: String(puuid || '') })
+      : Promise.resolve({ ok: false, summonerId, topChampionKeys: [], masteryPoints: [] }),
+  checkForUpdate: () =>
+    isTauri
+      ? invoke('check_for_update')
+      : Promise.resolve({
+          ok: false,
+          currentVersion: '0.4.0',
+          updateAvailable: false,
+          hasVerifiedChecksum: false,
+          releaseNotes: '',
+          message: 'Auto-updater działa w aplikacji desktopowej.'
+        }),
+  installUpdate: () =>
+    isTauri
+      ? invoke('install_update')
+      : Promise.resolve({ ok: false, restarting: false, message: 'Tryb przeglądarkowy' }),
   onStateSync: (cb) => safeListen('state:sync', cb),
   onHudSettingsPatch: (cb) => safeListen('hud:settings_patch', cb),
   onOverlayStatus: (cb) => safeListen('overlay:status', cb),

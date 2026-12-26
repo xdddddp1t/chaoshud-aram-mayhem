@@ -51,3 +51,8 @@ export function getItemIconUrl(numId, knownIcon = null) {
 export function getSpellIconUrl(spellIconKey) {
   return `https://ddragon.leagueoflegends.com/cdn/${activeDdragonVer}/img/spell/${spellIconKey}.png`;
 }
+
+export function getProfileIconUrl(iconId = 29) {
+  const safe = Number(iconId) > 0 ? Number(iconId) : 29;
+  return `https://ddragon.leagueoflegends.com/cdn/${activeDdragonVer}/img/profileicon/${safe}.png`;
+}

@@ -17,7 +17,8 @@ import {
   Eye,
   Brain,
   Skull,
-  ExternalLink
+  ExternalLink,
+  Pencil
 } from 'lucide-react';
 import {
   findChampionByName,
@@ -28,9 +29,11 @@ import {
 import {
   getEnemyWeaknessProfile,
   getRerollVerdict,
-  formatDuration
+  formatDuration,
+  TIER2_BOOTS_IDS
 } from '../engine/matchHelpers';
 import LobbyControlsPanel from './LobbyControlsPanel';
+import PartyLobbyStage from './PartyLobbyStage';
 import AugmentCard from './AugmentCard';
 import { getItemIconUrl } from '../utils/ddragon';
 
@@ -80,6 +83,7 @@ const GameTab = React.memo(function GameTab({
   teamCompAnalysis,
   personalProfile,
   leagueStatus,
+  summonerInfo,
   region = 'eune',
   settings,
   onUpdateSettings,
@@ -88,6 +92,10 @@ const GameTab = React.memo(function GameTab({
   onAcceptMatch,
   onDeclineMatch,
   onToggleQueue,
+  onCreateLobby,
+  onSendChat,
+  onOpenBuildEditor,
+  onToast,
   onBenchSwap,
   onPickOffered,
   onTradeAction,
@@ -301,124 +309,20 @@ const GameTab = React.memo(function GameTab({
           </div>
         )}
 
-        <div className="gra-queue-hero">
-          <div className="gra-queue-status-row">
-            <span
-              className={`dot ${
-                isReadyCheck || isInQueue ? 'live' : leagueStatus.connected ? 'lobby' : ''
-              }`}
-            />
-            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-2)' }}>
-              {isReadyCheck
-                ? 'ZNALEZIONO MECZ!'
-                : isInQueue
-                ? `SZUKANIE MECZU · ${formatDuration(leagueStatus.queueTime)}`
-                : leagueStatus.connected
-                ? 'Połączono z klientem League of Legends'
-                : 'Oczekiwanie na uruchomienie klienta League of Legends'}
-            </span>
-          </div>
-
-          <h1 className="gra-queue-title">
-            {isReadyCheck
-              ? 'Gotowy na ARAM: Mayhem?'
-              : isInQueue
-              ? 'Trwa wyszukiwanie meczu...'
-              : 'Rozpocznij grę'}
-          </h1>
-
-          <p className="gra-queue-sub">
-            {isReadyCheck
-              ? leagueStatus.readyCheckResponse === 'Accepted'
-                ? 'Zaakceptowano — oczekiwanie na pozostałych graczy...'
-                : 'Zatwierdź gotowość bezpośrednio z aplikacji.'
-              : isInQueue
-              ? 'Po znalezieniu lobby automatycznie pojawią się karty wyboru bohatera, skład drużyny i Twoje ulubione wybory.'
-              : 'Gdy wejdziesz do lobby, ten widok zamieni się w panel wyboru bohatera, a w trakcie meczu — w pełną tablicę 5v5 ze słabościami wrogów i kartami.'}
-          </p>
-
-          <div className="gra-queue-actions">
-            {isReadyCheck ? (
-              leagueStatus.readyCheckResponse !== 'Accepted' && (
-                <>
-                  <button
-                    type="button"
-                    className="vodka-cta-btn"
-                    style={{ height: 46, padding: '0 32px' }}
-                    onClick={onAcceptMatch}
-                  >
-                    <span>✓ AKCEPTUJ MECZ</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-danger"
-                    style={{ height: 46, padding: '0 20px' }}
-                    onClick={onDeclineMatch}
-                  >
-                    <X size={15} /> Odrzuć
-                  </button>
-                </>
-              )
-            ) : isInQueue ? (
-              <button
-                type="button"
-                className="btn btn-danger"
-                style={{ height: 46, padding: '0 28px', fontSize: 13.5, fontWeight: 700 }}
-                onClick={() => onToggleQueue(false)}
-              >
-                <Square size={14} /> Anuluj wyszukiwanie ({formatDuration(leagueStatus.queueTime)})
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="vodka-cta-btn"
-                style={{ height: 48, padding: '0 34px' }}
-                disabled={!leagueStatus.connected}
-                onClick={() => onToggleQueue(true)}
-                title={
-                  leagueStatus.connected
-                    ? 'Rozpocznij wyszukiwanie meczu w kliencie LoL'
-                    : 'Uruchom klienta League of Legends i wejdź do pokoju ARAM: Mayhem'
-                }
-              >
-                <span>▶ SZUKAJ MECZU</span>
-              </button>
-            )}
-          </div>
-
-          {/* QUICK AUTOMATION TOGGLES */}
-          <div className="gra-queue-toggles">
-            <button
-              type="button"
-              className={`pill-btn ${settings.autoAcceptMatch ? 'active' : ''}`}
-              onClick={() =>
-                onUpdateSettings({ ...settings, autoAcceptMatch: !settings.autoAcceptMatch })
-              }
-            >
-              <Zap size={12} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
-              Auto-Accept: {settings.autoAcceptMatch ? 'Wł.' : 'Wył.'}
-            </button>
-            <button
-              type="button"
-              className={`pill-btn ${settings.autoPickFavorites ? 'active' : ''}`}
-              onClick={() =>
-                onUpdateSettings({ ...settings, autoPickFavorites: !settings.autoPickFavorites })
-              }
-            >
-              <Star size={12} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
-              Auto-Pick ({(settings.favoriteChampionKeys || []).length}):{' '}
-              {settings.autoPickFavorites ? 'Wł.' : 'Wył.'}
-            </button>
-            <button
-              type="button"
-              className="pill-btn"
-              onClick={() => setPreviewMatchLayout(true)}
-            >
-              <Eye size={12} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />
-              Podgląd widoku meczu
-            </button>
-          </div>
-        </div>
+        <PartyLobbyStage
+          leagueStatus={leagueStatus}
+          summonerInfo={summonerInfo}
+          personalProfile={personalProfile}
+          settings={settings}
+          onUpdateSettings={onUpdateSettings}
+          onAcceptMatch={onAcceptMatch}
+          onDeclineMatch={onDeclineMatch}
+          onToggleQueue={onToggleQueue}
+          onCreateLobby={onCreateLobby}
+          onSendChat={onSendChat}
+          onPreviewMatchLayout={() => setPreviewMatchLayout(true)}
+          onToast={onToast}
+        />
 
         {/* COMPACT PERSONAL LEARNING SUMMARY CARD */}
         {personalProfile && personalProfile.totalGames > 0 && (
@@ -541,9 +445,16 @@ const GameTab = React.memo(function GameTab({
                 </span>
               )}
             </div>
-            <span style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
-              Max: <strong style={{ color: 'var(--text-1)' }}>{skillRec.priority.join(' › ')}</strong>
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {onOpenBuildEditor && (
+                <button type="button" className="btn btn-xs" onClick={onOpenBuildEditor}>
+                  <Pencil size={11} /> Własny build
+                </button>
+              )}
+              <span style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
+                Max: <strong style={{ color: 'var(--text-1)' }}>{skillRec.priority.join(' › ')}</strong>
+              </span>
+            </div>
           </div>
 
           <div className="vodka-preset-strip">
@@ -592,6 +503,7 @@ const GameTab = React.memo(function GameTab({
   // =========================================================================
   const st = leagueStatus.liveStats || {};
   const ownedSet = new Set((leagueStatus.playerItems || []).map(String));
+  const hasAnyTier2Boots = Array.from(ownedSet).some((id) => TIER2_BOOTS_IDS.has(id));
 
   return (
     <div className="tab-view-enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -735,6 +647,18 @@ const GameTab = React.memo(function GameTab({
                       </button>
                     );
                   })}
+                  {onOpenBuildEditor && (
+                    <button
+                      type="button"
+                      className="pill-btn"
+                      style={{ padding: '2px 8px', fontSize: 11 }}
+                      onClick={onOpenBuildEditor}
+                      title="Edytuj przedmioty w buildzie lub stwórz własny"
+                    >
+                      <Pencil size={10} style={{ display: 'inline', verticalAlign: '-1px', marginRight: 3 }} />
+                      Edytuj
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -822,7 +746,8 @@ const GameTab = React.memo(function GameTab({
                 .map((k) => getItem(k))
                 .filter(Boolean)
                 .map((it) => {
-                  const owned = ownedSet.has(String(it.id));
+                  const isBoot = TIER2_BOOTS_IDS.has(String(it.id));
+                  const owned = ownedSet.has(String(it.id)) || (isBoot && hasAnyTier2Boots);
                   return (
                     <div key={it.key} className={`item-chip-compact ${owned ? 'owned' : ''}`}>
                       <img src={it.icon} alt="" />

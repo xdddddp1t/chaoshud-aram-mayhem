@@ -9,7 +9,122 @@ export const GENERAL_NOTES = augmentsData.generalNotes;
 export const ALL_CHAMPIONS = championsData.champions;
 export const BUILD_TEMPLATES = championsData.buildTemplates;
 export const ITEMS_MAP = itemsData.items;
+export const ALL_ITEMS = Object.values(ITEMS_MAP).sort((a, b) =>
+  (a.namePl || a.name || '').localeCompare(b.namePl || b.name || '', 'pl')
+);
 export const COUNTER_RULES = itemsData.counterRules;
+
+const GUARDIAN_STARTER_KEYS = new Set([
+  'guardian_s_orb',
+  'guardian_s_horn',
+  'guardian_s_hammer',
+  'guardian_s_blade'
+]);
+
+/**
+ * Maps each Core #1 Legendary item to its authentic ARAM first-buy epic component
+ * (replaces Guardian's Orb / Horn / Hammer / Blade so players start directly toward Core #1!).
+ */
+const CORE_TO_STARTER_COMPONENT = {
+  // AP Mana / Lost Chapter
+  luden_s_echo: 'lost_chapter',
+  luden_s_companion: 'lost_chapter',
+  blackfire_torch: 'lost_chapter',
+  malignance: 'lost_chapter',
+  archangel_s_staff: 'lost_chapter',
+  seraph_s_embrace: 'lost_chapter',
+  // AP Burn / Haunting Guise / Fated Ashes / Catalyst
+  liandry_s_torment: 'fated_ashes',
+  riftmaker: 'haunting_guise',
+  bloodletter_s_curse: 'haunting_guise',
+  rod_of_ages: 'catalyst_of_aeons',
+  // AP Burst / On-Hit
+  stormsurge: 'lost_chapter',
+  shadowflame: 'haunting_guise',
+  lich_bane: 'sheen',
+  nashor_s_tooth: 'recurve_bow',
+  hextech_rocketbelt: 'haunting_guise',
+  hextech_gunblade: 'haunting_guise',
+  // AD Lethality / Assassin
+  hubris: 'serrated_dirk',
+  youmuu_s_ghostblade: 'serrated_dirk',
+  opportunity: 'serrated_dirk',
+  voltaic_cyclosword: 'serrated_dirk',
+  serpent_s_fang: 'serrated_dirk',
+  edge_of_night: 'serrated_dirk',
+  axiom_arc: 'serrated_dirk',
+  the_collector: 'serrated_dirk',
+  profane_hydra: 'tiamat',
+  // AD Bruiser / Fighter
+  trinity_force: 'sheen',
+  black_cleaver: 'phage',
+  sundered_sky: 'phage',
+  spear_of_shojin: 'phage',
+  sterak_s_gage: 'phage',
+  eclipse: 'serrated_dirk',
+  endless_hunger: 'tiamat',
+  ravenous_hydra: 'tiamat',
+  stridebreaker: 'tiamat',
+  titanic_hydra: 'tiamat',
+  // ADC / Marksman
+  yun_tal_wildarrows: 'noonquiver',
+  kraken_slayer: 'noonquiver',
+  statikk_shiv: 'noonquiver',
+  stormrazor: 'noonquiver',
+  essence_reaver: 'sheen',
+  blade_of_the_ruined_king: 'recurve_bow',
+  guinsoo_s_rageblade: 'recurve_bow',
+  terminous: 'recurve_bow',
+  terminus: 'recurve_bow',
+  wit_s_end: 'recurve_bow',
+  // Tank
+  sunfire_aegis: 'bami_s_cinder',
+  hollow_radiance: 'bami_s_cinder',
+  heartsteel: 'bami_s_cinder',
+  unending_despair: 'bami_s_cinder',
+  iceborn_gauntlet: 'sheen',
+  fimbulwinter: 'catalyst_of_aeons',
+  warmog_s_armor: 'bami_s_cinder',
+  // Support / Enchanter
+  moonstone_renewer: 'bandleglass_mirror',
+  echoes_of_helia: 'bandleglass_mirror',
+  dawncore: 'bandleglass_mirror',
+  staff_of_flowing_water: 'bandleglass_mirror',
+  ardent_censer: 'bandleglass_mirror',
+  imperial_mandate: 'bandleglass_mirror',
+  shurelya_s_battlesong: 'bandleglass_mirror',
+  redemption: 'bandleglass_mirror',
+  locket_of_the_iron_solari: 'bami_s_cinder'
+};
+
+export function getFirstBuyComponentKey(coreFirstKey, fallbackRole = '') {
+  if (coreFirstKey && CORE_TO_STARTER_COMPONENT[coreFirstKey]) {
+    const k = CORE_TO_STARTER_COMPONENT[coreFirstKey];
+    if (ITEMS_MAP[k]) return k;
+  }
+  const lower = String(coreFirstKey || fallbackRole || '').toLowerCase();
+  if (lower.includes('enchanter') || lower.includes('support')) return 'bandleglass_mirror';
+  if (lower.includes('tank')) return 'bami_s_cinder';
+  if (lower.includes('lethality')) return 'serrated_dirk';
+  if (lower.includes('bruiser')) return 'phage';
+  if (lower.includes('adc') || lower.includes('onhit')) return 'noonquiver';
+  if (lower.includes('ap')) return 'lost_chapter';
+  return null;
+}
+
+export function sanitizeBuildStarters(build) {
+  if (!build) return build;
+  const rawStarter = (build.starter || []).filter((k) => !GUARDIAN_STARTER_KEYS.has(k));
+  if (rawStarter.length > 0) {
+    return { ...build, starter: rawStarter };
+  }
+  const firstCore = (build.core || [])[0] || '';
+  const comp = getFirstBuyComponentKey(firstCore, build.id || build.damageType || '');
+  return {
+    ...build,
+    starter: comp && ITEMS_MAP[comp] ? [comp] : []
+  };
+}
 
 const AUGMENT_BY_ID = Object.fromEntries(ALL_AUGMENTS.map((a) => [a.id, a]));
 const CHAMPION_BY_ID = Object.fromEntries(ALL_CHAMPIONS.map((c) => [c.id, c]));
@@ -76,31 +191,44 @@ export function getItem(key) {
 }
 
 /**
- * Returns the champion's distinct Popular Build Tabs + remaining alternative templates.
+ * Returns the champion's custom builds (if any) + Popular Build Tabs + remaining alternative templates,
+ * with Guardian starter items automatically replaced by Core #1's authentic epic component.
  */
-export function getBuildsForChampion(champion) {
+export function getBuildsForChampion(champion, customBuildsMap = null) {
   if (!champion) {
-    return { preferred: Object.values(BUILD_TEMPLATES), others: [] };
+    return {
+      preferred: Object.values(BUILD_TEMPLATES).map(sanitizeBuildStarters),
+      others: []
+    };
   }
-  const preferred =
+  const userList = Array.isArray(customBuildsMap?.[champion.id])
+    ? customBuildsMap[champion.id].map((b) => sanitizeBuildStarters({ ...b, isCustom: true }))
+    : [];
+  const basePreferred = (
     champion.championBuilds && champion.championBuilds.length > 0
       ? champion.championBuilds
-      : (champion.builds || []).map((bid) => BUILD_TEMPLATES[bid]).filter(Boolean);
+      : (champion.builds || []).map((bid) => BUILD_TEMPLATES[bid]).filter(Boolean)
+  ).map(sanitizeBuildStarters);
+
+  const customIds = new Set(userList.map((b) => b.id));
+  const preferred = [...userList, ...basePreferred.filter((b) => !customIds.has(b.id))];
 
   const usedIds = new Set(preferred.map((b) => b.id));
-  const others = Object.values(BUILD_TEMPLATES).filter((b) => !usedIds.has(b.id));
+  const others = Object.values(BUILD_TEMPLATES)
+    .filter((b) => !usedIds.has(b.id))
+    .map(sanitizeBuildStarters);
   return { preferred, others };
 }
 
 export const getBuildTemplatesForChampion = getBuildsForChampion;
 
-export function resolveSelectedBuild(champion, buildId) {
-  const { preferred, others } = getBuildsForChampion(champion);
+export function resolveSelectedBuild(champion, buildId, customBuildsMap = null) {
+  const { preferred, others } = getBuildsForChampion(champion, customBuildsMap);
   return (
     preferred.find((b) => b.id === buildId) ||
     others.find((b) => b.id === buildId) ||
     preferred[0] ||
-    Object.values(BUILD_TEMPLATES)[0]
+    sanitizeBuildStarters(Object.values(BUILD_TEMPLATES)[0])
   );
 }
 
@@ -1906,23 +2034,34 @@ export function getAugmentAdaptedItems(champion, selectedBuild, pickedAugmentIds
       addRec(hydraKey, aug, 'Karta ulepsza pasywkę i statystyki Hydry!', 98);
     }
 
-    // 2. Weapon of Destiny — strongest 1st Legendary Rush Item for this build!
+    // 2. Weapon of Destiny (Broń Przeznaczenia) — exact class-optimal 1st Legendary Rush Items!
+    // Mage: Shadowflame | ADC: BotRK (+ Bloodthirster) | AD Assassin: Serpent's Fang
+    // Bruiser: Endless Hunger (+ Hextech Gunblade) | Tank: Heartsteel | Support: Dawncore
     if (name === 'Weapon of Destiny') {
-      const rushKey =
-        dmg === 'Enchanter'
-          ? 'dawncore'
-          : dmg === 'Tank'
-          ? 'heartsteel'
-          : dmg === 'AP'
-          ? buildId === 'ap_burn'
-            ? 'liandry_s_torment'
-            : 'shadowflame'
-          : isLethality
-          ? 'hubris'
-          : isBruiser
-          ? 'sundered_sky'
-          : 'blade_of_the_ruined_king';
-      addRec(rushKey, aug, 'Broń Przeznaczenia — najlepszy 1. legendarny przedmiot do zrushowania!', 92);
+      const isHybridApBruiser =
+        isBruiser &&
+        (dmg === 'AP' ||
+          ['Jax', 'Kayle', 'Mordekaiser', 'Gwen', 'Sylas', 'Volibear', 'Shyvana', 'Udyr'].includes(
+            champion?.id
+          ));
+      if (dmg === 'Enchanter') {
+        addRec('dawncore', aug, 'Broń Przeznaczenia (Support) — Rdzeń Świtu to najlepszy 1. legendarny przedmiot!', 92);
+      } else if (dmg === 'Tank') {
+        addRec('heartsteel', aug, 'Broń Przeznaczenia (Tank) — Stalowe Serce skaluje się najlepiej z +200g/udział!', 92);
+      } else if (isHybridApBruiser) {
+        addRec('hextech_gunblade', aug, 'Broń Przeznaczenia (Bruiser/Hybrid) — Miecz-Pistolet Hextech daje ogromne AP+AD+Omnivamp!', 92);
+        addRec('endless_hunger', aug, 'Alternatywa Bruiser pod Broń Przeznaczenia: Nienasycony Głód.', 78);
+      } else if (dmg === 'AP') {
+        addRec('shadowflame', aug, 'Broń Przeznaczenia (Mag) — Płomień Cienia (Shadowflame) daje największy zysk statystyk!', 92);
+      } else if (isLethality) {
+        addRec('serpent_s_fang', aug, 'Broń Przeznaczenia (Asasyn AD) — Kieł Węża daje błyskawiczny 1. spike i przebija tarcze!', 92);
+      } else if (isBruiser) {
+        addRec('endless_hunger', aug, 'Broń Przeznaczenia (Bruiser) — Nienasycony Głód to topowy 1. legendarny item!', 92);
+        addRec('hextech_gunblade', aug, 'Opcja hybrydowa Bruiser pod Broń Przeznaczenia: Miecz-Pistolet Hextech.', 78);
+      } else {
+        addRec('blade_of_the_ruined_king', aug, 'Broń Przeznaczenia (ADC) — Ostrze Zniszczonego Króla to #1 rush!', 92);
+        addRec('bloodthirster', aug, 'Alternatywa ADC pod Broń Przeznaczenia: Krwiopijec (ogromny AD + tarcza).', 78);
+      }
     }
 
     // 3. Critical Healing — unlocks Rite of Ruin / Spirit Visage / Bloodthirster!
@@ -2088,9 +2227,10 @@ export function buildAllRiotItemSets(
   champion,
   selectedBuild,
   enemyIds = [],
-  pickedAugmentIds = []
+  pickedAugmentIds = [],
+  customBuildsMap = null
 ) {
-  const { preferred } = getBuildsForChampion(champion);
+  const { preferred } = getBuildsForChampion(champion, customBuildsMap);
   const ordered = [
     selectedBuild,
     ...preferred.filter((b) => b.id !== selectedBuild.id)

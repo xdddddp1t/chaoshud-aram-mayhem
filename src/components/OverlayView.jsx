@@ -12,7 +12,8 @@ import {
   Swords,
   Skull,
   AlertTriangle,
-  Target
+  Target,
+  Heart
 } from 'lucide-react';
 import {
   getItem,
@@ -31,7 +32,8 @@ import {
   getEnemyWeaknessProfile,
   getComboHuntTargets,
   detectEnemyPowerSpikes,
-  getTeamWipeAdvantage
+  getTeamWipeAdvantage,
+  getHealthRelicTimerInfo
 } from '../engine/matchHelpers';
 import {
   createInitialLevelTracker,
@@ -152,10 +154,11 @@ export default function OverlayView({
       } else if (d.target === 'skill_slots') {
         const nextX = Math.max(30, Math.min(70, Number((d.origX + (dx / vw) * 100).toFixed(2))));
         const nextBottom = Math.max(1.0, Math.min(20.0, Number((d.origBottom - (dy / vh) * 100).toFixed(2))));
+        const nextNudgeX = Number((d.origNudgeX + (dx / w) * 100).toFixed(2));
+        const nextNudgeY = Number((d.origNudgeY - (dy / h) * 100).toFixed(2));
         d.latestPatch = {
-          skillSlotCenterXPct: nextX,
-          skillSlotBottomPct: nextBottom,
-          autoCalibrateSkillHud: false
+          skillNudgeXPct: Math.max(-15, Math.min(15, nextNudgeX)),
+          skillNudgeYPct: Math.max(-12, Math.min(12, nextNudgeY))
         };
         setLocalPatch((prev) => ({ ...prev, ...d.latestPatch }));
       }
@@ -399,8 +402,8 @@ export default function OverlayView({
   );
 
   const { preferred: preferredBuilds, others: otherBuilds } = useMemo(
-    () => getBuildsForChampion(champion),
-    [champion]
+    () => getBuildsForChampion(champion, cfg.customBuilds),
+    [champion, cfg.customBuilds]
   );
 
   const pickedAugObjects = useMemo(
@@ -744,9 +747,19 @@ export default function OverlayView({
     ? 'min(14.8vw, 240px)'
     : 'min(16.4vw, 264px)';
 
-  const slotScale = (cfg.skillSlotScale ?? 100) / 100;
-  const slotCenterX = cfg.skillSlotCenterXPct ?? 46.35;
-  const slotBottom = cfg.skillSlotBottomPct ?? 4.5;
+  const baseSlotScale = cfg.skillSlotScale ?? 87;
+  const nudgeScale = cfg.skillNudgeScale ?? 0;
+  const nudgeX = cfg.skillNudgeXPct ?? 0;
+  const nudgeY = cfg.skillNudgeYPct ?? 0;
+  const effectiveScalePct = Math.max(55, Math.min(150, Math.round(baseSlotScale + nudgeScale)));
+  const slotScale = effectiveScalePct / 100;
+  const slotCenterX = Number(((cfg.skillSlotCenterXPct ?? 46.3) + nudgeX).toFixed(2));
+  const slotBottom = Number(((cfg.skillSlotBottomPct ?? 5.2) + nudgeY).toFixed(2));
+
+  const relicTimer = useMemo(
+    () => (inGame && cfg.showHealthRelicTimer !== false ? getHealthRelicTimerInfo(gameTime) : null),
+    [inGame, cfg.showHealthRelicTimer, gameTime]
+  );
 
   // Show green inline badge inside Hover-Sync HUD pill whenever a card gets detected!
   useEffect(() => {
@@ -845,27 +858,71 @@ export default function OverlayView({
                 <button
                   type="button"
                   className="hud-btn"
+                  style={{ height: 22, padding: '0 5px' }}
+                  title="Przesuń w lewo (-0.1%)"
+                  onClick={() =>
+                    commitHudPatch({ skillNudgeXPct: Number((nudgeX - 0.1).toFixed(2)) })
+                  }
+                >
+                  ←
+                </button>
+                <button
+                  type="button"
+                  className="hud-btn"
+                  style={{ height: 22, padding: '0 5px' }}
+                  title="Przesuń w prawo (+0.1%)"
+                  onClick={() =>
+                    commitHudPatch({ skillNudgeXPct: Number((nudgeX + 0.1).toFixed(2)) })
+                  }
+                >
+                  →
+                </button>
+                <button
+                  type="button"
+                  className="hud-btn"
+                  style={{ height: 22, padding: '0 5px' }}
+                  title="Przesuń w górę (+0.1%)"
+                  onClick={() =>
+                    commitHudPatch({ skillNudgeYPct: Number((nudgeY + 0.1).toFixed(2)) })
+                  }
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  className="hud-btn"
+                  style={{ height: 22, padding: '0 5px' }}
+                  title="Przesuń w dół (-0.1%)"
+                  onClick={() =>
+                    commitHudPatch({ skillNudgeYPct: Number((nudgeY - 0.1).toFixed(2)) })
+                  }
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  className="hud-btn"
                   style={{ height: 22, padding: '0 6px' }}
+                  title="Zmniejsz ramkę (-1%)"
                   onClick={() =>
                     commitHudPatch({
-                      skillSlotScale: Math.max(60, (cfg.skillSlotScale ?? 90) - 5),
-                      autoCalibrateSkillHud: false
+                      skillNudgeScale: Math.max(-35, nudgeScale - 1)
                     })
                   }
                 >
                   −
                 </button>
-                <span style={{ fontSize: 10.5, color: '#fafafa', minWidth: 32, textAlign: 'center' }}>
-                  {cfg.skillSlotScale ?? 100}%
+                <span style={{ fontSize: 10.5, color: '#fafafa', minWidth: 34, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
+                  {effectiveScalePct}%
                 </span>
                 <button
                   type="button"
                   className="hud-btn"
                   style={{ height: 22, padding: '0 6px' }}
+                  title="Powiększ ramkę (+1%)"
                   onClick={() =>
                     commitHudPatch({
-                      skillSlotScale: Math.min(140, (cfg.skillSlotScale ?? 90) + 5),
-                      autoCalibrateSkillHud: false
+                      skillNudgeScale: Math.min(45, nudgeScale + 1)
                     })
                   }
                 >
@@ -1013,6 +1070,27 @@ export default function OverlayView({
                 <div className="hud-xp-bar">
                   <div className="hud-xp-fill" style={{ width: `${levelProgress.pct}%` }} />
                 </div>
+              </div>
+            </>
+          )}
+
+          {!cfg.capsuleCompact && relicTimer && (
+            <>
+              <div className="hud-divider" />
+              <div
+                className={`hud-relic-pill ${
+                  relicTimer.readyNow
+                    ? 'ready'
+                    : relicTimer.spawningSoon
+                    ? 'soon'
+                    : ''
+                }`}
+                title="Szacowany czas do odnowienia Reliktu Leczenia na Howling Abyss (3:00, potem co 90s)"
+              >
+                <Heart size={10.5} />
+                <span>
+                  {relicTimer.readyNow ? 'HEAL!' : `Relikt ~${relicTimer.secondsLeft}s`}
+                </span>
               </div>
             </>
           )}
@@ -1907,8 +1985,8 @@ export default function OverlayView({
               target: 'skill_slots',
               startX: e.clientX,
               startY: e.clientY,
-              origX: slotCenterX,
-              origBottom: slotBottom,
+              origNudgeX: nudgeX,
+              origNudgeY: nudgeY,
               latestPatch: null
             };
           }}
@@ -1944,7 +2022,15 @@ export default function OverlayView({
                   ) : null
                 ) : (
                   <>
-                    {isTarget && <div className="skill-border-frame" />}
+                    {isTarget && (
+                      <div className="skill-border-frame">
+                        <span className="sk-c sk-tl" />
+                        <span className="sk-c sk-tr" />
+                        <span className="sk-c sk-bl" />
+                        <span className="sk-c sk-br" />
+                        <span className="sk-top-pip">▲</span>
+                      </div>
+                    )}
                     {isPreview && <span className="skill-ghost-label">{key}</span>}
                   </>
                 )}

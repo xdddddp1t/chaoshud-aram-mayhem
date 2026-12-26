@@ -18,8 +18,12 @@ export const DEFAULT_SETTINGS = {
   skillSlotCenterXPct: 46.3,
   skillSlotBottomPct: 5.2,
   skillSlotScale: 87,
+  skillNudgeXPct: 0,
+  skillNudgeYPct: 0,
+  skillNudgeScale: 0,
   skillHudBottomPct: 12.2,
   showLevelProgressHud: true,
+  showHealthRelicTimer: true,
   showPowerSpikeAlerts: true,
   itemSynergyMode: 'hover', // 'hover' | 'always' | 'hidden'
   showNotesInHud: true,
@@ -37,9 +41,12 @@ export const DEFAULT_SETTINGS = {
   autoExportItemSet: true,
   autoRecordCards: true,
   tradeAlerts: true,
-  // Audio, Theme, Performance & FPS Cap
-  uiSkin: 'atelier', // 'atelier' (New Flagship Sidebar) | 'classic' (v3.8 Slanted Carbon) | 'porcelain' (Light Paper) | 'obsidian' (AMOLED Right Dock)
-  accentTheme: 'champion', // 'vodka' | 'champion' | 'argb' | 'prismatic' | 'mint' | 'crimson'
+  // Audio, Theme, Customization, Performance & FPS Cap
+  uiSkin: 'atelier', // 'atelier' | 'classic' | 'porcelain' | 'obsidian'
+  uiDensity: 'comfortable', // 'comfortable' | 'compact'
+  accentTheme: 'champion', // 'vodka' | 'champion' | 'argb' | 'prismatic' | 'mint' | 'crimson' | 'custom'
+  customAccentHex: '#38bdf8',
+  customBuilds: {}, // { [championId]: [{ id, name, starter, boots, core, situational }] }
   perfMode: 'eco_30', // 'eco_30' (30 FPS cap + 0% in background) | 'ultra_eco' (0 animations) | 'smooth_60' (60 FPS)
   enableUiAnimations: true,
   enableCardFoil: true,

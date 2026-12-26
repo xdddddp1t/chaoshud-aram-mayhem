@@ -8,8 +8,16 @@ use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-/// ARAM: Mayhem official Riot Queue ID.
+/// ARAM: Mayhem official Riot Queue IDs (2400 = ARAM: Mayhem, 2450 = ARAM: Mayhem Classic).
 pub const QUEUE_ID_ARAM_MAYHEM: i64 = 2400;
+pub const QUEUE_ID_ARAM_MAYHEM_CLASSIC: i64 = 2450;
+
+pub fn is_mayhem_queue(queue_id: Option<i64>) -> bool {
+    matches!(
+        queue_id,
+        Some(QUEUE_ID_ARAM_MAYHEM) | Some(QUEUE_ID_ARAM_MAYHEM_CLASSIC)
+    )
+}
 
 static CUSTOM_LOL_INSTALL_DIR: OnceLock<Mutex<Option<PathBuf>>> = OnceLock::new();
 
@@ -128,6 +136,64 @@ pub struct LolHudConfig {
     pub source: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SummonerProfile {
+    pub summoner_id: i64,
+    pub puuid: String,
+    pub riot_id: String,
+    pub game_name: String,
+    pub tag_line: String,
+    pub profile_icon_id: i64,
+    pub summoner_level: u32,
+    pub region: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PartyMember {
+    pub summoner_id: i64,
+    pub puuid: String,
+    pub riot_id: String,
+    pub game_name: String,
+    pub profile_icon_id: i64,
+    pub is_leader: bool,
+    pub ready: bool,
+    pub is_me: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PartyLobbyState {
+    pub queue_id: i64,
+    pub queue_name: String,
+    pub can_start_activity: bool,
+    pub is_local_leader: bool,
+    pub members: Vec<PartyMember>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OnlineFriend {
+    pub summoner_id: i64,
+    pub puuid: String,
+    pub riot_id: String,
+    pub game_name: String,
+    pub icon: i64,
+    pub availability: String,
+    pub status_message: String,
+    pub product: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FriendPreview {
+    pub ok: bool,
+    pub summoner_id: i64,
+    pub top_champion_keys: Vec<i64>,
+    pub mastery_points: Vec<i64>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LcuHistoryMatch {
@@ -140,6 +206,7 @@ pub struct LcuHistoryMatch {
     pub duration: u64,
     pub played_at: u64,
     pub items: Vec<i64>,
+    pub augment_ids: Vec<i64>,
     pub queue_id: i64,
     pub game_mode: String,
 }
@@ -208,6 +275,8 @@ pub struct LeagueStatus {
     pub live_stats: LivePlayerStats,
     pub live_augment_names: Vec<String>,
     pub auto_picked_champ_key: Option<i64>,
+    pub summoner_profile: Option<SummonerProfile>,
+    pub party_lobby: Option<PartyLobbyState>,
 }
 
 impl LeagueStatus {
@@ -248,6 +317,8 @@ impl LeagueStatus {
             && self.live_stats.semantically_eq(&other.live_stats)
             && self.live_augment_names == other.live_augment_names
             && self.auto_picked_champ_key == other.auto_picked_champ_key
+            && self.summoner_profile == other.summoner_profile
+            && self.party_lobby == other.party_lobby
     }
 }
 
@@ -290,6 +361,8 @@ impl Default for LeagueStatus {
             live_stats: LivePlayerStats::default(),
             live_augment_names: Vec::new(),
             auto_picked_champ_key: None,
+            summoner_profile: None,
+            party_lobby: None,
         }
     }
 }
@@ -308,7 +381,7 @@ pub struct AutoPickPlan {
 }
 
 /// Lightweight per-poller cache so the 150ms Champ Select tick ONLY fetches fast session/bench/actions
-/// while slow metadata (summoner names, skins, swaps, queue id, pickable pool, patch) refreshes lazily!
+/// while slow metadata (summoner names, skins, swaps, queue id, pickable pool, patch, profile) refreshes lazily!
 #[derive(Default)]
 pub struct ChampSelectCache {
     pub summoner_cache: HashMap<i64, (String, String)>,
@@ -325,6 +398,8 @@ pub struct ChampSelectCache {
     pub cached_pickable: Option<HashSet<i64>>,
     pub patch_fetched_at: Option<Instant>,
     pub cached_client_patch: Option<String>,
+    pub profile_fetched_at: Option<Instant>,
+    pub cached_profile: Option<SummonerProfile>,
     pub last_in_champ_select: bool,
 }
 
@@ -496,6 +571,7 @@ pub fn normalize_client_patch(raw: &str) -> Option<String> {
 pub fn queue_display_name(queue_id: Option<i64>, raw_name: Option<&str>) -> Option<String> {
     match queue_id {
         Some(QUEUE_ID_ARAM_MAYHEM) => Some("ARAM: Mayhem".to_string()),
+        Some(QUEUE_ID_ARAM_MAYHEM_CLASSIC) => Some("ARAM: Mayhem Classic".to_string()),
         Some(450) => Some("Klasyczny ARAM".to_string()),
         Some(420) => Some("Ranked Solo/Duo".to_string()),
         Some(440) => Some("Ranked Flex".to_string()),
@@ -825,8 +901,8 @@ pub async fn lcu_fetch_match_history(client: &Client) -> LcuMatchHistoryPayload 
 
                 for g in games {
                     let queue_id = g.get("queueId").and_then(|v| v.as_i64()).unwrap_or(0);
-                    // Strictly ARAM: Mayhem (`queueId == 2400`) — never mix Classic ARAM (`450`) into Mayhem stats!
-                    if queue_id != QUEUE_ID_ARAM_MAYHEM {
+                    // Strictly ARAM: Mayhem (`2400` & `2450` Classic) — never mix regular ARAM (`450`) into Mayhem stats!
+                    if !is_mayhem_queue(Some(queue_id)) {
                         continue;
                     }
 
@@ -880,6 +956,24 @@ pub async fn lcu_fetch_match_history(client: &Client) -> LcuMatchHistoryPayload 
                                 }
                             }
                         }
+                        let mut augment_ids = Vec::new();
+                        for aslot in [
+                            "playerAugment1",
+                            "playerAugment2",
+                            "playerAugment3",
+                            "playerAugment4",
+                            "playerAugment5",
+                            "playerAugment6",
+                        ] {
+                            if let Some(aid) = stats
+                                .and_then(|s| s.get(aslot))
+                                .and_then(|v| v.as_i64())
+                            {
+                                if aid > 0 && !augment_ids.contains(&aid) {
+                                    augment_ids.push(aid);
+                                }
+                            }
+                        }
                         matches.push(LcuHistoryMatch {
                             game_id,
                             champion_key: champ_key,
@@ -894,6 +988,7 @@ pub async fn lcu_fetch_match_history(client: &Client) -> LcuMatchHistoryPayload 
                             duration,
                             played_at,
                             items,
+                            augment_ids,
                             queue_id,
                             game_mode,
                         });
@@ -952,6 +1047,532 @@ pub async fn lcu_fetch_match_history(client: &Client) -> LcuMatchHistoryPayload 
             )
         },
     }
+}
+
+/// Fetch current summoner profile + region directly from LCU (cached every 30s).
+async fn fetch_summoner_profile(
+    client: &Client,
+    base_url: &str,
+    auth_header: &str,
+) -> Option<SummonerProfile> {
+    let resp = client
+        .get(format!("{}/lol-summoner/v1/current-summoner", base_url))
+        .header("Authorization", auth_header)
+        .send()
+        .await
+        .ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let sum: Value = resp.json().await.ok()?;
+    let summoner_id = sum.get("summonerId").and_then(|v| v.as_i64()).unwrap_or(0);
+    let puuid = sum
+        .get("puuid")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let game_name = sum
+        .get("gameName")
+        .or_else(|| sum.get("displayName"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let tag_line = sum
+        .get("tagLine")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    if game_name.is_empty() && summoner_id == 0 {
+        return None;
+    }
+    let riot_id = if !tag_line.is_empty() {
+        format!("{}#{}", game_name, tag_line)
+    } else {
+        game_name.clone()
+    };
+    let profile_icon_id = sum
+        .get("profileIconId")
+        .and_then(|v| v.as_i64())
+        .unwrap_or(29);
+    let summoner_level = sum
+        .get("summonerLevel")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(1) as u32;
+
+    let mut region = "eune".to_string();
+    if let Ok(r_resp) = client
+        .get(format!("{}/riotclient/region-locale", base_url))
+        .header("Authorization", auth_header)
+        .send()
+        .await
+    {
+        if r_resp.status().is_success() {
+            if let Ok(rl) = r_resp.json::<Value>().await {
+                if let Some(r) = rl
+                    .get("webRegion")
+                    .or_else(|| rl.get("region"))
+                    .and_then(|v| v.as_str())
+                {
+                    let low = r.to_ascii_lowercase();
+                    region = match low.as_str() {
+                        "eun1" | "eune" => "eune".to_string(),
+                        "euw1" | "euw" => "euw".to_string(),
+                        "na1" | "na" => "na".to_string(),
+                        "kr" => "kr".to_string(),
+                        other => other.to_string(),
+                    };
+                }
+            }
+        }
+    }
+
+    Some(SummonerProfile {
+        summoner_id,
+        puuid,
+        riot_id,
+        game_name,
+        tag_line,
+        profile_icon_id,
+        summoner_level,
+        region,
+    })
+}
+
+/// Fetch active party lobby members & leader flag from LCU `/lol-lobby/v2/lobby`.
+async fn fetch_party_lobby_state(
+    client: &Client,
+    base_url: &str,
+    auth_header: &str,
+    local_summoner_id: i64,
+) -> Option<PartyLobbyState> {
+    let resp = client
+        .get(format!("{}/lol-lobby/v2/lobby", base_url))
+        .header("Authorization", auth_header)
+        .send()
+        .await
+        .ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let val: Value = resp.json().await.ok()?;
+    let queue_id = val
+        .get("gameConfig")
+        .and_then(|g| g.get("queueId"))
+        .and_then(|v| v.as_i64())
+        .unwrap_or(0);
+    let queue_name = queue_display_name(Some(queue_id), None)
+        .unwrap_or_else(|| format!("Kolejka #{}", queue_id));
+    let can_start_activity = val
+        .get("canStartActivity")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    let local_member = val.get("localMember");
+    let is_local_leader = local_member
+        .and_then(|m| m.get("isLeader"))
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    let my_sid = local_member
+        .and_then(|m| m.get("summonerId"))
+        .and_then(|v| v.as_i64())
+        .unwrap_or(local_summoner_id);
+
+    let mut members = Vec::new();
+    if let Some(arr) = val.get("members").and_then(|v| v.as_array()) {
+        for m in arr {
+            let sid = m.get("summonerId").and_then(|v| v.as_i64()).unwrap_or(0);
+            let puuid = m
+                .get("puuid")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let gname = m
+                .get("summonerName")
+                .or_else(|| m.get("gameName"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let rname = m
+                .get("gameName")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+                .unwrap_or(&gname)
+                .to_string();
+            let rtag = m
+                .get("tagLine")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            let riot_id = if !rname.is_empty() && !rtag.is_empty() {
+                format!("{}#{}", rname, rtag)
+            } else {
+                rname.clone()
+            };
+            let profile_icon_id = m
+                .get("summonerIconId")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(29);
+            let is_leader = m.get("isLeader").and_then(|v| v.as_bool()).unwrap_or(false);
+            let ready = m.get("ready").and_then(|v| v.as_bool()).unwrap_or(true);
+            members.push(PartyMember {
+                summoner_id: sid,
+                puuid,
+                riot_id,
+                game_name: if !rname.is_empty() {
+                    rname
+                } else {
+                    format!("Gracz #{}", sid)
+                },
+                profile_icon_id,
+                is_leader,
+                ready,
+                is_me: sid > 0 && sid == my_sid,
+            });
+        }
+    }
+
+    Some(PartyLobbyState {
+        queue_id,
+        queue_name,
+        can_start_activity,
+        is_local_leader,
+        members,
+    })
+}
+
+/// Fetch ONLY currently online friends from LCU `/lol-chat/v1/friends` (sorted: available LoL friends first!).
+pub async fn lcu_get_online_friends(client: &Client) -> Vec<OnlineFriend> {
+    let Some(lock) = read_lockfile() else {
+        return Vec::new();
+    };
+    let resp = match client
+        .get(format!("{}/lol-chat/v1/friends", lock.base_url()))
+        .header("Authorization", lock.auth_header())
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => r,
+        _ => return Vec::new(),
+    };
+    let arr: Vec<Value> = resp.json().await.unwrap_or_default();
+    let mut out = Vec::new();
+    for f in arr {
+        let avail = f
+            .get("availability")
+            .and_then(|v| v.as_str())
+            .unwrap_or("offline")
+            .to_ascii_lowercase();
+        if !matches!(avail.as_str(), "chat" | "dnd" | "away") {
+            continue;
+        }
+        let sid = f.get("summonerId").and_then(|v| v.as_i64()).unwrap_or(0);
+        if sid <= 0 {
+            continue;
+        }
+        let puuid = f
+            .get("puuid")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let gname = f
+            .get("gameName")
+            .or_else(|| f.get("name"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let gtag = f.get("gameTag").and_then(|v| v.as_str()).unwrap_or("");
+        let riot_id = if !gname.is_empty() && !gtag.is_empty() {
+            format!("{}#{}", gname, gtag)
+        } else {
+            gname.clone()
+        };
+        let icon = f.get("icon").and_then(|v| v.as_i64()).unwrap_or(29);
+        let status_message = f
+            .get("statusMessage")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let product = f
+            .get("product")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        out.push(OnlineFriend {
+            summoner_id: sid,
+            puuid,
+            riot_id,
+            game_name: gname,
+            icon,
+            availability: avail,
+            status_message,
+            product,
+        });
+    }
+    // Sort: League of Legends + available ("chat") first, then alphabetical
+    out.sort_by(|a, b| {
+        let rank = |f: &OnlineFriend| -> (u8, u8) {
+            let prod = if f.product == "league_of_legends" { 0 } else { 1 };
+            let av = match f.availability.as_str() {
+                "chat" => 0,
+                "dnd" => 1,
+                _ => 2,
+            };
+            (prod, av)
+        };
+        rank(a)
+            .cmp(&rank(b))
+            .then_with(|| a.game_name.to_lowercase().cmp(&b.game_name.to_lowercase()))
+    });
+    out
+}
+
+/// Create an ARAM: Mayhem (queueId 2400) party lobby directly from ChaosHUD!
+pub async fn lcu_create_mayhem_lobby(client: &Client) -> LobbyActionResult {
+    let Some(lock) = read_lockfile() else {
+        return LobbyActionResult {
+            ok: false,
+            message: "Klient LoL nie jest uruchomiony".to_string(),
+        };
+    };
+    let url = format!("{}/lol-lobby/v2/lobby", lock.base_url());
+    match client
+        .post(url)
+        .header("Authorization", lock.auth_header())
+        .json(&json!({ "queueId": QUEUE_ID_ARAM_MAYHEM }))
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => LobbyActionResult {
+            ok: true,
+            message: "✓ Utworzono poczekalnię ARAM: Mayhem!".to_string(),
+        },
+        Ok(r) => LobbyActionResult {
+            ok: false,
+            message: format!("Nie można utworzyć pokoju ({})", format_lcu_http_error(r).await),
+        },
+        Err(e) => LobbyActionResult {
+            ok: false,
+            message: format!("Błąd LCU: {}", e),
+        },
+    }
+}
+
+/// Invite an online friend to the current lobby (auto-creates ARAM: Mayhem lobby if not in one yet!).
+pub async fn lcu_invite_friend(client: &Client, summoner_id: i64) -> LobbyActionResult {
+    let Some(lock) = read_lockfile() else {
+        return LobbyActionResult {
+            ok: false,
+            message: "Klient LoL nie jest uruchomiony".to_string(),
+        };
+    };
+    let base = lock.base_url();
+    let auth = lock.auth_header();
+
+    // If not already in a lobby, create ARAM: Mayhem (2400) lobby first
+    let has_lobby = client
+        .get(format!("{}/lol-lobby/v2/lobby", base))
+        .header("Authorization", &auth)
+        .send()
+        .await
+        .map(|r| r.status().is_success())
+        .unwrap_or(false);
+    if !has_lobby {
+        let created = lcu_create_mayhem_lobby(client).await;
+        if !created.ok {
+            return created;
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+
+    let url = format!("{}/lol-lobby/v2/lobby/invitations", base);
+    match client
+        .post(url)
+        .header("Authorization", &auth)
+        .json(&json!([{ "toSummonerId": summoner_id }]))
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => LobbyActionResult {
+            ok: true,
+            message: "✓ Wysłano zaproszenie do poczekalni!".to_string(),
+        },
+        Ok(r) => LobbyActionResult {
+            ok: false,
+            message: format!(
+                "Nie udało się zaprosić znajomego ({})",
+                format_lcu_http_error(r).await
+            ),
+        },
+        Err(e) => LobbyActionResult {
+            ok: false,
+            message: format!("Błąd LCU: {}", e),
+        },
+    }
+}
+
+/// Send ONE single fun message/callout to the active Lobby or Champ Select chat (Riot-safe: never in-game, never looped!).
+pub async fn lcu_send_lobby_chat(client: &Client, message: &str) -> LobbyActionResult {
+    let clean = message.trim();
+    if clean.is_empty() {
+        return LobbyActionResult {
+            ok: false,
+            message: "Wpisz wiadomość przed wysłaniem".to_string(),
+        };
+    }
+    let body_text: String = clean.chars().take(160).collect();
+
+    let Some(lock) = read_lockfile() else {
+        return LobbyActionResult {
+            ok: false,
+            message: "Klient LoL nie jest uruchomiony".to_string(),
+        };
+    };
+    let base = lock.base_url();
+    let auth = lock.auth_header();
+
+    let conv_resp = match client
+        .get(format!("{}/lol-chat/v1/conversations", base))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => r,
+        Ok(r) => {
+            return LobbyActionResult {
+                ok: false,
+                message: format!("Brak dostępu do czatu LCU ({})", format_lcu_http_error(r).await),
+            };
+        }
+        Err(e) => {
+            return LobbyActionResult {
+                ok: false,
+                message: format!("Błąd LCU: {}", e),
+            };
+        }
+    };
+
+    let convs: Vec<Value> = conv_resp.json().await.unwrap_or_default();
+    // Prioritize championSelect, then customGame / lobby (strictly NEVER post-game or system chats unless lobby!)
+    let preferred_types = ["championSelect", "customGame", "lobby"];
+    let mut target_id: Option<String> = None;
+    for ptype in preferred_types {
+        if let Some(found) = convs.iter().find(|c| {
+            c.get("type")
+                .and_then(|v| v.as_str())
+                .map(|t| t.eq_ignore_ascii_case(ptype))
+                .unwrap_or(false)
+        }) {
+            if let Some(cid) = found.get("id").and_then(|v| v.as_str()) {
+                if !cid.is_empty() {
+                    target_id = Some(cid.to_string());
+                    break;
+                }
+            }
+        }
+    }
+
+    let Some(cid) = target_id else {
+        return LobbyActionResult {
+            ok: false,
+            message: "Brak aktywnego czatu poczekalni lub Champ Select".to_string(),
+        };
+    };
+
+    let post_url = format!("{}/lol-chat/v1/conversations/{}/messages", base, cid);
+    match client
+        .post(post_url)
+        .header("Authorization", &auth)
+        .json(&json!({ "body": body_text, "type": "chat" }))
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => LobbyActionResult {
+            ok: true,
+            message: format!("✓ Wysłano na czat: „{}”", body_text),
+        },
+        Ok(r) => LobbyActionResult {
+            ok: false,
+            message: format!("Nie można wysłać wiadomości ({})", format_lcu_http_error(r).await),
+        },
+        Err(e) => LobbyActionResult {
+            ok: false,
+            message: format!("Błąd LCU: {}", e),
+        },
+    }
+}
+
+/// On-demand cached lookup of a party member's top 3 mastery champions (graceful empty fallback on 403/404).
+pub async fn lcu_get_friend_preview(
+    client: &Client,
+    summoner_id: i64,
+    puuid: &str,
+) -> FriendPreview {
+    let empty = FriendPreview {
+        ok: false,
+        summoner_id,
+        top_champion_keys: Vec::new(),
+        mastery_points: Vec::new(),
+    };
+    let Some(lock) = read_lockfile() else {
+        return empty;
+    };
+    let base = lock.base_url();
+    let auth = lock.auth_header();
+
+    let mut urls = Vec::new();
+    if !puuid.trim().is_empty() {
+        urls.push(format!(
+            "{}/lol-champion-mastery/v1/{}/champion-mastery/top?count=3",
+            base,
+            puuid.trim()
+        ));
+    }
+    if summoner_id > 0 {
+        urls.push(format!(
+            "{}/lol-collections/v1/inventories/{}/champion-mastery/top?limit=3",
+            base, summoner_id
+        ));
+    }
+
+    for url in urls {
+        if let Ok(resp) = client
+            .get(&url)
+            .header("Authorization", &auth)
+            .send()
+            .await
+        {
+            if resp.status().is_success() {
+                if let Ok(val) = resp.json::<Value>().await {
+                    let arr = val
+                        .as_array()
+                        .or_else(|| val.get("masteries").and_then(|v| v.as_array()));
+                    if let Some(items) = arr {
+                        let mut keys = Vec::new();
+                        let mut pts = Vec::new();
+                        for it in items.iter().take(3) {
+                            let cid = it.get("championId").and_then(|v| v.as_i64()).unwrap_or(0);
+                            let mp = it
+                                .get("championPoints")
+                                .and_then(|v| v.as_i64())
+                                .unwrap_or(0);
+                            if cid > 0 {
+                                keys.push(cid);
+                                pts.push(mp);
+                            }
+                        }
+                        if !keys.is_empty() {
+                            return FriendPreview {
+                                ok: true,
+                                summoner_id,
+                                top_champion_keys: keys,
+                                mastery_points: pts,
+                            };
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    empty
 }
 
 /// 1-click Play Again from Post-Game screen + automatically start matchmaking queue!
@@ -1749,7 +2370,7 @@ pub async fn execute_auto_pick_plan(
 
     // Double-check live queue ID right before locking so Ranked/Draft/Swiftplay can NEVER be touched
     let (qid, _) = fetch_gameflow_queue_info(client, &base_url, &auth_header).await;
-    if qid != Some(QUEUE_ID_ARAM_MAYHEM) {
+    if !is_mayhem_queue(qid) {
         return (None, failed);
     }
 
@@ -2144,6 +2765,7 @@ pub async fn poll_league_once_ex(
                             live_abilities,
                             live_stats,
                             live_augment_names,
+                            summoner_profile: cache.cached_profile.clone(),
                             ..Default::default()
                         },
                         None,
@@ -2168,6 +2790,19 @@ pub async fn poll_league_once_ex(
                 cache.cached_client_patch = Some(p);
             }
             cache.patch_fetched_at = Some(Instant::now());
+        }
+
+        // Refresh local summoner profile lazily (every 30s — never blocks 150ms champ select hot loop)
+        let need_profile = !cache.last_in_champ_select
+            && cache
+                .profile_fetched_at
+                .map(|t| t.elapsed() >= Duration::from_secs(30))
+                .unwrap_or(true);
+        if need_profile {
+            if let Some(prof) = fetch_summoner_profile(client, &base_url, &auth_header).await {
+                cache.cached_profile = Some(prof);
+            }
+            cache.profile_fetched_at = Some(Instant::now());
         }
 
         // 2a. Check Champ Select Session (supports BOTH `/lol-champ-select/v1` and `/lol-lobby-team-builder/champ-select/v1`)
@@ -2489,13 +3124,10 @@ pub async fn poll_league_once_ex(
                     }
                 }
 
-                // BUILD DECOUPLED AUTO-PICK PLAN STRICTLY FOR ARAM: MAYHEM (`queueId == 2400`)!
+                // BUILD DECOUPLED AUTO-PICK PLAN STRICTLY FOR ARAM: MAYHEM (`queueId == 2400 | 2450`)!
                 // Never locks in Ranked, Draft, Swiftplay, or Classic ARAM!
                 let mut auto_pick_plan: Option<AutoPickPlan> = None;
-                if auto_pick_favs
-                    && queue_id == Some(QUEUE_ID_ARAM_MAYHEM)
-                    && !fav_champ_keys.is_empty()
-                {
+                if auto_pick_favs && is_mayhem_queue(queue_id) && !fav_champ_keys.is_empty() {
                     let cur_rank =
                         champ_id.and_then(|cid| fav_champ_keys.iter().position(|&k| k == cid));
                     let mut raw_candidates: Vec<(i64, SelectSource)> = Vec::new();
@@ -2569,6 +3201,7 @@ pub async fn poll_league_once_ex(
                         can_pick_any: local_action_id.is_some() || has_offered,
                         local_pick_action_id: local_action_id,
                         game_mode,
+                        summoner_profile: cache.cached_profile.clone(),
                         ..Default::default()
                     },
                     auto_pick_plan,
@@ -2646,17 +3279,27 @@ pub async fn poll_league_once_ex(
             }
         }
 
+        let local_sid = cache
+            .cached_profile
+            .as_ref()
+            .map(|p| p.summoner_id)
+            .unwrap_or(0);
+        let party_lobby = fetch_party_lobby_state(client, &base_url, &auth_header, local_sid).await;
+
         if ready_active {
             return (
                 LeagueStatus {
                     connected: true,
                     phase: "ready_check".to_string(),
                     raw_gameflow_phase: "ReadyCheck".to_string(),
+                    queue_id: party_lobby.as_ref().map(|p| p.queue_id),
                     client_patch: cache.cached_client_patch.clone(),
                     ready_check_active: true,
                     ready_check_response: ready_resp,
                     in_queue: true,
                     queue_time,
+                    summoner_profile: cache.cached_profile.clone(),
+                    party_lobby,
                     ..Default::default()
                 },
                 None,
@@ -2669,9 +3312,12 @@ pub async fn poll_league_once_ex(
                     connected: true,
                     phase: "matchmaking".to_string(),
                     raw_gameflow_phase: "Matchmaking".to_string(),
+                    queue_id: party_lobby.as_ref().map(|p| p.queue_id),
                     client_patch: cache.cached_client_patch.clone(),
                     in_queue: true,
                     queue_time,
+                    summoner_profile: cache.cached_profile.clone(),
+                    party_lobby,
                     ..Default::default()
                 },
                 None,
@@ -2759,8 +3405,11 @@ pub async fn poll_league_once_ex(
                         connected: true,
                         phase: normalized_phase.to_string(),
                         raw_gameflow_phase: clean_raw,
+                        queue_id: party_lobby.as_ref().map(|p| p.queue_id),
                         client_patch: cache.cached_client_patch.clone(),
                         last_eog_result,
+                        summoner_profile: cache.cached_profile.clone(),
+                        party_lobby,
                         ..Default::default()
                     },
                     None,

@@ -4,6 +4,7 @@ mod favorites;
 mod itemsets;
 mod league;
 mod scanner;
+mod updater;
 
 use favorites::{
     import_favorites_to_disk, read_config_from_disk, read_favorites_from_disk,
@@ -16,11 +17,17 @@ use itemsets::{
     RiotItemBlock,
 };
 use league::{
-    build_local_lcu_client, execute_auto_pick_plan, lcu_fetch_match_history, lcu_pick_champion,
-    lcu_play_again, lcu_reroll, lcu_respond_ready_check, lcu_select_skin, lcu_set_spells,
-    lcu_swap_bench, lcu_toggle_queue, lcu_trade_action, poll_league_once, poll_league_once_ex,
-    read_lol_hud_config, set_custom_league_install_dir, ChampSelectCache, LcuMatchHistoryPayload,
-    LeagueStatus, LobbyActionResult, LolHudConfig,
+    build_local_lcu_client, execute_auto_pick_plan, lcu_create_mayhem_lobby,
+    lcu_fetch_match_history, lcu_get_friend_preview, lcu_get_online_friends, lcu_invite_friend,
+    lcu_pick_champion, lcu_play_again, lcu_reroll, lcu_respond_ready_check, lcu_select_skin,
+    lcu_send_lobby_chat, lcu_set_spells, lcu_swap_bench, lcu_toggle_queue, lcu_trade_action,
+    poll_league_once, poll_league_once_ex, read_lol_hud_config, set_custom_league_install_dir,
+    ChampSelectCache, FriendPreview, LcuMatchHistoryPayload, LeagueStatus, LobbyActionResult,
+    LolHudConfig, OnlineFriend,
+};
+use updater::{
+    check_for_github_update, download_and_apply_update, UpdateCheckResult, UpdateInstallResult,
+    UpdaterState,
 };
 use scanner::{
     create_cached_ocr_engine, find_lol_game_window, get_cursor_normalized, get_primary_screen_rect,
@@ -92,6 +99,7 @@ struct SharedState {
     block_right_click: Mutex<bool>,
     scan_speed: Mutex<String>,
     http_client: reqwest::Client,
+    updater: UpdaterState,
 }
 
 fn broadcast_overlay_status(app: &AppHandle, st: &OverlayState) {
@@ -602,6 +610,86 @@ fn focus_main_window(app: AppHandle) {
     }
 }
 
+#[tauri::command]
+async fn get_online_friends(state: State<'_, SharedState>) -> Result<Vec<OnlineFriend>, String> {
+    let client = state.http_client.clone();
+    Ok(lcu_get_online_friends(&client).await)
+}
+
+#[tauri::command]
+async fn create_mayhem_lobby(
+    app: AppHandle,
+    state: State<'_, SharedState>,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    let (auto_acc, auto_pick, fav_keys) = extract_poll_flags(&state);
+    let res = lcu_create_mayhem_lobby(&client).await;
+    if res.ok {
+        let next = poll_league_once(&client, auto_acc, auto_pick, &fav_keys).await;
+        *state.league.lock().unwrap() = next.clone();
+        let _ = app.emit("league:update", next);
+    }
+    Ok(res)
+}
+
+#[tauri::command]
+async fn invite_friend(
+    app: AppHandle,
+    state: State<'_, SharedState>,
+    summoner_id: i64,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    let (auto_acc, auto_pick, fav_keys) = extract_poll_flags(&state);
+    let res = lcu_invite_friend(&client, summoner_id).await;
+    if res.ok {
+        let next = poll_league_once(&client, auto_acc, auto_pick, &fav_keys).await;
+        *state.league.lock().unwrap() = next.clone();
+        let _ = app.emit("league:update", next);
+    }
+    Ok(res)
+}
+
+#[tauri::command]
+async fn send_lobby_chat(
+    state: State<'_, SharedState>,
+    message: String,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    Ok(lcu_send_lobby_chat(&client, &message).await)
+}
+
+#[tauri::command]
+async fn get_friend_preview(
+    state: State<'_, SharedState>,
+    summoner_id: i64,
+    puuid: String,
+) -> Result<FriendPreview, String> {
+    let client = state.http_client.clone();
+    Ok(lcu_get_friend_preview(&client, summoner_id, &puuid).await)
+}
+
+#[tauri::command]
+async fn check_for_update(state: State<'_, SharedState>) -> Result<UpdateCheckResult, String> {
+    Ok(check_for_github_update(&state.updater).await)
+}
+
+#[tauri::command]
+async fn install_update(
+    app: AppHandle,
+    state: State<'_, SharedState>,
+) -> Result<UpdateInstallResult, String> {
+    let phase = state.league.lock().unwrap().phase.clone();
+    let res = download_and_apply_update(&state.updater, &phase).await;
+    if res.restarting {
+        let app_clone = app.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(350)).await;
+            app_clone.exit(0);
+        });
+    }
+    Ok(res)
+}
+
 fn main() {
     let initial_rect = get_primary_screen_rect();
     let shared_http = build_local_lcu_client();
@@ -656,6 +744,7 @@ fn main() {
             block_right_click: Mutex::new(boot_block_rc),
             scan_speed: Mutex::new(boot_scan_speed),
             http_client: shared_http,
+            updater: UpdaterState::default(),
         })
         .setup(|app| {
 
@@ -1271,7 +1360,14 @@ fn main() {
             import_favorites,
             overlay_update_settings,
             notify_overlay_ready,
-            focus_main_window
+            focus_main_window,
+            get_online_friends,
+            create_mayhem_lobby,
+            invite_friend,
+            send_lobby_chat,
+            get_friend_preview,
+            check_for_update,
+            install_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running Mayhem Overlay");

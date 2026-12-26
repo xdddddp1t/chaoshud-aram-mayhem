@@ -1,6 +1,6 @@
 [package]
 name = "mayhem-overlay"
-version = "3.8.0"
+version = "3.9.0"
 description = "ChaosHUD — ARAM: Mayhem (Chaos) Overlay & Companion written in Rust"
 edition = "2021"
 

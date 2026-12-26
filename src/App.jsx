@@ -14,7 +14,12 @@ import {
   Check,
   Brain,
   Sparkles,
-  Target
+  Target,
+  Gamepad2,
+  Layers,
+  History,
+  SlidersHorizontal,
+  Palette
 } from 'lucide-react';
 import {
   ALL_CHAMPIONS,
@@ -50,7 +55,9 @@ import {
 } from './engine/levelEstimator';
 import {
   applyAccentThemeToDocument,
-  applyArgbStepToDocument
+  applyArgbStepToDocument,
+  applyUiSkinToDocument,
+  normalizeUiSkin
 } from './engine/themeAccents';
 import { getNextSkillRecommendation } from './data/skillOrders';
 import { setDdragonVersion, getPatchMismatchInfo } from './utils/ddragon';
@@ -219,7 +226,7 @@ export default function App() {
   const syncAnchorRef = useRef({ gameTime: 0, wallMs: Date.now() });
   const navRef = useRef(null);
   const navBtnRefs = useRef({});
-  const [navSlider, setNavSlider] = useState({ left: 0, width: 0, ready: false });
+  const [navSlider, setNavSlider] = useState({ left: 0, width: 0, top: 0, height: 0, ready: false });
 
   const personalProfile = useMemo(
     () => buildPlayerLearningProfile(matchHistory),
@@ -446,9 +453,10 @@ export default function App() {
         let merged = { ...DEFAULT_SETTINGS };
         if (payload && payload.config && Object.keys(payload.config).length > 0) {
           merged = { ...DEFAULT_SETTINGS, ...payload.config };
-          if ((payload.config.themeMigrationVersion || 0) < 7) {
-            merged.themeMigrationVersion = 7;
+          if ((payload.config.themeMigrationVersion || 0) < 8) {
+            merged.themeMigrationVersion = 8;
             merged.autoCalibrateSkillHud = true;
+            if (!payload.config.uiSkin) merged.uiSkin = 'atelier';
             if (!payload.config.perfMode) merged.perfMode = 'eco_30';
             if (!payload.config.skillOverlayStyle) {
               merged.skillOverlayStyle = 'slot_border';
@@ -919,10 +927,15 @@ export default function App() {
     (settings.accentTheme || 'champion') === 'argb' ||
     ((settings.accentTheme || 'champion') === 'champion' && useArgbIdle);
   const perfMode = settings.perfMode || 'eco_30';
+  const uiSkin = normalizeUiSkin(settings.uiSkin);
+
+  useLayoutEffect(() => {
+    applyUiSkinToDocument(uiSkin);
+    applyAccentThemeToDocument(settings.accentTheme || 'champion', champion, useArgbIdle, uiSkin);
+  }, [uiSkin, settings.accentTheme, champion, useArgbIdle]);
 
   useEffect(() => {
     const isUltraEco = perfMode === 'ultra_eco';
-    applyAccentThemeToDocument(settings.accentTheme || 'champion', champion, useArgbIdle);
     document.documentElement.classList.toggle(
       'no-ui-motion',
       isUltraEco || settings.enableUiAnimations === false
@@ -932,37 +945,40 @@ export default function App() {
       isUltraEco || settings.enableCardFoil === false
     );
     document.documentElement.classList.toggle('fps-cap-30', perfMode === 'eco_30');
-  }, [
-    settings.accentTheme,
-    perfMode,
-    settings.enableUiAnimations,
-    settings.enableCardFoil,
-    champion,
-    useArgbIdle
-  ]);
+  }, [perfMode, settings.enableUiAnimations, settings.enableCardFoil]);
 
   // Discrete ultra-low-CPU ARGB palette step (once every 3.5s ONLY while desktop window is focused & visible -> 0% GPU for 83% of idle time!)
   useEffect(() => {
     if (!isArgbModeNow || !windowActive || perfMode === 'ultra_eco') return;
-    applyArgbStepToDocument(argbStepRef.current);
+    applyArgbStepToDocument(argbStepRef.current, uiSkin);
     const id = setInterval(() => {
       argbStepRef.current = (argbStepRef.current + 1) % 5;
-      applyArgbStepToDocument(argbStepRef.current);
+      applyArgbStepToDocument(argbStepRef.current, uiSkin);
     }, 3500);
     return () => clearInterval(id);
-  }, [isArgbModeNow, windowActive, perfMode]);
+  }, [isArgbModeNow, windowActive, perfMode, uiSkin]);
 
-  // Smooth Sliding Pill measurement for the main top nav (GRA | KARTY | HISTORIA | OPCJE)
+  // Smooth Sliding Pill / Rail Indicator measurement for main nav (GRA | KARTY | HISTORIA | OPCJE)
   useLayoutEffect(() => {
     const updateSlider = () => {
       const btn = navBtnRefs.current[activeTab];
       if (!btn) return;
-      setNavSlider({ left: btn.offsetLeft, width: btn.offsetWidth, ready: true });
+      setNavSlider({
+        left: btn.offsetLeft,
+        width: btn.offsetWidth,
+        top: btn.offsetTop,
+        height: btn.offsetHeight,
+        ready: true
+      });
     };
     updateSlider();
+    const raf = requestAnimationFrame(updateSlider);
     window.addEventListener('resize', updateSlider);
-    return () => window.removeEventListener('resize', updateSlider);
-  }, [activeTab]);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', updateSlider);
+    };
+  }, [activeTab, uiSkin]);
   const currentChampFavIds = useMemo(
     () => favoritesByChamp[champion.id] || [],
     [favoritesByChamp, champion.id]
@@ -1417,18 +1433,30 @@ export default function App() {
               <span
                 className="vodka-nav-slider"
                 aria-hidden="true"
-                style={{
-                  width: `${navSlider.width}px`,
-                  transform: `translate3d(${navSlider.left}px, 0, 0) skewX(-12deg)`
-                }}
+                style={
+                  uiSkin === 'atelier'
+                    ? {
+                        height: `${Math.max(18, navSlider.height - 14)}px`,
+                        transform: `translate3d(0, ${navSlider.top + 7}px, 0)`
+                      }
+                    : uiSkin === 'classic'
+                    ? {
+                        width: `${navSlider.width}px`,
+                        transform: `translate3d(${navSlider.left}px, 0, 0) skewX(-12deg)`
+                      }
+                    : {
+                        width: `${navSlider.width}px`,
+                        transform: `translate3d(${navSlider.left}px, 0, 0)`
+                      }
+                }
               />
             )}
             {[
-              ['gra', 'GRA'],
-              ['cards', 'KARTY'],
-              ['history', 'HISTORIA'],
-              ['settings', 'OPCJE']
-            ].map(([id, label]) => (
+              ['gra', 'GRA', Gamepad2],
+              ['cards', 'KARTY', Layers],
+              ['history', 'HISTORIA', History],
+              ['settings', 'OPCJE', SlidersHorizontal]
+            ].map(([id, label, IconComp]) => (
               <button
                 key={id}
                 ref={(el) => {
@@ -1438,7 +1466,10 @@ export default function App() {
                 className={`vodka-nav-tab ${activeTab === id ? 'active' : ''}`}
                 onClick={() => setActiveTab(id)}
               >
-                <span>{label}</span>
+                <span className="vodka-nav-inner">
+                  <IconComp size={15} className="vodka-nav-icon" />
+                  <span>{label}</span>
+                </span>
               </button>
             ))}
           </nav>
@@ -1446,6 +1477,15 @@ export default function App() {
 
         <div className="vodka-top-right">
           {toastMsg && <span className="toast-badge">{toastMsg}</span>}
+
+          <button
+            type="button"
+            className="skin-quick-btn"
+            onClick={() => setActiveTab('settings')}
+            title="Zmień styl i wygląd aplikacji (OPCJE)"
+          >
+            <Palette size={14} />
+          </button>
 
           <button
             type="button"
@@ -2175,7 +2215,7 @@ export default function App() {
       <footer className="vodka-footer">
         <div className="vodka-footer-left">
           <div className="vodka-ver-box">
-            <span style={{ fontWeight: 700, color: 'var(--text-1)', fontSize: 12 }}>v3.8</span>
+            <span style={{ fontWeight: 700, color: 'var(--text-1)', fontSize: 12 }}>v3.9</span>
             <span style={{ fontSize: 10.5, color: patchInfo.mismatch ? '#fbbf24' : 'var(--text-3)' }}>
               {patchInfo.mismatch
                 ? `Dane ${patchInfo.dataPatch} · Klient ${patchInfo.clientShort}`

@@ -8,7 +8,7 @@ import OverlayView from './components/OverlayView';
 import { DEFAULT_SETTINGS } from './data/defaultSettings';
 import { rustBridge } from './bridge';
 import { playSoftTap } from './engine/sfx';
-import { applyAccentThemeToDocument } from './engine/themeAccents';
+import { applyAccentThemeToDocument, applyUiSkinToDocument } from './engine/themeAccents';
 import { setDdragonVersion } from './utils/ddragon';
 
 /**
@@ -92,7 +92,10 @@ export default function OverlayRoot() {
     const isIdle = leagueStatus.phase !== 'in_game' && leagueStatus.phase !== 'champ_select';
     const isUltraEco = settings.perfMode === 'ultra_eco';
     const isEco30 = (settings.perfMode || 'eco_30') === 'eco_30';
-    applyAccentThemeToDocument(settings.accentTheme || 'champion', champion, isIdle);
+    // Never apply light Porcelain paper skin to the transparent in-game HUD over Howling Abyss!
+    const overlaySkin = settings.uiSkin === 'porcelain' ? 'atelier' : settings.uiSkin || 'atelier';
+    applyUiSkinToDocument(overlaySkin);
+    applyAccentThemeToDocument(settings.accentTheme || 'champion', champion, isIdle, overlaySkin);
     document.documentElement.classList.toggle(
       'no-ui-motion',
       isUltraEco || settings.enableUiAnimations === false
@@ -100,6 +103,7 @@ export default function OverlayRoot() {
     document.documentElement.classList.toggle('fps-cap-30', isEco30 && !isUltraEco);
     document.documentElement.classList.toggle('overlay-hidden', !overlayStatus?.visible);
   }, [
+    settings.uiSkin,
     settings.accentTheme,
     settings.perfMode,
     settings.enableUiAnimations,

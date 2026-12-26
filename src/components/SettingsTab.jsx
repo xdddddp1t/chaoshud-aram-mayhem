@@ -11,10 +11,12 @@ import {
   Crosshair,
   ChevronDown,
   ChevronUp,
-  ScanLine
+  ScanLine,
+  Palette,
+  Check
 } from 'lucide-react';
 import { DEFAULT_SETTINGS } from '../data/defaultSettings';
-import { ACCENT_PRESETS } from '../engine/themeAccents';
+import { ACCENT_PRESETS, UI_SKINS, normalizeUiSkin } from '../engine/themeAccents';
 import { rustBridge } from '../bridge';
 import { matchAugmentFromText } from '../engine/recommender';
 import { getPatchMismatchInfo } from '../utils/ddragon';
@@ -153,9 +155,159 @@ export default function SettingsTab({
   const skillStyle = settings.skillOverlayStyle || 'slot_border';
   const synergyMode = settings.itemSynergyMode || 'hover';
   const scanSpeed = settings.scanSpeed || 'balanced';
+  const activeSkin = normalizeUiSkin(settings.uiSkin);
 
   return (
     <div className="tab-view-enter" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {/* VISUAL UI SKIN & APPEARANCE STUDIO */}
+      <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
+        <div className="section-head" style={{ marginBottom: 0 }}>
+          <span className="section-title">
+            <Palette size={14} /> Styl i Wygląd Aplikacji
+          </span>
+          <span style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
+            Zmiana układu i kolorystyki na żywo · zapisywana automatycznie
+          </span>
+        </div>
+
+        <div className="skin-picker-grid">
+          {UI_SKINS.map((skin) => {
+            const isSelected = activeSkin === skin.id;
+            return (
+              <button
+                key={skin.id}
+                type="button"
+                data-skin={skin.id}
+                className={`skin-preview-card ${isSelected ? 'active' : ''}`}
+                onClick={() => set('uiSkin', skin.id)}
+              >
+                <div className={`skin-mini-stage stage-${skin.id}`} aria-hidden="true">
+                  {skin.id === 'atelier' && (
+                    <>
+                      <div className="sm-rail">
+                        <span className="sm-brand-dot" />
+                        <span className="sm-nav-line active" />
+                        <span className="sm-nav-line" />
+                        <span className="sm-nav-line" />
+                        <span className="sm-avatar" />
+                      </div>
+                      <div className="sm-body">
+                        <div className="sm-subbar" />
+                        <div className="sm-grid-2">
+                          <div className="sm-card" />
+                          <div className="sm-card" />
+                        </div>
+                        <div className="sm-footer" />
+                      </div>
+                    </>
+                  )}
+                  {skin.id === 'classic' && (
+                    <>
+                      <div className="sm-topbar">
+                        <span className="sm-slant active" />
+                        <span className="sm-slant" />
+                        <span className="sm-slant" />
+                      </div>
+                      <div className="sm-body">
+                        <div className="sm-grid-2">
+                          <div className="sm-card" />
+                          <div className="sm-card" />
+                        </div>
+                      </div>
+                      <div className="sm-footer">
+                        <span className="sm-slant cta" />
+                      </div>
+                    </>
+                  )}
+                  {skin.id === 'porcelain' && (
+                    <>
+                      <div className="sm-topbar light">
+                        <span className="sm-pill active" />
+                        <span className="sm-pill" />
+                        <span className="sm-pill" />
+                      </div>
+                      <div className="sm-paper-sheet">
+                        <div className="sm-grid-2">
+                          <div className="sm-card light" />
+                          <div className="sm-card light" />
+                        </div>
+                      </div>
+                    </>
+                  )}
+                  {skin.id === 'obsidian' && (
+                    <>
+                      <div className="sm-topbar oled">
+                        <span className="sm-pill active" />
+                        <span className="sm-pill" />
+                      </div>
+                      <div className="sm-oled-split">
+                        <div className="sm-bento">
+                          <div className="sm-card oled active-edge" />
+                          <div className="sm-card oled" />
+                        </div>
+                        <div className="sm-dock">
+                          <span className="sm-dock-line active" />
+                          <span className="sm-dock-line" />
+                          <span className="sm-dock-slot" />
+                          <span className="sm-dock-slot" />
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                <div className="skin-preview-meta">
+                  <div className="skin-preview-head">
+                    <span className="skin-preview-name">{skin.name}</span>
+                    <span className={`skin-preview-badge ${isSelected ? 'active' : ''}`}>
+                      {isSelected ? (
+                        <>
+                          <Check size={10} /> Aktywny
+                        </>
+                      ) : (
+                        skin.badge
+                      )}
+                    </span>
+                  </div>
+                  <div className="skin-preview-tag">{skin.tag}</div>
+                  <div className="skin-preview-desc">{skin.desc}</div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, paddingTop: 6, borderTop: '1px solid var(--border-1)' }}>
+          <span className="setting-group-label" style={{ marginBottom: 0 }}>
+            Kolor akcentu (działa z każdym stylem)
+          </span>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {ACCENT_PRESETS.map((preset) => {
+              const active = (settings.accentTheme || 'champion') === preset.id;
+              const swatchHex =
+                activeSkin === 'porcelain' ? preset.lightHex || preset.hex : preset.hex;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className={`pill-btn ${active ? 'active' : ''}`}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                  onClick={() => set('accentTheme', preset.id)}
+                >
+                  <span
+                    className={`accent-swatch-dot ${
+                      preset.id === 'champion' || preset.id === 'argb' ? 'auto' : ''
+                    }`}
+                    style={swatchHex ? { background: swatchHex } : undefined}
+                  />
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
       {/* PRIMARY 2-COLUMN CLEAN SETTINGS */}
       <div className="settings-two-col">
         {/* LEFT: OVERLAY & QWER (ESSENTIALS ONLY) */}
@@ -268,32 +420,6 @@ export default function SettingsTab({
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 5 }}>
               Gdy grasz w LoL lub okno jest w tle, wszystkie animacje aplikacji pauzują się do 0% CPU/GPU.
-            </div>
-          </div>
-
-          <div>
-            <div className="setting-group-label">Motyw akcentu (VODKA Matte-Carbon)</div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {ACCENT_PRESETS.map((preset) => {
-                const active = (settings.accentTheme || 'champion') === preset.id;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    className={`pill-btn ${active ? 'active' : ''}`}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                    onClick={() => set('accentTheme', preset.id)}
-                  >
-                    <span
-                      className={`accent-swatch-dot ${
-                        preset.id === 'champion' || preset.id === 'argb' ? 'auto' : ''
-                      }`}
-                      style={preset.hex ? { background: preset.hex } : undefined}
-                    />
-                    {preset.label}
-                  </button>
-                );
-              })}
             </div>
           </div>
 

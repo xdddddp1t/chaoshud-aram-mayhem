@@ -38,6 +38,7 @@ export const DEFAULT_SETTINGS = {
   autoRecordCards: true,
   tradeAlerts: true,
   // Audio, Theme, Performance & FPS Cap
+  uiSkin: 'atelier', // 'atelier' (New Flagship Sidebar) | 'classic' (v3.8 Slanted Carbon) | 'porcelain' (Light Paper) | 'obsidian' (AMOLED Right Dock)
   accentTheme: 'champion', // 'vodka' | 'champion' | 'argb' | 'prismatic' | 'mint' | 'crimson'
   perfMode: 'eco_30', // 'eco_30' (30 FPS cap + 0% in background) | 'ultra_eco' (0 animations) | 'smooth_60' (60 FPS)
   enableUiAnimations: true,
@@ -46,5 +47,5 @@ export const DEFAULT_SETTINGS = {
   soundVolume: 65,
   languageMode: 'pl_dual',
   lolInstallPath: '',
-  themeMigrationVersion: 7
+  themeMigrationVersion: 8
 };

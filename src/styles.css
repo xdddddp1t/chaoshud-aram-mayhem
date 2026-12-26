@@ -4127,9 +4127,19 @@ html.overlay-hidden * {
   transition: none !important;
 }
 
-html.win-idle * {
+html.win-idle *,
+html.win-idle *::before,
+html.win-idle *::after {
   animation-play-state: paused !important;
   transition: none !important;
+}
+
+/* Never freeze one-shot entrance animations at opacity: 0 when window loses focus */
+html.win-idle .tab-view-enter,
+html.win-idle .champ-modal {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
 }
 
 /* 30 FPS QUANTIZED CAP ON CONTINUOUS OVERLAY PULSES IN ECO MODE */
@@ -4201,4 +4211,1263 @@ html.fps-cap-30 .fav-spark {
   color: #6ee7b7;
   font-size: 11px;
   font-weight: 700;
+}
+
+/* =========================================================
+   V3.9 MULTI-SKIN DESIGN SYSTEM
+   4 Distinct Desktop Skins via `html[data-ui-skin="..."]`
+   Zero backdrop-filter, zero reflow loops, Eco 30 FPS safe!
+   ========================================================= */
+
+.vodka-nav-tab > .vodka-nav-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.vodka-nav-icon {
+  display: none;
+  flex-shrink: 0;
+  opacity: 0.78;
+}
+
+.skin-quick-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  border: 1px solid var(--border-2);
+  background: var(--bg-2);
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.skin-quick-btn:hover {
+  color: var(--text-1);
+  border-color: var(--cyan-border);
+  background: var(--bg-3);
+}
+
+/* Eco-safe skin color transitions (no layout animation jank, no transition: all) */
+html[data-ui-skin] .vodka-shell,
+html[data-ui-skin] .vodka-topbar,
+html[data-ui-skin] .vodka-subbar,
+html[data-ui-skin] .vodka-footer,
+html[data-ui-skin] .card-surface,
+html[data-ui-skin] .panel {
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    border-color 0.16s ease;
+}
+
+html.fps-cap-30[data-ui-skin] .vodka-shell,
+html.fps-cap-30[data-ui-skin] .vodka-topbar,
+html.fps-cap-30[data-ui-skin] .vodka-subbar,
+html.fps-cap-30[data-ui-skin] .vodka-footer,
+html.fps-cap-30[data-ui-skin] .card-surface,
+html.fps-cap-30[data-ui-skin] .panel {
+  transition-timing-function: steps(6, end);
+}
+
+html.no-ui-motion[data-ui-skin] .vodka-shell,
+html.no-ui-motion[data-ui-skin] .vodka-topbar,
+html.no-ui-motion[data-ui-skin] .vodka-subbar,
+html.no-ui-motion[data-ui-skin] .vodka-footer,
+html.no-ui-motion[data-ui-skin] .card-surface,
+html.no-ui-motion[data-ui-skin] .panel {
+  transition: none;
+}
+
+/* --- VISUAL 4-SKIN MINI-PREVIEW GALLERY IN SETTINGS --- */
+.skin-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 11px;
+}
+
+@media (max-width: 980px) {
+  .skin-picker-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.skin-preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 9px;
+  border-radius: 11px;
+  border: 1px solid var(--border-1);
+  background: var(--bg-2);
+  color: var(--text-1);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+}
+.skin-preview-card:hover {
+  border-color: var(--border-3);
+  background: var(--bg-3);
+}
+.skin-preview-card.active {
+  border-color: var(--cyan);
+  background: var(--cyan-soft);
+  box-shadow: 0 0 0 1px var(--cyan-border);
+}
+
+.skin-mini-stage {
+  height: 78px;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+/* Mini preview: Atelier */
+.stage-atelier {
+  background: #09090b;
+  flex-direction: row;
+}
+.stage-atelier .sm-rail {
+  width: 28%;
+  background: #0e0e12;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 7px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.stage-atelier .sm-brand-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--cyan);
+  margin-bottom: 3px;
+}
+.stage-atelier .sm-nav-line {
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.14);
+}
+.stage-atelier .sm-nav-line.active {
+  background: var(--cyan);
+  box-shadow: -3px 0 0 var(--cyan);
+}
+.stage-atelier .sm-avatar {
+  margin-top: auto;
+  height: 10px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.stage-atelier .sm-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  gap: 5px;
+}
+.stage-atelier .sm-subbar {
+  height: 7px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.stage-atelier .sm-grid-2 {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+.stage-atelier .sm-card {
+  border-radius: 5px;
+  background: #131318;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.stage-atelier .sm-footer {
+  height: 7px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* Mini preview: Classic */
+.stage-classic {
+  background: #0c0c0e;
+}
+.stage-classic .sm-topbar {
+  height: 18px;
+  background: #141417;
+  border-top: 2px solid var(--cyan);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0 7px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.stage-classic .sm-slant {
+  width: 20px;
+  height: 7px;
+  border-radius: 2px;
+  transform: skewX(-12deg);
+  background: rgba(255, 255, 255, 0.14);
+}
+.stage-classic .sm-slant.active,
+.stage-classic .sm-slant.cta {
+  background: var(--cyan);
+}
+.stage-classic .sm-body {
+  flex: 1;
+  padding: 6px;
+  display: flex;
+}
+.stage-classic .sm-grid-2 {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+.stage-classic .sm-card {
+  border-radius: 4px;
+  background: #16161a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.stage-classic .sm-footer {
+  height: 15px;
+  background: #141417;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0 7px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+/* Mini preview: Porcelain */
+.stage-porcelain {
+  background: #e8e4dc;
+  border-color: rgba(24, 23, 21, 0.14);
+  padding: 5px;
+  gap: 4px;
+}
+.stage-porcelain .sm-topbar.light {
+  height: 12px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 3px;
+}
+.stage-porcelain .sm-pill {
+  width: 18px;
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(24, 23, 21, 0.16);
+}
+.stage-porcelain .sm-pill.active {
+  background: var(--cyan);
+}
+.stage-porcelain .sm-paper-sheet {
+  flex: 1;
+  background: #fcfcfb;
+  border: 1px solid rgba(24, 23, 21, 0.1);
+  border-radius: 5px;
+  padding: 5px;
+  display: flex;
+  box-shadow: 0 2px 6px rgba(24, 23, 21, 0.08);
+}
+.stage-porcelain .sm-grid-2 {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+.stage-porcelain .sm-card.light {
+  border-radius: 4px;
+  background: #f3f0ea;
+  border: 1px solid rgba(24, 23, 21, 0.08);
+}
+
+/* Mini preview: Obsidian */
+.stage-obsidian {
+  background: #000000;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+.stage-obsidian .sm-topbar.oled {
+  height: 14px;
+  background: #000000;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.stage-obsidian .sm-pill {
+  width: 18px;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.16);
+}
+.stage-obsidian .sm-pill.active {
+  background: var(--cyan);
+}
+.stage-obsidian .sm-oled-split {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.stage-obsidian .sm-bento {
+  flex: 1;
+  padding: 5px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.stage-obsidian .sm-card.oled {
+  border-radius: 5px;
+  background: #0e0e11;
+}
+.stage-obsidian .sm-card.oled.active-edge {
+  border: 1px solid var(--cyan);
+}
+.stage-obsidian .sm-dock {
+  width: 28%;
+  background: #08080a;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.stage-obsidian .sm-dock-line {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.16);
+}
+.stage-obsidian .sm-dock-line.active {
+  background: var(--cyan);
+}
+.stage-obsidian .sm-dock-slot {
+  height: 8px;
+  border-radius: 3px;
+  background: #141418;
+}
+
+.skin-preview-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.skin-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.skin-preview-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-1);
+}
+.skin-preview-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: var(--bg-1);
+  border: 1px solid var(--border-2);
+  color: var(--text-2);
+}
+.skin-preview-badge.active {
+  background: var(--cyan);
+  border-color: var(--cyan);
+  color: var(--accent-ink, #111113);
+}
+.skin-preview-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--cyan);
+}
+.skin-preview-desc {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-3);
+}
+
+/* =========================================================
+   SKIN 1: ATELIER (NEW FLAGSHIP — LINEAR / RAYCAST / PRO)
+   Left 196px Sidebar Rail · 1px Specular Edge · Zero Skew
+   ========================================================= */
+html[data-ui-skin="atelier"]:not(.overlay-mode) {
+  --bg-0: #09090b;
+  --bg-1: #111114;
+  --bg-2: #18181c;
+  --bg-3: #222228;
+  --bg-hover: #292930;
+  --border-1: rgba(255, 255, 255, 0.075);
+  --border-2: rgba(255, 255, 255, 0.13);
+  --border-3: rgba(255, 255, 255, 0.24);
+  --text-1: #f4f4f6;
+  --text-2: #a1a1ad;
+  --text-3: #6e6e7a;
+}
+
+html[data-ui-skin="atelier"] .vodka-shell {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: var(--bg-0);
+}
+
+html[data-ui-skin="atelier"] .vodka-topbar {
+  grid-column: 1;
+  grid-row: 1 / 4;
+  height: 100%;
+  width: 196px;
+  padding: 18px 12px 14px;
+  background: #0d0d10;
+  border-bottom: none;
+  border-right: 1px solid var(--border-1);
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 16px;
+}
+html[data-ui-skin="atelier"] .vodka-topbar::before {
+  display: none;
+}
+
+html[data-ui-skin="atelier"] .vodka-top-left {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 18px;
+}
+
+html[data-ui-skin="atelier"] .vodka-brand {
+  padding: 2px 8px;
+  gap: 9px;
+}
+
+html[data-ui-skin="atelier"] .vodka-wordmark {
+  font-size: 14.5px;
+  font-weight: 700;
+  font-style: normal;
+  letter-spacing: 0.1em;
+  color: var(--text-1);
+}
+
+html[data-ui-skin="atelier"] .vodka-main-nav {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  width: 100%;
+}
+
+html[data-ui-skin="atelier"] .vodka-nav-tab > .vodka-nav-inner {
+  gap: 10px;
+}
+
+html[data-ui-skin="atelier"] .vodka-nav-icon {
+  display: inline-flex;
+}
+
+html[data-ui-skin="atelier"] .vodka-nav-tab {
+  height: 38px;
+  width: 100%;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-style: normal;
+  letter-spacing: 0.02em;
+  transform: none;
+  text-align: left;
+  justify-content: flex-start;
+  display: flex;
+  align-items: center;
+  color: var(--text-2);
+}
+html[data-ui-skin="atelier"] .vodka-nav-tab > span {
+  transform: none;
+}
+html[data-ui-skin="atelier"] .vodka-nav-tab:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-1);
+}
+html[data-ui-skin="atelier"] .vodka-nav-tab.active {
+  background: var(--cyan-soft);
+  color: var(--text-1);
+  font-weight: 650;
+}
+html[data-ui-skin="atelier"] .vodka-nav-tab.active .vodka-nav-icon {
+  color: var(--cyan);
+  opacity: 1;
+}
+
+html[data-ui-skin="atelier"] .vodka-nav-slider {
+  left: 0;
+  top: 0;
+  width: 2.5px !important;
+  border-radius: 99px;
+  background: var(--cyan);
+  box-shadow: 0 0 10px var(--accent-glow);
+  z-index: 2;
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.22s ease,
+    background-color 0.22s ease;
+}
+
+html[data-ui-skin="atelier"] .vodka-top-right {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-1);
+}
+html[data-ui-skin="atelier"] .skin-quick-btn {
+  display: none;
+}
+html[data-ui-skin="atelier"] .vodka-top-right .toast-badge {
+  font-size: 11px;
+  padding: 6px 8px;
+  white-space: normal;
+  line-height: 1.3;
+}
+html[data-ui-skin="atelier"] .vodka-champ-chip {
+  width: 100%;
+  height: 42px;
+  padding: 0 10px 0 6px;
+  border-radius: 10px;
+  background: var(--bg-1);
+  border: 1px solid var(--border-1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  justify-content: flex-start;
+}
+html[data-ui-skin="atelier"] .vodka-champ-chip svg {
+  margin-left: auto;
+  color: var(--text-3);
+}
+html[data-ui-skin="atelier"] .vodka-champ-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[data-ui-skin="atelier"] .vodka-subbar {
+  grid-column: 2;
+  grid-row: 1;
+  min-height: 48px;
+  padding: 7px 26px;
+  background: #0b0b0e;
+  border-bottom: 1px solid var(--border-1);
+}
+
+html[data-ui-skin="atelier"] .vodka-subtabs {
+  gap: 6px;
+}
+html[data-ui-skin="atelier"] .vodka-subtab {
+  padding: 5px 11px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 560;
+}
+html[data-ui-skin="atelier"] .vodka-subtab:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+html[data-ui-skin="atelier"] .vodka-subtab.active {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-1);
+}
+html[data-ui-skin="atelier"] .vodka-subtab::after {
+  bottom: -8px;
+  left: 8px;
+  right: 8px;
+  height: 2px;
+  border-radius: 99px;
+}
+
+html[data-ui-skin="atelier"] .main-scroll {
+  grid-column: 2;
+  grid-row: 2;
+  padding: 20px 26px 32px;
+}
+
+html[data-ui-skin="atelier"] .card-surface,
+html[data-ui-skin="atelier"] .panel {
+  background: var(--bg-1);
+  border: 1px solid var(--border-1);
+  border-radius: 12px;
+  padding: 16px 18px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.065), 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+html[data-ui-skin="atelier"] .vodka-preset-tile {
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 9px;
+  transform: none;
+  background: var(--bg-1);
+  border: 1px solid var(--border-1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+html[data-ui-skin="atelier"] .vodka-preset-tile > * {
+  transform: none;
+}
+html[data-ui-skin="atelier"] .vodka-preset-tile:hover {
+  transform: translateY(-1px);
+  background: var(--bg-2);
+  border-color: var(--border-2);
+}
+html[data-ui-skin="atelier"] .vodka-preset-tile.active {
+  background: var(--cyan-soft);
+  border-color: var(--cyan-border);
+  color: var(--text-1);
+  box-shadow: inset 3px 0 0 var(--cyan);
+}
+html[data-ui-skin="atelier"] .vodka-preset-name {
+  font-style: normal;
+  font-weight: 650;
+  font-size: 13px;
+}
+html[data-ui-skin="atelier"] .vodka-preset-tile.active .vodka-preset-badge {
+  color: var(--cyan);
+  opacity: 1;
+}
+html[data-ui-skin="atelier"] .vodka-preset-wm {
+  display: none;
+}
+
+html[data-ui-skin="atelier"] .skill-next-callout {
+  transform: none;
+  font-style: normal;
+  border-radius: 6px;
+  font-weight: 700;
+}
+
+html[data-ui-skin="atelier"] .vodka-footer {
+  grid-column: 2;
+  grid-row: 3;
+  height: 48px;
+  padding: 0 26px;
+  background: #0c0c0f;
+  border-top: 1px solid var(--border-1);
+}
+html[data-ui-skin="atelier"] .vodka-ver-box {
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: var(--bg-2);
+}
+html[data-ui-skin="atelier"] .vodka-cta-btn {
+  height: 32px;
+  padding: 0 16px;
+  border-radius: 99px;
+  transform: none;
+  font-size: 12px;
+  font-weight: 700;
+  font-style: normal;
+  letter-spacing: 0.02em;
+  box-shadow: none;
+}
+html[data-ui-skin="atelier"] .vodka-cta-btn > span {
+  transform: none;
+}
+html[data-ui-skin="atelier"] .vodka-cta-btn:hover {
+  transform: translateY(-1px);
+}
+html[data-ui-skin="atelier"] .vodka-cta-toggle {
+  height: 32px;
+  width: 32px;
+  border-radius: 99px;
+  transform: none;
+}
+html[data-ui-skin="atelier"] .vodka-cta-toggle > * {
+  transform: none;
+}
+
+/* =========================================================
+   SKIN 2: PORCELAIN (WARM STUDIO PAPER — DAYLIGHT EDITORIAL)
+   Warm Stone Desk · Elevated White Paper Sheet · High Contrast
+   ========================================================= */
+html[data-ui-skin="porcelain"]:not(.overlay-mode) {
+  --bg-0: #eae6df;
+  --bg-1: #fcfcfb;
+  --bg-2: #f3f0ea;
+  --bg-3: #e7e2d9;
+  --bg-hover: #dfd9ce;
+  --border-1: rgba(24, 23, 21, 0.09);
+  --border-2: rgba(24, 23, 21, 0.16);
+  --border-3: rgba(24, 23, 21, 0.28);
+  --text-1: #181715;
+  --text-2: #524e47;
+  --text-3: #7d776c;
+  --mint: #059669;
+  --mint-soft: rgba(5, 150, 105, 0.10);
+  --mint-border: rgba(5, 150, 105, 0.30);
+  --danger: #dc2626;
+  --danger-soft: rgba(220, 38, 38, 0.09);
+  --danger-border: rgba(220, 38, 38, 0.28);
+}
+
+html[data-ui-skin="porcelain"]:not(.overlay-mode) ::-webkit-scrollbar-thumb {
+  background: rgba(24, 23, 21, 0.16);
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) ::-webkit-scrollbar-thumb:hover {
+  background: rgba(24, 23, 21, 0.30);
+}
+
+html[data-ui-skin="porcelain"] .vodka-shell {
+  padding: 0 14px 10px;
+  background: var(--bg-0);
+}
+
+html[data-ui-skin="porcelain"] .vodka-topbar {
+  height: 54px;
+  padding: 0 8px;
+  background: transparent;
+  border-bottom: none;
+}
+html[data-ui-skin="porcelain"] .vodka-topbar::before {
+  display: none;
+}
+
+html[data-ui-skin="porcelain"] .vodka-wordmark {
+  color: var(--text-1);
+  font-style: normal;
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+}
+
+html[data-ui-skin="porcelain"] .vodka-nav-icon {
+  display: inline-flex;
+}
+
+html[data-ui-skin="porcelain"] .vodka-nav-tab {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 99px;
+  transform: none;
+  font-style: normal;
+  font-weight: 650;
+  font-size: 12.5px;
+  letter-spacing: 0.01em;
+  color: var(--text-2);
+}
+html[data-ui-skin="porcelain"] .vodka-nav-tab > span {
+  transform: none;
+}
+html[data-ui-skin="porcelain"] .vodka-nav-tab:hover {
+  background: rgba(24, 23, 21, 0.06);
+  color: var(--text-1);
+}
+html[data-ui-skin="porcelain"] .vodka-nav-tab.active {
+  color: #ffffff;
+}
+
+html[data-ui-skin="porcelain"] .vodka-nav-slider {
+  height: 34px;
+  border-radius: 99px;
+  background: var(--cyan);
+  box-shadow: 0 2px 10px rgba(24, 23, 21, 0.14);
+}
+
+html[data-ui-skin="porcelain"] .vodka-champ-chip,
+html[data-ui-skin="porcelain"] .skin-quick-btn {
+  background: var(--bg-1);
+  border-color: var(--border-2);
+  box-shadow: 0 1px 2px rgba(24, 23, 21, 0.05);
+}
+
+html[data-ui-skin="porcelain"] .vodka-subbar {
+  background: var(--bg-1);
+  border: 1px solid var(--border-1);
+  border-bottom: 1px solid var(--border-1);
+  border-radius: 14px 14px 0 0;
+  padding: 8px 20px;
+}
+
+html[data-ui-skin="porcelain"] .vodka-subtab {
+  color: var(--text-2);
+}
+html[data-ui-skin="porcelain"] .vodka-subtab:hover,
+html[data-ui-skin="porcelain"] .vodka-subtab.active {
+  color: var(--text-1);
+}
+
+html[data-ui-skin="porcelain"] .main-scroll {
+  background: var(--bg-1);
+  border-left: 1px solid var(--border-1);
+  border-right: 1px solid var(--border-1);
+  border-bottom: 1px solid var(--border-1);
+  border-radius: 0 0 14px 14px;
+  box-shadow: 0 8px 24px rgba(24, 23, 21, 0.05);
+  padding: 18px 22px 28px;
+}
+
+html[data-ui-skin="porcelain"] .card-surface,
+html[data-ui-skin="porcelain"] .panel {
+  background: var(--bg-1);
+  border: 1px solid var(--border-1);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(24, 23, 21, 0.04);
+}
+
+html[data-ui-skin="porcelain"] .vodka-page-title {
+  color: var(--text-1);
+}
+
+html[data-ui-skin="porcelain"] .vodka-preset-tile {
+  transform: none;
+  border-radius: 10px;
+  height: 48px;
+  background: var(--bg-2);
+  border: 1px solid var(--border-1);
+}
+html[data-ui-skin="porcelain"] .vodka-preset-tile > * {
+  transform: none;
+}
+html[data-ui-skin="porcelain"] .vodka-preset-tile:hover {
+  transform: translateY(-1px);
+  background: var(--bg-3);
+}
+html[data-ui-skin="porcelain"] .vodka-preset-tile.active {
+  background: var(--cyan);
+  border-color: var(--cyan);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(24, 23, 21, 0.14);
+}
+html[data-ui-skin="porcelain"] .vodka-preset-name {
+  font-style: normal;
+  font-weight: 700;
+}
+html[data-ui-skin="porcelain"] .vodka-preset-wm {
+  display: none;
+}
+
+html[data-ui-skin="porcelain"] .vodka-footer {
+  height: 48px;
+  padding: 6px 8px 0;
+  background: transparent;
+  border-top: none;
+}
+html[data-ui-skin="porcelain"] .vodka-ver-box {
+  background: var(--bg-1);
+  border-color: var(--border-1);
+}
+html[data-ui-skin="porcelain"] .vodka-cta-btn {
+  height: 34px;
+  padding: 0 18px;
+  border-radius: 99px;
+  transform: none;
+  font-style: normal;
+  font-weight: 700;
+  font-size: 12.5px;
+  color: #ffffff;
+  box-shadow: 0 2px 10px rgba(24, 23, 21, 0.14);
+}
+html[data-ui-skin="porcelain"] .vodka-cta-btn > span {
+  transform: none;
+}
+html[data-ui-skin="porcelain"] .vodka-cta-btn:hover {
+  transform: translateY(-1px);
+}
+html[data-ui-skin="porcelain"] .vodka-cta-toggle {
+  height: 34px;
+  width: 34px;
+  border-radius: 99px;
+  background: var(--bg-1);
+  transform: none;
+}
+html[data-ui-skin="porcelain"] .vodka-cta-toggle > * {
+  transform: none;
+}
+
+/* Porcelain: Daylight contrast calibration for controls, badges, cards & modals (desktop-only!) */
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .btn-cyan,
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .pill-btn.active,
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .tier-MUST-HAVE,
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .tier-MUST,
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .skill-prio-key.top,
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .skill-next-callout,
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .build-pill.active .build-pill-idx {
+  color: #ffffff;
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .skill-next-callout {
+  transform: none;
+  font-style: normal;
+  border-radius: 6px;
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .tier-S {
+  background: rgba(5, 150, 105, 0.14);
+  color: #047857;
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .tier-A {
+  background: rgba(2, 132, 199, 0.13);
+  color: #0369a1;
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .tier-B {
+  background: rgba(71, 85, 105, 0.12);
+  color: #334155;
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .tier-C,
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .tier-D {
+  background: rgba(100, 116, 139, 0.12);
+  color: #64748b;
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .rarity-Prismatic {
+  background: rgba(124, 58, 237, 0.12);
+  color: #6d28d9;
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .fav-pill {
+  background: rgba(217, 119, 6, 0.14);
+  color: #b45309;
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .synergy-box {
+  color: #047857;
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .aug-items-hover-drawer {
+  background: #fcfcfb;
+  border-color: var(--border-2);
+  box-shadow: 0 12px 28px rgba(24, 23, 21, 0.18);
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .aug-item-pill.in-build {
+  color: var(--cyan);
+  font-weight: 650;
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .aug-note-hover {
+  color: var(--text-2);
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .hover-items-hint {
+  background: var(--bg-2);
+  color: var(--text-2);
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .items-popover-anchor:hover .hover-items-hint {
+  background: var(--cyan);
+  border-color: var(--cyan);
+  color: #ffffff;
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .skill-grid-col {
+  background: var(--bg-2);
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .skill-grid-key.key-Q {
+  color: #181715;
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .skill-grid-key.key-W {
+  color: #059669;
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .skill-grid-key.key-E {
+  color: #2563eb;
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .skill-grid-key.key-R {
+  color: #b45309;
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .champ-modal {
+  background: var(--bg-1);
+  border-color: var(--border-2);
+  box-shadow: 0 20px 50px rgba(24, 23, 21, 0.22);
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .vodka-switch {
+  background: #d9d3c8;
+  border-color: var(--border-2);
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .vodka-switch.on {
+  background: var(--cyan);
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .vodka-switch-knob {
+  background: #ffffff;
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .champ-hero-banner {
+  border-color: var(--border-2);
+  color: #fafafa;
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .champ-hero-banner .vodka-page-title,
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .champ-hero-banner h1,
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .champ-hero-banner h2,
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .champ-hero-banner strong {
+  color: #fafafa;
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .champ-hero-banner .vodka-page-sub {
+  color: #d4d4dc;
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .buy-progress-track {
+  background: rgba(24, 23, 21, 0.1);
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .item-flow-group.core {
+  background: var(--cyan-soft);
+}
+html[data-ui-skin="porcelain"]:not(.overlay-mode) .vodka-nav-tab {
+  padding: 0 15px;
+}
+
+/* =========================================================
+   SKIN 3: OBSIDIAN (PURE AMOLED #000 BENTO + RIGHT DOCK)
+   True Black Canvas · Borderless Bento Cards · Right Dock
+   ========================================================= */
+html[data-ui-skin="obsidian"]:not(.overlay-mode) {
+  --bg-0: #000000;
+  --bg-1: #0b0b0d;
+  --bg-2: #121216;
+  --bg-3: #1b1b21;
+  --bg-hover: #22222a;
+  --border-1: rgba(255, 255, 255, 0.065);
+  --border-2: rgba(255, 255, 255, 0.12);
+  --border-3: rgba(255, 255, 255, 0.22);
+  --text-1: #f5f5f7;
+  --text-2: #9c9ca8;
+  --text-3: #646470;
+}
+
+html[data-ui-skin="obsidian"] .vodka-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 232px;
+  grid-template-rows: 46px minmax(0, 1fr) auto;
+  background: #000000;
+}
+
+html[data-ui-skin="obsidian"] .vodka-topbar {
+  grid-column: 1 / 3;
+  grid-row: 1;
+  height: 46px;
+  padding: 0 16px;
+  background: #000000;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+html[data-ui-skin="obsidian"] .vodka-topbar::before {
+  display: none;
+}
+
+html[data-ui-skin="obsidian"] .vodka-wordmark {
+  font-size: 13.5px;
+  font-weight: 750;
+  font-style: normal;
+  letter-spacing: 0.14em;
+  color: var(--text-1);
+}
+
+html[data-ui-skin="obsidian"] .vodka-nav-icon {
+  display: inline-flex;
+}
+
+html[data-ui-skin="obsidian"] .vodka-nav-tab {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 6px;
+  transform: none;
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  color: var(--text-2);
+}
+html[data-ui-skin="obsidian"] .vodka-nav-tab > span {
+  transform: none;
+}
+html[data-ui-skin="obsidian"] .vodka-nav-tab.active {
+  color: var(--text-1);
+}
+
+html[data-ui-skin="obsidian"] .vodka-nav-slider {
+  top: auto;
+  bottom: -8px;
+  height: 2px !important;
+  border-radius: 99px;
+  background: var(--cyan);
+  box-shadow: 0 0 10px var(--accent-glow);
+}
+
+html[data-ui-skin="obsidian"] .vodka-champ-chip {
+  height: 30px;
+  border-radius: 99px;
+  background: #0d0d10;
+  border-color: rgba(255, 255, 255, 0.09);
+  font-size: 12px;
+}
+html[data-ui-skin="obsidian"] .vodka-champ-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+html[data-ui-skin="obsidian"] .skin-quick-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 99px;
+  background: #0d0d10;
+}
+
+html[data-ui-skin="obsidian"] .main-scroll {
+  grid-column: 1;
+  grid-row: 2 / 4;
+  padding: 12px 14px 20px;
+  background: #000000;
+}
+
+html[data-ui-skin="obsidian"] .card-surface,
+html[data-ui-skin="obsidian"] .panel {
+  background: #0b0b0d;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  padding: 14px 16px;
+  box-shadow: none;
+}
+html[data-ui-skin="obsidian"] .card-surface:hover {
+  border-color: rgba(255, 255, 255, 0.06);
+}
+
+/* Right Tactical Dock (Sub-tabs + Vertical Run Slots) */
+html[data-ui-skin="obsidian"] .vodka-subbar {
+  grid-column: 2;
+  grid-row: 2;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  gap: 16px;
+  padding: 14px 12px;
+  background: #060608;
+  border-bottom: none;
+  border-left: 1px solid rgba(255, 255, 255, 0.07);
+  overflow-y: auto;
+}
+html[data-ui-skin="obsidian"] .vodka-subbar > div:first-child {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+html[data-ui-skin="obsidian"] .vodka-subtabs {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+html[data-ui-skin="obsidian"] .vodka-subtab {
+  text-align: left;
+  padding: 8px 11px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  background: transparent;
+  border: 1px solid transparent;
+}
+html[data-ui-skin="obsidian"] .vodka-subtab:hover {
+  background: #101014;
+  color: var(--text-1);
+}
+html[data-ui-skin="obsidian"] .vodka-subtab.active {
+  background: #0f0f13;
+  border-color: var(--cyan-border);
+  color: var(--text-1);
+}
+html[data-ui-skin="obsidian"] .vodka-subtab::after {
+  display: none;
+}
+
+html[data-ui-skin="obsidian"] .run-slots-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+html[data-ui-skin="obsidian"] .run-slot {
+  height: 32px;
+  border-radius: 9px;
+  justify-content: flex-start;
+  background: #0d0d11;
+}
+
+html[data-ui-skin="obsidian"] .vodka-preset-tile {
+  transform: none;
+  border-radius: 12px;
+  height: 44px;
+  background: #111115;
+  border: 1px solid transparent;
+}
+html[data-ui-skin="obsidian"] .vodka-preset-tile > * {
+  transform: none;
+}
+html[data-ui-skin="obsidian"] .vodka-preset-tile.active {
+  background: #111115;
+  border-color: var(--cyan);
+  color: var(--text-1);
+  box-shadow: none;
+}
+html[data-ui-skin="obsidian"] .vodka-preset-name {
+  font-style: normal;
+  font-weight: 650;
+  font-size: 12.5px;
+}
+html[data-ui-skin="obsidian"] .vodka-preset-tile.active .vodka-preset-badge {
+  color: var(--cyan);
+  opacity: 1;
+}
+html[data-ui-skin="obsidian"] .vodka-preset-wm {
+  display: none;
+}
+
+html[data-ui-skin="obsidian"] .skill-next-callout {
+  transform: none;
+  font-style: normal;
+  border-radius: 6px;
+}
+
+/* Obsidian Docked Bottom Footer in Right Dock */
+html[data-ui-skin="obsidian"] .vodka-footer {
+  grid-column: 2;
+  grid-row: 3;
+  height: auto;
+  padding: 12px;
+  background: #060608;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  border-left: 1px solid rgba(255, 255, 255, 0.07);
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+}
+html[data-ui-skin="obsidian"] .vodka-footer-left {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+html[data-ui-skin="obsidian"] .vodka-ver-box {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: #0d0d11;
+}
+html[data-ui-skin="obsidian"] .vodka-footer-actions {
+  width: 100%;
+}
+html[data-ui-skin="obsidian"] .vodka-cta-btn {
+  flex: 1;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  transform: none;
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  box-shadow: none;
+}
+html[data-ui-skin="obsidian"] .vodka-cta-btn > span {
+  transform: none;
+}
+html[data-ui-skin="obsidian"] .vodka-cta-toggle {
+  height: 34px;
+  width: 34px;
+  border-radius: 10px;
+  transform: none;
+}
+html[data-ui-skin="obsidian"] .vodka-cta-toggle > * {
+  transform: none;
 }

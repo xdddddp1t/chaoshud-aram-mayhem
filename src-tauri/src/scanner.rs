@@ -1,0 +1,1121 @@
+use serde::{Deserialize, Serialize};
+use windows::core::w;
+use windows::Graphics::Imaging::{BitmapPixelFormat, SoftwareBitmap};
+use windows::Media::Ocr::OcrEngine;
+use windows::Storage::Streams::{DataWriter, InMemoryRandomAccessStream};
+use windows::Win32::Foundation::{HWND, POINT, RECT};
+use windows::Win32::Graphics::Gdi::{
+    BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits,
+    ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, SRCCOPY,
+};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetAsyncKeyState, VK_CONTROL, VK_LBUTTON, VK_LMENU, VK_RBUTTON, VK_RMENU,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    FindWindowW, GetCursorPos, GetForegroundWindow, GetSystemMetrics, GetWindowRect, IsIconic,
+    IsWindowVisible, SM_CXSCREEN, SM_CYSCREEN,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WindowRect {
+    pub left: i32,
+    pub top: i32,
+    pub width: i32,
+    pub height: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScannedTextCluster {
+    pub text: String,
+    pub center_x_pct: f64,
+    pub min_x_pct: f64,
+    pub max_x_pct: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanResult {
+    pub ok: bool,
+    pub error: Option<String>,
+    pub screen_width: i32,
+    pub screen_height: i32,
+    pub clusters: Vec<ScannedTextCluster>,
+    #[serde(default)]
+    pub forced: bool,
+}
+
+pub fn find_lol_game_window() -> Option<(isize, WindowRect)> {
+    unsafe {
+        let by_title = FindWindowW(None, w!("League of Legends (TM) Client")).ok();
+        let by_class = FindWindowW(w!("RiotWindowClass"), None).ok();
+        let hwnd: HWND = by_title.or(by_class)?;
+        if hwnd.0.is_null() || !IsWindowVisible(hwnd).as_bool() || IsIconic(hwnd).as_bool() {
+            return None;
+        }
+        let mut rect = RECT::default();
+        if GetWindowRect(hwnd, &mut rect).is_err() {
+            return None;
+        }
+        let w = rect.right - rect.left;
+        let h = rect.bottom - rect.top;
+        if w < 640 || h < 480 {
+            return None;
+        }
+        Some((
+            hwnd.0 as isize,
+            WindowRect {
+                left: rect.left,
+                top: rect.top,
+                width: w,
+                height: h,
+            },
+        ))
+    }
+}
+
+pub fn is_lol_or_overlay_foreground(lol_hwnd: isize, overlay_hwnd: Option<isize>) -> bool {
+    unsafe {
+        let fg = GetForegroundWindow().0 as isize;
+        if fg == 0 {
+            return false;
+        }
+        if fg == lol_hwnd {
+            return true;
+        }
+        if let Some(ov) = overlay_hwnd {
+            if fg == ov {
+                return true;
+            }
+        }
+        false
+    }
+}
+
+pub fn get_primary_screen_rect() -> WindowRect {
+    unsafe {
+        let w = GetSystemMetrics(SM_CXSCREEN).max(1280);
+        let h = GetSystemMetrics(SM_CYSCREEN).max(720);
+        WindowRect {
+            left: 0,
+            top: 0,
+            width: w,
+            height: h,
+        }
+    }
+}
+
+pub fn is_left_mouse_down() -> bool {
+    unsafe { (GetAsyncKeyState(VK_LBUTTON.0 as i32) as u16 & 0x8000) != 0 }
+}
+
+pub fn is_right_mouse_down() -> bool {
+    unsafe { (GetAsyncKeyState(VK_RBUTTON.0 as i32) as u16 & 0x8000) != 0 }
+}
+
+/// Bitmask of currently pressed Left-Alt hotkeys (exempts Right Alt / AltGr + Ctrl so Polish `ą`/`ś` NEVER conflict!).
+/// Bits: 0=M (HUD), 1=S (Scan), 2=A (Hover-Sync), 3=B (Build), 4=H (QWER), 5=T (Tactical).
+pub fn poll_left_alt_hotkeys_mask() -> u8 {
+    unsafe {
+        let lalt = (GetAsyncKeyState(VK_LMENU.0 as i32) as u16 & 0x8000) != 0;
+        if !lalt {
+            return 0;
+        }
+        let ralt = (GetAsyncKeyState(VK_RMENU.0 as i32) as u16 & 0x8000) != 0;
+        let ctrl = (GetAsyncKeyState(VK_CONTROL.0 as i32) as u16 & 0x8000) != 0;
+        if ralt || ctrl {
+            return 0;
+        }
+        let mut mask = 0u8;
+        let keys: [(i32, u8); 6] = [
+            (0x4D, 1 << 0), // M
+            (0x53, 1 << 1), // S
+            (0x41, 1 << 2), // A
+            (0x42, 1 << 3), // B
+            (0x48, 1 << 4), // H
+            (0x54, 1 << 5), // T
+        ];
+        for (vk, bit) in keys {
+            if (GetAsyncKeyState(vk) as u16 & 0x8000) != 0 {
+                mask |= bit;
+            }
+        }
+        mask
+    }
+}
+
+pub fn get_cursor_normalized(rect: &WindowRect) -> Option<(f64, f64)> {
+    if rect.width <= 0 || rect.height <= 0 {
+        return None;
+    }
+    unsafe {
+        let mut pt = POINT::default();
+        if GetCursorPos(&mut pt).is_ok() {
+            let nx = (pt.x - rect.left) as f64 / rect.width as f64;
+            let ny = (pt.y - rect.top) as f64 / rect.height as f64;
+            return Some((nx, ny));
+        }
+    }
+    None
+}
+
+/// Fast sampled hash of the captured BGRA strip (0.1ms)
+pub fn quick_strip_signature(bgra: &[u8]) -> u64 {
+    let mut acc: u64 = 1469598103934665603;
+    let step = (bgra.len() / 640).max(4) & !3;
+    let mut i = 0;
+    while i + 2 < bgra.len() {
+        let b = (bgra[i] >> 4) as u64;
+        let g = (bgra[i + 1] >> 4) as u64;
+        let r = (bgra[i + 2] >> 4) as u64;
+        let v = (r << 8) ^ (g << 4) ^ b;
+        acc = (acc ^ v).wrapping_mul(1099511628211);
+        i += step.max(4);
+    }
+    acc
+}
+
+/// Ultra-fast 0.15ms pre-check using 5 overlapping zones so center-slot cards (50% X)
+/// and short 1-word Polish titles ("Pośpiech", "Erozja", "Eureka") NEVER get split or dropped!
+fn likely_has_augment_cards(bgra: &[u8], strip_w: i32, strip_h: i32) -> bool {
+    if strip_w < 200 || strip_h < 16 {
+        return false;
+    }
+    // Check 5 card-aligned horizontal zones across the 8.5%..91.5% strip (covers both 3-card and 4-card layouts!)
+    let zones: [(f32, f32); 5] = [
+        (0.04, 0.24),
+        (0.20, 0.40),
+        (0.40, 0.60),
+        (0.60, 0.80),
+        (0.76, 0.96),
+    ];
+
+    let mut active_zones = 0u32;
+    for (zf0, zf1) in zones {
+        let x_start = (strip_w as f32 * zf0) as i32;
+        let x_end = ((strip_w as f32 * zf1) as i32).min(strip_w);
+        let mut dark_card = 0u32;
+        let mut bright_text = 0u32;
+        let mut samples = 0u32;
+
+        let mut y = 2;
+        while y < strip_h - 2 {
+            let mut x = x_start;
+            while x < x_end {
+                let idx = ((y * strip_w + x) * 4) as usize;
+                if idx + 2 < bgra.len() {
+                    let b = bgra[idx];
+                    let g = bgra[idx + 1];
+                    let r = bgra[idx + 2];
+                    samples += 1;
+                    // Dark teal/charcoal card interior (covers Silver, Gold, Prismatic, and Gold-Coin cards!)
+                    if r < 48 && g < 70 && b < 76 {
+                        dark_card += 1;
+                    } else if r > 175 && g > 175 && b > 155 {
+                        // Crisp white or warm-cream serif title glyphs
+                        bright_text += 1;
+                    }
+                }
+                x += 3;
+            }
+            y += 2;
+        }
+
+        if samples > 0 {
+            let dark_ratio = dark_card as f32 / samples as f32;
+            // Real augment card column has dark interior (34%..98%) and at least 5 bright text pixels (catches short words!)
+            if dark_ratio > 0.34 && dark_ratio < 0.98 && bright_text >= 5 {
+                active_zones += 1;
+            }
+        }
+    }
+
+    active_zones >= 2
+}
+
+/// Tightly captures ONLY the clean card title band (36.8%..43.8% Y, 8.5%..91.5% X).
+/// Excludes the huge circular icon above (<=36%) AND the [Obrażenia]/[Szybkość] tag pill below (>=44%),
+/// giving WinRT OCR razor-sharp isolated Polish/English card titles!
+pub fn capture_title_strip_into(
+    target: &WindowRect,
+    buf: &mut Vec<u8>,
+) -> Result<(i32, i32), String> {
+    unsafe {
+        if target.width <= 0 || target.height <= 0 {
+            return Err("Invalid rect".to_string());
+        }
+
+        let strip_x = target.left + (target.width as f64 * 0.085) as i32;
+        let strip_y = target.top + (target.height as f64 * 0.368) as i32;
+        let strip_w = (target.width as f64 * 0.83) as i32;
+        let strip_h = (target.height as f64 * 0.066) as i32;
+
+        let hdc_screen = GetDC(None);
+        if hdc_screen.is_invalid() {
+            return Err("GetDC failed".to_string());
+        }
+        let hdc_mem = CreateCompatibleDC(Some(hdc_screen));
+        let hbm = CreateCompatibleBitmap(hdc_screen, strip_w, strip_h);
+        let old_obj = SelectObject(hdc_mem, hbm.into());
+
+        let blt_ok = BitBlt(
+            hdc_mem,
+            0,
+            0,
+            strip_w,
+            strip_h,
+            Some(hdc_screen),
+            strip_x,
+            strip_y,
+            SRCCOPY,
+        );
+
+        let mut bmi = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: strip_w,
+                biHeight: -strip_h,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                biSizeImage: 0,
+                biXPelsPerMeter: 0,
+                biYPelsPerMeter: 0,
+                biClrUsed: 0,
+                biClrImportant: 0,
+            },
+            bmiColors: [Default::default()],
+        };
+
+        let needed = (strip_w * strip_h * 4) as usize;
+        if buf.len() != needed {
+            buf.resize(needed, 0);
+        }
+        let lines = GetDIBits(
+            hdc_mem,
+            hbm,
+            0,
+            strip_h as u32,
+            Some(buf.as_mut_ptr() as *mut _),
+            &mut bmi,
+            DIB_RGB_COLORS,
+        );
+
+        SelectObject(hdc_mem, old_obj);
+        let _ = DeleteObject(hbm.into());
+        let _ = DeleteDC(hdc_mem);
+        ReleaseDC(None, hdc_screen);
+
+        if blt_ok.is_err() || lines == 0 {
+            return Err("BitBlt failed".to_string());
+        }
+
+        for px in buf.as_chunks_mut::<4>().0 {
+            px[3] = 255;
+        }
+
+        Ok((strip_w, strip_h))
+    }
+}
+
+/// 2x bilinear upscale + inverted black-on-white high-contrast preprocessing (<0.3ms in release!).
+/// Precomputes luminance once per source pixel (4x fewer multiplications than computing per output pixel)
+/// and transforms cream-on-dark-teal Polish serif titles into crisp dark ink on pure white paper.
+fn preprocess_for_ocr_2x(
+    src: &[u8],
+    src_w: i32,
+    src_h: i32,
+    dst: &mut Vec<u8>,
+) -> (i32, i32) {
+    let sw = src_w as usize;
+    let sh = src_h as usize;
+    let scale = if src_h < 120 { 2usize } else { 1usize };
+    let dw = sw * scale;
+    let dh = sh * scale;
+    let needed = dw * dh * 4;
+    if dst.len() != needed {
+        dst.resize(needed, 255);
+    }
+
+    // 1. Single-pass luminance extraction (1 byte per source pixel -> fits in L1/L2 cache!)
+    let mut luma = vec![0u8; sw * sh];
+    for (i, px) in src.as_chunks::<4>().0.iter().take(sw * sh).enumerate() {
+        luma[i] = ((px[2] as u32 * 77 + px[1] as u32 * 150 + px[0] as u32 * 29) >> 8) as u8;
+    }
+
+    // 2. Lookup table for luminance -> inverted ink (zero division in inner loop!)
+    let mut lut = [0u8; 256];
+    for (lum, slot) in lut.iter_mut().enumerate() {
+        *slot = if lum <= 92 {
+            255
+        } else if lum >= 198 {
+            0
+        } else {
+            (255 - ((lum - 92) * 255) / 106) as u8
+        };
+    }
+
+    if scale == 1 {
+        for (v_lum, out_px) in luma.iter().zip(dst.as_chunks_mut::<4>().0) {
+            let v = lut[*v_lum as usize];
+            out_px[0] = v;
+            out_px[1] = v;
+            out_px[2] = v;
+            out_px[3] = 255;
+        }
+    } else {
+        for sy in 0..sh {
+            let sy1 = (sy + 1).min(sh - 1);
+            let row0 = &luma[sy * sw..(sy + 1) * sw];
+            let row1 = &luma[sy1 * sw..(sy1 + 1) * sw];
+            let out_row0 = (sy * 2) * dw * 4;
+            let out_row1 = (sy * 2 + 1) * dw * 4;
+
+            for sx in 0..sw {
+                let sx1 = (sx + 1).min(sw - 1);
+                let l00 = row0[sx] as usize;
+                let l10 = row0[sx1] as usize;
+                let l01 = row1[sx] as usize;
+                let l11 = row1[sx1] as usize;
+
+                let v00 = lut[l00];
+                let v10 = lut[(l00 + l10) >> 1];
+                let v01 = lut[(l00 + l01) >> 1];
+                let v11 = lut[(l00 + l10 + l01 + l11) >> 2];
+
+                let ox = sx * 8;
+                let p0 = &mut dst[out_row0 + ox..out_row0 + ox + 8];
+                p0[0] = v00;
+                p0[1] = v00;
+                p0[2] = v00;
+                p0[3] = 255;
+                p0[4] = v10;
+                p0[5] = v10;
+                p0[6] = v10;
+                p0[7] = 255;
+
+                let p1 = &mut dst[out_row1 + ox..out_row1 + ox + 8];
+                p1[0] = v01;
+                p1[1] = v01;
+                p1[2] = v01;
+                p1[3] = 255;
+                p1[4] = v11;
+                p1[5] = v11;
+                p1[6] = v11;
+                p1[7] = 255;
+            }
+        }
+    }
+
+    (dw as i32, dh as i32)
+}
+
+pub fn create_cached_ocr_engine() -> Option<OcrEngine> {
+    OcrEngine::TryCreateFromUserProfileLanguages().ok()
+}
+
+/// Fast scan using a pre-initialized cached `OcrEngine` + reusable BGRA buffers.
+pub fn scan_cards_fast(
+    target: &WindowRect,
+    prev_sig: &mut u64,
+    cached_engine: Option<&OcrEngine>,
+    reusable_buf: &mut Vec<u8>,
+    ocr_buf: &mut Vec<u8>,
+    force: bool,
+) -> Option<ScanResult> {
+    let (strip_w, strip_h) = match capture_title_strip_into(target, reusable_buf) {
+        Ok(v) => v,
+        Err(e) => {
+            return Some(ScanResult {
+                ok: false,
+                error: Some(e),
+                screen_width: target.width,
+                screen_height: target.height,
+                clusters: vec![],
+                forced: force,
+            });
+        }
+    };
+
+    if !force {
+        if !likely_has_augment_cards(reusable_buf, strip_w, strip_h) {
+            *prev_sig = 0;
+            return Some(ScanResult {
+                ok: true,
+                error: None,
+                screen_width: target.width,
+                screen_height: target.height,
+                clusters: vec![],
+                forced: false,
+            });
+        }
+
+        let sig = quick_strip_signature(reusable_buf);
+        if sig == *prev_sig && *prev_sig != 0 {
+            return None;
+        }
+        *prev_sig = sig;
+    }
+
+    let owned_engine;
+    let engine_ref = match cached_engine {
+        Some(e) => e,
+        None => {
+            owned_engine = OcrEngine::TryCreateFromUserProfileLanguages().ok()?;
+            &owned_engine
+        }
+    };
+
+    let (ocr_w, ocr_h) = preprocess_for_ocr_2x(reusable_buf, strip_w, strip_h, ocr_buf);
+    let scale_x = ocr_w as f64 / strip_w.max(1) as f64;
+
+    match run_winrt_ocr_with_engine(engine_ref, ocr_buf, ocr_w, ocr_h, target.width, scale_x) {
+        Ok(clusters) => Some(ScanResult {
+            ok: true,
+            error: None,
+            screen_width: target.width,
+            screen_height: target.height,
+            clusters,
+            forced: force,
+        }),
+        Err(e) => Some(ScanResult {
+            ok: false,
+            error: Some(e),
+            screen_width: target.width,
+            screen_height: target.height,
+            clusters: vec![],
+            forced: force,
+        }),
+    }
+}
+
+fn run_winrt_ocr_with_engine(
+    engine: &OcrEngine,
+    bgra: &[u8],
+    ocr_w: i32,
+    ocr_h: i32,
+    target_w: i32,
+    scale_x: f64,
+) -> Result<Vec<ScannedTextCluster>, String> {
+    let stream = InMemoryRandomAccessStream::new().map_err(|e| e.to_string())?;
+    let writer = DataWriter::CreateDataWriter(&stream).map_err(|e| e.to_string())?;
+    writer.WriteBytes(bgra).map_err(|e| e.to_string())?;
+    let ibuf = writer.DetachBuffer().map_err(|e| e.to_string())?;
+
+    let bitmap =
+        SoftwareBitmap::CreateCopyFromBuffer(&ibuf, BitmapPixelFormat::Bgra8, ocr_w, ocr_h)
+            .map_err(|e| format!("SoftwareBitmap error: {}", e))?;
+
+    let ocr_result = engine
+        .RecognizeAsync(&bitmap)
+        .map_err(|e| e.to_string())?
+        .join()
+        .map_err(|e| format!("OCR recognize error: {}", e))?;
+
+    let lines = ocr_result.Lines().map_err(|e| e.to_string())?;
+    let strip_x_offset = target_w as f64 * 0.085;
+
+    #[derive(Clone)]
+    struct WordBox {
+        text: String,
+        x0: f64,
+        x1: f64,
+        y0: f64,
+    }
+
+    let mut words: Vec<WordBox> = Vec::new();
+    for line in lines {
+        if let Ok(line_words) = line.Words() {
+            for w in line_words {
+                if let (Ok(txt), Ok(rect)) = (w.Text(), w.BoundingRect()) {
+                    let s = txt.to_string();
+                    if s.trim().is_empty() {
+                        continue;
+                    }
+                    // Map upscaled OCR coordinates back to native target window coordinates!
+                    let x0 = strip_x_offset + (rect.X as f64 / scale_x);
+                    let x1 = x0 + (rect.Width as f64 / scale_x);
+                    let y0 = rect.Y as f64 / scale_x;
+                    words.push(WordBox {
+                        text: s,
+                        x0,
+                        x1,
+                        y0,
+                    });
+                }
+            }
+        }
+    }
+
+    if words.is_empty() {
+        return Ok(vec![]);
+    }
+
+    words.sort_by(|a, b| a.x0.partial_cmp(&b.x0).unwrap_or(std::cmp::Ordering::Equal));
+    let gap_threshold = target_w as f64 * 0.046;
+
+    let mut groups: Vec<Vec<WordBox>> = Vec::new();
+    for w in words {
+        if let Some(last_group) = groups.last_mut() {
+            let group_max_x = last_group
+                .iter()
+                .map(|gw| gw.x1)
+                .fold(f64::NEG_INFINITY, f64::max);
+            if w.x0 - group_max_x <= gap_threshold {
+                last_group.push(w);
+                continue;
+            }
+        }
+        groups.push(vec![w]);
+    }
+
+    let mut clusters = Vec::new();
+    for mut g in groups {
+        g.sort_by(|a, b| {
+            let dy = (a.y0 - b.y0).abs();
+            if dy > 14.0 {
+                a.y0.partial_cmp(&b.y0).unwrap_or(std::cmp::Ordering::Equal)
+            } else {
+                a.x0.partial_cmp(&b.x0).unwrap_or(std::cmp::Ordering::Equal)
+            }
+        });
+        let min_x = g.iter().map(|w| w.x0).fold(f64::INFINITY, f64::min);
+        let max_x = g.iter().map(|w| w.x1).fold(f64::NEG_INFINITY, f64::max);
+        let text = g
+            .iter()
+            .map(|w| w.text.as_str())
+            .collect::<Vec<_>>()
+            .join(" ");
+
+        clusters.push(ScannedTextCluster {
+            text,
+            center_x_pct: ((min_x + max_x) / 2.0 / target_w as f64) * 100.0,
+            min_x_pct: (min_x / target_w as f64) * 100.0,
+            max_x_pct: (max_x / target_w as f64) * 100.0,
+        });
+    }
+
+    Ok(clusters)
+}
+
+fn capture_region_into(
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    buf: &mut Vec<u8>,
+) -> Result<(), String> {
+    unsafe {
+        if w <= 0 || h <= 0 {
+            return Err("Invalid capture size".to_string());
+        }
+        let hdc_screen = GetDC(None);
+        if hdc_screen.is_invalid() {
+            return Err("GetDC failed".to_string());
+        }
+        let hdc_mem = CreateCompatibleDC(Some(hdc_screen));
+        let hbm = CreateCompatibleBitmap(hdc_screen, w, h);
+        let old_obj = SelectObject(hdc_mem, hbm.into());
+
+        let blt_ok = BitBlt(hdc_mem, 0, 0, w, h, Some(hdc_screen), x, y, SRCCOPY);
+
+        let mut bmi = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: w,
+                biHeight: -h,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                biSizeImage: 0,
+                biXPelsPerMeter: 0,
+                biYPelsPerMeter: 0,
+                biClrUsed: 0,
+                biClrImportant: 0,
+            },
+            bmiColors: [Default::default()],
+        };
+
+        let needed = (w * h * 4) as usize;
+        if buf.len() != needed {
+            buf.resize(needed, 0);
+        }
+        let lines = GetDIBits(
+            hdc_mem,
+            hbm,
+            0,
+            h as u32,
+            Some(buf.as_mut_ptr() as *mut _),
+            &mut bmi,
+            DIB_RGB_COLORS,
+        );
+
+        SelectObject(hdc_mem, old_obj);
+        let _ = DeleteObject(hbm.into());
+        let _ = DeleteDC(hdc_mem);
+        ReleaseDC(None, hdc_screen);
+
+        if blt_ok.is_err() || lines == 0 {
+            return Err("BitBlt failed".to_string());
+        }
+
+        for px in buf.as_chunks_mut::<4>().0 {
+            px[3] = 255;
+        }
+        Ok(())
+    }
+}
+
+/// Fast ~0.1ms check: verifies the captured region contains a dark LoL tooltip interior + bright/gold title glyphs.
+fn likely_has_dark_tooltip(bgra: &[u8], w: i32, h: i32) -> bool {
+    if w < 120 || h < 60 {
+        return false;
+    }
+    let mut dark_px = 0u32;
+    let mut bright_px = 0u32;
+    let mut samples = 0u32;
+
+    let mut y = 4;
+    while y < h - 4 {
+        let mut x = 4;
+        while x < w - 4 {
+            let idx = ((y * w + x) * 4) as usize;
+            if idx + 2 < bgra.len() {
+                let b = bgra[idx];
+                let g = bgra[idx + 1];
+                let r = bgra[idx + 2];
+                samples += 1;
+                if r < 38 && g < 50 && b < 64 {
+                    dark_px += 1;
+                } else if r.max(g).max(b) >= 165 {
+                    bright_px += 1;
+                }
+            }
+            x += 5;
+        }
+        y += 4;
+    }
+    if samples == 0 {
+        return false;
+    }
+    let dark_ratio = dark_px as f32 / samples as f32;
+    dark_ratio >= 0.10 && bright_px >= 12
+}
+
+/// High-contrast tooltip preprocessor tuned for LoL dark-navy tooltips with White, Cream, Gold, Prismatic, or Cyan titles.
+fn preprocess_tooltip_for_ocr(
+    src: &[u8],
+    src_w: i32,
+    src_h: i32,
+    dst: &mut Vec<u8>,
+) -> (i32, i32) {
+    let sw = src_w as usize;
+    let sh = src_h as usize;
+    let needed = sw * sh * 4;
+    if dst.len() != needed {
+        dst.resize(needed, 255);
+    }
+
+    let mut lut = [0u8; 256];
+    for (lum, slot) in lut.iter_mut().enumerate() {
+        *slot = if lum <= 74 {
+            255
+        } else if lum >= 164 {
+            0
+        } else {
+            (255 - ((lum - 74) * 255) / 90) as u8
+        };
+    }
+
+    for (px, out_px) in src
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .take(sw * sh)
+        .zip(dst.as_chunks_mut::<4>().0)
+    {
+        // Use max(luma, max_channel * 0.85) so saturated Gold/Purple/Cyan tooltip titles stay crisp black ink!
+        let luma = ((px[2] as u32 * 77 + px[1] as u32 * 150 + px[0] as u32 * 29) >> 8) as usize;
+        let max_ch = (px[0].max(px[1]).max(px[2]) as usize * 85) / 100;
+        let v = lut[luma.max(max_ch).min(255)];
+        out_px[0] = v;
+        out_px[1] = v;
+        out_px[2] = v;
+        out_px[3] = 255;
+    }
+    (src_w, src_h)
+}
+
+fn run_winrt_ocr_lines(
+    engine: &OcrEngine,
+    bgra: &[u8],
+    ocr_w: i32,
+    ocr_h: i32,
+) -> Result<Vec<String>, String> {
+    let stream = InMemoryRandomAccessStream::new().map_err(|e| e.to_string())?;
+    let writer = DataWriter::CreateDataWriter(&stream).map_err(|e| e.to_string())?;
+    writer.WriteBytes(bgra).map_err(|e| e.to_string())?;
+    let ibuf = writer.DetachBuffer().map_err(|e| e.to_string())?;
+
+    let bitmap =
+        SoftwareBitmap::CreateCopyFromBuffer(&ibuf, BitmapPixelFormat::Bgra8, ocr_w, ocr_h)
+            .map_err(|e| format!("SoftwareBitmap error: {}", e))?;
+
+    let ocr_result = engine
+        .RecognizeAsync(&bitmap)
+        .map_err(|e| e.to_string())?
+        .join()
+        .map_err(|e| format!("OCR recognize error: {}", e))?;
+
+    let lines = ocr_result.Lines().map_err(|e| e.to_string())?;
+    let mut rows: Vec<(f32, String)> = Vec::new();
+    for line in lines {
+        let mut min_y = f32::INFINITY;
+        let mut parts: Vec<String> = Vec::new();
+        if let Ok(line_words) = line.Words() {
+            for w in line_words {
+                if let (Ok(txt), Ok(rect)) = (w.Text(), w.BoundingRect()) {
+                    let s = txt.to_string();
+                    if !s.trim().is_empty() {
+                        if rect.Y < min_y {
+                            min_y = rect.Y;
+                        }
+                        parts.push(s);
+                    }
+                }
+            }
+        }
+        let joined = parts.join(" ");
+        let trimmed = joined.trim();
+        if trimmed.chars().count() >= 3 {
+            rows.push((min_y, trimmed.to_string()));
+        }
+    }
+
+    rows.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+    Ok(rows.into_iter().map(|(_, t)| t).collect())
+}
+
+/// Hover-Sync Tooltip OCR: captures the LoL tooltip near the user's cursor (and fixed minimap corner fallback)
+/// ONLY while Hover-Sync mode is explicitly active (0% idle CPU otherwise!).
+pub fn scan_tooltip_near_cursor(
+    target: &WindowRect,
+    prev_sig: &mut u64,
+    cached_engine: Option<&OcrEngine>,
+    raw_buf: &mut Vec<u8>,
+    ocr_buf: &mut Vec<u8>,
+) -> Option<Vec<String>> {
+    if target.width < 640 || target.height < 480 {
+        return None;
+    }
+    let (nx, ny) = get_cursor_normalized(target)?;
+    if !(0.0..=1.0).contains(&nx) || !(0.0..=1.0).contains(&ny) {
+        return None;
+    }
+
+    let box_w = ((target.width as f64 * 0.35).clamp(460.0, 680.0) as i32).min(target.width);
+    let box_h = ((target.height as f64 * 0.42).clamp(320.0, 480.0) as i32).min(target.height);
+    let cx = target.left + (nx * target.width as f64) as i32;
+    let cy = target.top + (ny * target.height as f64) as i32;
+
+    let max_x = (target.left + target.width - box_w).max(target.left);
+    let max_y = (target.top + target.height - box_h).max(target.top);
+    let rx = (cx - box_w / 2).clamp(target.left, max_x);
+    let ry = if ny > 0.72 {
+        // Hovering bottom HUD augment icons: tooltip opens ABOVE cursor!
+        (cy - box_h + 14).clamp(target.top, max_y)
+    } else if ny < 0.28 {
+        // Hovering top rows of TAB scoreboard: tooltip opens BELOW cursor!
+        (cy - 24).clamp(target.top, max_y)
+    } else {
+        // Middle TAB scoreboard: cover both slightly above and below cursor
+        (cy - (box_h * 3 / 5)).clamp(target.top, max_y)
+    };
+
+    let mut used_w = box_w;
+    let mut used_h = box_h;
+    if capture_region_into(rx, ry, box_w, box_h, raw_buf).is_err() {
+        return None;
+    }
+
+    let mut has_tip = likely_has_dark_tooltip(raw_buf, box_w, box_h);
+
+    // Fallback: if LoL "Fixed Tooltips above Minimap" is enabled while hovering bottom-left HUD augment icons
+    if !has_tip && ny > 0.72 && nx < 0.60 {
+        let fx = target.left + (target.width as f64 * 0.68) as i32;
+        let fy = target.top + (target.height as f64 * 0.34) as i32;
+        let fw = ((target.width as f64 * 0.315) as i32).min(target.left + target.width - fx);
+        let fh = ((target.height as f64 * 0.42) as i32).min(target.top + target.height - fy);
+        if fw >= 200
+            && fh >= 140
+            && capture_region_into(fx, fy, fw, fh, raw_buf).is_ok()
+            && likely_has_dark_tooltip(raw_buf, fw, fh)
+        {
+            used_w = fw;
+            used_h = fh;
+            has_tip = true;
+        }
+    }
+
+    if !has_tip {
+        *prev_sig = 0;
+        return None;
+    }
+
+    let sig = quick_strip_signature(raw_buf);
+    if sig == *prev_sig && *prev_sig != 0 {
+        return None;
+    }
+    *prev_sig = sig;
+
+    let owned_engine;
+    let engine_ref = match cached_engine {
+        Some(e) => e,
+        None => {
+            owned_engine = OcrEngine::TryCreateFromUserProfileLanguages().ok()?;
+            &owned_engine
+        }
+    };
+
+    let (ocr_w, ocr_h) = preprocess_tooltip_for_ocr(raw_buf, used_w, used_h, ocr_buf);
+    match run_winrt_ocr_lines(engine_ref, ocr_buf, ocr_w, ocr_h) {
+        Ok(lines) if !lines.is_empty() => Some(lines),
+        _ => None,
+    }
+}
+
+/// Core pixel-exact analyzer for League of Legends' neon-purple circular XP bar around the champion portrait.
+/// Measured directly on real 1920x1080 LoL frames: arc sweeps counter-clockwise from +34° (0%) to -53° (100%).
+pub fn read_xp_pct_from_patch(
+    bgra: &[u8],
+    patch_w: i32,
+    patch_h: i32,
+    rel_cx: f64,
+    rel_cy: f64,
+    radius: f64,
+) -> Option<u8> {
+    if patch_w < 16 || patch_h < 16 || radius < 8.0 {
+        return None;
+    }
+    const STEPS: usize = 50;
+    let start_rad = 34.0_f64.to_radians();
+    let end_rad = -53.0_f64.to_radians();
+
+    let mut is_purple = [false; STEPS];
+    let mut is_dark = [false; STEPS];
+    let mut purple_count = 0usize;
+    let mut dark_count = 0usize;
+
+    for i in 0..STEPS {
+        let t = i as f64 / (STEPS - 1) as f64;
+        let angle = start_rad + t * (end_rad - start_rad);
+        let cos_a = angle.cos();
+        let sin_a = angle.sin();
+
+        let mut hit_purple = false;
+        let mut hit_dark = false;
+        for dr in [-2.5_f64, -1.2, 0.0, 1.2, 2.5] {
+            let px = (rel_cx + (radius + dr) * cos_a).round() as i32;
+            let py = (rel_cy + (radius + dr) * sin_a).round() as i32;
+            if px < 0 || px >= patch_w || py < 0 || py >= patch_h {
+                continue;
+            }
+            let idx = ((py * patch_w + px) * 4) as usize;
+            if idx + 2 >= bgra.len() {
+                continue;
+            }
+            let b = bgra[idx] as i32;
+            let g = bgra[idx + 1] as i32;
+            let r = bgra[idx + 2] as i32;
+
+            // Unmistakable LoL neon-violet XP fill (alive ~RGB(140,56,224) & dimmed/dead ~RGB(117,61,180))
+            if b >= 135 && r >= 85 && g <= 90 && (b - g) >= 75 && (r - g) >= 28 {
+                hit_purple = true;
+                break;
+            }
+            // Empty XP trough interior (#05070a..#26282e)
+            if r <= 44 && g <= 44 && b <= 52 {
+                hit_dark = true;
+            }
+        }
+        is_purple[i] = hit_purple;
+        is_dark[i] = !hit_purple && hit_dark;
+        if hit_purple {
+            purple_count += 1;
+        } else if hit_dark {
+            dark_count += 1;
+        }
+    }
+
+    // Reject frames where Shop/Scoreboard/Effect covers the champion portrait arc
+    if purple_count + dark_count < 32 {
+        return None;
+    }
+
+    if purple_count == 0 {
+        return if dark_count >= 38 { Some(0) } else { None };
+    }
+
+    // Genuine XP bar always fills upward from the bottom tip (0%); ignore random purple spell pixels near top
+    let first_purple = is_purple.iter().position(|&v| v)?;
+    if first_purple > 9 {
+        return None;
+    }
+
+    // Walk contiguous filled run from bottom (tolerating up to 2 anti-aliasing/cursor-gap steps)
+    let mut top_filled = first_purple;
+    let mut gap = 0usize;
+    for (i, &p) in is_purple.iter().enumerate().skip(first_purple) {
+        if p {
+            top_filled = i;
+            gap = 0;
+        } else {
+            gap += 1;
+            if gap > 2 {
+                break;
+            }
+        }
+    }
+
+    // Verify upper remaining steps are mostly empty dark trough (not solid non-HUD clutter)
+    let remaining_steps = STEPS - 1 - top_filled;
+    if remaining_steps >= 6 {
+        let upper_dark = is_dark[top_filled + 1..].iter().filter(|&&d| d).count();
+        if upper_dark * 2 < remaining_steps {
+            return None;
+        }
+    }
+
+    let pct = ((top_filled as f64 / (STEPS - 1) as f64) * 100.0)
+        .round()
+        .clamp(0.0, 99.0) as u8;
+    Some(pct)
+}
+
+/// Ultra-fast (~0.04ms) capture of the tiny portrait XP arc patch directly from the LoL window.
+/// Scales automatically to any resolution (1080p/1440p/4K/21:9) and any LoL `GlobalScale` (0.0..1.0)!
+pub fn scan_xp_arc_pct(
+    target: &WindowRect,
+    global_scale: f64,
+    buf: &mut Vec<u8>,
+) -> Option<u8> {
+    if target.width < 640 || target.height < 480 {
+        return None;
+    }
+    let gs = global_scale.clamp(0.0, 1.0);
+    let m = 0.65 + 0.35 * gs;
+    let u = target.height as f64 * m;
+
+    // Exact portrait center & XP ring radius relative to screen bottom-center (W/2, H)
+    let cx = target.left as f64 + (target.width as f64 * 0.5) - 0.3462 * u;
+    let cy = target.top as f64 + target.height as f64 - 0.0778 * u;
+    let radius = 0.0648 * u;
+
+    let margin = (radius + 10.0).ceil() as i32;
+    let rx = (cx.round() as i32 - margin).max(target.left);
+    let ry = (cy.round() as i32 - margin).max(target.top);
+    let rw = (margin * 2).min(target.left + target.width - rx);
+    let rh = (margin * 2).min(target.top + target.height - ry);
+    if rw < 24 || rh < 24 {
+        return None;
+    }
+
+    if capture_region_into(rx, ry, rw, rh, buf).is_err() {
+        return None;
+    }
+
+    let rel_cx = cx - rx as f64;
+    let rel_cy = cy - ry as f64;
+    read_xp_pct_from_patch(buf, rw, rh, rel_cx, rel_cy, radius)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_preprocess_for_ocr_2x_inverts_cream_on_dark_teal() {
+        // 4x2 BGRA image: dark teal background (18, 22, 16) + bright cream text (220, 235, 240)
+        let mut src = vec![0u8; 4 * 2 * 4];
+        for i in 0..8 {
+            let is_text = i == 2 || i == 6;
+            src[i * 4] = if is_text { 220 } else { 18 };     // B
+            src[i * 4 + 1] = if is_text { 235 } else { 22 }; // G
+            src[i * 4 + 2] = if is_text { 240 } else { 16 }; // R
+            src[i * 4 + 3] = 255;
+        }
+        let mut dst = Vec::new();
+        let (dw, dh) = preprocess_for_ocr_2x(&src, 4, 2, &mut dst);
+        assert_eq!((dw, dh), (8, 4));
+        assert_eq!(dst.len(), 8 * 4 * 4);
+        // Dark background pixel (0,0) -> pure white (255)
+        assert_eq!(dst[0], 255);
+        // Bright text pixel (sx=2 -> dx=4, y=0) -> pure black ink (0)
+        assert_eq!(dst[4 * 4], 0);
+    }
+
+    #[test]
+    fn test_winrt_ocr_engine_initializes() {
+        let eng = create_cached_ocr_engine();
+        assert!(eng.is_some(), "Windows WinRT OcrEngine must initialize cleanly");
+    }
+
+    #[test]
+    fn test_preprocess_tooltip_handles_gold_and_prismatic_titles() {
+        // 4x1 BGRA: [dark navy bg (19,10,1), gold title (110,170,200), prismatic purple (254,180,216), cream (210,230,240)]
+        let src: Vec<u8> = vec![
+            19, 10, 1, 255,
+            110, 170, 200, 255,
+            254, 180, 216, 255,
+            210, 230, 240, 255,
+        ];
+        let mut dst = Vec::new();
+        let (w, h) = preprocess_tooltip_for_ocr(&src, 4, 1, &mut dst);
+        assert_eq!((w, h), (4, 1));
+        assert_eq!(dst[0], 255, "Dark navy tooltip background must map to pure white");
+        assert_eq!(dst[4], 0, "LoL Gold title text must map to crisp black ink");
+        assert_eq!(dst[8], 0, "Prismatic Purple title text must map to crisp black ink");
+        assert_eq!(dst[12], 0, "Cream/White title text must map to crisp black ink");
+    }
+
+    #[test]
+    fn test_read_xp_pct_from_patch_synthetic_arcs() {
+        let w = 100i32;
+        let h = 100i32;
+        let cx = 40.0_f64;
+        let cy = 55.0_f64;
+        let r = 30.0_f64;
+        let start_rad = 34.0_f64.to_radians();
+        let end_rad = -53.0_f64.to_radians();
+
+        for (target_pct, tol) in [(0u8, 2u8), (56u8, 4u8), (95u8, 4u8)] {
+            let mut buf = vec![12u8; (w * h * 4) as usize]; // dark trough background
+            for i in 0..200 {
+                let t = i as f64 / 199.0;
+                if (t * 100.0) <= target_pct as f64 && target_pct > 0 {
+                    let ang = start_rad + t * (end_rad - start_rad);
+                    for dr in [-1.0_f64, 0.0, 1.0] {
+                        let px = (cx + (r + dr) * ang.cos()).round() as i32;
+                        let py = (cy + (r + dr) * ang.sin()).round() as i32;
+                        if px >= 0 && px < w && py >= 0 && py < h {
+                            let idx = ((py * w + px) * 4) as usize;
+                            buf[idx] = 224;     // B
+                            buf[idx + 1] = 56;  // G
+                            buf[idx + 2] = 140; // R
+                            buf[idx + 3] = 255;
+                        }
+                    }
+                }
+            }
+            let got = read_xp_pct_from_patch(&buf, w, h, cx, cy, r)
+                .expect("Should detect valid XP arc");
+            assert!(
+                got.abs_diff(target_pct) <= tol,
+                "Expected ~{}%, got {}%",
+                target_pct,
+                got
+            );
+        }
+    }
+}

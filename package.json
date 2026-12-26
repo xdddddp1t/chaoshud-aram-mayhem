@@ -1,0 +1,23 @@
+{
+  "name": "mayhem-overlay",
+  "version": "1.0.0",
+  "description": "Zaawansowana nakładka w Rust (Tauri v2) do League of Legends: ARAM Mayhem (Chaos)",
+  "scripts": {
+    "dev:web": "vite",
+    "build": "vite build",
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build:app": "tauri build"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.2.0",
+    "lucide-react": "^0.469.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.2.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^6.0.5"
+  }
+}

@@ -1,0 +1,945 @@
+[
+  {
+    "a": [
+      "Quest: Steel Your Heart"
+    ],
+    "b": [
+      "Apex Inventor"
+    ],
+    "bonus": 30,
+    "label": "Heartsteel x4 Tempo",
+    "whyPl": "Apex Inventor skraca CD Heartsteel 4-krotnie → błyskawiczne 300+ stacków i x3 HP!"
+  },
+  {
+    "a": [
+      "Quest: Steel Your Heart"
+    ],
+    "b": [
+      "Tank Engine",
+      "Goliath",
+      "Soul Eater",
+      "Mad Scientist"
+    ],
+    "bonus": 24,
+    "label": "Nieskończone HP",
+    "whyPl": "Potrojone stacki Heartsteel mnożą bonusowe % HP oraz obrażenia skalujące się ze zdrowiem."
+  },
+  {
+    "a": [
+      "Goliath"
+    ],
+    "b": [
+      "Heavy Hitter",
+      "Tank Engine",
+      "Stay Resolute",
+      "Mad Scientist",
+      "Slime Time"
+    ],
+    "bonus": 22,
+    "label": "Gigantyczny Skalujący Tank",
+    "whyPl": "+35% HP i +15% AD/AP z Goliatha bezpośrednio wzmacnia obrażenia ze zdrowia i wytrzymałość."
+  },
+  {
+    "a": [
+      "Fortified"
+    ],
+    "b": [
+      "Armored Impact",
+      "Tank Engine",
+      "Goliath",
+      "Steadfaster Presence"
+    ],
+    "bonus": 20,
+    "label": "Pancerz → Obrażenia",
+    "whyPl": "Mnożnik pancerza (+25%) zamienia się w ogromną redukcję obrażeń i eksplozywne obrażenia."
+  },
+  {
+    "a": [
+      "Mystic Guard"
+    ],
+    "b": [
+      "Steadfaster Presence",
+      "Tank Engine",
+      "Goliath",
+      "Fortified"
+    ],
+    "bonus": 18,
+    "label": "Mur Odporności",
+    "whyPl": "Kumulacja procentowych odporności sprawia, że stajesz się praktycznie nieśmiertelny w walkach."
+  },
+  {
+    "a": [
+      "Courage of the Colossus"
+    ],
+    "b": [
+      "Cruelty",
+      "Slap Around",
+      "Impassable",
+      "Protein Shake"
+    ],
+    "bonus": 22,
+    "label": "CC → Tarcza + Obrażenia",
+    "whyPl": "Każde twarde CC aktywuje jednocześnie wielką tarczę, dodatkowe obrażenia i kumulację siły adaptacyjnej."
+  },
+  {
+    "a": [
+      "Pressure Cooker"
+    ],
+    "b": [
+      "Goliath",
+      "Tank Engine",
+      "Slime Time",
+      "Apex Inventor",
+      "Spirit Bomb"
+    ],
+    "bonus": 18,
+    "label": "Nieśmiertelna Aura Ognia",
+    "whyPl": "Długie utrzymywanie się w zwarciu pozwala nakładać niekończące się stacki podpalenia wokół siebie."
+  },
+  {
+    "a": [
+      "Jeweled Gauntlet"
+    ],
+    "b": [
+      "Vulnerability"
+    ],
+    "bonus": 28,
+    "label": "Podwójny Kryt (Czary + DoT)",
+    "whyPl": "Wszystkie umiejętności ORAZ obrażenia w czasie (DoT / przedmioty) mogą trafiać krytycznie!"
+  },
+  {
+    "a": [
+      "Jeweled Gauntlet"
+    ],
+    "b": [
+      "It's Critical",
+      "Soul Siphon",
+      "Critical Healing",
+      "Magic Missile"
+    ],
+    "bonus": 24,
+    "label": "100% Kryt na Umiejętnościach",
+    "whyPl": "Dodatkowa szansa na kryt i kradzież życia/efekty przy krycie działają bezpośrednio z Twoimi czarami!"
+  },
+  {
+    "a": [
+      "Infernal Conduit"
+    ],
+    "b": [
+      "Vulnerability",
+      "Magic Missile",
+      "Erosion",
+      "Firebrand",
+      "Phenomenal Evil"
+    ],
+    "bonus": 26,
+    "label": "Pętla Podpaleń (Burn Loop)",
+    "whyPl": "Tiki podpaleń redukują czasy odnowienia czarów, nakładają erozję MR i odpalają kolejne pociski."
+  },
+  {
+    "a": [
+      "Infernal Conduit"
+    ],
+    "b": [
+      "Eureka",
+      "Infinite Recursion",
+      "Overflow"
+    ],
+    "bonus": 22,
+    "label": "Nieskończony Spam Podpaleń",
+    "whyPl": "Ogromne Ability Haste + skracanie CD z podpaleń pozwala rzucać umiejętności praktycznie bez przerwy."
+  },
+  {
+    "a": [
+      "Eureka"
+    ],
+    "b": [
+      "Infinite Recursion",
+      "Phenomenal Evil",
+      "Master of Duality",
+      "Quest: Wooglet's Witchcap",
+      "Witchful Thinking",
+      "ADAPt"
+    ],
+    "bonus": 24,
+    "label": "Pętla AP ↔ Haste",
+    "whyPl": "Każdy punkt AP zamienia się w Ability Haste — im więcej rzucasz czarów, tym szybciej się odnawiają."
+  },
+  {
+    "a": [
+      "Mind to Matter"
+    ],
+    "b": [
+      "Overflow",
+      "Ocean Soul",
+      "Archmage"
+    ],
+    "bonus": 24,
+    "label": "Mana → HP i Obrażenia",
+    "whyPl": "Duża pula many daje jednocześnie potężne zdrowie z Mind to Matter oraz bonusowe obrażenia czarów."
+  },
+  {
+    "a": [
+      "Skilled Sniper"
+    ],
+    "b": [
+      "Magic Missile",
+      "From Beginning to End",
+      "Jeweled Gauntlet",
+      "Back to Basics"
+    ],
+    "bonus": 22,
+    "label": "Zasięgowy Maszynowy Poke",
+    "whyPl": "Zwrot 65–80% CD na długim dystansie pozwala non-stop odpalać pociski i krytyczne umiejętności."
+  },
+  {
+    "a": [
+      "Back to Basics"
+    ],
+    "b": [
+      "Eureka",
+      "Skilled Sniper",
+      "Bread And Butter",
+      "Bread And Jam",
+      "Bread And Cheese",
+      "Jeweled Gauntlet"
+    ],
+    "bonus": 22,
+    "label": "Potężne Podstawowe Czary",
+    "whyPl": "Rezygnacja z R daje +35% obrażeń i +70 Haste, co drastycznie wzmacnia spam podstawowych umiejętności."
+  },
+  {
+    "a": [
+      "Phenomenal Evil"
+    ],
+    "b": [
+      "Stackosaurus Rex",
+      "Infinite Recursion",
+      "Eureka",
+      "Magic Missile"
+    ],
+    "bonus": 22,
+    "label": "Ekspresowe Stackowanie AP",
+    "whyPl": "Szybsze stackowanie AP daje +75% przyrostu z Stackosaurus Rex lub błyskawiczny spam czarów."
+  },
+  {
+    "a": [
+      "Arcane Axiom"
+    ],
+    "b": [
+      "Jeweled Gauntlet",
+      "One Hit Wonder",
+      "From Beginning to End",
+      "Get Excited"
+    ],
+    "bonus": 20,
+    "label": "Niszczycielskie Superumiejętności",
+    "whyPl": "Wzmocnienie i resetowanie R łączy się z krytycznymi czarami i egzekucją celów."
+  },
+  {
+    "a": [
+      "Dual Wield"
+    ],
+    "b": [
+      "Double Tap",
+      "Tap Dancer",
+      "Deft",
+      "Typhoon",
+      "Symphony of War"
+    ],
+    "bonus": 26,
+    "label": "Maszynka On-Hit (Podwójne Ataki)",
+    "whyPl": "Podwójny atak aktywuje efekty przy trafieniu 2x szybciej — błyskawicznie ładuje Double Tap i Tap Dancer."
+  },
+  {
+    "a": [
+      "Ethereal Weapon"
+    ],
+    "b": [
+      "Mystic Punch",
+      "Firebrand",
+      "Double Tap",
+      "Typhoon",
+      "Master of Duality"
+    ],
+    "bonus": 26,
+    "label": "Czary Aktywują On-Hit",
+    "whyPl": "Twoje umiejętności nakładają efekty przy trafieniu (np. skracanie CD z Mystic Punch / ładunki Znamię Ognia)!"
+  },
+  {
+    "a": [
+      "Mystic Punch"
+    ],
+    "b": [
+      "Dual Wield",
+      "Double Tap",
+      "Tap Dancer",
+      "Symphony of War",
+      "Deft",
+      "Master of Duality"
+    ],
+    "bonus": 25,
+    "label": "Ataki Resetują Czary",
+    "whyPl": "Bardzo wysoka prędkość ataku i podwójne trafienia skracają CD wszystkich umiejętności w ułamku sekundy."
+  },
+  {
+    "a": [
+      "Scopier Weapons",
+      "Scopiest Weapons"
+    ],
+    "b": [
+      "Tap Dancer",
+      "Dual Wield",
+      "Symphony of War",
+      "Draw Your Sword",
+      "Typhoon"
+    ],
+    "bonus": 20,
+    "label": "Bezpieczny Zasięg + DPS",
+    "whyPl": "Dodatkowy zasięg ataku pozwala bezpiecznie utrzymywać maksymalną prędkość ataku w walkach."
+  },
+  {
+    "a": [
+      "Master of Duality"
+    ],
+    "b": [
+      "EscAPADe",
+      "ADAPt",
+      "Marksmage",
+      "Dual Wield",
+      "Tap Dancer",
+      "Eureka"
+    ],
+    "bonus": 25,
+    "label": "Nieskończona Konwersja AD/AP",
+    "whyPl": "Ataki dają AP, a czary dają AD — z konwersją AD/AP lub Marksmage statystyki rosną lawinowo w walce."
+  },
+  {
+    "a": [
+      "Tap Dancer"
+    ],
+    "b": [
+      "Homeguard",
+      "With Haste",
+      "Get Jinxed",
+      "Symphony of War",
+      "Deft"
+    ],
+    "bonus": 20,
+    "label": "Prędkość Ruchu → Attack Speed",
+    "whyPl": "Każdy bonus do prędkości ruchu bezpośrednio zwiększa prędkość ataku z Tap Dancer."
+  },
+  {
+    "a": [
+      "Vulnerability"
+    ],
+    "b": [
+      "It's Critical",
+      "Soul Siphon",
+      "Typhoon"
+    ],
+    "bonus": 22,
+    "label": "Krytyczne Efekty & Item Proc",
+    "whyPl": "Podnosi szansę na kryt i pozwala efektom z przedmiotów oraz DoT trafiać krytycznie."
+  },
+  {
+    "a": [
+      "Draw Your Sword"
+    ],
+    "b": [
+      "Goliath",
+      "Dual Wield",
+      "Double Tap",
+      "Blunt Force",
+      "Heavy Hitter"
+    ],
+    "bonus": 22,
+    "label": "Potężny Strzelec w Zwarciu",
+    "whyPl": "Ogromne bonusowe AD, HP i kradzież życia z Draw Your Sword mnożą się z Goliath i podwójnymi atakami."
+  },
+  {
+    "a": [
+      "Stackosaurus Rex"
+    ],
+    "b": [
+      "Phenomenal Evil",
+      "Slap Around",
+      "Tap Dancer",
+      "Master of Duality",
+      "BONK!",
+      "Quest: Steel Your Heart",
+      "Tank Engine"
+    ],
+    "bonus": 28,
+    "label": "+75% Szybsze Stacki",
+    "whyPl": "Stackosaurus Rex zwiększa tempo zdobywania WSZYSTKICH stacków o 75% — potężne skalowanie."
+  },
+  {
+    "a": [
+      "Dashing"
+    ],
+    "b": [
+      "Earthwake",
+      "Flashy",
+      "Slap Around",
+      "Protein Shake",
+      "With Haste"
+    ],
+    "bonus": 24,
+    "label": "Nieskończone Dashe + Eksplozje",
+    "whyPl": "+250 Haste na doskokach pozwala co chwilę zostawiać wybuchy Earthwake i leczyć się z ruchu."
+  },
+  {
+    "a": [
+      "Biggest Snowball Ever",
+      "Holy Snowball"
+    ],
+    "b": [
+      "Pinball",
+      "Snowblast"
+    ],
+    "bonus": 22,
+    "label": "Mega Śnieżka (Combo)",
+    "whyPl": "Śnieżka ma krótszy CD, większy rozmiar, odbija się od ścian i zadaje dodatkowe obrażenia przy trafieniu."
+  },
+  {
+    "a": [
+      "Dive Bomber"
+    ],
+    "b": [
+      "Flashbang",
+      "Clown College"
+    ],
+    "bonus": 18,
+    "label": "Samobójczy Wybuch (Combo)",
+    "whyPl": "Łączy eksplozję po śmierci z ukrytym wejściem / dodatkową detonacją w środku drużyny wroga."
+  },
+  {
+    "a": [
+      "Get Excited"
+    ],
+    "b": [
+      "Arcane Axiom",
+      "Get Jinxed",
+      "From Beginning to End",
+      "It's Killing Time"
+    ],
+    "bonus": 18,
+    "label": "Łańcuch Resetów po Zabójstwie",
+    "whyPl": "Resetowanie podstawowych umiejętności przy zabójstwie świetnie łączy się z resetem R i speedem."
+  },
+  {
+    "a": [
+      "Windspeaker's Blessing"
+    ],
+    "b": [
+      "All For You",
+      "First-Aid Kit",
+      "Sonic Boom",
+      "Critical Healing",
+      "Enchanting Butterflies",
+      "Circle of Death"
+    ],
+    "bonus": 24,
+    "label": "Hyper-Enchanter (Leczenie + Tarcze)",
+    "whyPl": "Każde leczenie i tarcza jednocześnie daje pancerz/MR, wzmacnia siłę leczenia i zadaje obrażenia wrogom."
+  },
+  {
+    "a": [
+      "All For You"
+    ],
+    "b": [
+      "First-Aid Kit",
+      "Sonic Boom",
+      "Critical Healing",
+      "Enchanting Butterflies",
+      "Circle of Death",
+      "Wee Woo Wee Woo"
+    ],
+    "bonus": 22,
+    "label": "Wzmocnione Leczenie i Tarcze",
+    "whyPl": "+30% mocy leczenia/tarcz na sojusznikach mnoży obrażenia z Sonic Boom / Circle of Death i krytyczne leczenie."
+  },
+  {
+    "a": [
+      "Circle of Death"
+    ],
+    "b": [
+      "Enchanting Butterflies",
+      "First-Aid Kit",
+      "All For You",
+      "Critical Healing",
+      "Wee Woo Wee Woo",
+      "Protein Shake"
+    ],
+    "bonus": 22,
+    "label": "Leczenie Zadaje Obrażenia",
+    "whyPl": "Każde uleczenie zamienia się w obrażenia magiczne zadawane najbliższemu wrogowi."
+  },
+  {
+    "a": [
+      "Apex Inventor"
+    ],
+    "b": [
+      "Soul Siphon",
+      "Tank Engine",
+      "Pressure Cooker",
+      "Upgrade Sheen",
+      "Upgrade Immolate",
+      "Upgrade Zhonya's"
+    ],
+    "bonus": 22,
+    "label": "300 Item Haste (x4 Szybsze Itemy)",
+    "whyPl": "Czterokrotnie szybsze odnowienie przedmiotów aktywnych i pasywnych (Heartsteel, Zhonya, Sheen, Eclipse, Fimbulwinter)."
+  },
+  {
+    "a": [
+      "Bread And Butter"
+    ],
+    "b": [
+      "Bread And Jam",
+      "Bread And Cheese"
+    ],
+    "bonus": 24,
+    "label": "Zestaw Bread Sandwich",
+    "whyPl": "Zebranie wszystkich 3 kart Bread daje sekretny bonus +250 Ultimate Haste oraz +50 Basic Haste!"
+  },
+  {
+    "a": [
+      "Bread And Jam"
+    ],
+    "b": [
+      "Bread And Cheese"
+    ],
+    "bonus": 24,
+    "label": "Zestaw Bread Sandwich",
+    "whyPl": "Zebranie wszystkich 3 kart Bread daje sekretny bonus +250 Ultimate Haste oraz +50 Basic Haste!"
+  },
+  {
+    "a": [
+      "BONK!"
+    ],
+    "b": [
+      "Stackosaurus Rex",
+      "Heavy Hitter",
+      "Goliath",
+      "The Boom and the Bass"
+    ],
+    "bonus": 22,
+    "label": "Potężny Pierwszy Cios (BONK)",
+    "whyPl": "Skalowanie stacków i wzmocnione ataki po umiejętności mnożą siłę ciosu BONK!"
+  },
+  {
+    "a": [
+      "The Boom and the Bass"
+    ],
+    "b": [
+      "Marksmage",
+      "Dual Wield",
+      "Mystic Punch",
+      "Upgrade Sheen"
+    ],
+    "bonus": 20,
+    "label": "Czary + Wzmocniony Atak",
+    "whyPl": "Szybszy wzmocniony atak po użyciu umiejętności świetnie łączy się z efektami Czarooostrza i On-Hit."
+  },
+  {
+    "a": [
+      "Slime Time"
+    ],
+    "b": [
+      "Spirit Bomb",
+      "First-Aid Kit",
+      "Circle of Death",
+      "Goliath",
+      "Tank Engine"
+    ],
+    "bonus": 20,
+    "label": "Niekończący się Sustain Śluzu",
+    "whyPl": "Częste leczenie z kropli śluzu wzmacnia przeżywalność tanków i aktywuje efekty od leczenia."
+  },
+  {
+    "a": [
+      "Mad Scientist"
+    ],
+    "b": [
+      "Goliath",
+      "Tank Engine",
+      "Shrink Engine",
+      "Heavy Hitter"
+    ],
+    "bonus": 20,
+    "label": "Skalowanie Rozmiaru i Statystyk",
+    "whyPl": "Przełączanie między gigantycznym HP/AD/AP a ogromnym Haste i prędkością ruchu."
+  },
+  {
+    "a": [
+      "Fey Magic"
+    ],
+    "b": [
+      "Arcane Axiom",
+      "Ultimate Revolution",
+      "Jeweled Gauntlet"
+    ],
+    "bonus": 22,
+    "label": "Podwójna Polimorfia z R",
+    "whyPl": "Superumiejętność zamienia trafionych wrogów w stworzonka — z podwójnym R lub resetem blokujesz cały teamfight."
+  },
+  {
+    "a": [
+      "Ultimate Revolution"
+    ],
+    "b": [
+      "Arcane Axiom",
+      "Fey Magic",
+      "It's Killing Time",
+      "Jeweled Gauntlet"
+    ],
+    "bonus": 24,
+    "label": "Podwójne Superumiejętności",
+    "whyPl": "Możliwość użycia R dwa razy z rzędu podwaja efekty aktywowane przez superumiejętność."
+  },
+  {
+    "a": [
+      "BEES!!!"
+    ],
+    "b": [
+      "Mystic Punch",
+      "Firebrand",
+      "Double Tap",
+      "Ethereal Weapon",
+      "Infernal Conduit"
+    ],
+    "bonus": 22,
+    "label": "Rój Pszczół + On-Hit",
+    "whyPl": "Pszczoły wyzwalane przez umiejętności nakładają efekty przy trafieniu (skracają CD z Mystic Punch / odpalają Znamię Ognia i podpalenia)!"
+  },
+  {
+    "a": [
+      "Jeweled Gauntlet"
+    ],
+    "b": [
+      "Jeweled Bracelet"
+    ],
+    "bonus": 26,
+    "label": "Podwójny Kryt na R!",
+    "whyPl": "Obie karty losują kryta niezależnie — Twoja superumiejętność może trafić podwójnym krytem (ponad 200% obrażeń)!"
+  },
+  {
+    "a": [
+      "Forged By The Master"
+    ],
+    "b": [
+      "BEES!!!",
+      "Infernal Conduit",
+      "Magic Missile",
+      "Slime Time",
+      "Pressure Cooker",
+      "Enchanting Butterflies",
+      "Circle of Death",
+      "Cruelty",
+      "Earthwake",
+      "Twin Fire",
+      "From Downtown",
+      "Take'em Down Down Down",
+      "The Boom and the Bass",
+      "Firebrand"
+    ],
+    "bonus": 24,
+    "label": "+45% Obrażeń z Kart i Itemów",
+    "whyPl": "Wykute Przez Mistrza zwiększa wszystkie obrażenia zadawane przez Twoje karty i efekty przedmiotów aż o 45%!"
+  },
+  {
+    "a": [
+      "BEES!!!",
+      "Ethereal Weapon"
+    ],
+    "b": [
+      "Mystic Punch",
+      "Firebrand",
+      "Heavy Hitter",
+      "Third Times the Harm",
+      "Light 'em Up!",
+      "Tap Dancer",
+      "Shrink Ray"
+    ],
+    "bonus": 25,
+    "label": "Skille Wyzwalają Efekty On-Hit",
+    "whyPl": "Trafienia umiejętnościami (lub rój pszczół) automatycznie nakładają efekty przy trafieniu z Twojej drugiej karty!"
+  },
+  {
+    "a": [
+      "Flashy"
+    ],
+    "b": [
+      "Flashbang",
+      "Flash 2"
+    ],
+    "bonus": 22,
+    "label": "Potrójny Wybuchowy Błysk",
+    "whyPl": "3 ładunki Błysku pozwalają wielokrotnie detonować obszarowe obrażenia i spowolnienie z Granatu Błyskowego!"
+  },
+  {
+    "a": [
+      "Circle of Death"
+    ],
+    "b": [
+      "Warlock Juicebox",
+      "Goredrink",
+      "Sonata",
+      "Spirit Bomb",
+      "Slime Time",
+      "Dawnbringer's Resolve",
+      "Salvation",
+      "Sap Magic"
+    ],
+    "bonus": 23,
+    "label": "Każde Leczenie Zadaje Obrażenia",
+    "whyPl": "70% każdego Twojego leczenia i wszechwampiryzmu zamienia się w automatyczne obrażenia magiczne w pobliskich wrogów!"
+  },
+  {
+    "a": [
+      "Erosion"
+    ],
+    "b": [
+      "BEES!!!",
+      "Infernal Conduit",
+      "Firebrand",
+      "Pressure Cooker",
+      "Take'em Down Down Down"
+    ],
+    "bonus": 20,
+    "label": "Natychmiastowe -30% Pancerza i MR",
+    "whyPl": "Wielokrotne tiki obrażeń błyskawicznie wbijają pełne 20 ładunków Erozji (-30% pancerza i odporności na magię)!"
+  },
+  {
+    "a": [
+      "Blue Barrier"
+    ],
+    "b": [
+      "Overflow",
+      "Mind to Matter",
+      "Archmage"
+    ],
+    "bonus": 23,
+    "label": "Podwójny Koszt Many → Wielka Tarcza",
+    "whyPl": "Podwojone koszty many z Przesytu generują ogromne, kumulujące się tarcze z Niebieskiej Bariery przy każdym czarze!"
+  },
+  {
+    "a": [
+      "Critical Healing"
+    ],
+    "b": [
+      "It's Critical",
+      "Jeweled Gauntlet",
+      "Vulnerability",
+      "Soul Siphon"
+    ],
+    "bonus": 20,
+    "label": "Krytyczne Leczenie i Tarcze",
+    "whyPl": "Wysoka szansa na trafienie krytyczne sprawia, że Twoje leczenie i tarcze niemal zawsze są wzmocnione o +40%!"
+  },
+  {
+    "a": [
+      "Protein Shake"
+    ],
+    "b": [
+      "Fortified",
+      "Mystic Guard",
+      "Steadfaster Presence",
+      "Windspeaker's Blessing"
+    ],
+    "bonus": 22,
+    "label": "Odporności → Moc Leczenia i Tarcz",
+    "whyPl": "Bonusowy pancerz i MR przeliczają się bezpośrednio na ogromną siłę leczenia i tarcz z Shake’a Proteinowego!"
+  },
+  {
+    "a": [
+      "Purist - Caster"
+    ],
+    "b": [
+      "Deft",
+      "Zealot",
+      "Flow of Spirit",
+      "Get Excited"
+    ],
+    "bonus": 19,
+    "label": "Attack Speed → Ogromne Ability Haste",
+    "whyPl": "Cała dodatkowa prędkość ataku konwertuje się bezpośrednio w Ability Haste i skrócenie czasów odnowienia!"
+  },
+  {
+    "a": [
+      "Purist - Caster"
+    ],
+    "b": [
+      "Eureka",
+      "Infinite Recursion",
+      "Bread And Butter",
+      "Bread And Cheese",
+      "Bread And Jam",
+      "Recursion",
+      "Back to Basics"
+    ],
+    "bonus": 28,
+    "label": "Przełamanie Limitu CDR (93%!)",
+    "whyPl": "Purysta — mag dodaje +10% CDR PONAD limit 500 Ability Haste (z 83% aż do 93% CDR = jak +900 dodatkowego Haste!)."
+  },
+  {
+    "a": [
+      "Critical Healing"
+    ],
+    "b": [
+      "Soul Siphon",
+      "It's Critical",
+      "Jeweled Gauntlet",
+      "Vulnerability",
+      "Wee Woo Wee Woo",
+      "Spirit Bomb",
+      "All For You",
+      "Windspeaker's Blessing"
+    ],
+    "bonus": 24,
+    "label": "Krytyczne Leczenie & Tarcze",
+    "whyPl": "Leczenie Krytyczne wzmacnia każde leczenie i tarczę (+40%), w tym kradzież życia, Pochłanianie Dusz i Rytuał Ruiny!"
+  },
+  {
+    "a": [
+      "Wee Woo Wee Woo"
+    ],
+    "b": [
+      "Spirit Bomb",
+      "Circle of Death",
+      "Protein Shake",
+      "Goredrink",
+      "Warlock Juicebox",
+      "Soul Siphon",
+      "Critical Healing",
+      "Escape Plan"
+    ],
+    "bonus": 22,
+    "label": "Nieskończony Sustain (+50%)",
+    "whyPl": "Eee Ooo Eee Ooo wzmacnia również samoleczenie, wszechwampiryzm i tarcze aż o +50%, błyskawicznie ładując Duchową Bombę i Krąg Śmierci!"
+  },
+  {
+    "a": [
+      "Upgrade Infinity Edge"
+    ],
+    "b": [
+      "Jeweled Gauntlet",
+      "Jeweled Bracelet",
+      "Vulnerability",
+      "It's Critical",
+      "Soul Siphon",
+      "Critical Rhythm",
+      "Zealot",
+      "Double Tap"
+    ],
+    "bonus": 26,
+    "label": "Overcap Kryta Excoriate",
+    "whyPl": "Ulepszenie Ostrza Nieskończoności skaluje obrażenia krytyczne nawet POWYŻEJ 100% szansy na kryt i wzmacnia krytyczne czary/DoT-y!"
+  },
+  {
+    "a": [
+      "Master of Duality"
+    ],
+    "b": [
+      "ADAPt",
+      "BEES!!!",
+      "Ethereal Weapon",
+      "Dual Wield",
+      "Tap Dancer",
+      "Double Tap",
+      "Typhoon"
+    ],
+    "bonus": 24,
+    "label": "Nieskończone AP z On-Hit",
+    "whyPl": "Częste nakładanie On-Hit błyskawicznie kumuluje nieskończone AP z Mistrza Dualizmu!"
+  },
+  {
+    "a": [
+      "Erosion"
+    ],
+    "b": [
+      "Firebrand",
+      "Infernal Conduit",
+      "Pressure Cooker",
+      "Dual Wield",
+      "Double Tap",
+      "BEES!!!",
+      "Magic Missile"
+    ],
+    "bonus": 23,
+    "label": "Natychmiastowe -30% Odporności",
+    "whyPl": "Ciągłe tyknięcia DoT lub On-Hit błyskawicznie wbijają 20 ładunków Erozji (-30% Pancerza i MR dla całej drużyny!)."
+  },
+  {
+    "a": [
+      "Stackosaurus Rex"
+    ],
+    "b": [
+      "Quest: Steel Your Heart",
+      "Tooth Fairy",
+      "Double Time",
+      "Infinite Recursion",
+      "Shrink Engine",
+      "Stay Resolute",
+      "Tap Dancer",
+      "Soul Eater"
+    ],
+    "bonus": 24,
+    "label": "Podwójne Stałe Ładunki",
+    "whyPl": "Ładunkozaurus Rex przyspiesza zbieranie stałych ładunków ze Stalowego Serca, Wróżki Zębuszki, Szybkich Ruchów i innych kart stackujących!"
+  },
+  {
+    "a": [
+      "Spirit Bomb"
+    ],
+    "b": [
+      "Enchanting Butterflies",
+      "Sonic Boom",
+      "Protein Shake",
+      "Windspeaker's Blessing",
+      "All For You",
+      "Empowered By The Faithful"
+    ],
+    "bonus": 25,
+    "label": "Nieśmiertelna Drużyna",
+    "whyPl": "Mnożniki leczenia i tarcz pozwalają nieustannie rzucać obszarowe Duchowe Bomby oraz zbierać 7 Motyli co kilka sekund!"
+  },
+  {
+    "a": [
+      "Forged By The Master"
+    ],
+    "b": [
+      "Pressure Cooker",
+      "Firebrand",
+      "BEES!!!",
+      "Quest: Steel Your Heart",
+      "Quest: Icathia's Fall",
+      "Magic Missile",
+      "Twin Fire",
+      "Infernal Conduit"
+    ],
+    "bonus": 25,
+    "label": "+45% Obrażeń Przedmiotów i Kart",
+    "whyPl": "Wykute Przez Mistrza mnoży obrażenia Szybkowaru, Pszczół, Płomienia i Niekończącej się Rozpaczy (+45% obrażeń i leczenia!)."
+  },
+  {
+    "a": [
+      "Vulnerability"
+    ],
+    "b": [
+      "Soul Siphon",
+      "Upgrade Infinity Edge",
+      "Firebrand",
+      "Pressure Cooker",
+      "Infernal Conduit",
+      "Forged By The Master",
+      "ADAPt",
+      "Zealot"
+    ],
+    "bonus": 25,
+    "label": "Krytyczne DoT-y i Itemki",
+    "whyPl": "Podatność pozwala obrażeniom w czasie i przedmiotom (Liandry's, BotRK, Zmora Licza, Runaan's) trafiać krytycznie za 145%+ i leczyć z Pochłaniania Dusz!"
+  }
+]

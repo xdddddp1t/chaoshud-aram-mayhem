@@ -1,0 +1,3067 @@
+{
+  "version": "16.24.1",
+  "items": {
+    "guardian_s_orb": {
+      "id": "3112",
+      "key": "guardian_s_orb",
+      "name": "Guardian's Orb",
+      "namePl": "Kula Strażnika",
+      "gold": 950,
+      "mechanicTags": [
+        "mana_scaling",
+        "ap_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3112.png"
+    },
+    "guardian_s_hammer": {
+      "id": "3184",
+      "key": "guardian_s_hammer",
+      "name": "Guardian's Hammer",
+      "namePl": "Młot Strażnika",
+      "gold": 950,
+      "mechanicTags": [
+        "ad_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3184.png"
+    },
+    "guardian_s_horn": {
+      "id": "2051",
+      "key": "guardian_s_horn",
+      "name": "Guardian's Horn",
+      "namePl": "Róg Strażnika",
+      "gold": 950,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2051.png"
+    },
+    "guardian_s_blade": {
+      "id": "3177",
+      "key": "guardian_s_blade",
+      "name": "Guardian's Blade",
+      "namePl": "Ostrze Strażnika",
+      "gold": 950,
+      "mechanicTags": [
+        "ad_amp",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3177.png"
+    },
+    "tear_of_the_goddess": {
+      "id": "3070",
+      "key": "tear_of_the_goddess",
+      "name": "Tear of the Goddess",
+      "namePl": "Łza Bogini",
+      "gold": 400,
+      "mechanicTags": [
+        "mana_scaling"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3070.png"
+    },
+    "sorcerer_s_shoes": {
+      "id": "3020",
+      "key": "sorcerer_s_shoes",
+      "name": "Sorcerer's Shoes",
+      "namePl": "Obuwie Maga",
+      "gold": 1100,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3020.png",
+      "aramkit": {
+        "name": "Sorcerer's Shoes",
+        "tier": "C",
+        "winRate": 49.5,
+        "pickRate": 9.2
+      }
+    },
+    "berserker_s_greaves": {
+      "id": "3006",
+      "key": "berserker_s_greaves",
+      "name": "Berserker's Greaves",
+      "namePl": "Nagolenniki Berserkera",
+      "gold": 1100,
+      "mechanicTags": [
+        "attack_speed_convert"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3006.png",
+      "aramkit": {
+        "name": "Berserker's Greaves",
+        "tier": "B",
+        "winRate": 50.1,
+        "pickRate": 7.4
+      }
+    },
+    "plated_steelcaps": {
+      "id": "3047",
+      "key": "plated_steelcaps",
+      "name": "Plated Steelcaps",
+      "namePl": "Pancerniaki",
+      "gold": 1200,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3047.png",
+      "aramkit": {
+        "name": "Plated Steelcaps",
+        "tier": "B",
+        "winRate": 49.8,
+        "pickRate": 2.9
+      }
+    },
+    "mercury_s_treads": {
+      "id": "3111",
+      "key": "mercury_s_treads",
+      "name": "Mercury's Treads",
+      "namePl": "Obuwie Merkurego",
+      "gold": 1250,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3111.png",
+      "aramkit": {
+        "name": "Mercury's Treads",
+        "tier": "B",
+        "winRate": 50.1,
+        "pickRate": 10.8
+      }
+    },
+    "ionian_boots_of_lucidity": {
+      "id": "3158",
+      "key": "ionian_boots_of_lucidity",
+      "name": "Ionian Boots of Lucidity",
+      "namePl": "Ioniańskie Buty Jasności Umysłu",
+      "gold": 900,
+      "mechanicTags": [
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3158.png",
+      "aramkit": {
+        "name": "Ionian Boots of Lucidity",
+        "tier": "C",
+        "winRate": 48.6,
+        "pickRate": 5.1
+      }
+    },
+    "boots_of_swiftness": {
+      "id": "3009",
+      "key": "boots_of_swiftness",
+      "name": "Boots of Swiftness",
+      "namePl": "Buty Prędkości",
+      "gold": 1000,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3009.png",
+      "aramkit": {
+        "name": "Boots of Swiftness",
+        "tier": "B",
+        "winRate": 50.7,
+        "pickRate": 1.6
+      }
+    },
+    "luden_s_echo": {
+      "id": "6655",
+      "key": "luden_s_echo",
+      "name": "Luden's Echo",
+      "namePl": "Echo Luden",
+      "gold": 2750,
+      "mechanicTags": [
+        "mana_scaling",
+        "ap_amp",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6655.png",
+      "aramkit": {
+        "name": "Luden's Echo",
+        "tier": "B",
+        "winRate": 49.7,
+        "pickRate": 9.7
+      }
+    },
+    "malignance": {
+      "id": "3118",
+      "key": "malignance",
+      "name": "Malignance",
+      "namePl": "Złowrogość",
+      "gold": 2700,
+      "mechanicTags": [
+        "mana_scaling",
+        "ap_amp",
+        "burn_dot",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3118.png",
+      "aramkit": {
+        "name": "Malignance",
+        "tier": "D",
+        "winRate": 47.5,
+        "pickRate": 9.9
+      }
+    },
+    "blackfire_torch": {
+      "id": "2503",
+      "key": "blackfire_torch",
+      "name": "Blackfire Torch",
+      "namePl": "Pochodnia Mrocznego Ognia",
+      "gold": 2800,
+      "mechanicTags": [
+        "mana_scaling",
+        "ap_amp",
+        "burn_dot",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2503.png",
+      "aramkit": {
+        "name": "Blackfire Torch",
+        "tier": "B",
+        "winRate": 51.3,
+        "pickRate": 11.3
+      }
+    },
+    "liandry_s_torment": {
+      "id": "6653",
+      "key": "liandry_s_torment",
+      "name": "Liandry's Torment",
+      "namePl": "Udręka Liandry'ego",
+      "gold": 3000,
+      "mechanicTags": [
+        "ap_amp",
+        "hp_stack",
+        "burn_dot"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6653.png",
+      "aramkit": {
+        "name": "Liandry's Torment",
+        "tier": "B",
+        "winRate": 50.5,
+        "pickRate": 14.1
+      }
+    },
+    "rabadon_s_deathcap": {
+      "id": "3089",
+      "key": "rabadon_s_deathcap",
+      "name": "Rabadon's Deathcap",
+      "namePl": "Zabójczy Kapelusz Rabadona",
+      "gold": 3500,
+      "mechanicTags": [
+        "ap_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3089.png",
+      "aramkit": {
+        "name": "Rabadon's Deathcap",
+        "tier": "B",
+        "winRate": 50.1,
+        "pickRate": 21.0
+      }
+    },
+    "shadowflame": {
+      "id": "4645",
+      "key": "shadowflame",
+      "name": "Shadowflame",
+      "namePl": "Płomień Cienia",
+      "gold": 3200,
+      "mechanicTags": [
+        "ap_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/4645.png",
+      "aramkit": {
+        "name": "Shadowflame",
+        "tier": "C",
+        "winRate": 49.1,
+        "pickRate": 23.3
+      }
+    },
+    "zhonya_s_hourglass": {
+      "id": "3157",
+      "key": "zhonya_s_hourglass",
+      "name": "Zhonya's Hourglass",
+      "namePl": "Klepsydra Zhonyi",
+      "gold": 3250,
+      "mechanicTags": [
+        "ap_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3157.png",
+      "aramkit": {
+        "name": "Zhonya's Hourglass",
+        "tier": "D",
+        "winRate": 47.7,
+        "pickRate": 5.2
+      }
+    },
+    "banshee_s_veil": {
+      "id": "3102",
+      "key": "banshee_s_veil",
+      "name": "Banshee's Veil",
+      "namePl": "Całun Banshee",
+      "gold": 3000,
+      "mechanicTags": [
+        "ap_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3102.png",
+      "aramkit": {
+        "name": "Banshee's Veil",
+        "tier": "B",
+        "winRate": 50.1,
+        "pickRate": 0.9
+      }
+    },
+    "void_staff": {
+      "id": "3135",
+      "key": "void_staff",
+      "name": "Void Staff",
+      "namePl": "Kostur Pustki",
+      "gold": 3000,
+      "mechanicTags": [
+        "ap_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3135.png",
+      "aramkit": {
+        "name": "Void Staff",
+        "tier": "C",
+        "winRate": 48.8,
+        "pickRate": 8.5
+      }
+    },
+    "cryptbloom": {
+      "id": "3137",
+      "key": "cryptbloom",
+      "name": "Cryptbloom",
+      "namePl": "Kryptokwiat",
+      "gold": 3000,
+      "mechanicTags": [
+        "ap_amp",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3137.png",
+      "aramkit": {
+        "name": "Cryptbloom",
+        "tier": "D",
+        "winRate": 47.9,
+        "pickRate": 2.9
+      }
+    },
+    "morellonomicon": {
+      "id": "3165",
+      "key": "morellonomicon",
+      "name": "Morellonomicon",
+      "namePl": "Morellonomicon",
+      "gold": 2850,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3165.png",
+      "aramkit": {
+        "name": "Morellonomicon",
+        "tier": "D",
+        "winRate": 44.1,
+        "pickRate": 3.2
+      }
+    },
+    "rylai_s_crystal_scepter": {
+      "id": "3116",
+      "key": "rylai_s_crystal_scepter",
+      "name": "Rylai's Crystal Scepter",
+      "namePl": "Kryształowy Kostur Rylai",
+      "gold": 2600,
+      "mechanicTags": [
+        "ap_amp",
+        "hp_stack"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3116.png",
+      "aramkit": {
+        "name": "Rylai's Crystal Scepter",
+        "tier": "B",
+        "winRate": 49.8,
+        "pickRate": 6.0
+      }
+    },
+    "stormsurge": {
+      "id": "4646",
+      "key": "stormsurge",
+      "name": "Stormsurge",
+      "namePl": "Przepływ Burzy",
+      "gold": 2800,
+      "mechanicTags": [
+        "ap_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/4646.png",
+      "aramkit": {
+        "name": "Stormsurge",
+        "tier": "C",
+        "winRate": 49.1,
+        "pickRate": 9.8
+      }
+    },
+    "horizon_focus": {
+      "id": "4628",
+      "key": "horizon_focus",
+      "name": "Horizon Focus",
+      "namePl": "Skupienie Horyzontalne",
+      "gold": 2700,
+      "mechanicTags": [
+        "ap_amp",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/4628.png",
+      "aramkit": {
+        "name": "Horizon Focus",
+        "tier": "D",
+        "winRate": 46.3,
+        "pickRate": 3.3
+      }
+    },
+    "cosmic_drive": {
+      "id": "4629",
+      "key": "cosmic_drive",
+      "name": "Cosmic Drive",
+      "namePl": "Kosmiczny Impuls",
+      "gold": 3000,
+      "mechanicTags": [
+        "ap_amp",
+        "hp_stack",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/4629.png",
+      "aramkit": {
+        "name": "Cosmic Drive",
+        "tier": "C",
+        "winRate": 48.6,
+        "pickRate": 1.2
+      }
+    },
+    "nashor_s_tooth": {
+      "id": "3115",
+      "key": "nashor_s_tooth",
+      "name": "Nashor's Tooth",
+      "namePl": "Ząb Nashora",
+      "gold": 2900,
+      "mechanicTags": [
+        "ap_amp",
+        "attack_speed_convert",
+        "on_hit",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3115.png",
+      "aramkit": {
+        "name": "Nashor's Tooth",
+        "tier": "B",
+        "winRate": 50.4,
+        "pickRate": 3.7
+      }
+    },
+    "lich_bane": {
+      "id": "3100",
+      "key": "lich_bane",
+      "name": "Lich Bane",
+      "namePl": "Zmora Licza",
+      "gold": 2900,
+      "mechanicTags": [
+        "ap_amp",
+        "on_hit",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3100.png",
+      "aramkit": {
+        "name": "Lich Bane",
+        "tier": "B",
+        "winRate": 49.9,
+        "pickRate": 3.9
+      }
+    },
+    "riftmaker": {
+      "id": "4633",
+      "key": "riftmaker",
+      "name": "Riftmaker",
+      "namePl": "Szczelinotwórca",
+      "gold": 3100,
+      "mechanicTags": [
+        "ap_amp",
+        "hp_stack",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/4633.png",
+      "aramkit": {
+        "name": "Riftmaker",
+        "tier": "A",
+        "winRate": 51.5,
+        "pickRate": 5.6
+      }
+    },
+    "rod_of_ages": {
+      "id": "6657",
+      "key": "rod_of_ages",
+      "name": "Rod of Ages",
+      "namePl": "Różdżka Wieków",
+      "gold": 2600,
+      "mechanicTags": [
+        "mana_scaling",
+        "ap_amp",
+        "hp_stack"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6657.png",
+      "aramkit": {
+        "name": "Rod of Ages",
+        "tier": "B",
+        "winRate": 50.9,
+        "pickRate": 4.0
+      }
+    },
+    "archangel_s_staff": {
+      "id": "3003",
+      "key": "archangel_s_staff",
+      "name": "Archangel's Staff",
+      "namePl": "Kostur Archanioła",
+      "gold": 2900,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3003.png",
+      "aramkit": {
+        "name": "Archangel's Staff",
+        "tier": "B",
+        "winRate": 50.6,
+        "pickRate": 5.8
+      }
+    },
+    "hextech_rocketbelt": {
+      "id": "3152",
+      "key": "hextech_rocketbelt",
+      "name": "Hextech Rocketbelt",
+      "namePl": "Hextechowy Pas Rakietowy",
+      "gold": 2650,
+      "mechanicTags": [
+        "ap_amp",
+        "hp_stack",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3152.png",
+      "aramkit": {
+        "name": "Hextech Rocketbelt",
+        "tier": "D",
+        "winRate": 46.3,
+        "pickRate": 0.5
+      }
+    },
+    "infinity_edge": {
+      "id": "3031",
+      "key": "infinity_edge",
+      "name": "Infinity Edge",
+      "namePl": "Ostrze Nieskończoności",
+      "gold": 3500,
+      "mechanicTags": [
+        "ad_amp",
+        "crit_spell"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3031.png",
+      "aramkit": {
+        "name": "Infinity Edge",
+        "tier": "B",
+        "winRate": 50.4,
+        "pickRate": 21.1
+      }
+    },
+    "kraken_slayer": {
+      "id": "6672",
+      "key": "kraken_slayer",
+      "name": "Kraken Slayer",
+      "namePl": "Pogromca Krakenów",
+      "gold": 3000,
+      "mechanicTags": [
+        "ad_amp",
+        "attack_speed_convert",
+        "on_hit"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6672.png",
+      "aramkit": {
+        "name": "Kraken Slayer",
+        "tier": "B",
+        "winRate": 50.7,
+        "pickRate": 2.9
+      }
+    },
+    "blade_of_the_ruined_king": {
+      "id": "3153",
+      "key": "blade_of_the_ruined_king",
+      "name": "Blade of The Ruined King",
+      "namePl": "Ostrze Zniszczonego Króla",
+      "gold": 3200,
+      "mechanicTags": [
+        "ad_amp",
+        "attack_speed_convert",
+        "on_hit"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3153.png",
+      "aramkit": {
+        "name": "Blade of The Ruined King",
+        "tier": "B",
+        "winRate": 50.3,
+        "pickRate": 11.0
+      }
+    },
+    "guinsoo_s_rageblade": {
+      "id": "3124",
+      "key": "guinsoo_s_rageblade",
+      "name": "Guinsoo's Rageblade",
+      "namePl": "Ostrze Gniewu Guinsoo",
+      "gold": 3000,
+      "mechanicTags": [
+        "ad_amp",
+        "attack_speed_convert",
+        "on_hit"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3124.png",
+      "aramkit": {
+        "name": "Guinsoo's Rageblade",
+        "tier": "A",
+        "winRate": 51.5,
+        "pickRate": 2.0
+      }
+    },
+    "terminus": {
+      "id": "3302",
+      "key": "terminus",
+      "name": "Terminus",
+      "namePl": "Ostatni Przystanek",
+      "gold": 3000,
+      "mechanicTags": [
+        "ad_amp",
+        "attack_speed_convert",
+        "on_hit"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3302.png",
+      "aramkit": {
+        "name": "Terminus",
+        "tier": "A",
+        "winRate": 52.3,
+        "pickRate": 2.0
+      }
+    },
+    "wit_s_end": {
+      "id": "3091",
+      "key": "wit_s_end",
+      "name": "Wit's End",
+      "namePl": "Koniec Rozumu",
+      "gold": 2800,
+      "mechanicTags": [
+        "attack_speed_convert",
+        "on_hit"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3091.png",
+      "aramkit": {
+        "name": "Wit's End",
+        "tier": "A",
+        "winRate": 51.5,
+        "pickRate": 1.5
+      }
+    },
+    "phantom_dancer": {
+      "id": "3046",
+      "key": "phantom_dancer",
+      "name": "Phantom Dancer",
+      "namePl": "Widmowy Tancerz",
+      "gold": 2650,
+      "mechanicTags": [
+        "attack_speed_convert",
+        "crit_spell"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3046.png",
+      "aramkit": {
+        "name": "Phantom Dancer",
+        "tier": "B",
+        "winRate": 50.9,
+        "pickRate": 1.7
+      }
+    },
+    "runaan_s_hurricane": {
+      "id": "3085",
+      "key": "runaan_s_hurricane",
+      "name": "Runaan's Hurricane",
+      "namePl": "Huragan Runaana",
+      "gold": 2650,
+      "mechanicTags": [
+        "attack_speed_convert",
+        "crit_spell",
+        "on_hit"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3085.png",
+      "aramkit": {
+        "name": "Runaan's Hurricane",
+        "tier": "C",
+        "winRate": 49.0,
+        "pickRate": 3.1
+      }
+    },
+    "rapid_firecannon": {
+      "id": "3094",
+      "key": "rapid_firecannon",
+      "name": "Rapid Firecannon",
+      "namePl": "Ognista Armata",
+      "gold": 2650,
+      "mechanicTags": [
+        "attack_speed_convert",
+        "crit_spell"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3094.png",
+      "aramkit": {
+        "name": "Rapid Firecannon",
+        "tier": "D",
+        "winRate": 47.2,
+        "pickRate": 2.1
+      }
+    },
+    "yun_tal_wildarrows": {
+      "id": "3032",
+      "key": "yun_tal_wildarrows",
+      "name": "Yun Tal Wildarrows",
+      "namePl": "Nieokiełznane Strzały Yun Tal",
+      "gold": 3000,
+      "mechanicTags": [
+        "ad_amp",
+        "attack_speed_convert",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3032.png",
+      "aramkit": {
+        "name": "Yun Tal Wildarrows",
+        "tier": "A",
+        "winRate": 52.0,
+        "pickRate": 4.5
+      }
+    },
+    "the_collector": {
+      "id": "6676",
+      "key": "the_collector",
+      "name": "The Collector",
+      "namePl": "Kolekcjoner",
+      "gold": 3000,
+      "mechanicTags": [
+        "ad_amp",
+        "crit_spell"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6676.png",
+      "aramkit": {
+        "name": "The Collector",
+        "tier": "C",
+        "winRate": 49.2,
+        "pickRate": 21.2
+      }
+    },
+    "lord_dominik_s_regards": {
+      "id": "3036",
+      "key": "lord_dominik_s_regards",
+      "name": "Lord Dominik's Regards",
+      "namePl": "Pozdrowienia Lorda Dominika",
+      "gold": 3300,
+      "mechanicTags": [
+        "ad_amp",
+        "crit_spell"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3036.png",
+      "aramkit": {
+        "name": "Lord Dominik's Regards",
+        "tier": "B",
+        "winRate": 50.9,
+        "pickRate": 14.7
+      }
+    },
+    "mortal_reminder": {
+      "id": "3033",
+      "key": "mortal_reminder",
+      "name": "Mortal Reminder",
+      "namePl": "Śmiertelne Przypomnienie",
+      "gold": 3000,
+      "mechanicTags": [
+        "ad_amp",
+        "crit_spell"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3033.png",
+      "aramkit": {
+        "name": "Mortal Reminder",
+        "tier": "D",
+        "winRate": 46.9,
+        "pickRate": 3.6
+      }
+    },
+    "bloodthirster": {
+      "id": "3072",
+      "key": "bloodthirster",
+      "name": "Bloodthirster",
+      "namePl": "Krwiopijec",
+      "gold": 3400,
+      "mechanicTags": [
+        "ad_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3072.png",
+      "aramkit": {
+        "name": "Bloodthirster",
+        "tier": "B",
+        "winRate": 50.9,
+        "pickRate": 3.8
+      }
+    },
+    "immortal_shieldbow": {
+      "id": "6673",
+      "key": "immortal_shieldbow",
+      "name": "Immortal Shieldbow",
+      "namePl": "Nieśmiertelny Łuklerz",
+      "gold": 3000,
+      "mechanicTags": [
+        "ad_amp",
+        "crit_spell"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6673.png",
+      "aramkit": {
+        "name": "Immortal Shieldbow",
+        "tier": "B",
+        "winRate": 50.5,
+        "pickRate": 0.9
+      }
+    },
+    "mercurial_scimitar": {
+      "id": "3139",
+      "key": "mercurial_scimitar",
+      "name": "Mercurial Scimitar",
+      "namePl": "Rtęciowy Bułat",
+      "gold": 3200,
+      "mechanicTags": [
+        "ad_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3139.png",
+      "aramkit": {
+        "name": "Mercurial Scimitar",
+        "tier": "B",
+        "winRate": 51.1,
+        "pickRate": 0.3
+      }
+    },
+    "youmuu_s_ghostblade": {
+      "id": "3142",
+      "key": "youmuu_s_ghostblade",
+      "name": "Youmuu's Ghostblade",
+      "namePl": "Opportunity",
+      "gold": 2800,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3142.png",
+      "aramkit": {
+        "name": "Youmuu's Ghostblade",
+        "tier": "B",
+        "winRate": 50.1,
+        "pickRate": 0.6
+      }
+    },
+    "hubris": {
+      "id": "126697",
+      "key": "hubris",
+      "name": "Hubris",
+      "namePl": "Hubris",
+      "gold": 2950,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/126697.png",
+      "aramkit": {
+        "name": "Hubris",
+        "tier": "B",
+        "winRate": 50.0,
+        "pickRate": 12.2
+      }
+    },
+    "axiom_arc": {
+      "id": "6696",
+      "key": "axiom_arc",
+      "name": "Axiom Arc",
+      "namePl": "Aksjomatyczny Łuk",
+      "gold": 2750,
+      "mechanicTags": [
+        "ad_amp",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6696.png",
+      "aramkit": {
+        "name": "Axiom Arc",
+        "tier": "B",
+        "winRate": 49.8,
+        "pickRate": 7.2
+      }
+    },
+    "serpent_s_fang": {
+      "id": "6695",
+      "key": "serpent_s_fang",
+      "name": "Serpent's Fang",
+      "namePl": "Wężowy Kieł",
+      "gold": 2500,
+      "mechanicTags": [
+        "ad_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6695.png",
+      "aramkit": {
+        "name": "Serpent's Fang",
+        "tier": "D",
+        "winRate": 45.8,
+        "pickRate": 2.7
+      }
+    },
+    "edge_of_night": {
+      "id": "3814",
+      "key": "edge_of_night",
+      "name": "Edge of Night",
+      "namePl": "Ostrze Nocy",
+      "gold": 3000,
+      "mechanicTags": [
+        "ad_amp",
+        "hp_stack"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3814.png",
+      "aramkit": {
+        "name": "Edge of Night",
+        "tier": "C",
+        "winRate": 49.4,
+        "pickRate": 1.4
+      }
+    },
+    "serylda_s_grudge": {
+      "id": "6694",
+      "key": "serylda_s_grudge",
+      "name": "Serylda's Grudge",
+      "namePl": "Uraza Seryldy",
+      "gold": 3000,
+      "mechanicTags": [
+        "ad_amp",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6694.png",
+      "aramkit": {
+        "name": "Serylda's Grudge",
+        "tier": "C",
+        "winRate": 48.6,
+        "pickRate": 2.0
+      }
+    },
+    "profane_hydra": {
+      "id": "6698",
+      "key": "profane_hydra",
+      "name": "Profane Hydra",
+      "namePl": "Bluźniercza Hydra",
+      "gold": 2850,
+      "mechanicTags": [
+        "ad_amp",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6698.png",
+      "aramkit": {
+        "name": "Profane Hydra",
+        "tier": "C",
+        "winRate": 49.3,
+        "pickRate": 0.6
+      }
+    },
+    "voltaic_cyclosword": {
+      "id": "6699",
+      "key": "voltaic_cyclosword",
+      "name": "Voltaic Cyclosword",
+      "namePl": "Woltaiczny Cyklomiecz",
+      "gold": 3000,
+      "mechanicTags": [
+        "ad_amp",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6699.png",
+      "aramkit": {
+        "name": "Voltaic Cyclosword",
+        "tier": "B",
+        "winRate": 49.7,
+        "pickRate": 3.4
+      }
+    },
+    "manamune": {
+      "id": "3004",
+      "key": "manamune",
+      "name": "Manamune",
+      "namePl": "Manamune",
+      "gold": 2900,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3004.png",
+      "aramkit": {
+        "name": "Manamune",
+        "tier": "C",
+        "winRate": 48.7,
+        "pickRate": 4.9
+      }
+    },
+    "trinity_force": {
+      "id": "3078",
+      "key": "trinity_force",
+      "name": "Trinity Force",
+      "namePl": "Moc Trójcy",
+      "gold": 3333,
+      "mechanicTags": [
+        "ad_amp",
+        "hp_stack",
+        "attack_speed_convert",
+        "on_hit",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3078.png",
+      "aramkit": {
+        "name": "Trinity Force",
+        "tier": "B",
+        "winRate": 51.1,
+        "pickRate": 2.2
+      }
+    },
+    "eclipse": {
+      "id": "6692",
+      "key": "eclipse",
+      "name": "Eclipse",
+      "namePl": "Zaćmienie",
+      "gold": 2900,
+      "mechanicTags": [
+        "ad_amp",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6692.png",
+      "aramkit": {
+        "name": "Eclipse",
+        "tier": "D",
+        "winRate": 47.8,
+        "pickRate": 1.7
+      }
+    },
+    "sundered_sky": {
+      "id": "6610",
+      "key": "sundered_sky",
+      "name": "Sundered Sky",
+      "namePl": "Rozdarte Niebo",
+      "gold": 3100,
+      "mechanicTags": [
+        "ad_amp",
+        "hp_stack",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6610.png",
+      "aramkit": {
+        "name": "Sundered Sky",
+        "tier": "D",
+        "winRate": 47.8,
+        "pickRate": 2.2
+      }
+    },
+    "black_cleaver": {
+      "id": "3071",
+      "key": "black_cleaver",
+      "name": "Black Cleaver",
+      "namePl": "Czarny Tasak",
+      "gold": 3000,
+      "mechanicTags": [
+        "ad_amp",
+        "hp_stack",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3071.png",
+      "aramkit": {
+        "name": "Black Cleaver",
+        "tier": "C",
+        "winRate": 48.4,
+        "pickRate": 1.1
+      }
+    },
+    "spear_of_shojin": {
+      "id": "3161",
+      "key": "spear_of_shojin",
+      "name": "Spear of Shojin",
+      "namePl": "Włócznia Shojin",
+      "gold": 3100,
+      "mechanicTags": [
+        "ad_amp",
+        "hp_stack",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3161.png",
+      "aramkit": {
+        "name": "Spear of Shojin",
+        "tier": "B",
+        "winRate": 50.6,
+        "pickRate": 3.0
+      }
+    },
+    "sterak_s_gage": {
+      "id": "3053",
+      "key": "sterak_s_gage",
+      "name": "Sterak's Gage",
+      "namePl": "Kadłubołamacz",
+      "gold": 3200,
+      "mechanicTags": [
+        "ad_amp",
+        "hp_stack"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3053.png",
+      "aramkit": {
+        "name": "Sterak's Gage",
+        "tier": "B",
+        "winRate": 50.1,
+        "pickRate": 1.0
+      }
+    },
+    "death_s_dance": {
+      "id": "6333",
+      "key": "death_s_dance",
+      "name": "Death's Dance",
+      "namePl": "Taniec Śmierci",
+      "gold": 3300,
+      "mechanicTags": [
+        "ad_amp",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6333.png",
+      "aramkit": {
+        "name": "Death's Dance",
+        "tier": "S",
+        "winRate": 53.3,
+        "pickRate": 12.0
+      }
+    },
+    "maw_of_malmortius": {
+      "id": "3156",
+      "key": "maw_of_malmortius",
+      "name": "Maw of Malmortius",
+      "namePl": "Paszcza Malmortiusa",
+      "gold": 3100,
+      "mechanicTags": [
+        "ad_amp",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3156.png",
+      "aramkit": {
+        "name": "Maw of Malmortius",
+        "tier": "A",
+        "winRate": 51.5,
+        "pickRate": 0.7
+      }
+    },
+    "chempunk_chainsword": {
+      "id": "6609",
+      "key": "chempunk_chainsword",
+      "name": "Chempunk Chainsword",
+      "namePl": "Chempunkowy Łańcuchowy Miecz",
+      "gold": 3000,
+      "mechanicTags": [
+        "ad_amp",
+        "hp_stack",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6609.png",
+      "aramkit": {
+        "name": "Chempunk Chainsword",
+        "tier": "D",
+        "winRate": 40.3,
+        "pickRate": 0.3
+      }
+    },
+    "titanic_hydra": {
+      "id": "3748",
+      "key": "titanic_hydra",
+      "name": "Titanic Hydra",
+      "namePl": "Kolosalna Hydra",
+      "gold": 3300,
+      "mechanicTags": [
+        "ad_amp",
+        "hp_stack",
+        "on_hit"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3748.png",
+      "aramkit": {
+        "name": "Titanic Hydra",
+        "tier": "B",
+        "winRate": 50.3,
+        "pickRate": 1.6
+      }
+    },
+    "ravenous_hydra": {
+      "id": "3074",
+      "key": "ravenous_hydra",
+      "name": "Ravenous Hydra",
+      "namePl": "Krwiożercza Hydra",
+      "gold": 3300,
+      "mechanicTags": [
+        "ad_amp",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3074.png",
+      "aramkit": {
+        "name": "Ravenous Hydra",
+        "tier": "A",
+        "winRate": 51.8,
+        "pickRate": 1.8
+      }
+    },
+    "stridebreaker": {
+      "id": "6631",
+      "key": "stridebreaker",
+      "name": "Stridebreaker",
+      "namePl": "Łamacz Falangi",
+      "gold": 3300,
+      "mechanicTags": [
+        "ad_amp",
+        "hp_stack",
+        "attack_speed_convert"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6631.png",
+      "aramkit": {
+        "name": "Stridebreaker",
+        "tier": "C",
+        "winRate": 48.0,
+        "pickRate": 0.8
+      }
+    },
+    "experimental_hexplate": {
+      "id": "3073",
+      "key": "experimental_hexplate",
+      "name": "Experimental Hexplate",
+      "namePl": "Eksperymentalny Hexpierśnik",
+      "gold": 3000,
+      "mechanicTags": [
+        "ad_amp",
+        "hp_stack",
+        "attack_speed_convert",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3073.png",
+      "aramkit": {
+        "name": "Experimental Hexplate",
+        "tier": "B",
+        "winRate": 50.3,
+        "pickRate": 1.0
+      }
+    },
+    "heartsteel": {
+      "id": "3084",
+      "key": "heartsteel",
+      "name": "Heartsteel",
+      "namePl": "Stalowe Serce",
+      "gold": 3000,
+      "mechanicTags": [
+        "hp_stack",
+        "tank_burn"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3084.png",
+      "aramkit": {
+        "name": "Heartsteel",
+        "tier": "B",
+        "winRate": 50.4,
+        "pickRate": 18.6
+      }
+    },
+    "warmog_s_armor": {
+      "id": "3083",
+      "key": "warmog_s_armor",
+      "name": "Warmog's Armor",
+      "namePl": "Plemienna Zbroja",
+      "gold": 3100,
+      "mechanicTags": [
+        "hp_stack"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3083.png",
+      "aramkit": {
+        "name": "Warmog's Armor",
+        "tier": "A",
+        "winRate": 51.4,
+        "pickRate": 11.5
+      }
+    },
+    "sunfire_aegis": {
+      "id": "3068",
+      "key": "sunfire_aegis",
+      "name": "Sunfire Aegis",
+      "namePl": "Słoneczna Egida",
+      "gold": 2800,
+      "mechanicTags": [
+        "hp_stack",
+        "ability_haste",
+        "tank_burn"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3068.png",
+      "aramkit": {
+        "name": "Sunfire Aegis",
+        "tier": "B",
+        "winRate": 51.3,
+        "pickRate": 1.0
+      }
+    },
+    "hollow_radiance": {
+      "id": "6664",
+      "key": "hollow_radiance",
+      "name": "Hollow Radiance",
+      "namePl": "Głucha Poświata",
+      "gold": 2800,
+      "mechanicTags": [
+        "hp_stack",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6664.png",
+      "aramkit": {
+        "name": "Hollow Radiance",
+        "tier": "B",
+        "winRate": 50.6,
+        "pickRate": 1.6
+      }
+    },
+    "unending_despair": {
+      "id": "2502",
+      "key": "unending_despair",
+      "name": "Unending Despair",
+      "namePl": "Nieskończona Rozpacz",
+      "gold": 2800,
+      "mechanicTags": [
+        "hp_stack",
+        "ability_haste",
+        "tank_burn"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2502.png",
+      "aramkit": {
+        "name": "Unending Despair",
+        "tier": "B",
+        "winRate": 50.9,
+        "pickRate": 8.3
+      }
+    },
+    "jak_sho_the_protean": {
+      "id": "6665",
+      "key": "jak_sho_the_protean",
+      "name": "Jak'Sho, The Protean",
+      "namePl": "Jak'Sho Zmienny",
+      "gold": 3200,
+      "mechanicTags": [
+        "hp_stack"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6665.png",
+      "aramkit": {
+        "name": "Jak'Sho, The Protean",
+        "tier": "B",
+        "winRate": 50.3,
+        "pickRate": 6.1
+      }
+    },
+    "thornmail": {
+      "id": "3075",
+      "key": "thornmail",
+      "name": "Thornmail",
+      "namePl": "Kolczasta Kolczuga",
+      "gold": 2450,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3075.png",
+      "aramkit": {
+        "name": "Thornmail",
+        "tier": "D",
+        "winRate": 47.5,
+        "pickRate": 5.8
+      }
+    },
+    "frozen_heart": {
+      "id": "3110",
+      "key": "frozen_heart",
+      "name": "Frozen Heart",
+      "namePl": "Mroźne Serce",
+      "gold": 2500,
+      "mechanicTags": [
+        "mana_scaling",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3110.png",
+      "aramkit": {
+        "name": "Frozen Heart",
+        "tier": "B",
+        "winRate": 50.9,
+        "pickRate": 1.1
+      }
+    },
+    "randuin_s_omen": {
+      "id": "3143",
+      "key": "randuin_s_omen",
+      "name": "Randuin's Omen",
+      "namePl": "Omen Randuina",
+      "gold": 2700,
+      "mechanicTags": [
+        "hp_stack"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3143.png",
+      "aramkit": {
+        "name": "Randuin's Omen",
+        "tier": "D",
+        "winRate": 47.5,
+        "pickRate": 4.0
+      }
+    },
+    "kaenic_rookern": {
+      "id": "2504",
+      "key": "kaenic_rookern",
+      "name": "Kaenic Rookern",
+      "namePl": "Kaeniczna Powłoka",
+      "gold": 2900,
+      "mechanicTags": [
+        "hp_stack"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2504.png",
+      "aramkit": {
+        "name": "Kaenic Rookern",
+        "tier": "C",
+        "winRate": 49.0,
+        "pickRate": 2.7
+      }
+    },
+    "force_of_nature": {
+      "id": "4401",
+      "key": "force_of_nature",
+      "name": "Force of Nature",
+      "namePl": "Siła Natury",
+      "gold": 2800,
+      "mechanicTags": [
+        "hp_stack"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/4401.png",
+      "aramkit": {
+        "name": "Force of Nature",
+        "tier": "B",
+        "winRate": 50.1,
+        "pickRate": 1.0
+      }
+    },
+    "spirit_visage": {
+      "id": "3065",
+      "key": "spirit_visage",
+      "name": "Spirit Visage",
+      "namePl": "Oblicze Ducha",
+      "gold": 2700,
+      "mechanicTags": [
+        "hp_stack",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3065.png",
+      "aramkit": {
+        "name": "Spirit Visage",
+        "tier": "B",
+        "winRate": 50.3,
+        "pickRate": 7.2
+      }
+    },
+    "abyssal_mask": {
+      "id": "8020",
+      "key": "abyssal_mask",
+      "name": "Abyssal Mask",
+      "namePl": "Maska Otchłani",
+      "gold": 2650,
+      "mechanicTags": [
+        "hp_stack",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/8020.png",
+      "aramkit": {
+        "name": "Abyssal Mask",
+        "tier": "B",
+        "winRate": 50.9,
+        "pickRate": 0.2
+      }
+    },
+    "iceborn_gauntlet": {
+      "id": "6662",
+      "key": "iceborn_gauntlet",
+      "name": "Iceborn Gauntlet",
+      "namePl": "Lodowa Rękawica",
+      "gold": 2900,
+      "mechanicTags": [
+        "hp_stack",
+        "on_hit",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6662.png",
+      "aramkit": {
+        "name": "Iceborn Gauntlet",
+        "tier": "A",
+        "winRate": 51.5,
+        "pickRate": 0.7
+      }
+    },
+    "dead_man_s_plate": {
+      "id": "3742",
+      "key": "dead_man_s_plate",
+      "name": "Dead Man's Plate",
+      "namePl": "Pancerz Umrzyka",
+      "gold": 2900,
+      "mechanicTags": [
+        "hp_stack"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3742.png",
+      "aramkit": {
+        "name": "Dead Man's Plate",
+        "tier": "B",
+        "winRate": 50.5,
+        "pickRate": 0.5
+      }
+    },
+    "winter_s_approach": {
+      "id": "3119",
+      "key": "winter_s_approach",
+      "name": "Winter's Approach",
+      "namePl": "Zimowe Nadejście",
+      "gold": 2400,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3119.png",
+      "aramkit": {
+        "name": "Winter's Approach",
+        "tier": "B",
+        "winRate": 50.7,
+        "pickRate": 2.4
+      }
+    },
+    "locket_of_the_iron_solari": {
+      "id": "3190",
+      "key": "locket_of_the_iron_solari",
+      "name": "Locket of the Iron Solari",
+      "namePl": "Naszyjnik Żelaznych Solari",
+      "gold": 2200,
+      "mechanicTags": [
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3190.png",
+      "aramkit": {
+        "name": "Locket of the Iron Solari",
+        "tier": "B",
+        "winRate": 50.7,
+        "pickRate": 0.2
+      }
+    },
+    "knight_s_vow": {
+      "id": "3109",
+      "key": "knight_s_vow",
+      "name": "Knight's Vow",
+      "namePl": "Przysięga Rycerska",
+      "gold": 2300,
+      "mechanicTags": [
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3109.png",
+      "aramkit": {
+        "name": "Knight's Vow",
+        "tier": "S",
+        "winRate": 54.2,
+        "pickRate": 0.2
+      }
+    },
+    "zeke_s_convergence": {
+      "id": "3050",
+      "key": "zeke_s_convergence",
+      "name": "Zeke's Convergence",
+      "namePl": "Konwergencja Zeke'a",
+      "gold": 2200,
+      "mechanicTags": [
+        "hp_stack",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3050.png",
+      "aramkit": {
+        "name": "Zeke's Convergence",
+        "tier": "A",
+        "winRate": 52.0,
+        "pickRate": 0.1
+      }
+    },
+    "moonstone_renewer": {
+      "id": "6617",
+      "key": "moonstone_renewer",
+      "name": "Moonstone Renewer",
+      "namePl": "Odnowienie Kamienia Księżycowego",
+      "gold": 2200,
+      "mechanicTags": [
+        "mana_scaling",
+        "shield_heal_amp",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6617.png",
+      "aramkit": {
+        "name": "Moonstone Renewer",
+        "tier": "S",
+        "winRate": 53.7,
+        "pickRate": 1.9
+      }
+    },
+    "echoes_of_helia": {
+      "id": "6620",
+      "key": "echoes_of_helia",
+      "name": "Echoes of Helia",
+      "namePl": "Echa Helii",
+      "gold": 2200,
+      "mechanicTags": [
+        "mana_scaling",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6620.png",
+      "aramkit": {
+        "name": "Echoes of Helia",
+        "tier": "S",
+        "winRate": 53.7,
+        "pickRate": 0.2
+      }
+    },
+    "shurelya_s_battlesong": {
+      "id": "2065",
+      "key": "shurelya_s_battlesong",
+      "name": "Shurelya's Battlesong",
+      "namePl": "Pieśń Bitewna Shurelyi",
+      "gold": 2200,
+      "mechanicTags": [
+        "mana_scaling",
+        "ap_amp",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2065.png",
+      "aramkit": {
+        "name": "Shurelya's Battlesong",
+        "tier": "B",
+        "winRate": 50.9,
+        "pickRate": 0.2
+      }
+    },
+    "ardent_censer": {
+      "id": "3504",
+      "key": "ardent_censer",
+      "name": "Ardent Censer",
+      "namePl": "Ognisty Trybularz",
+      "gold": 2200,
+      "mechanicTags": [
+        "mana_scaling",
+        "ap_amp",
+        "on_hit",
+        "shield_heal_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3504.png",
+      "aramkit": {
+        "name": "Ardent Censer",
+        "tier": "S",
+        "winRate": 54.1,
+        "pickRate": 1.2
+      }
+    },
+    "staff_of_flowing_water": {
+      "id": "6616",
+      "key": "staff_of_flowing_water",
+      "name": "Staff of Flowing Water",
+      "namePl": "Kostur Płynącej Wody",
+      "gold": 2250,
+      "mechanicTags": [
+        "mana_scaling",
+        "shield_heal_amp",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6616.png",
+      "aramkit": {
+        "name": "Staff of Flowing Water",
+        "tier": "S",
+        "winRate": 56.3,
+        "pickRate": 0.8
+      }
+    },
+    "redemption": {
+      "id": "3107",
+      "key": "redemption",
+      "name": "Redemption",
+      "namePl": "Odkupienie",
+      "gold": 2300,
+      "mechanicTags": [
+        "mana_scaling",
+        "shield_heal_amp",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3107.png",
+      "aramkit": {
+        "name": "Redemption",
+        "tier": "A",
+        "winRate": 51.5,
+        "pickRate": 0.6
+      }
+    },
+    "mikael_s_blessing": {
+      "id": "3222",
+      "key": "mikael_s_blessing",
+      "name": "Mikael's Blessing",
+      "namePl": "Błogosławieństwo Mikaela",
+      "gold": 2300,
+      "mechanicTags": [
+        "mana_scaling",
+        "hp_stack",
+        "shield_heal_amp",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3222.png",
+      "aramkit": {
+        "name": "Mikael's Blessing",
+        "tier": "A",
+        "winRate": 52.5,
+        "pickRate": 0.3
+      }
+    },
+    "dawncore": {
+      "id": "6621",
+      "key": "dawncore",
+      "name": "Dawncore",
+      "namePl": "Rdzeń Świtu",
+      "gold": 2500,
+      "mechanicTags": [
+        "mana_scaling",
+        "ap_amp",
+        "shield_heal_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6621.png",
+      "aramkit": {
+        "name": "Dawncore",
+        "tier": "S",
+        "winRate": 54.9,
+        "pickRate": 1.3
+      }
+    },
+    "imperial_mandate": {
+      "id": "4005",
+      "key": "imperial_mandate",
+      "name": "Imperial Mandate",
+      "namePl": "Imperialny Mandat",
+      "gold": 2400,
+      "mechanicTags": [
+        "mana_scaling",
+        "ap_amp",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/4005.png",
+      "aramkit": {
+        "name": "Imperial Mandate",
+        "tier": "D",
+        "winRate": 47.0,
+        "pickRate": 2.2
+      }
+    },
+    "oblivion_orb": {
+      "id": "3916",
+      "key": "oblivion_orb",
+      "name": "Oblivion Orb",
+      "namePl": "Kula Zagłady",
+      "gold": 800,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3916.png"
+    },
+    "executioner_s_calling": {
+      "id": "3123",
+      "key": "executioner_s_calling",
+      "name": "Executioner's Calling",
+      "namePl": "Wezwanie Kata",
+      "gold": 800,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3123.png"
+    },
+    "bramble_vest": {
+      "id": "3076",
+      "key": "bramble_vest",
+      "name": "Bramble Vest",
+      "namePl": "Kamizelka Cierniowa",
+      "gold": 800,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3076.png"
+    },
+    "quicksilver_sash": {
+      "id": "3140",
+      "key": "quicksilver_sash",
+      "name": "Quicksilver Sash",
+      "namePl": "Rtęciowa Szarfa",
+      "gold": 1300,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3140.png"
+    },
+    "giant_s_belt": {
+      "id": "1011",
+      "key": "giant_s_belt",
+      "name": "Giant's Belt",
+      "namePl": "Pas Giganta",
+      "gold": 900,
+      "mechanicTags": [
+        "hp_stack"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/1011.png"
+    },
+    "cloak_of_agility": {
+      "id": "1018",
+      "key": "cloak_of_agility",
+      "name": "Cloak of Agility",
+      "namePl": "Płaszcz Zręczności",
+      "gold": 600,
+      "mechanicTags": [
+        "crit_spell"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/1018.png"
+    },
+    "blasting_wand": {
+      "id": "1026",
+      "key": "blasting_wand",
+      "name": "Blasting Wand",
+      "namePl": "Różdżka Zniszczenia",
+      "gold": 850,
+      "mechanicTags": [
+        "ap_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/1026.png"
+    },
+    "ruby_crystal": {
+      "id": "1028",
+      "key": "ruby_crystal",
+      "name": "Ruby Crystal",
+      "namePl": "Rubinowy Kryształ",
+      "gold": 400,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/1028.png"
+    },
+    "chain_vest": {
+      "id": "1031",
+      "key": "chain_vest",
+      "name": "Chain Vest",
+      "namePl": "Kamizelka Kolcza",
+      "gold": 800,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/1031.png"
+    },
+    "null_magic_mantle": {
+      "id": "1033",
+      "key": "null_magic_mantle",
+      "name": "Null-Magic Mantle",
+      "namePl": "Opończa Antymagiczna",
+      "gold": 400,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/1033.png"
+    },
+    "long_sword": {
+      "id": "1036",
+      "key": "long_sword",
+      "name": "Long Sword",
+      "namePl": "Długi Miecz",
+      "gold": 350,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/1036.png"
+    },
+    "pickaxe": {
+      "id": "1037",
+      "key": "pickaxe",
+      "name": "Pickaxe",
+      "namePl": "Kilof",
+      "gold": 875,
+      "mechanicTags": [
+        "ad_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/1037.png"
+    },
+    "b_f_sword": {
+      "id": "1038",
+      "key": "b_f_sword",
+      "name": "B. F. Sword",
+      "namePl": "K. W. Miecz",
+      "gold": 1300,
+      "mechanicTags": [
+        "ad_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/1038.png"
+    },
+    "recurve_bow": {
+      "id": "1043",
+      "key": "recurve_bow",
+      "name": "Recurve Bow",
+      "namePl": "Wygięty Łuk",
+      "gold": 700,
+      "mechanicTags": [
+        "attack_speed_convert",
+        "on_hit"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/1043.png"
+    },
+    "amplifying_tome": {
+      "id": "1052",
+      "key": "amplifying_tome",
+      "name": "Amplifying Tome",
+      "namePl": "Wzmacniająca Księga",
+      "gold": 400,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/1052.png"
+    },
+    "vampiric_scepter": {
+      "id": "1053",
+      "key": "vampiric_scepter",
+      "name": "Vampiric Scepter",
+      "namePl": "Wampiryczny Kostur",
+      "gold": 900,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/1053.png"
+    },
+    "negatron_cloak": {
+      "id": "1057",
+      "key": "negatron_cloak",
+      "name": "Negatron Cloak",
+      "namePl": "Płaszcz Negacji",
+      "gold": 850,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/1057.png"
+    },
+    "needlessly_large_rod": {
+      "id": "1058",
+      "key": "needlessly_large_rod",
+      "name": "Needlessly Large Rod",
+      "namePl": "Absurdalnie Wielka Różdżka",
+      "gold": 1200,
+      "mechanicTags": [
+        "ap_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/1058.png"
+    },
+    "steel_sigil": {
+      "id": "2019",
+      "key": "steel_sigil",
+      "name": "Steel Sigil",
+      "namePl": "Stalowy Znak",
+      "gold": 1100,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2019.png"
+    },
+    "the_brutalizer": {
+      "id": "2020",
+      "key": "the_brutalizer",
+      "name": "The Brutalizer",
+      "namePl": "Tłuczek",
+      "gold": 1337,
+      "mechanicTags": [
+        "ad_amp",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2020.png"
+    },
+    "tunneler": {
+      "id": "2021",
+      "key": "tunneler",
+      "name": "Tunneler",
+      "namePl": "Tunelowiec",
+      "gold": 1150,
+      "mechanicTags": [
+        "hp_stack"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2021.png"
+    },
+    "seeker_s_armguard": {
+      "id": "2420",
+      "key": "seeker_s_armguard",
+      "name": "Seeker's Armguard",
+      "namePl": "Naramiennik Poszukiwacza",
+      "gold": 1600,
+      "mechanicTags": [
+        "ap_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2420.png"
+    },
+    "shattered_armguard": {
+      "id": "2421",
+      "key": "shattered_armguard",
+      "name": "Shattered Armguard",
+      "namePl": "Strzaskany Naramiennik",
+      "gold": 1600,
+      "mechanicTags": [
+        "ap_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2421.png"
+    },
+    "overlord_s_bloodmail": {
+      "id": "2501",
+      "key": "overlord_s_bloodmail",
+      "name": "Overlord's Bloodmail",
+      "namePl": "Krwawa Kolczuga Władcy",
+      "gold": 3300,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2501.png",
+      "aramkit": {
+        "name": "Overlord's Bloodmail",
+        "tier": "A",
+        "winRate": 51.9,
+        "pickRate": 3.7
+      }
+    },
+    "fated_ashes": {
+      "id": "2508",
+      "key": "fated_ashes",
+      "name": "Fated Ashes",
+      "namePl": "Popioły Przeznaczenia",
+      "gold": 900,
+      "mechanicTags": [
+        "burn_dot"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2508.png"
+    },
+    "dusk_and_dawn": {
+      "id": "2510",
+      "key": "dusk_and_dawn",
+      "name": "Dusk and Dawn",
+      "namePl": "Zmierzch i Brzask",
+      "gold": 3100,
+      "mechanicTags": [
+        "ap_amp",
+        "hp_stack",
+        "attack_speed_convert",
+        "on_hit",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2510.png",
+      "aramkit": {
+        "name": "Dusk and Dawn",
+        "tier": "S",
+        "winRate": 53.9,
+        "pickRate": 4.8
+      }
+    },
+    "fiendhunter_bolts": {
+      "id": "2512",
+      "key": "fiendhunter_bolts",
+      "name": "Fiendhunter Bolts",
+      "namePl": "Bełty Łowcy Diabłów",
+      "gold": 2650,
+      "mechanicTags": [
+        "attack_speed_convert",
+        "crit_spell",
+        "on_hit",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2512.png",
+      "aramkit": {
+        "name": "Fiendhunter Bolts",
+        "tier": "B",
+        "winRate": 49.9,
+        "pickRate": 1.7
+      }
+    },
+    "endless_hunger": {
+      "id": "2517",
+      "key": "endless_hunger",
+      "name": "Endless Hunger",
+      "namePl": "Bezustanny Głód",
+      "gold": 3100,
+      "mechanicTags": [
+        "ad_amp",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2517.png",
+      "aramkit": {
+        "name": "Endless Hunger",
+        "tier": "S",
+        "winRate": 53.6,
+        "pickRate": 9.4
+      }
+    },
+    "actualizer": {
+      "id": "2522",
+      "key": "actualizer",
+      "name": "Actualizer",
+      "namePl": "Aktualizator",
+      "gold": 2800,
+      "mechanicTags": [
+        "mana_scaling",
+        "ap_amp",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2522.png",
+      "aramkit": {
+        "name": "Actualizer",
+        "tier": "S",
+        "winRate": 54.2,
+        "pickRate": 0.4
+      }
+    },
+    "hexoptics_c44": {
+      "id": "2523",
+      "key": "hexoptics_c44",
+      "name": "Hexoptics C44",
+      "namePl": "Hexoptyka C44",
+      "gold": 2800,
+      "mechanicTags": [
+        "ad_amp",
+        "crit_spell"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2523.png",
+      "aramkit": {
+        "name": "Hexoptics C44",
+        "tier": "B",
+        "winRate": 50.5,
+        "pickRate": 0.8
+      }
+    },
+    "bandlepipes": {
+      "id": "2524",
+      "key": "bandlepipes",
+      "name": "Bandlepipes",
+      "namePl": "Dudy Bandle",
+      "gold": 2300,
+      "mechanicTags": [
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2524.png",
+      "aramkit": {
+        "name": "Bandlepipes",
+        "tier": "A",
+        "winRate": 52.7,
+        "pickRate": 0.1
+      }
+    },
+    "protoplasm_harness": {
+      "id": "2525",
+      "key": "protoplasm_harness",
+      "name": "Protoplasm Harness",
+      "namePl": "Uprząż Protoplazmowa",
+      "gold": 2600,
+      "mechanicTags": [
+        "hp_stack",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2525.png",
+      "aramkit": {
+        "name": "Protoplasm Harness",
+        "tier": "A",
+        "winRate": 51.8,
+        "pickRate": 0.1
+      }
+    },
+    "whispering_circlet": {
+      "id": "2526",
+      "key": "whispering_circlet",
+      "name": "Whispering Circlet",
+      "namePl": "Szepczący Diadem",
+      "gold": 2250,
+      "mechanicTags": [
+        "mana_scaling",
+        "shield_heal_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2526.png",
+      "aramkit": {
+        "name": "Whispering Circlet",
+        "tier": "S",
+        "winRate": 53.8,
+        "pickRate": 2.0
+      }
+    },
+    "gluttonous_greaves": {
+      "id": "3008",
+      "key": "gluttonous_greaves",
+      "name": "Gluttonous Greaves",
+      "namePl": "Nagolenniki Pasibrzucha",
+      "gold": 1100,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3008.png",
+      "aramkit": {
+        "name": "Gluttonous Greaves",
+        "tier": "A",
+        "winRate": 53.0,
+        "pickRate": 10.8
+      }
+    },
+    "glacial_buckler": {
+      "id": "3024",
+      "key": "glacial_buckler",
+      "name": "Glacial Buckler",
+      "namePl": "Mroźny Puklerz",
+      "gold": 900,
+      "mechanicTags": [
+        "mana_scaling",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3024.png"
+    },
+    "last_whisper": {
+      "id": "3035",
+      "key": "last_whisper",
+      "name": "Last Whisper",
+      "namePl": "Ostatni Szept",
+      "gold": 1450,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3035.png"
+    },
+    "atma_s_reckoning": {
+      "id": "223039",
+      "key": "atma_s_reckoning",
+      "name": "Atma's Reckoning",
+      "namePl": "Rozliczenie Atmy",
+      "gold": 2500,
+      "mechanicTags": [
+        "hp_stack",
+        "crit_spell"
+      ],
+      "isMayhemExclusive": true,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223039.png"
+    },
+    "phage": {
+      "id": "3044",
+      "key": "phage",
+      "name": "Phage",
+      "namePl": "Pożeracz",
+      "gold": 1100,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3044.png"
+    },
+    "hearthbound_axe": {
+      "id": "3051",
+      "key": "hearthbound_axe",
+      "name": "Hearthbound Axe",
+      "namePl": "Ogniolubny Topór",
+      "gold": 1200,
+      "mechanicTags": [
+        "attack_speed_convert"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3051.png"
+    },
+    "sheen": {
+      "id": "3057",
+      "key": "sheen",
+      "name": "Sheen",
+      "namePl": "Blask",
+      "gold": 900,
+      "mechanicTags": [
+        "on_hit",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3057.png"
+    },
+    "winged_moonplate": {
+      "id": "3066",
+      "key": "winged_moonplate",
+      "name": "Winged Moonplate",
+      "namePl": "Skrzydlaty Księżycowy Pancerz",
+      "gold": 800,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3066.png"
+    },
+    "kindlegem": {
+      "id": "3067",
+      "key": "kindlegem",
+      "name": "Kindlegem",
+      "namePl": "Rozgrzany Klejnot",
+      "gold": 800,
+      "mechanicTags": [
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3067.png"
+    },
+    "tiamat": {
+      "id": "3077",
+      "key": "tiamat",
+      "name": "Tiamat",
+      "namePl": "Tiamat",
+      "gold": 1200,
+      "mechanicTags": [
+        "ad_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3077.png"
+    },
+    "warden_s_mail": {
+      "id": "3082",
+      "key": "warden_s_mail",
+      "name": "Warden's Mail",
+      "namePl": "Zbroja Strażnika",
+      "gold": 1000,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3082.png"
+    },
+    "zeal": {
+      "id": "3086",
+      "key": "zeal",
+      "name": "Zeal",
+      "namePl": "Zapał",
+      "gold": 1200,
+      "mechanicTags": [
+        "attack_speed_convert",
+        "crit_spell"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3086.png"
+    },
+    "statikk_shiv": {
+      "id": "3087",
+      "key": "statikk_shiv",
+      "name": "Statikk Shiv",
+      "namePl": "Kosa Statikka",
+      "gold": 3000,
+      "mechanicTags": [
+        "ap_amp",
+        "ad_amp",
+        "attack_speed_convert",
+        "on_hit"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3087.png",
+      "aramkit": {
+        "name": "Statikk Shiv",
+        "tier": "A",
+        "winRate": 52.6,
+        "pickRate": 3.6
+      }
+    },
+    "stormrazor": {
+      "id": "3095",
+      "key": "stormrazor",
+      "name": "Stormrazor",
+      "namePl": "Klinga Burzy",
+      "gold": 3200,
+      "mechanicTags": [
+        "ad_amp",
+        "attack_speed_convert",
+        "crit_spell"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3095.png",
+      "aramkit": {
+        "name": "Stormrazor",
+        "tier": "B",
+        "winRate": 50.1,
+        "pickRate": 0.3
+      }
+    },
+    "fiendish_codex": {
+      "id": "3108",
+      "key": "fiendish_codex",
+      "name": "Fiendish Codex",
+      "namePl": "Czarci Kodeks",
+      "gold": 850,
+      "mechanicTags": [
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3108.png"
+    },
+    "aether_wisp": {
+      "id": "3113",
+      "key": "aether_wisp",
+      "name": "Aether Wisp",
+      "namePl": "Eteryczny Duszek",
+      "gold": 900,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3113.png"
+    },
+    "forbidden_idol": {
+      "id": "3114",
+      "key": "forbidden_idol",
+      "name": "Forbidden Idol",
+      "namePl": "Bluźnierczy Bożek",
+      "gold": 600,
+      "mechanicTags": [
+        "mana_scaling",
+        "shield_heal_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3114.png"
+    },
+    "caulfield_s_warhammer": {
+      "id": "3133",
+      "key": "caulfield_s_warhammer",
+      "name": "Caulfield's Warhammer",
+      "namePl": "Młot Bojowy Caulfielda",
+      "gold": 1050,
+      "mechanicTags": [
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3133.png"
+    },
+    "serrated_dirk": {
+      "id": "3134",
+      "key": "serrated_dirk",
+      "name": "Serrated Dirk",
+      "namePl": "Ząbkowany Sztylet",
+      "gold": 1000,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3134.png"
+    },
+    "scout_s_slingshot": {
+      "id": "3144",
+      "key": "scout_s_slingshot",
+      "name": "Scout's Slingshot",
+      "namePl": "Proca Zwiadowcy",
+      "gold": 600,
+      "mechanicTags": [
+        "attack_speed_convert",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3144.png"
+    },
+    "hextech_alternator": {
+      "id": "3145",
+      "key": "hextech_alternator",
+      "name": "Hextech Alternator",
+      "namePl": "Alternator Hextech",
+      "gold": 1100,
+      "mechanicTags": [
+        "ap_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3145.png"
+    },
+    "hextech_gunblade": {
+      "id": "3146",
+      "key": "hextech_gunblade",
+      "name": "Hextech Gunblade",
+      "namePl": "Miecz-Pistolet Hextech",
+      "gold": 3000,
+      "mechanicTags": [
+        "ap_amp",
+        "ad_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3146.png",
+      "aramkit": {
+        "name": "Hextech Gunblade",
+        "tier": "C",
+        "winRate": 48.9,
+        "pickRate": 0.9
+      }
+    },
+    "haunting_guise": {
+      "id": "3147",
+      "key": "haunting_guise",
+      "name": "Haunting Guise",
+      "namePl": "Nawiedzona Maska",
+      "gold": 1300,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3147.png"
+    },
+    "hexdrinker": {
+      "id": "3155",
+      "key": "hexdrinker",
+      "name": "Hexdrinker",
+      "namePl": "Pochłaniacz Uroków",
+      "gold": 1300,
+      "mechanicTags": [
+        "ad_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3155.png"
+    },
+    "umbral_glaive": {
+      "id": "3179",
+      "key": "umbral_glaive",
+      "name": "Umbral Glaive",
+      "namePl": "Glewia Umbry",
+      "gold": 2800,
+      "mechanicTags": [
+        "ad_amp",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3179.png"
+    },
+    "spectre_s_cowl": {
+      "id": "3211",
+      "key": "spectre_s_cowl",
+      "name": "Spectre's Cowl",
+      "namePl": "Widmowa Osłona",
+      "gold": 1250,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3211.png"
+    },
+    "rite_of_ruin": {
+      "id": "3430",
+      "key": "rite_of_ruin",
+      "name": "Rite Of Ruin",
+      "namePl": "Rite Of Ruin",
+      "gold": 2500,
+      "mechanicTags": [],
+      "isMayhemExclusive": true,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3430.png"
+    },
+    "essence_reaver": {
+      "id": "3508",
+      "key": "essence_reaver",
+      "name": "Essence Reaver",
+      "namePl": "Złodziej Esencji",
+      "gold": 3050,
+      "mechanicTags": [
+        "mana_scaling",
+        "ad_amp",
+        "crit_spell",
+        "on_hit",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3508.png",
+      "aramkit": {
+        "name": "Essence Reaver",
+        "tier": "B",
+        "winRate": 50.6,
+        "pickRate": 3.4
+      }
+    },
+    "crystalline_bracer": {
+      "id": "3801",
+      "key": "crystalline_bracer",
+      "name": "Crystalline Bracer",
+      "namePl": "Kryształowy Karwasz",
+      "gold": 800,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3801.png"
+    },
+    "lost_chapter": {
+      "id": "3802",
+      "key": "lost_chapter",
+      "name": "Lost Chapter",
+      "namePl": "Zaginiony Rozdział",
+      "gold": 1200,
+      "mechanicTags": [
+        "mana_scaling",
+        "ap_amp",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3802.png"
+    },
+    "catalyst_of_aeons": {
+      "id": "3803",
+      "key": "catalyst_of_aeons",
+      "name": "Catalyst of Aeons",
+      "namePl": "Katalizator Eonów",
+      "gold": 1300,
+      "mechanicTags": [
+        "mana_scaling",
+        "hp_stack"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3803.png"
+    },
+    "lifeline": {
+      "id": "4003",
+      "key": "lifeline",
+      "name": "Lifeline",
+      "namePl": "Linia Życia",
+      "gold": 1600,
+      "mechanicTags": [
+        "ad_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/4003.png"
+    },
+    "spectral_cutlass": {
+      "id": "4004",
+      "key": "spectral_cutlass",
+      "name": "Spectral Cutlass",
+      "namePl": "Widmowy Rapier",
+      "gold": 2800,
+      "mechanicTags": [
+        "ad_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/4004.png",
+      "aramkit": {
+        "name": "Spectral Cutlass",
+        "tier": "D",
+        "winRate": 48.1,
+        "pickRate": 0.0
+      }
+    },
+    "sword_of_blossoming_dawn": {
+      "id": "4011",
+      "key": "sword_of_blossoming_dawn",
+      "name": "Sword of Blossoming Dawn",
+      "namePl": "Miecz Kwitnącego Świtu",
+      "gold": 2500,
+      "mechanicTags": [],
+      "isMayhemExclusive": true,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/4011.png"
+    },
+    "blighting_jewel": {
+      "id": "4630",
+      "key": "blighting_jewel",
+      "name": "Blighting Jewel",
+      "namePl": "Klejnot Rozpadu",
+      "gold": 1100,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/4630.png"
+    },
+    "verdant_barrier": {
+      "id": "4632",
+      "key": "verdant_barrier",
+      "name": "Verdant Barrier",
+      "namePl": "Roślinna Bariera",
+      "gold": 1600,
+      "mechanicTags": [
+        "ap_amp"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/4632.png"
+    },
+    "bandleglass_mirror": {
+      "id": "4642",
+      "key": "bandleglass_mirror",
+      "name": "Bandleglass Mirror",
+      "namePl": "Lustro ze Szkła Bandle",
+      "gold": 900,
+      "mechanicTags": [
+        "mana_scaling",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/4642.png"
+    },
+    "stat_bonus": {
+      "id": "6032",
+      "key": "stat_bonus",
+      "name": "Stat Bonus",
+      "namePl": "Premia do statystyk",
+      "gold": 750,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6032.png"
+    },
+    "bami_s_cinder": {
+      "id": "6660",
+      "key": "bami_s_cinder",
+      "name": "Bami's Cinder",
+      "namePl": "Żar Bami",
+      "gold": 900,
+      "mechanicTags": [
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6660.png"
+    },
+    "noonquiver": {
+      "id": "6670",
+      "key": "noonquiver",
+      "name": "Noonquiver",
+      "namePl": "Kołczan Południa",
+      "gold": 1300,
+      "mechanicTags": [
+        "crit_spell"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6670.png"
+    },
+    "navori_flickerblade": {
+      "id": "6675",
+      "key": "navori_flickerblade",
+      "name": "Navori Flickerblade",
+      "namePl": "Migoczące Ostrze Navori",
+      "gold": 2650,
+      "mechanicTags": [
+        "attack_speed_convert",
+        "crit_spell",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6675.png",
+      "aramkit": {
+        "name": "Navori Flickerblade",
+        "tier": "B",
+        "winRate": 49.9,
+        "pickRate": 1.9
+      }
+    },
+    "rectrix": {
+      "id": "6690",
+      "key": "rectrix",
+      "name": "Rectrix",
+      "namePl": "Sterówka",
+      "gold": 775,
+      "mechanicTags": [],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6690.png"
+    },
+    "bloodletter_s_curse": {
+      "id": "8010",
+      "key": "bloodletter_s_curse",
+      "name": "Bloodletter's Curse",
+      "namePl": "Klątwa Krwawego Listu",
+      "gold": 2900,
+      "mechanicTags": [
+        "ap_amp",
+        "hp_stack",
+        "ability_haste"
+      ],
+      "isMayhemExclusive": false,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/8010.png",
+      "aramkit": {
+        "name": "Bloodletter's Curse",
+        "tier": "B",
+        "winRate": 51.0,
+        "pickRate": 1.2
+      }
+    }
+  },
+  "counterRules": [
+    {
+      "id": "anti_heal",
+      "threat": "healing",
+      "minThreats": 1,
+      "title": "Redukcja Leczenia (Anty-Heal)",
+      "reason": "Obniża leczenie i regenerację wroga o 40% — kluczowe przeciwko healerom i drain-tankom.",
+      "itemsByDamage": {
+        "AP": [
+          "morellonomicon",
+          "oblivion_orb"
+        ],
+        "AD": [
+          "mortal_reminder",
+          "chempunk_chainsword",
+          "executioner_s_calling"
+        ],
+        "Tank": [
+          "thornmail",
+          "bramble_vest"
+        ],
+        "Enchanter": [
+          "morellonomicon",
+          "oblivion_orb"
+        ],
+        "Hybrid": [
+          "morellonomicon",
+          "mortal_reminder"
+        ]
+      }
+    },
+    {
+      "id": "anti_shield",
+      "threat": "shields",
+      "minThreats": 2,
+      "title": "Niszczenie Tarcz (Kieł Węża)",
+      "reason": "Redukuje tarcze wroga o 50% (melee) / 35% (ranged). Jedyny prawdziwy przedmiot anty-tarczowy w grze.",
+      "itemsByDamage": {
+        "AD": [
+          "serpent_s_fang"
+        ],
+        "Hybrid": [
+          "serpent_s_fang"
+        ],
+        "Tank": [
+          "serpent_s_fang"
+        ]
+      }
+    },
+    {
+      "id": "anti_tank",
+      "threat": "tanky",
+      "minThreats": 2,
+      "title": "Przebicie na Tanków (% HP / Penetracja)",
+      "titleByDamage": {
+        "AP": "Przebicie Odporności na Magię / % HP",
+        "AD": "Przebicie Pancerza / % HP",
+        "Tank": "Topienie Tanków / Redukcja Odporności",
+        "Enchanter": "Wzmocnienie Obrażeń Drużyny na Tanków",
+        "Hybrid": "Podwójne Przebicie i % HP"
+      },
+      "reason": "Przebija wysokie odporności i topi dużą pulę zdrowia wrogich tanków/bruiserów.",
+      "itemsByDamage": {
+        "AP": [
+          "liandry_s_torment",
+          "void_staff",
+          "cryptbloom"
+        ],
+        "AD": [
+          "lord_dominik_s_regards",
+          "blade_of_the_ruined_king",
+          "black_cleaver",
+          "serylda_s_grudge"
+        ],
+        "Tank": [
+          "abyssal_mask",
+          "liandry_s_torment",
+          "sunfire_aegis"
+        ],
+        "Enchanter": [
+          "imperial_mandate",
+          "cryptbloom"
+        ],
+        "Hybrid": [
+          "terminus",
+          "blade_of_the_ruined_king",
+          "liandry_s_torment"
+        ]
+      }
+    },
+    {
+      "id": "anti_ap",
+      "threat": "ap_burst",
+      "minThreats": 2,
+      "title": "Odporność na Magię (Anty-AP)",
+      "reason": "Chroni przed ciężkim burstem magicznym i poke’iem wrogich magów.",
+      "itemsByDamage": {
+        "AP": [
+          "banshee_s_veil",
+          "mercury_s_treads"
+        ],
+        "AD": [
+          "maw_of_malmortius",
+          "wit_s_end",
+          "mercury_s_treads"
+        ],
+        "Tank": [
+          "kaenic_rookern",
+          "force_of_nature",
+          "hollow_radiance"
+        ],
+        "Enchanter": [
+          "locket_of_the_iron_solari",
+          "mikael_s_blessing"
+        ],
+        "Hybrid": [
+          "wit_s_end",
+          "banshee_s_veil"
+        ]
+      }
+    },
+    {
+      "id": "anti_crit",
+      "threat": "ad_crit",
+      "minThreats": 2,
+      "title": "Obrona przed Krytami i ADC",
+      "reason": "Redukuje obrażenia z ataków podstawowych i trafień krytycznych strzelców.",
+      "itemsByDamage": {
+        "AP": [
+          "zhonya_s_hourglass",
+          "plated_steelcaps"
+        ],
+        "AD": [
+          "death_s_dance",
+          "plated_steelcaps"
+        ],
+        "Tank": [
+          "randuin_s_omen",
+          "plated_steelcaps",
+          "thornmail"
+        ],
+        "Enchanter": [
+          "locket_of_the_iron_solari",
+          "zhonya_s_hourglass"
+        ],
+        "Hybrid": [
+          "zhonya_s_hourglass",
+          "death_s_dance"
+        ]
+      }
+    },
+    {
+      "id": "anti_as",
+      "threat": "attack_speed",
+      "minThreats": 2,
+      "title": "Kontra na Attack Speed / On-Hit",
+      "reason": "Spowalnia prędkość ataku i ogranicza DPS postaci on-hit.",
+      "itemsByDamage": {
+        "AP": [
+          "zhonya_s_hourglass",
+          "frozen_heart"
+        ],
+        "AD": [
+          "plated_steelcaps",
+          "death_s_dance"
+        ],
+        "Tank": [
+          "frozen_heart",
+          "thornmail",
+          "plated_steelcaps"
+        ],
+        "Enchanter": [
+          "frozen_heart",
+          "locket_of_the_iron_solari"
+        ],
+        "Hybrid": [
+          "zhonya_s_hourglass",
+          "plated_steelcaps"
+        ]
+      }
+    },
+    {
+      "id": "anti_cc",
+      "threat": "heavy_cc",
+      "minThreats": 2,
+      "title": "Nieustępliwość i Oczyszczenie (Anty-CC)",
+      "reason": "Skraca lub zdejmuje kluczowe ogłuszenia, unieruchomienia i przygwożdżenia wroga.",
+      "itemsByDamage": {
+        "AP": [
+          "banshee_s_veil",
+          "mercury_s_treads",
+          "zhonya_s_hourglass"
+        ],
+        "AD": [
+          "mercurial_scimitar",
+          "edge_of_night",
+          "mercury_s_treads",
+          "quicksilver_sash"
+        ],
+        "Tank": [
+          "mercury_s_treads",
+          "sterak_s_gage",
+          "jak_sho_the_protean"
+        ],
+        "Enchanter": [
+          "mikael_s_blessing",
+          "mercury_s_treads"
+        ],
+        "Hybrid": [
+          "mercurial_scimitar",
+          "banshee_s_veil"
+        ]
+      }
+    },
+    {
+      "id": "anti_burst",
+      "threat": "burst_assassin",
+      "minThreats": 2,
+      "title": "Przeżycie przeciwko Zabójcom (Anty-Burst)",
+      "reason": "Daje stazę lub tarczę, które blokują pełne combo wrogich zabójców.",
+      "itemsByDamage": {
+        "AP": [
+          "zhonya_s_hourglass",
+          "rod_of_ages"
+        ],
+        "AD": [
+          "immortal_shieldbow",
+          "death_s_dance",
+          "sterak_s_gage"
+        ],
+        "Tank": [
+          "locket_of_the_iron_solari",
+          "knight_s_vow",
+          "jak_sho_the_protean"
+        ],
+        "Enchanter": [
+          "locket_of_the_iron_solari",
+          "zhonya_s_hourglass"
+        ],
+        "Hybrid": [
+          "zhonya_s_hourglass",
+          "immortal_shieldbow"
+        ]
+      }
+    }
+  ]
+}

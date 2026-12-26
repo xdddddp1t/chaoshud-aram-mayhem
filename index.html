@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mayhem — ARAM: Chaos Companion</title>
+    <script>
+      if (window.location.hash === '#overlay') {
+        document.documentElement.classList.add('overlay-mode');
+      }
+    </script>
+    <style>
+      html.overlay-mode,
+      html.overlay-mode body,
+      html.overlay-mode #root {
+        background: transparent !important;
+        background-color: rgba(0, 0, 0, 0) !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

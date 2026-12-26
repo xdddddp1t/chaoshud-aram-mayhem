@@ -1,0 +1,161 @@
+import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+
+export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+
+function safeListen(eventName, cb) {
+  if (!isTauri) return () => {};
+  let disposed = false;
+  let unlisten = null;
+  listen(eventName, (e) => {
+    if (!disposed) cb(e.payload);
+  }).then((fn) => {
+    if (disposed) {
+      fn();
+    } else {
+      unlisten = fn;
+    }
+  });
+  return () => {
+    disposed = true;
+    if (unlisten) {
+      unlisten();
+      unlisten = null;
+    }
+  };
+}
+
+export const rustBridge = {
+  isDesktop: isTauri,
+  toggleOverlay: () => (isTauri ? invoke('toggle_overlay') : Promise.resolve(null)),
+  setPreviewMode: (preview) =>
+    isTauri ? invoke('set_preview_mode', { preview }) : Promise.resolve(null),
+  updateHitRects: (rects) => {
+    if (isTauri) invoke('update_hit_rects', { rects }).catch(() => {});
+  },
+  scanScreenCards: () =>
+    isTauri ? invoke('scan_screen_cards') : Promise.resolve({ ok: false, clusters: [] }),
+  setHoverSyncMode: (enabled, durationSecs = 15) =>
+    isTauri
+      ? invoke('set_hover_sync_mode', { enabled: !!enabled, durationSecs: Number(durationSecs) })
+      : Promise.resolve({ active: !!enabled, remainingSec: enabled ? durationSecs : 0 }),
+  lobbyTradeAction: (tradeId, action) =>
+    isTauri
+      ? invoke('lobby_trade_action', { tradeId: Number(tradeId), action })
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  lobbySwapBench: (championKey) =>
+    isTauri
+      ? invoke('lobby_swap_bench', { championKey: Number(championKey) })
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  lobbyReroll: () =>
+    isTauri
+      ? invoke('lobby_reroll')
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  lobbyPickChampion: (championKey, lockIn = false) =>
+    isTauri
+      ? invoke('lobby_pick_champion', { championKey: Number(championKey), lockIn: !!lockIn })
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  lobbyRespondReadyCheck: (accept = true) =>
+    isTauri
+      ? invoke('lobby_respond_ready_check', { accept: !!accept })
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  setAutoAcceptMatch: (enabled) =>
+    isTauri ? invoke('set_auto_accept_match', { enabled: !!enabled }) : Promise.resolve(false),
+  setAutoPickConfig: (enabled, favoriteChampionKeys) =>
+    isTauri
+      ? invoke('set_auto_pick_config', {
+          enabled: !!enabled,
+          favoriteChampionKeys: (favoriteChampionKeys || []).map((k) => Number(k))
+        })
+      : Promise.resolve(false),
+  lobbyToggleQueue: (start = true) =>
+    isTauri
+      ? invoke('lobby_toggle_queue', { start: !!start })
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  lobbyPlayAgain: () =>
+    isTauri
+      ? invoke('lobby_play_again')
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  getLolHudConfig: () =>
+    isTauri
+      ? invoke('get_lol_hud_config')
+      : Promise.resolve({ found: false, globalScale: 0.5, width: 1920, height: 1080, source: 'web' }),
+  fetchLcuMatchHistory: () =>
+    isTauri
+      ? invoke('fetch_lcu_match_history')
+      : Promise.resolve({ ok: false, riotId: '', region: 'eune', matches: [], message: 'Tryb przeglądarkowy' }),
+  lobbySelectSkin: (skinId) =>
+    isTauri
+      ? invoke('lobby_select_skin', { skinId: Number(skinId) })
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  lobbySetSpells: (spell1Id, spell2Id) =>
+    isTauri
+      ? invoke('lobby_set_spells', {
+          spell1Id: Number(spell1Id),
+          spell2Id: Number(spell2Id)
+        })
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  exportItemSet: (title, blocks) =>
+    isTauri
+      ? invoke('export_item_set', { title, blocks })
+      : Promise.resolve({ ok: false, error: 'Not desktop' }),
+  exportItemSets: (sets) =>
+    isTauri
+      ? invoke('export_item_sets', { sets })
+      : Promise.resolve({ ok: false, count: 0, error: 'Not desktop' }),
+  loadFavorites: () =>
+    isTauri
+      ? invoke('load_favorites')
+      : Promise.resolve({ path: 'localStorage', favorites: {} }),
+  toggleFavoriteAugment: (championId, augmentId) =>
+    isTauri
+      ? invoke('toggle_favorite_augment', { championId, augmentId })
+      : Promise.resolve({ path: 'localStorage', favorites: {} }),
+  loadAppConfig: () =>
+    isTauri
+      ? invoke('load_app_config')
+      : Promise.resolve({ path: 'localStorage', config: {} }),
+  saveAppConfig: (config) =>
+    isTauri
+      ? invoke('save_app_config', { config })
+      : Promise.resolve({ path: 'localStorage', config }),
+  loadMatchSession: () => (isTauri ? invoke('load_match_session') : Promise.resolve(null)),
+  saveMatchSession: (session) =>
+    isTauri ? invoke('save_match_session', { session }) : Promise.resolve(false),
+  loadMatchHistory: () => (isTauri ? invoke('load_match_history') : Promise.resolve([])),
+  saveMatchHistory: (history) =>
+    isTauri ? invoke('save_match_history', { history }) : Promise.resolve(false),
+  importFavorites: (favorites) =>
+    isTauri
+      ? invoke('import_favorites', { favorites })
+      : Promise.resolve({ path: 'localStorage', favorites }),
+  notifyOverlayReady: () => {
+    if (isTauri) invoke('notify_overlay_ready').catch(() => {});
+  },
+  getOverlayState: () => (isTauri ? invoke('get_overlay_state') : Promise.resolve(null)),
+  getLeagueStatus: () => (isTauri ? invoke('get_league_status') : Promise.resolve(null)),
+  getSyncedAppState: () => (isTauri ? invoke('get_synced_app_state') : Promise.resolve(null)),
+  syncAppState: (payload) => {
+    if (isTauri) invoke('sync_app_state', { payload }).catch(() => {});
+  },
+  overlayUpdateSettings: (partial) => {
+    if (isTauri) invoke('overlay_update_settings', { partial }).catch(() => {});
+  },
+  focusMainWindow: () => {
+    if (isTauri) invoke('focus_main_window').catch(() => {});
+  },
+  onStateSync: (cb) => safeListen('state:sync', cb),
+  onHudSettingsPatch: (cb) => safeListen('hud:settings_patch', cb),
+  onOverlayStatus: (cb) => safeListen('overlay:status', cb),
+  onLeagueUpdate: (cb) => safeListen('league:update', cb),
+  onCardsScanned: (cb) => safeListen('cards:scanned', cb),
+  onCardAutoPicked: (cb) => safeListen('card:auto_picked', cb),
+  onFavoritesUpdated: (cb) => safeListen('favorites:updated', cb),
+  onCursorLeft: (cb) => safeListen('overlay:cursor_left', cb),
+  onHotkeyCycleBuild: (cb) => safeListen('hotkey:cycle_build', cb),
+  onHotkeyToggleSkillHud: (cb) => safeListen('hotkey:toggle_skill_hud', cb),
+  onHotkeyToggleTactical: (cb) => safeListen('hotkey:toggle_tactical', cb),
+  onHoverSyncStatus: (cb) => safeListen('hover_sync:status', cb),
+  onHoverSyncLines: (cb) => safeListen('hover_sync:lines', cb),
+  onLiveXpPct: (cb) => safeListen('hud:xp_pct', cb)
+};

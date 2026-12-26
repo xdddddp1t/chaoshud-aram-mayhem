@@ -1,0 +1,1221 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod favorites;
+mod itemsets;
+mod league;
+mod scanner;
+
+use favorites::{
+    import_favorites_to_disk, read_config_from_disk, read_favorites_from_disk,
+    read_match_history_from_disk, read_match_session_from_disk, save_config_to_disk,
+    save_match_history_to_disk, save_match_session_to_disk, toggle_favorite_on_disk, ConfigPayload,
+    FavoritesMap, FavoritesPayload,
+};
+use itemsets::{
+    export_item_set_to_lol, export_item_sets_to_lol, ExportItemSetResult, NamedRiotItemSet,
+    RiotItemBlock,
+};
+use league::{
+    build_insecure_client, lcu_fetch_match_history, lcu_pick_champion, lcu_play_again, lcu_reroll,
+    lcu_respond_ready_check, lcu_select_skin, lcu_set_spells, lcu_swap_bench, lcu_toggle_queue,
+    lcu_trade_action, poll_league_once, poll_league_once_ex, read_lol_hud_config,
+    LcuMatchHistoryPayload, LeagueStatus, LobbyActionResult, LolHudConfig,
+};
+use scanner::{
+    create_cached_ocr_engine, find_lol_game_window, get_cursor_normalized, get_primary_screen_rect,
+    is_left_mouse_down, is_lol_or_overlay_foreground, is_right_mouse_down,
+    poll_left_alt_hotkeys_mask, scan_cards_fast, scan_tooltip_near_cursor, scan_xp_arc_pct,
+    ScanResult, ScannedTextCluster, WindowRect,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+use tauri::window::Color;
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State};
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HitRect {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct HoverSyncStatus {
+    active: bool,
+    remaining_sec: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OverlayState {
+    enabled: bool,
+    preview_mode: bool,
+    lol_active: bool,
+    visible: bool,
+}
+
+impl Default for OverlayState {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            preview_mode: false,
+            lol_active: false,
+            visible: false,
+        }
+    }
+}
+
+struct SharedState {
+    overlay: Mutex<OverlayState>,
+    league: Mutex<LeagueStatus>,
+    app_state: Mutex<Option<Value>>,
+    hit_rects: Mutex<Vec<HitRect>>,
+    active_rect: Mutex<WindowRect>,
+    last_lol_rect: Mutex<Option<WindowRect>>,
+    visible_clusters: Mutex<Vec<ScannedTextCluster>>,
+    pending_auto_pick: Mutex<Option<(String, Instant)>>,
+    post_click_verify_until: Mutex<Option<Instant>>,
+    hover_sync_until: Mutex<Option<Instant>>,
+    force_rescan: AtomicBool,
+    auto_accept_match: Mutex<bool>,
+    auto_pick_favorites: Mutex<bool>,
+    auto_pick_done_in_lobby: Mutex<bool>,
+    favorite_champion_keys: Mutex<Vec<i64>>,
+    block_right_click: Mutex<bool>,
+    scan_speed: Mutex<String>,
+    http_client: reqwest::Client,
+}
+
+fn broadcast_overlay_status(app: &AppHandle, st: &OverlayState) {
+    let _ = app.emit("overlay:status", st.clone());
+}
+
+fn broadcast_hover_sync_status(app: &AppHandle, active: bool, remaining_sec: u64) {
+    let _ = app.emit(
+        "hover_sync:status",
+        HoverSyncStatus {
+            active,
+            remaining_sec,
+        },
+    );
+}
+
+#[tauri::command]
+fn set_hover_sync_mode(
+    app: AppHandle,
+    state: State<SharedState>,
+    enabled: bool,
+    duration_secs: Option<u64>,
+) -> HoverSyncStatus {
+    let secs = duration_secs.unwrap_or(15).clamp(5, 30);
+    let mut guard = state.hover_sync_until.lock().unwrap();
+    if enabled {
+        *guard = Some(Instant::now() + Duration::from_secs(secs));
+        drop(guard);
+        broadcast_hover_sync_status(&app, true, secs);
+        HoverSyncStatus {
+            active: true,
+            remaining_sec: secs,
+        }
+    } else {
+        *guard = None;
+        drop(guard);
+        broadcast_hover_sync_status(&app, false, 0);
+        HoverSyncStatus {
+            active: false,
+            remaining_sec: 0,
+        }
+    }
+}
+
+fn extract_poll_flags(state: &SharedState) -> (bool, bool, Vec<i64>) {
+    let auto_acc = *state.auto_accept_match.lock().unwrap();
+    let auto_pick = *state.auto_pick_favorites.lock().unwrap()
+        && !*state.auto_pick_done_in_lobby.lock().unwrap();
+    let fav_keys = state.favorite_champion_keys.lock().unwrap().clone();
+    (auto_acc, auto_pick, fav_keys)
+}
+
+#[tauri::command]
+fn toggle_overlay(app: AppHandle, state: State<SharedState>) -> OverlayState {
+    let mut ov = state.overlay.lock().unwrap();
+    ov.enabled = !ov.enabled;
+    if !ov.enabled {
+        if let Some(win) = app.get_webview_window("overlay") {
+            let _ = win.hide();
+        }
+        ov.visible = false;
+    }
+    let snapshot = ov.clone();
+    drop(ov);
+    broadcast_overlay_status(&app, &snapshot);
+    snapshot
+}
+
+#[tauri::command]
+fn set_preview_mode(state: State<SharedState>, app: AppHandle, preview: bool) -> OverlayState {
+    let mut ov = state.overlay.lock().unwrap();
+    ov.preview_mode = preview;
+    let snapshot = ov.clone();
+    drop(ov);
+    broadcast_overlay_status(&app, &snapshot);
+    snapshot
+}
+
+#[tauri::command]
+fn update_hit_rects(state: State<SharedState>, rects: Vec<HitRect>) {
+    *state.hit_rects.lock().unwrap() = rects;
+}
+
+#[tauri::command]
+async fn scan_screen_cards(
+    app: AppHandle,
+    state: State<'_, SharedState>,
+) -> Result<ScanResult, String> {
+    // Wipe cached scanner state first so TASK 2 heartbeat NEVER resurrects old cards!
+    state.force_rescan.store(true, Ordering::SeqCst);
+    state.visible_clusters.lock().unwrap().clear();
+    *state.pending_auto_pick.lock().unwrap() = None;
+
+    let rect = *state.active_rect.lock().unwrap();
+    let app_clone = app.clone();
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let mut dummy_sig = 0u64;
+        let mut buf = Vec::new();
+        let mut ocr_buf = Vec::new();
+        let engine = create_cached_ocr_engine();
+        scan_cards_fast(&rect, &mut dummy_sig, engine.as_ref(), &mut buf, &mut ocr_buf, true)
+            .unwrap_or(ScanResult {
+                ok: true,
+                error: None,
+                screen_width: rect.width,
+                screen_height: rect.height,
+                clusters: vec![],
+                forced: true,
+            })
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    let _ = app_clone.emit("cards:scanned", res.clone());
+    Ok(res)
+}
+
+fn dispatch_left_alt_hotkey(app: &AppHandle, bit_idx: usize) {
+    let state = app.state::<SharedState>();
+    match bit_idx {
+        0 => {
+            // Left Alt + M: Toggle HUD
+            let mut ov = state.overlay.lock().unwrap();
+            ov.enabled = !ov.enabled;
+            if !ov.enabled {
+                if let Some(win) = app.get_webview_window("overlay") {
+                    let _ = win.hide();
+                }
+                ov.visible = false;
+            }
+            let snap = ov.clone();
+            drop(ov);
+            broadcast_overlay_status(app, &snap);
+        }
+        1 => {
+            // Left Alt + S: Clean forced card rescan (never leaves old cards!)
+            state.force_rescan.store(true, Ordering::SeqCst);
+            state.visible_clusters.lock().unwrap().clear();
+            *state.pending_auto_pick.lock().unwrap() = None;
+            let rect = *state.active_rect.lock().unwrap();
+            let app_handle = app.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                let mut sig = 0u64;
+                let mut buf = Vec::new();
+                let mut ocr_buf = Vec::new();
+                let engine = create_cached_ocr_engine();
+                let res = scan_cards_fast(
+                    &rect,
+                    &mut sig,
+                    engine.as_ref(),
+                    &mut buf,
+                    &mut ocr_buf,
+                    true,
+                )
+                .unwrap_or(ScanResult {
+                    ok: true,
+                    error: None,
+                    screen_width: rect.width,
+                    screen_height: rect.height,
+                    clusters: vec![],
+                    forced: true,
+                });
+                let _ = app_handle.emit("cards:scanned", res);
+            });
+        }
+        2 => {
+            // Left Alt + A: Toggle Hover-Sync mid-game card capture (15s)
+            let mut guard = state.hover_sync_until.lock().unwrap();
+            let now_active = guard.map(|until| Instant::now() < until).unwrap_or(false);
+            if now_active {
+                *guard = None;
+                drop(guard);
+                broadcast_hover_sync_status(app, false, 0);
+            } else {
+                let secs = 15u64;
+                *guard = Some(Instant::now() + Duration::from_secs(secs));
+                drop(guard);
+                broadcast_hover_sync_status(app, true, secs);
+            }
+        }
+        3 => {
+            // Left Alt + B: Cycle Build
+            let _ = app.emit_to("main", "hotkey:cycle_build", true);
+        }
+        4 => {
+            // Left Alt + H: Toggle QWER Skill Highlight
+            let _ = app.emit_to("main", "hotkey:toggle_skill_hud", true);
+        }
+        5 => {
+            // Left Alt + T: Toggle Tactical Enemy Weakness Table
+            let _ = app.emit_to("overlay", "hotkey:toggle_tactical", true);
+        }
+        _ => {}
+    }
+}
+
+#[tauri::command]
+async fn lobby_trade_action(
+    app: AppHandle,
+    state: State<'_, SharedState>,
+    trade_id: i64,
+    action: String,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    let (auto_acc, auto_pick, fav_keys) = extract_poll_flags(&state);
+    let res = lcu_trade_action(&client, trade_id, &action).await;
+    if res.ok {
+        let next = poll_league_once(&client, auto_acc, auto_pick, &fav_keys).await;
+        *state.league.lock().unwrap() = next.clone();
+        let _ = app.emit("league:update", next);
+    }
+    Ok(res)
+}
+
+#[tauri::command]
+async fn lobby_swap_bench(
+    app: AppHandle,
+    state: State<'_, SharedState>,
+    champion_key: i64,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    *state.auto_pick_done_in_lobby.lock().unwrap() = true;
+    let (auto_acc, auto_pick, fav_keys) = extract_poll_flags(&state);
+    let res = lcu_swap_bench(&client, champion_key).await;
+    if res.ok {
+        let next = poll_league_once(&client, auto_acc, auto_pick, &fav_keys).await;
+        *state.league.lock().unwrap() = next.clone();
+        let _ = app.emit("league:update", next);
+    }
+    Ok(res)
+}
+
+#[tauri::command]
+async fn lobby_reroll(
+    app: AppHandle,
+    state: State<'_, SharedState>,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    let (auto_acc, auto_pick, fav_keys) = extract_poll_flags(&state);
+    let res = lcu_reroll(&client).await;
+    if res.ok {
+        let next = poll_league_once(&client, auto_acc, auto_pick, &fav_keys).await;
+        *state.league.lock().unwrap() = next.clone();
+        let _ = app.emit("league:update", next);
+    }
+    Ok(res)
+}
+
+#[tauri::command]
+async fn lobby_pick_champion(
+    app: AppHandle,
+    state: State<'_, SharedState>,
+    champion_key: i64,
+    lock_in: bool,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    *state.auto_pick_done_in_lobby.lock().unwrap() = true;
+    let (auto_acc, auto_pick, fav_keys) = extract_poll_flags(&state);
+    let res = lcu_pick_champion(&client, champion_key, lock_in).await;
+    if res.ok {
+        let next = poll_league_once(&client, auto_acc, auto_pick, &fav_keys).await;
+        *state.league.lock().unwrap() = next.clone();
+        let _ = app.emit("league:update", next);
+    }
+    Ok(res)
+}
+
+#[tauri::command]
+async fn lobby_respond_ready_check(
+    app: AppHandle,
+    state: State<'_, SharedState>,
+    accept: bool,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    let (auto_acc, auto_pick, fav_keys) = extract_poll_flags(&state);
+    let res = lcu_respond_ready_check(&client, accept).await;
+    let next = poll_league_once(&client, auto_acc, auto_pick, &fav_keys).await;
+    *state.league.lock().unwrap() = next.clone();
+    let _ = app.emit("league:update", next);
+    Ok(res)
+}
+
+#[tauri::command]
+fn set_auto_accept_match(state: State<SharedState>, enabled: bool) -> bool {
+    *state.auto_accept_match.lock().unwrap() = enabled;
+    enabled
+}
+
+#[tauri::command]
+fn set_auto_pick_config(
+    state: State<SharedState>,
+    enabled: bool,
+    favorite_champion_keys: Vec<i64>,
+) -> bool {
+    *state.auto_pick_favorites.lock().unwrap() = enabled;
+    *state.favorite_champion_keys.lock().unwrap() = favorite_champion_keys;
+    enabled
+}
+
+#[tauri::command]
+async fn lobby_toggle_queue(
+    app: AppHandle,
+    state: State<'_, SharedState>,
+    start: bool,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    let (auto_acc, auto_pick, fav_keys) = extract_poll_flags(&state);
+    let res = lcu_toggle_queue(&client, start).await;
+    let next = poll_league_once(&client, auto_acc, auto_pick, &fav_keys).await;
+    *state.league.lock().unwrap() = next.clone();
+    let _ = app.emit("league:update", next);
+    Ok(res)
+}
+
+#[tauri::command]
+async fn lobby_play_again(
+    app: AppHandle,
+    state: State<'_, SharedState>,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    let (auto_acc, auto_pick, fav_keys) = extract_poll_flags(&state);
+    let res = lcu_play_again(&client).await;
+    let next = poll_league_once(&client, auto_acc, auto_pick, &fav_keys).await;
+    *state.league.lock().unwrap() = next.clone();
+    let _ = app.emit("league:update", next);
+    Ok(res)
+}
+
+#[tauri::command]
+fn get_lol_hud_config() -> LolHudConfig {
+    read_lol_hud_config()
+}
+
+#[tauri::command]
+async fn fetch_lcu_match_history(
+    state: State<'_, SharedState>,
+) -> Result<LcuMatchHistoryPayload, String> {
+    let client = state.http_client.clone();
+    Ok(lcu_fetch_match_history(&client).await)
+}
+
+#[tauri::command]
+async fn lobby_select_skin(
+    app: AppHandle,
+    state: State<'_, SharedState>,
+    skin_id: i64,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    let (auto_acc, auto_pick, fav_keys) = extract_poll_flags(&state);
+    let res = lcu_select_skin(&client, skin_id).await;
+    if res.ok {
+        let next = poll_league_once(&client, auto_acc, auto_pick, &fav_keys).await;
+        *state.league.lock().unwrap() = next.clone();
+        let _ = app.emit("league:update", next);
+    }
+    Ok(res)
+}
+
+#[tauri::command]
+async fn lobby_set_spells(
+    app: AppHandle,
+    state: State<'_, SharedState>,
+    spell1_id: i64,
+    spell2_id: i64,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    let (auto_acc, auto_pick, fav_keys) = extract_poll_flags(&state);
+    let res = lcu_set_spells(&client, spell1_id, spell2_id).await;
+    if res.ok {
+        let next = poll_league_once(&client, auto_acc, auto_pick, &fav_keys).await;
+        *state.league.lock().unwrap() = next.clone();
+        let _ = app.emit("league:update", next);
+    }
+    Ok(res)
+}
+
+#[tauri::command]
+fn get_overlay_state(state: State<SharedState>) -> OverlayState {
+    state.overlay.lock().unwrap().clone()
+}
+
+#[tauri::command]
+fn get_league_status(state: State<SharedState>) -> LeagueStatus {
+    state.league.lock().unwrap().clone()
+}
+
+#[tauri::command]
+fn sync_app_state(app: AppHandle, state: State<SharedState>, payload: Value) {
+    *state.app_state.lock().unwrap() = Some(payload.clone());
+    // Emit ONLY to the overlay window so the main window NEVER re-renders in a feedback loop!
+    let _ = app.emit_to("overlay", "state:sync", payload);
+}
+
+#[tauri::command]
+fn get_synced_app_state(state: State<SharedState>) -> Option<Value> {
+    state.app_state.lock().unwrap().clone()
+}
+
+#[tauri::command]
+fn export_item_set(title: String, blocks: Vec<RiotItemBlock>) -> ExportItemSetResult {
+    export_item_set_to_lol(title, blocks)
+}
+
+#[tauri::command]
+fn export_item_sets(sets: Vec<NamedRiotItemSet>) -> ExportItemSetResult {
+    export_item_sets_to_lol(sets)
+}
+
+#[tauri::command]
+fn load_favorites() -> FavoritesPayload {
+    read_favorites_from_disk()
+}
+
+#[tauri::command]
+fn toggle_favorite_augment(
+    app: AppHandle,
+    champion_id: String,
+    augment_id: String,
+) -> FavoritesPayload {
+    let payload = toggle_favorite_on_disk(&champion_id, &augment_id);
+    let _ = app.emit("favorites:updated", payload.clone());
+    payload
+}
+
+#[tauri::command]
+fn load_app_config() -> ConfigPayload {
+    read_config_from_disk()
+}
+
+#[tauri::command]
+fn save_app_config(state: State<SharedState>, config: Value) -> ConfigPayload {
+    if let Some(auto_acc) = config.get("autoAcceptMatch").and_then(|v| v.as_bool()) {
+        *state.auto_accept_match.lock().unwrap() = auto_acc;
+    }
+    if let Some(auto_pick) = config.get("autoPickFavorites").and_then(|v| v.as_bool()) {
+        *state.auto_pick_favorites.lock().unwrap() = auto_pick;
+    }
+    if let Some(arr) = config.get("favoriteChampionKeys").and_then(|v| v.as_array()) {
+        let keys: Vec<i64> = arr.iter().filter_map(|v| v.as_i64()).collect();
+        *state.favorite_champion_keys.lock().unwrap() = keys;
+    }
+    if let Some(brc) = config.get("blockRightClick").and_then(|v| v.as_bool()) {
+        *state.block_right_click.lock().unwrap() = brc;
+    }
+    if let Some(spd) = config.get("scanSpeed").and_then(|v| v.as_str()) {
+        *state.scan_speed.lock().unwrap() = spd.to_string();
+    }
+    save_config_to_disk(config)
+}
+
+#[tauri::command]
+fn load_match_session() -> Value {
+    read_match_session_from_disk()
+}
+
+#[tauri::command]
+fn save_match_session(session: Value) -> bool {
+    save_match_session_to_disk(session)
+}
+
+#[tauri::command]
+fn load_match_history() -> Value {
+    read_match_history_from_disk()
+}
+
+#[tauri::command]
+fn save_match_history(history: Value) -> bool {
+    save_match_history_to_disk(history)
+}
+
+#[tauri::command]
+fn import_favorites(app: AppHandle, favorites: FavoritesMap) -> FavoritesPayload {
+    let payload = import_favorites_to_disk(favorites);
+    let _ = app.emit("favorites:updated", payload.clone());
+    payload
+}
+
+#[tauri::command]
+fn notify_overlay_ready(app: AppHandle, state: State<SharedState>) {
+    if let Some(payload) = state.app_state.lock().unwrap().clone() {
+        let _ = app.emit_to("overlay", "state:sync", payload);
+    }
+    let lg = state.league.lock().unwrap().clone();
+    let _ = app.emit_to("overlay", "league:update", lg);
+    let ov = state.overlay.lock().unwrap().clone();
+    let _ = app.emit_to("overlay", "overlay:status", ov);
+}
+
+#[tauri::command]
+fn overlay_update_settings(app: AppHandle, partial: Value) {
+    let _ = app.emit_to("main", "hud:settings_patch", partial);
+}
+
+#[tauri::command]
+fn focus_main_window(app: AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+    }
+}
+
+fn main() {
+    let initial_rect = get_primary_screen_rect();
+    let shared_http = build_insecure_client();
+
+    let boot_cfg = read_config_from_disk().config;
+    let boot_auto_accept = boot_cfg
+        .get("autoAcceptMatch")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    let boot_auto_pick = boot_cfg
+        .get("autoPickFavorites")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true);
+    let boot_fav_champs: Vec<i64> = boot_cfg
+        .get("favoriteChampionKeys")
+        .and_then(|v| v.as_array())
+        .map(|arr| arr.iter().filter_map(|v| v.as_i64()).collect())
+        .unwrap_or_default();
+    let boot_block_rc = boot_cfg
+        .get("blockRightClick")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true);
+    let boot_scan_speed = boot_cfg
+        .get("scanSpeed")
+        .and_then(|v| v.as_str())
+        .unwrap_or("balanced")
+        .to_string();
+
+    tauri::Builder::default()
+        .manage(SharedState {
+            overlay: Mutex::new(OverlayState::default()),
+            league: Mutex::new(LeagueStatus::default()),
+            app_state: Mutex::new(None),
+            hit_rects: Mutex::new(Vec::new()),
+            active_rect: Mutex::new(initial_rect),
+            last_lol_rect: Mutex::new(None),
+            visible_clusters: Mutex::new(Vec::new()),
+            pending_auto_pick: Mutex::new(None),
+            post_click_verify_until: Mutex::new(None),
+            hover_sync_until: Mutex::new(None),
+            force_rescan: AtomicBool::new(false),
+            auto_accept_match: Mutex::new(boot_auto_accept),
+            auto_pick_favorites: Mutex::new(boot_auto_pick),
+            auto_pick_done_in_lobby: Mutex::new(false),
+            favorite_champion_keys: Mutex::new(boot_fav_champs),
+            block_right_click: Mutex::new(boot_block_rc),
+            scan_speed: Mutex::new(boot_scan_speed),
+            http_client: shared_http,
+        })
+        .setup(|app| {
+
+            let mut overlay_hwnd_val: Option<isize> = None;
+            if let Some(overlay) = app.get_webview_window("overlay") {
+                let _ = overlay.set_background_color(Some(Color(0, 0, 0, 0)));
+                let _ = overlay.set_ignore_cursor_events(true);
+                let _ = overlay.hide();
+                if let Ok(hwnd) = overlay.hwnd() {
+                    overlay_hwnd_val = Some(hwnd.0 as isize);
+                }
+            }
+
+            let app_handle_close = app.handle().clone();
+            if let Some(main_win) = app.get_webview_window("main") {
+                main_win.on_window_event(move |event| {
+                    if let tauri::WindowEvent::CloseRequested { .. } = event {
+                        if let Some(ov) = app_handle_close.get_webview_window("overlay") {
+                            let _ = ov.close();
+                        }
+                    }
+                });
+            }
+
+            // TASK 1: Adaptive Win32 League-Only Window Tracker + Dynamic Click-Through + Auto-Pick Click Watcher
+            let app_tracker = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                let mut last_rect: Option<WindowRect> = None;
+                let mut last_ignoring = true;
+                let mut was_lmb_down = false;
+                let mut preview_dragging = false;
+                let mut prev_hotkey_mask: u8 = 0;
+                let mut hotkey_cooldowns: [Option<Instant>; 6] = [None; 6];
+
+                loop {
+                    // Win32 Left-Alt global hotkey polling (works inside LoL fullscreen/borderless, NEVER conflicts with Polish AltGr ą/ś!)
+                    let hk_mask = poll_left_alt_hotkeys_mask();
+                    let hk_rising = hk_mask & !prev_hotkey_mask;
+                    prev_hotkey_mask = hk_mask;
+                    if hk_rising != 0 {
+                        let now = Instant::now();
+                        for (bit_idx, cd) in hotkey_cooldowns.iter_mut().enumerate() {
+                            if (hk_rising & (1 << bit_idx)) != 0 {
+                                let ready = cd
+                                    .map(|t| now.duration_since(t) >= Duration::from_millis(350))
+                                    .unwrap_or(true);
+                                if ready {
+                                    *cd = Some(now);
+                                    dispatch_left_alt_hotkey(&app_tracker, bit_idx);
+                                }
+                            }
+                        }
+                    }
+
+                    let state = app_tracker.state::<SharedState>();
+                    let (enabled, preview_mode, was_visible, was_lol_active) = {
+                        let ov = state.overlay.lock().unwrap();
+                        (ov.enabled, ov.preview_mode, ov.visible, ov.lol_active)
+                    };
+
+                    let lol_win = find_lol_game_window();
+                    let lol_focused = match lol_win {
+                        Some((lol_hwnd, _)) => {
+                            is_lol_or_overlay_foreground(lol_hwnd, overlay_hwnd_val)
+                        }
+                        None => false,
+                    };
+
+                    // Remember the exact monitor LoL runs on so Preview Mode opens on your LoL monitor!
+                    let target_rect = match lol_win {
+                        Some((_, r)) => {
+                            *state.last_lol_rect.lock().unwrap() = Some(r);
+                            r
+                        }
+                        None => state
+                            .last_lol_rect
+                            .lock()
+                            .unwrap()
+                            .unwrap_or_else(get_primary_screen_rect),
+                    };
+
+                    *state.active_rect.lock().unwrap() = target_rect;
+
+                    let lmb_down = is_left_mouse_down();
+                    let lmb_just_pressed = lmb_down && !was_lmb_down;
+                    if lol_focused && lmb_just_pressed {
+                        if let Some((nx, ny)) = get_cursor_normalized(&target_rect) {
+                            let clusters = state.visible_clusters.lock().unwrap();
+                            if clusters.len() >= 2 && clusters.len() <= 4 {
+                                // Strictly ONLY the card body (ny 0.18..=0.65) counts as picking a card!
+                                // Clicking the Reroll button (ny ~0.68..0.74), Hide button (ny ~0.78), or outside a card CLEARS pending_auto_pick!
+                                if (0.18..=0.65).contains(&ny) {
+                                    *state.post_click_verify_until.lock().unwrap() =
+                                        Some(Instant::now() + Duration::from_millis(950));
+                                    let click_x_pct = nx * 100.0;
+                                    if let Some(best) = clusters
+                                        .iter()
+                                        .filter(|c| (c.center_x_pct - click_x_pct).abs() <= 9.0)
+                                        .min_by(|a, b| {
+                                            (a.center_x_pct - click_x_pct)
+                                                .abs()
+                                                .partial_cmp(&(b.center_x_pct - click_x_pct).abs())
+                                                .unwrap_or(std::cmp::Ordering::Equal)
+                                        })
+                                    {
+                                        *state.pending_auto_pick.lock().unwrap() =
+                                            Some((best.text.clone(), Instant::now()));
+                                    } else {
+                                        *state.pending_auto_pick.lock().unwrap() = None;
+                                    }
+                                } else {
+                                    // User clicked Reroll, Hide button, or outside the card frame — NEVER record a rerolled card!
+                                    *state.pending_auto_pick.lock().unwrap() = None;
+                                }
+                            }
+                        }
+                    }
+                    was_lmb_down = lmb_down;
+
+                    let should_show = enabled && (lol_focused || preview_mode);
+
+                    if let Some(overlay) = app_tracker.get_webview_window("overlay") {
+                        if should_show {
+                            if last_rect != Some(target_rect) {
+                                let _ = overlay.set_position(PhysicalPosition::new(
+                                    target_rect.left,
+                                    target_rect.top,
+                                ));
+                                let _ = overlay.set_size(PhysicalSize::new(
+                                    target_rect.width as u32,
+                                    target_rect.height as u32,
+                                ));
+                                last_rect = Some(target_rect);
+                            }
+
+                            if !was_visible {
+                                let _ = overlay.show();
+                                let _ = overlay.set_always_on_top(true);
+                            }
+
+                            let over_ui =
+                                if let Some((nx, ny)) = get_cursor_normalized(&target_rect) {
+                                    let rects = state.hit_rects.lock().unwrap();
+                                    rects.iter().any(|r| {
+                                        nx >= r.x
+                                            && nx <= r.x + r.w
+                                            && ny >= r.y
+                                            && ny <= r.y + r.h
+                                    })
+                                } else {
+                                    false
+                                };
+
+                            let rmb_down = is_right_mouse_down();
+                            let block_rc = *state.block_right_click.lock().unwrap();
+
+                            // Keep cursor events captured during mouse drag in Preview Mode so fast drags NEVER drop!
+                            if preview_mode && lmb_just_pressed && over_ui {
+                                preview_dragging = true;
+                            }
+                            if !lmb_down || !preview_mode {
+                                preview_dragging = false;
+                            }
+
+                            // If the user is right-clicking (moving/attacking in LoL!), force click-through so overlay NEVER eats right-click!
+                            let want_ignore = if preview_dragging {
+                                false
+                            } else if block_rc && rmb_down {
+                                true
+                            } else {
+                                !over_ui
+                            };
+                            if want_ignore != last_ignoring {
+                                let _ = overlay.set_ignore_cursor_events(want_ignore);
+                                // When cursor leaves hit rects, WebView2 misses `mouseleave` — notify overlay to clear hover tooltip!
+                                if want_ignore && !(block_rc && rmb_down) {
+                                    let _ = app_tracker.emit_to("overlay", "overlay:cursor_left", true);
+                                }
+                                last_ignoring = want_ignore;
+                            }
+                        } else if was_visible {
+                            let _ = overlay.hide();
+                            let _ = overlay.set_ignore_cursor_events(true);
+                            if !last_ignoring {
+                                let _ = app_tracker.emit_to("overlay", "overlay:cursor_left", true);
+                            }
+                            last_ignoring = true;
+                        }
+                    }
+
+                    if should_show != was_visible || lol_focused != was_lol_active {
+                        let snap = {
+                            let mut ov = state.overlay.lock().unwrap();
+                            ov.visible = should_show;
+                            ov.lol_active = lol_focused;
+                            ov.clone()
+                        };
+                        broadcast_overlay_status(&app_tracker, &snap);
+                    }
+
+                    // Adaptive sleep: 45ms when active over LoL (snappy Left-Alt hotkeys & hover!), 140ms when idle on desktop
+                    let sleep_ms = if should_show || lol_win.is_some() { 45 } else { 140 };
+                    tokio::time::sleep(Duration::from_millis(sleep_ms)).await;
+                }
+            });
+
+            // TASK 2: Zero-Allocation OS Thread for 2x High-Contrast Card OCR + Instant Post-Click Clear
+            let app_scanner = app.handle().clone();
+            std::thread::spawn(move || {
+                let cached_engine = create_cached_ocr_engine();
+                let mut reusable_buf: Vec<u8> = Vec::with_capacity(1920 * 140 * 4);
+                let mut ocr_buf: Vec<u8> = Vec::with_capacity(3840 * 240 * 4);
+                let mut prev_sig = 0u64;
+                let mut last_had_clusters = false;
+                let mut frontend_cleared = true;
+                let mut last_valid_scan: Option<ScanResult> = None;
+                let mut heartbeat_ticks = 0u32;
+                let mut empty_sync_ticks = 0u32;
+                let mut consecutive_empty_after_cards = 0u32;
+                let mut last_auto_pick_at: Option<Instant> = None;
+                let mut tooltip_buf: Vec<u8> = Vec::new();
+                let mut tooltip_ocr_buf: Vec<u8> = Vec::new();
+                let mut tooltip_prev_sig: u64 = 0;
+                let mut last_hover_rem_sec: u64 = 0;
+                let mut xp_buf: Vec<u8> = Vec::new();
+                let mut last_xp_scan_at = Instant::now() - Duration::from_secs(5);
+                let mut last_xp_emitted: Option<u8> = None;
+                let mut cached_hud_scale: f64 = read_lol_hud_config().global_scale;
+                let mut last_scale_refresh_at = Instant::now();
+
+                loop {
+                    let state = app_scanner.state::<SharedState>();
+                    let spd = state.scan_speed.lock().unwrap().clone();
+                    let (hover_sync_active, hover_rem_sec, hover_just_expired) = {
+                        let mut guard = state.hover_sync_until.lock().unwrap();
+                        match *guard {
+                            Some(until) => {
+                                let now = Instant::now();
+                                if now < until {
+                                    (true, (until - now).as_secs() + 1, false)
+                                } else {
+                                    *guard = None;
+                                    (false, 0, true)
+                                }
+                            }
+                            None => (false, 0, false),
+                        }
+                    };
+                    if hover_just_expired {
+                        tooltip_prev_sig = 0;
+                        tooltip_buf = Vec::new();
+                        tooltip_ocr_buf = Vec::new();
+                        last_hover_rem_sec = 0;
+                        broadcast_hover_sync_status(&app_scanner, false, 0);
+                    } else if hover_sync_active && hover_rem_sec != last_hover_rem_sec {
+                        last_hover_rem_sec = hover_rem_sec;
+                        broadcast_hover_sync_status(&app_scanner, true, hover_rem_sec);
+                    } else if !hover_sync_active && !tooltip_buf.is_empty() {
+                        tooltip_prev_sig = 0;
+                        tooltip_buf = Vec::new();
+                        tooltip_ocr_buf = Vec::new();
+                        last_hover_rem_sec = 0;
+                    }
+
+                    let (idle_ms, active_ms) = match spd.as_str() {
+                        "eco" => (550u64, 200u64),
+                        "fast" => (240u64, 120u64),
+                        _ => (420u64, 160u64), // "balanced" — ultra-low CPU idle with snappy card response!
+                    };
+                    let sleep_ms = if hover_sync_active {
+                        180
+                    } else if last_had_clusters {
+                        active_ms
+                    } else {
+                        idle_ms
+                    };
+                    std::thread::sleep(Duration::from_millis(sleep_ms));
+
+                    let is_vis = state.overlay.lock().unwrap().visible;
+                    let rect = *state.active_rect.lock().unwrap();
+
+                    if hover_sync_active && is_vis {
+                        if let Some(lines) = scan_tooltip_near_cursor(
+                            &rect,
+                            &mut tooltip_prev_sig,
+                            cached_engine.as_ref(),
+                            &mut tooltip_buf,
+                            &mut tooltip_ocr_buf,
+                        ) {
+                            let _ = app_scanner.emit("hover_sync:lines", lines);
+                        }
+                    }
+
+                    // Pixel-exact LoL purple XP arc reader (0.04ms once every 1.1s ONLY while visible & in-game < Lv18!)
+                    if is_vis && last_xp_scan_at.elapsed() >= Duration::from_millis(1100) {
+                        last_xp_scan_at = Instant::now();
+                        let (in_game_now, cur_lvl) = {
+                            let lg = state.league.lock().unwrap();
+                            (lg.phase == "in_game", lg.live_abilities.level)
+                        };
+                        if in_game_now && (1..18).contains(&cur_lvl) {
+                            if last_scale_refresh_at.elapsed() >= Duration::from_secs(45) {
+                                last_scale_refresh_at = Instant::now();
+                                cached_hud_scale = read_lol_hud_config().global_scale;
+                            }
+                            if let Some(xp_pct) = scan_xp_arc_pct(&rect, cached_hud_scale, &mut xp_buf) {
+                                if last_xp_emitted != Some(xp_pct) {
+                                    last_xp_emitted = Some(xp_pct);
+                                    let _ = app_scanner.emit("hud:xp_pct", xp_pct);
+                                }
+                            }
+                        } else if last_xp_emitted.is_some() {
+                            last_xp_emitted = None;
+                            xp_buf = Vec::new();
+                            let _ = app_scanner.emit("hud:xp_pct", Option::<u8>::None);
+                        }
+                    }
+
+                    if !is_vis {
+                        prev_sig = 0;
+                        last_had_clusters = false;
+                        last_valid_scan = None;
+                        state.visible_clusters.lock().unwrap().clear();
+                        if !frontend_cleared {
+                            let _ = app_scanner.emit(
+                                "cards:scanned",
+                                ScanResult {
+                                    ok: true,
+                                    error: None,
+                                    screen_width: rect.width,
+                                    screen_height: rect.height,
+                                    clusters: vec![],
+                                    forced: false,
+                                },
+                            );
+                            frontend_cleared = true;
+                        }
+                        continue;
+                    }
+
+                    // If user triggered manual scan (Alt+S / Scan button), flush cached state so old cards NEVER ghost back!
+                    if state.force_rescan.swap(false, Ordering::SeqCst) {
+                        prev_sig = 0;
+                        last_valid_scan = None;
+                        last_had_clusters = false;
+                        consecutive_empty_after_cards = 0;
+                        heartbeat_ticks = 0;
+                    }
+
+                    // Immediately after user clicks a card, bypass signature cache to confirm card dismissal fast!
+                    let post_click_verify = {
+                        let mut guard = state.post_click_verify_until.lock().unwrap();
+                        match *guard {
+                            Some(until) if Instant::now() <= until => true,
+                            Some(_) => {
+                                *guard = None;
+                                false
+                            }
+                            None => false,
+                        }
+                    };
+                    if post_click_verify {
+                        prev_sig = 0;
+                    }
+
+                    match scan_cards_fast(
+                        &rect,
+                        &mut prev_sig,
+                        cached_engine.as_ref(),
+                        &mut reusable_buf,
+                        &mut ocr_buf,
+                        false,
+                    ) {
+                        Some(res) => {
+                            let has_now = res.clusters.len() >= 2 && res.clusters.len() <= 4;
+                            if has_now {
+                                heartbeat_ticks = 0;
+                                empty_sync_ticks = 0;
+                                consecutive_empty_after_cards = 0;
+                                frontend_cleared = false;
+                                last_had_clusters = true;
+                                *state.visible_clusters.lock().unwrap() = res.clusters.clone();
+                                last_valid_scan = Some(res.clone());
+
+                                // If cards are still open and the pending card text vanished (because it was rerolled!), cancel pending_auto_pick!
+                                {
+                                    let mut pend = state.pending_auto_pick.lock().unwrap();
+                                    if let Some((ref pending_txt, clicked_at)) = *pend {
+                                        let still_on_screen = res.clusters.iter().any(|c| c.text == *pending_txt);
+                                        if !still_on_screen || clicked_at.elapsed() > Duration::from_millis(2500) {
+                                            *pend = None;
+                                        }
+                                    }
+                                }
+
+                                // Broadcast to BOTH overlay and main window (so 2-monitor GRA tab shows live cards on screen!)
+                                let _ = app_scanner.emit("cards:scanned", res);
+                            } else {
+                                last_valid_scan = None;
+                                state.visible_clusters.lock().unwrap().clear();
+
+                                // Reroll-flip immunity: require ALL cards gone (clusters.is_empty()) for 3 consecutive scans (~420ms+)
+                                // before committing an auto-pick! During a single-card reroll, the other 2 cards stay visible.
+                                if last_had_clusters {
+                                    if res.clusters.is_empty() {
+                                        consecutive_empty_after_cards += 1;
+                                    } else {
+                                        consecutive_empty_after_cards = 0;
+                                    }
+                                    if consecutive_empty_after_cards >= 3 {
+                                        *state.post_click_verify_until.lock().unwrap() = None;
+                                        let picked_opt = state.pending_auto_pick.lock().unwrap().take();
+                                        if let Some((picked_text, clicked_at)) = picked_opt {
+                                            let cooldown_ok = last_auto_pick_at
+                                                .map(|t| t.elapsed() >= Duration::from_secs(4))
+                                                .unwrap_or(true);
+                                            if cooldown_ok && clicked_at.elapsed() <= Duration::from_millis(3200) {
+                                                last_auto_pick_at = Some(Instant::now());
+                                                let _ = app_scanner.emit("card:auto_picked", picked_text);
+                                            }
+                                        }
+                                        last_had_clusters = false;
+                                        consecutive_empty_after_cards = 0;
+                                    }
+                                }
+
+                                empty_sync_ticks += 1;
+                                if !frontend_cleared || empty_sync_ticks >= 4 {
+                                    empty_sync_ticks = 0;
+                                    frontend_cleared = true;
+                                    let _ = app_scanner.emit("cards:scanned", res);
+                                }
+                            }
+                        }
+                        None => {
+                            if let Some(ref cached_res) = last_valid_scan {
+                                heartbeat_ticks += 1;
+                                if heartbeat_ticks >= 2 {
+                                    heartbeat_ticks = 0;
+                                    let _ = app_scanner
+                                        .emit_to("overlay", "cards:scanned", cached_res.clone());
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // TASK 3: Ultra-Fast LCU & Live Client Poller (150ms lobby snipe + 4-strike :2999 flicker guard!)
+            let app_league = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                let client = build_insecure_client();
+                let mut in_game_miss_count: u8 = 0;
+                let mut last_auto_picked_key: Option<i64> = None;
+                let mut manual_override_strikes: u8 = 0;
+                let mut failed_bench_cooldowns: HashMap<i64, Instant> = HashMap::new();
+                loop {
+                    let state = app_league.state::<SharedState>();
+                    let (auto_acc, auto_pick, fav_keys) = extract_poll_flags(&state);
+                    let now = Instant::now();
+                    failed_bench_cooldowns.retain(|_, until| now < *until);
+                    let skip_set: HashSet<i64> = failed_bench_cooldowns.keys().copied().collect();
+                    let mut newly_failed: Vec<i64> = Vec::new();
+                    let next = poll_league_once_ex(
+                        &client,
+                        auto_acc,
+                        auto_pick,
+                        &fav_keys,
+                        &skip_set,
+                        &mut newly_failed,
+                    )
+                    .await;
+                    for fk in newly_failed {
+                        failed_bench_cooldowns
+                            .insert(fk, Instant::now() + Duration::from_millis(2200));
+                    }
+
+                    // 4-strike flicker guard: a single :2999 timeout during heavy combat/death MUST NEVER exit `in_game`!
+                    let prev_was_in_game = state.league.lock().unwrap().phase == "in_game";
+                    if next.phase == "in_game" {
+                        in_game_miss_count = 0;
+                    } else if prev_was_in_game {
+                        let explicit_match_ended = next.last_eog_result.is_some()
+                            || matches!(
+                                next.phase.as_str(),
+                                "champ_select" | "ready_check" | "matchmaking"
+                            );
+                        if !explicit_match_ended && in_game_miss_count < 4 {
+                            in_game_miss_count += 1;
+                            tokio::time::sleep(Duration::from_millis(850)).await;
+                            continue;
+                        }
+                        in_game_miss_count = 0;
+                    }
+
+                    if next.phase != "champ_select" {
+                        *state.auto_pick_done_in_lobby.lock().unwrap() = false;
+                        last_auto_picked_key = None;
+                        manual_override_strikes = 0;
+                        failed_bench_cooldowns.clear();
+                    } else if let Some(picked) = next.auto_picked_champ_key {
+                        last_auto_picked_key = Some(picked);
+                        manual_override_strikes = 0;
+                    } else if let (Some(expected), Some(cur)) =
+                        (last_auto_picked_key, next.champion_key)
+                    {
+                        if cur != expected {
+                            manual_override_strikes += 1;
+                            if manual_override_strikes >= 3 {
+                                *state.auto_pick_done_in_lobby.lock().unwrap() = true;
+                            }
+                        } else {
+                            manual_override_strikes = 0;
+                        }
+                    }
+
+                    let poll_ms = match next.phase.as_str() {
+                        "champ_select" => 150,
+                        "ready_check" | "matchmaking" => 500,
+                        "in_game" => 900,
+                        _ => 1800,
+                    };
+
+                    let changed = {
+                        let mut guard = state.league.lock().unwrap();
+                        let same = guard.semantically_eq(&next);
+                        *guard = next.clone();
+                        !same
+                    };
+                    if changed {
+                        let _ = app_league.emit("league:update", next);
+                    }
+                    tokio::time::sleep(Duration::from_millis(poll_ms)).await;
+                }
+            });
+
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            toggle_overlay,
+            set_preview_mode,
+            update_hit_rects,
+            scan_screen_cards,
+            set_hover_sync_mode,
+            lobby_trade_action,
+            lobby_swap_bench,
+            lobby_reroll,
+            lobby_pick_champion,
+            lobby_respond_ready_check,
+            set_auto_accept_match,
+            set_auto_pick_config,
+            lobby_toggle_queue,
+            lobby_play_again,
+            get_lol_hud_config,
+            fetch_lcu_match_history,
+            lobby_select_skin,
+            lobby_set_spells,
+            get_overlay_state,
+            get_league_status,
+            sync_app_state,
+            get_synced_app_state,
+            export_item_set,
+            export_item_sets,
+            load_favorites,
+            toggle_favorite_augment,
+            load_app_config,
+            save_app_config,
+            load_match_session,
+            save_match_session,
+            load_match_history,
+            save_match_history,
+            import_favorites,
+            overlay_update_settings,
+            notify_overlay_ready,
+            focus_main_window
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Mayhem Overlay");
+}

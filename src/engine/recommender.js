@@ -2,12 +2,78 @@ import augmentsData from '../data/augments.json';
 import championsData from '../data/champions.json';
 import itemsData from '../data/items.json';
 import combosData from '../data/combos.json';
+import { getChampionIconUrl } from '../utils/ddragon';
+
+const DEFAULT_ARAM_MODIFIERS = {
+  dmg_dealt: 1,
+  dmg_taken: 1,
+  healing: 1,
+  shielding: 1,
+  ability_haste: 0,
+  mana_regen: 1,
+  energy_regen: 1,
+  attack_speed: 1,
+  movement_speed: 0,
+  tenacity: 0
+};
+
+function hydrateBuildTemplates(rawTemplates = {}) {
+  const out = {};
+  for (const [id, tpl] of Object.entries(rawTemplates)) {
+    out[id] = {
+      ...tpl,
+      augmentTags: tpl.augmentTags || tpl.augmentWeights
+    };
+  }
+  return out;
+}
+
+function hydrateChampions(rawData, templates) {
+  const boolKeys = rawData.kitBoolDefaults || [];
+  return (rawData.champions || []).map((ch) => {
+    const kit = {};
+    for (const k of boolKeys) kit[k] = false;
+    Object.assign(kit, ch.kit || {});
+    const aramModifiers = { ...DEFAULT_ARAM_MODIFIERS, ...(ch.aramModifiers || {}) };
+    const icon = ch.icon || getChampionIconUrl(ch.id);
+    let championBuilds;
+    if (Array.isArray(ch.championBuilds)) {
+      championBuilds = ch.championBuilds.map((cb) => {
+        const base = templates[cb.id] || {};
+        const merged = { ...base, ...cb };
+        merged.augmentTags = cb.augmentTags || merged.augmentWeights;
+        return merged;
+      });
+    } else {
+      const ovMap = ch.buildOverrides || {};
+      championBuilds = (ch.builds || [])
+        .map((bid) => {
+          const base = templates[bid];
+          if (!base) return null;
+          const ov = ovMap[bid];
+          if (!ov) return base;
+          const merged = { ...base, ...ov };
+          merged.augmentTags = ov.augmentTags || merged.augmentWeights;
+          return merged;
+        })
+        .filter(Boolean);
+    }
+    return {
+      ...ch,
+      icon,
+      kit,
+      aramModifiers,
+      mechanicTags: ch.mechanicTags || [],
+      championBuilds
+    };
+  });
+}
 
 export const ALL_AUGMENTS = augmentsData.augments;
 export const SYNERGY_GROUPS = augmentsData.synergyGroups;
 export const GENERAL_NOTES = augmentsData.generalNotes;
-export const ALL_CHAMPIONS = championsData.champions;
-export const BUILD_TEMPLATES = championsData.buildTemplates;
+export const BUILD_TEMPLATES = hydrateBuildTemplates(championsData.buildTemplates);
+export const ALL_CHAMPIONS = hydrateChampions(championsData, BUILD_TEMPLATES);
 export const ITEMS_MAP = itemsData.items;
 export const ALL_ITEMS = Object.values(ITEMS_MAP).sort((a, b) =>
   (a.namePl || a.name || '').localeCompare(b.namePl || b.name || '', 'pl')
@@ -347,7 +413,6 @@ const PURE_LETHALITY_NO_MPEN = new Set([
 const TRUE_ALLY_ENCHANTER_AUGS = new Set([
   'All For You',
   "Windspeaker's Blessing",
-  'Holy Fire',
   'First-Aid Kit',
   'Sonic Boom',
   'Spirit Link',
@@ -358,7 +423,6 @@ const TRUE_ALLY_ENCHANTER_AUGS = new Set([
   'Sound Barrier',
   'Upgrade Sword of Blossoming Dawn',
   "Upgrade Mikael's",
-  'Restless Restoration',
   'Bolstered'
 ]);
 
@@ -1454,7 +1518,7 @@ export function scoreAugment(
         enemyDelta += 12;
         enemyReason = `Wrogowie idą w HP/Tanka${tankList} — maksymalna premia obrażeń!`;
       } else if (
-        ['Infernal Conduit', 'Firebrand', 'Slow Cooker', 'Vulnerability', 'Erosion', 'True Shot Prodigy'].includes(name) ||
+        ['Infernal Conduit', 'Firebrand', 'Vulnerability', 'Erosion'].includes(name) ||
         augMechTags.has('burn_dot')
       ) {
         enemyDelta += 7;
@@ -1469,7 +1533,7 @@ export function scoreAugment(
         enemyDelta -= 6;
         warnings.push('Wrogowie nie budują HP (brak tanków — mniejszy bonus % obrażeń)');
       } else if (
-        ['Executioner', 'Jeweled Gauntlet', 'Biggest Snowball Ever', 'Snowball Roulette', 'Shadow Runner', 'Skilled Sniper', 'Quantum Computing'].includes(name) ||
+        ['Jeweled Gauntlet', 'Biggest Snowball Ever', 'Shadow Runner', 'Skilled Sniper'].includes(name) ||
         augMechTags.has('burst_proc')
       ) {
         enemyDelta += 6;
@@ -1481,7 +1545,7 @@ export function scoreAugment(
     if (ep.apBurstCount >= 3 || ep.dominatingBuildKey === 'ap_burst' || ep.dominatingBuildKey === 'ap_burn') {
       const apList = ep.apNames?.length ? ` (${ep.apNames.join(', ')})` : '';
       if (
-        ['Can\'t Touch This', 'Perseverance', 'Courage of the Colossus', 'Goliath', 'Apex Inventor', 'Dashing', 'Restless Restoration', 'Spirit Link', 'Dive Bomber'].includes(name)
+        ['Can\'t Touch This', 'Courage of the Colossus', 'Goliath', 'Apex Inventor', 'Dashing', 'Spirit Link', 'Dive Bomber', 'Mystic Guard'].includes(name)
       ) {
         enemyDelta += 7;
         enemyReason = `Wrogowie idą mocno w AP${apList} — świetna przeżywalność na ich burst!`;
@@ -1521,7 +1585,7 @@ export function scoreAugment(
     }
     if (ep.healDrainCount >= 2) {
       const hList = ep.healNames?.length ? ` (${ep.healNames.join(', ')})` : '';
-      if (['Executioner', 'Shrink Ray', 'Infernal Conduit', 'Jeweled Gauntlet'].includes(name)) {
+      if (['Shrink Ray', 'Infernal Conduit', 'Jeweled Gauntlet'].includes(name)) {
         enemyDelta += 5;
         if (!enemyReason) enemyReason = `Wrogowie mają duże leczenie${hList} — szybsze dobicie celu!`;
       }

@@ -19,28 +19,10 @@ function volScale(volumePct = 60) {
   return Math.max(0.05, Math.min(1.2, v / 100));
 }
 
-export function playSoftTap(enabled = true, volumePct = 60) {
-  if (!enabled) return;
-  const ctx = getCtx();
-  if (!ctx) return;
-  try {
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(540, now);
-    osc.frequency.exponentialRampToValueAtTime(340, now + 0.045);
-
-    const peak = 0.032 * volScale(volumePct);
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(peak, now + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.055);
-  } catch (_) {}
+// Ordinary button clicks stay silent — sounds play ONLY for rare, exciting moments
+// (Match Found, Favorite Champion in lobby, MUST HAVE / Favorite card on screen).
+export function playSoftTap() {
+  return;
 }
 
 export function playSoftNotify(enabled = true, special = false, volumePct = 60) {

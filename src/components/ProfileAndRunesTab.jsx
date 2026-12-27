@@ -7,12 +7,9 @@ import {
   Image as ImageIcon,
   User,
   Search,
-  Package,
   RotateCw,
   Crown,
-  Trash2,
   Check,
-  Layers,
   Frame,
   X
 } from 'lucide-react';
@@ -35,20 +32,19 @@ const STATUS_PRESETS = [
   { label: 'Wyczyść opis', avail: 'chat', msg: '' }
 ];
 
-const HOVERCARD_TIERS = [
-  { id: 'KEEP', label: 'Bez zmian', c1: '#64748b', c2: '#334155', gem: '#cbd5e1' },
-  { id: 'CHALLENGER', label: 'Pretendent', c1: '#38bdf8', c2: '#f59e0b', gem: '#fef08a' },
-  { id: 'GRANDMASTER', label: 'Arcymistrz', c1: '#f43f5e', c2: '#991b1b', gem: '#fda4af' },
-  { id: 'MASTER', label: 'Mistrz', c1: '#c084fc', c2: '#6b21a8', gem: '#f3e8ff' },
-  { id: 'DIAMOND', label: 'Diament', c1: '#60a5fa', c2: '#1d4ed8', gem: '#dbeafe' },
-  { id: 'EMERALD', label: 'Szmaragd', c1: '#34d399', c2: '#047857', gem: '#d1fae5' },
-  { id: 'PLATINUM', label: 'Platyna', c1: '#2dd4bf', c2: '#0f766e', gem: '#ccfbf1' },
-  { id: 'GOLD', label: 'Złoto', c1: '#fbbf24', c2: '#b45309', gem: '#fef3c7' },
-  { id: 'SILVER', label: 'Srebro', c1: '#cbd5e1', c2: '#475569', gem: '#f8fafc' },
-  { id: 'BRONZE', label: 'Brąz', c1: '#d97706', c2: '#78350f', gem: '#fde68a' },
-  { id: 'IRON', label: 'Żelazo', c1: '#71717a', c2: '#27272a', gem: '#d4d4d8' },
-  { id: 'UNRANKED', label: 'Unranked', c1: '#475569', c2: '#1e293b', gem: '#94a3b8' }
-];
+const RANK_TIER_STYLES = {
+  CHALLENGER: { label: 'Pretendent', c1: '#38bdf8', c2: '#f59e0b', gem: '#fef08a' },
+  GRANDMASTER: { label: 'Arcymistrz', c1: '#f43f5e', c2: '#991b1b', gem: '#fda4af' },
+  MASTER: { label: 'Mistrz', c1: '#c084fc', c2: '#6b21a8', gem: '#f3e8ff' },
+  DIAMOND: { label: 'Diament', c1: '#60a5fa', c2: '#1d4ed8', gem: '#dbeafe' },
+  EMERALD: { label: 'Szmaragd', c1: '#34d399', c2: '#047857', gem: '#d1fae5' },
+  PLATINUM: { label: 'Platyna', c1: '#2dd4bf', c2: '#0f766e', gem: '#ccfbf1' },
+  GOLD: { label: 'Złoto', c1: '#fbbf24', c2: '#b45309', gem: '#fef3c7' },
+  SILVER: { label: 'Srebro', c1: '#cbd5e1', c2: '#475569', gem: '#f8fafc' },
+  BRONZE: { label: 'Brąz', c1: '#d97706', c2: '#78350f', gem: '#fde68a' },
+  IRON: { label: 'Żelazo', c1: '#71717a', c2: '#27272a', gem: '#d4d4d8' },
+  UNRANKED: { label: 'Unranked', c1: '#475569', c2: '#1e293b', gem: '#94a3b8' }
+};
 
 const PRESTIGE_CREST_LEVELS = [
   { id: 1, label: 'Poz. 1', color: '#94a3b8' },
@@ -86,10 +82,44 @@ const CHALLENGE_TIER_COLORS = {
   IRON: '#71717a'
 };
 
-function RankEmblemSvg({ tier = 'CHALLENGER', size = 28 }) {
-  const meta =
-    HOVERCARD_TIERS.find((t) => t.id === String(tier || '').toUpperCase()) || HOVERCARD_TIERS[0];
-  const gid = `re_${meta.id}_${size}`;
+// Module-level memory cache so switching tabs NEVER flashes "OFFLINE" or re-fetches LCU from scratch!
+const PROFILE_CACHE = {
+  account: null,
+  ownedIcons: [],
+  challengesCat: null,
+  champSkinsByKey: new Map(),
+  accountFetchedAt: 0,
+  iconsFetchedAt: 0,
+  challengesFetchedAt: 0
+};
+
+export async function prefetchProfileCache() {
+  if (!rustBridge.isDesktop) return;
+  const now = Date.now();
+  try {
+    if (!PROFILE_CACHE.account || now - PROFILE_CACHE.accountFetchedAt > 30000) {
+      const res = await rustBridge.getRiotAccountDetails();
+      if (res?.connected) {
+        PROFILE_CACHE.account = res;
+        PROFILE_CACHE.accountFetchedAt = Date.now();
+      }
+    }
+    if (PROFILE_CACHE.ownedIcons.length === 0 && PROFILE_CACHE.account?.connected) {
+      const icons = await rustBridge.getOwnedIcons();
+      if (Array.isArray(icons) && icons.length > 0) {
+        PROFILE_CACHE.ownedIcons = icons;
+        PROFILE_CACHE.iconsFetchedAt = Date.now();
+      }
+    }
+  } catch {
+    // Non-fatal background warm-up
+  }
+}
+
+function RankEmblemSvg({ tier = 'UNRANKED', size = 28 }) {
+  const key = String(tier || 'UNRANKED').toUpperCase();
+  const meta = RANK_TIER_STYLES[key] || RANK_TIER_STYLES.UNRANKED;
+  const gid = `re_${key}_${size}`;
   return (
     <svg width={size} height={size} viewBox="0 0 36 36" fill="none" aria-hidden="true">
       <defs>
@@ -129,100 +159,125 @@ function resolveSplashFromSkinId(skinId) {
   };
 }
 
-export default function ProfileAndRunesTab({
-  champion,
-  leagueConnected,
-  onToast
-}) {
-  const [studioTab, setStudioTab] = useState('appearance'); // 'appearance' | 'presence' | 'challenges' | 'loot'
-  const [account, setAccount] = useState(null);
+function ProfileAndRunesTab({ champion, leagueConnected, onToast }) {
+  const [studioTab, setStudioTab] = useState('appearance'); // 'appearance' | 'presence' | 'challenges'
+  const [account, setAccount] = useState(() => PROFILE_CACHE.account);
   const [loadingAcc, setLoadingAcc] = useState(false);
   const [savingAction, setSavingAction] = useState('');
 
   // Module 1: Appearance (Visual Splash Skin Gallery + Owned Icons + Regalia Border)
   const [bgSearch, setBgSearch] = useState('');
-  const [bgChampId, setBgChampId] = useState(champion?.id || 'Ahri');
+  const [bgChampId, setBgChampId] = useState(() => {
+    const parsed = resolveSplashFromSkinId(PROFILE_CACHE.account?.backgroundSkinId);
+    return parsed?.champ?.id || champion?.id || 'Ahri';
+  });
   const [champSkins, setChampSkins] = useState([]);
   const [loadingSkins, setLoadingSkins] = useState(false);
   const [selectedSkin, setSelectedSkin] = useState(null);
-  const [ownedIcons, setOwnedIcons] = useState([]);
+  const [ownedIcons, setOwnedIcons] = useState(() => PROFILE_CACHE.ownedIcons);
   const [loadingIcons, setLoadingIcons] = useState(false);
   const [iconSearch, setIconSearch] = useState('');
-  const [iconIdDraft, setIconIdDraft] = useState('29');
-  const [crestType, setCrestType] = useState('prestige');
-  const [prestigeCrest, setPrestigeCrest] = useState(1);
+  const [iconVisibleLimit, setIconVisibleLimit] = useState(64);
+  const [crestType, setCrestType] = useState(() => PROFILE_CACHE.account?.regaliaCrestType || 'prestige');
+  const [prestigeCrest, setPrestigeCrest] = useState(
+    () => Number(PROFILE_CACHE.account?.regaliaPrestigeCrest) || 1
+  );
 
-  // Module 2: Presence & Hovercard Studio
-  const [availDraft, setAvailDraft] = useState('chat');
-  const [statusDraft, setStatusDraft] = useState('');
-  const [hoverTier, setHoverTier] = useState('KEEP');
-  const [hoverDiv, setHoverDiv] = useState('I');
-  const [hoverQueue, setHoverQueue] = useState('RANKED_SOLO_5x5');
+  // Module 2: Presence Studio (100% Riot ToS compliant — availability & status message only)
+  const [availDraft, setAvailDraft] = useState(() => PROFILE_CACHE.account?.availability || 'chat');
+  const [statusDraft, setStatusDraft] = useState(() => PROFILE_CACHE.account?.statusMessage || '');
 
   // Module 3: Titles & Challenge Tokens
-  const [challengesCat, setChallengesCat] = useState(null);
+  const [challengesCat, setChallengesCat] = useState(() => PROFILE_CACHE.challengesCat);
   const [loadingChallenges, setLoadingChallenges] = useState(false);
   const [titleSearch, setTitleSearch] = useState('');
   const [tokenSearch, setTokenSearch] = useState('');
-  const [draftTitleId, setDraftTitleId] = useState('');
-  const [draftTokenIds, setDraftTokenIds] = useState([]);
-  const [draftBanner, setDraftBanner] = useState('');
+  const [draftTitleId, setDraftTitleId] = useState(
+    () => String(PROFILE_CACHE.account?.selectedTitleId || '')
+  );
+  const [draftTokenIds, setDraftTokenIds] = useState(
+    () => (Array.isArray(PROFILE_CACHE.account?.selectedChallengeIds) ? PROFILE_CACHE.account.selectedChallengeIds : [])
+  );
+  const [draftBanner, setDraftBanner] = useState(
+    () => String(PROFILE_CACHE.account?.bannerAccent || '')
+  );
 
-  // Module 4: Hextech Loot Manager
-  const [lootData, setLootData] = useState(null);
-  const [loadingLoot, setLoadingLoot] = useState(false);
-  const [lootSubTab, setLootSubTab] = useState('champs');
-  const [confirmBulkDisenchant, setConfirmBulkDisenchant] = useState(false);
   const bgUserPickedRef = useRef(false);
-  const disenchantBusyRef = useRef(false);
 
-  const loadAccount = useCallback(async () => {
-    if (!rustBridge.isDesktop) return;
-    setLoadingAcc(true);
-    try {
-      const res = await rustBridge.getRiotAccountDetails();
-      setAccount(res);
-      if (res?.connected) {
-        setAvailDraft(res.availability || 'chat');
-        setStatusDraft(res.statusMessage || '');
-        if (res.profile?.profileIconId) {
-          setIconIdDraft(String(res.profile.profileIconId));
-        }
-        if (res.regaliaCrestType) setCrestType(res.regaliaCrestType);
-        if (res.regaliaPrestigeCrest) setPrestigeCrest(Number(res.regaliaPrestigeCrest) || 1);
-        if (res.selectedTitleId !== undefined) setDraftTitleId(String(res.selectedTitleId || ''));
-        if (Array.isArray(res.selectedChallengeIds)) setDraftTokenIds(res.selectedChallengeIds);
-        if (res.bannerAccent !== undefined) setDraftBanner(String(res.bannerAccent || ''));
-        if (res.backgroundSkinId >= 1000 && !bgUserPickedRef.current) {
-          const parsed = resolveSplashFromSkinId(res.backgroundSkinId);
-          if (parsed?.champ?.id) {
-            setBgChampId(parsed.champ.id);
-          }
-        }
+  const applyAccountSnapshot = useCallback((res) => {
+    if (!res) return;
+    setAccount(res);
+    if (res.connected) {
+      PROFILE_CACHE.account = res;
+      PROFILE_CACHE.accountFetchedAt = Date.now();
+      setAvailDraft(res.availability || 'chat');
+      setStatusDraft(res.statusMessage || '');
+      if (res.regaliaCrestType) setCrestType(res.regaliaCrestType);
+      if (res.regaliaPrestigeCrest) setPrestigeCrest(Number(res.regaliaPrestigeCrest) || 1);
+      if (res.selectedTitleId !== undefined) setDraftTitleId(String(res.selectedTitleId || ''));
+      if (Array.isArray(res.selectedChallengeIds)) setDraftTokenIds(res.selectedChallengeIds);
+      if (res.bannerAccent !== undefined) setDraftBanner(String(res.bannerAccent || ''));
+      if (res.backgroundSkinId >= 1000 && !bgUserPickedRef.current) {
+        const parsed = resolveSplashFromSkinId(res.backgroundSkinId);
+        if (parsed?.champ?.id) setBgChampId(parsed.champ.id);
       }
-    } finally {
-      setLoadingAcc(false);
     }
   }, []);
 
-  const loadOwnedIcons = useCallback(async () => {
+  const loadAccount = useCallback(
+    async (force = false) => {
+      if (!rustBridge.isDesktop) return;
+      if (!force && PROFILE_CACHE.account?.connected && Date.now() - PROFILE_CACHE.accountFetchedAt < 15000) {
+        applyAccountSnapshot(PROFILE_CACHE.account);
+        return;
+      }
+      setLoadingAcc(true);
+      try {
+        const res = await rustBridge.getRiotAccountDetails();
+        // Never wipe cached connected account on a transient hiccup when LoL is still connected
+        if (res?.connected || !leagueConnected) {
+          applyAccountSnapshot(res);
+        }
+      } finally {
+        setLoadingAcc(false);
+      }
+    },
+    [leagueConnected, applyAccountSnapshot]
+  );
+
+  const loadOwnedIcons = useCallback(async (force = false) => {
     if (!rustBridge.isDesktop) return;
+    if (!force && PROFILE_CACHE.ownedIcons.length > 0 && Date.now() - PROFILE_CACHE.iconsFetchedAt < 120000) {
+      setOwnedIcons(PROFILE_CACHE.ownedIcons);
+      return;
+    }
     setLoadingIcons(true);
     try {
       const list = await rustBridge.getOwnedIcons();
-      setOwnedIcons(Array.isArray(list) ? list : []);
+      const safe = Array.isArray(list) ? list : [];
+      if (safe.length > 0) {
+        PROFILE_CACHE.ownedIcons = safe;
+        PROFILE_CACHE.iconsFetchedAt = Date.now();
+        setOwnedIcons(safe);
+      }
     } finally {
       setLoadingIcons(false);
     }
   }, []);
 
-  const loadChallenges = useCallback(async () => {
+  const loadChallenges = useCallback(async (force = false) => {
     if (!rustBridge.isDesktop) return;
+    if (!force && PROFILE_CACHE.challengesCat?.ok && Date.now() - PROFILE_CACHE.challengesFetchedAt < 120000) {
+      setChallengesCat(PROFILE_CACHE.challengesCat);
+      return;
+    }
     setLoadingChallenges(true);
     try {
       const cat = await rustBridge.getChallengesCatalog();
-      setChallengesCat(cat);
       if (cat?.ok) {
+        PROFILE_CACHE.challengesCat = cat;
+        PROFILE_CACHE.challengesFetchedAt = Date.now();
+        setChallengesCat(cat);
         setDraftTitleId(String(cat.selectedTitleId || ''));
         setDraftTokenIds(Array.isArray(cat.selectedChallengeIds) ? cat.selectedChallengeIds : []);
         setDraftBanner(String(cat.bannerAccent || ''));
@@ -232,29 +287,16 @@ export default function ProfileAndRunesTab({
     }
   }, []);
 
-  const loadLoot = useCallback(async () => {
-    if (!rustBridge.isDesktop) return;
-    setLoadingLoot(true);
-    try {
-      const inv = await rustBridge.getLootInventory();
-      setLootData(inv);
-    } finally {
-      setLoadingLoot(false);
-    }
-  }, []);
-
   useEffect(() => {
-    loadAccount();
+    loadAccount(false);
   }, [leagueConnected, loadAccount]);
 
   useEffect(() => {
     if (!account?.connected) return;
     if (studioTab === 'appearance' && ownedIcons.length === 0 && !loadingIcons) {
-      loadOwnedIcons();
+      loadOwnedIcons(false);
     } else if (studioTab === 'challenges' && !challengesCat && !loadingChallenges) {
-      loadChallenges();
-    } else if (studioTab === 'loot' && !lootData && !loadingLoot) {
-      loadLoot();
+      loadChallenges(false);
     }
   }, [
     studioTab,
@@ -264,10 +306,7 @@ export default function ProfileAndRunesTab({
     loadOwnedIcons,
     challengesCat,
     loadingChallenges,
-    loadChallenges,
-    lootData,
-    loadingLoot,
-    loadLoot
+    loadChallenges
   ]);
 
   const bgChamp = useMemo(
@@ -293,12 +332,24 @@ export default function ProfileAndRunesTab({
         alive = false;
       };
     }
+
+    const cached = PROFILE_CACHE.champSkinsByKey.get(key);
+    if (cached && cached.length > 0) {
+      setChampSkins(cached);
+      const currentMatch = cached.find((s) => Number(s.id) === Number(account?.backgroundSkinId));
+      setSelectedSkin(currentMatch || cached[0]);
+      return () => {
+        alive = false;
+      };
+    }
+
     setLoadingSkins(true);
     rustBridge
       .getChampionBgSkins(key)
       .then((list) => {
         if (!alive) return;
         if (Array.isArray(list) && list.length > 0) {
+          PROFILE_CACHE.champSkinsByKey.set(key, list);
           setChampSkins(list);
           const currentMatch = list.find((s) => Number(s.id) === Number(account?.backgroundSkinId));
           setSelectedSkin(currentMatch || list[0]);
@@ -332,11 +383,16 @@ export default function ProfileAndRunesTab({
   const filteredIcons = useMemo(() => {
     const q = iconSearch.trim().toLowerCase();
     const list = ownedIcons || [];
-    if (!q) return list.slice(0, 48);
-    return list
-      .filter((ic) => String(ic.id).includes(q) || (ic.title || '').toLowerCase().includes(q))
-      .slice(0, 48);
+    if (!q) return list;
+    return list.filter(
+      (ic) => String(ic.id).includes(q) || (ic.title || '').toLowerCase().includes(q)
+    );
   }, [ownedIcons, iconSearch]);
+
+  const visibleIcons = useMemo(
+    () => filteredIcons.slice(0, iconVisibleLimit),
+    [filteredIcons, iconVisibleLimit]
+  );
 
   const filteredTitles = useMemo(() => {
     const q = titleSearch.trim().toLowerCase();
@@ -355,9 +411,7 @@ export default function ProfileAndRunesTab({
     const list = challengesCat?.tokens || [];
     if (!q) return list.slice(0, 40);
     return list
-      .filter(
-        (t) => t.name.toLowerCase().includes(q) || t.level.toLowerCase().includes(q)
-      )
+      .filter((t) => t.name.toLowerCase().includes(q) || t.level.toLowerCase().includes(q))
       .slice(0, 40);
   }, [challengesCat, tokenSearch]);
 
@@ -368,23 +422,20 @@ export default function ProfileAndRunesTab({
     try {
       const res = await rustBridge.setProfileBackground(sid);
       onToast && onToast(res?.message || 'Zmieniono tło profilu');
-      if (res?.ok) loadAccount();
+      if (res?.ok) loadAccount(true);
     } finally {
       setSavingAction('');
     }
   };
 
-  const handleApplyIcon = async (explicitId = null) => {
-    const idNum = Number(explicitId != null ? explicitId : iconIdDraft);
+  const handleApplyIcon = async (explicitId) => {
+    const idNum = Number(explicitId);
     if (!Number.isFinite(idNum) || idNum < 0) return;
     setSavingAction('icon');
     try {
       const res = await rustBridge.setProfileIcon(idNum);
       onToast && onToast(res?.message || 'Zmieniono ikonę');
-      if (res?.ok) {
-        setIconIdDraft(String(idNum));
-        loadAccount();
-      }
+      if (res?.ok) loadAccount(true);
     } finally {
       setSavingAction('');
     }
@@ -395,7 +446,7 @@ export default function ProfileAndRunesTab({
     try {
       const res = await rustBridge.updateRegalia(crestType, prestigeCrest);
       onToast && onToast(res?.message || 'Zaktualizowano ramkę profilu');
-      if (res?.ok) loadAccount();
+      if (res?.ok) loadAccount(true);
     } finally {
       setSavingAction('');
     }
@@ -406,9 +457,9 @@ export default function ProfileAndRunesTab({
     const msg = overrideMsg ?? statusDraft;
     setSavingAction('presence');
     try {
-      const res = await rustBridge.updatePresenceStudio(av, msg, hoverTier, hoverDiv, hoverQueue);
-      onToast && onToast(res?.message || 'Zapisano kartę obecności');
-      if (res?.ok) loadAccount();
+      const res = await rustBridge.updatePresenceStudio(av, msg, 'KEEP', 'I', 'RANKED_SOLO_5x5');
+      onToast && onToast(res?.message || 'Zapisano status obecności');
+      if (res?.ok) loadAccount(true);
     } finally {
       setSavingAction('');
     }
@@ -430,27 +481,10 @@ export default function ProfileAndRunesTab({
       const res = await rustBridge.updateChallengePreferences(tId, toks, draftBanner);
       onToast && onToast(res?.message || 'Zapisano tytuł i odznaki');
       if (res?.ok) {
-        loadAccount();
-        loadChallenges();
+        loadAccount(true);
+        loadChallenges(true);
       }
     } finally {
-      setSavingAction('');
-    }
-  };
-
-  const handleDisenchant = async (targetLootId = null, onlyDuplicates = true) => {
-    if (disenchantBusyRef.current) return;
-    disenchantBusyRef.current = true;
-    setSavingAction('loot');
-    setConfirmBulkDisenchant(false);
-    try {
-      const res = await rustBridge.disenchantChampionShards(targetLootId, onlyDuplicates);
-      onToast && onToast(res?.message || 'Rozłożono odłamki');
-      if (res?.ok) {
-        await Promise.all([loadLoot(), loadAccount()]);
-      }
-    } finally {
-      disenchantBusyRef.current = false;
       setSavingAction('');
     }
   };
@@ -471,7 +505,6 @@ export default function ProfileAndRunesTab({
   const previewSkinNum = Number(selectedSkin?.skinNum ?? 0);
   const selectedSplashUrl = `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${bgChamp?.id || 'Ahri'}_${previewSkinNum}.jpg`;
 
-  // Live Hero Stage splash crossfades instantly when user browses skins!
   const liveStageSplashUrl =
     studioTab === 'appearance' && selectedSkin
       ? selectedSplashUrl
@@ -486,25 +519,13 @@ export default function ProfileAndRunesTab({
       ? '#38bdf8'
       : activeCrestMeta.color;
 
-  const displayRankTier =
-    hoverTier !== 'KEEP' ? hoverTier : account?.hovercardTier || 'CHALLENGER';
+  const displayRankTier = String(account?.hovercardTier || 'UNRANKED').toUpperCase();
   const availMeta =
     AVAILABILITY_OPTIONS.find((a) => a.id === availDraft) || AVAILABILITY_OPTIONS[0];
 
-  const top3Mastery = (account?.topMastery || []).slice(0, 3);
-  const restMastery = (account?.topMastery || []).slice(3);
-  // Esports podium order: [#2 Left, #1 Center Elevated, #3 Right]
-  const podiumSlots = [
-    top3Mastery[1] ? { rank: 2, entry: top3Mastery[1], medal: 'silver' } : null,
-    top3Mastery[0] ? { rank: 1, entry: top3Mastery[0], medal: 'gold' } : null,
-    top3Mastery[2] ? { rank: 3, entry: top3Mastery[2], medal: 'bronze' } : null
-  ].filter(Boolean);
-
   return (
     <div className="tab-view-enter" style={{ display: 'flex', flexDirection: 'column', gap: 15 }}>
-      {/* ===================================================================
-          LIVE 1:1 INTERACTIVE LOL CLIENT PROFILE STAGE (JUST LIKE GRA LOBBY!)
-          =================================================================== */}
+      {/* LIVE LOL CLIENT PROFILE STAGE */}
       <div className="card-surface profile-live-stage">
         <div
           className="profile-hero-splash"
@@ -515,7 +536,6 @@ export default function ProfileAndRunesTab({
         <div className="profile-hero-body">
           <div className="profile-stage-top">
             <div className="profile-stage-identity">
-              {/* LIVE PRESTIGE CREST RING AROUND SUMMONER ICON */}
               <div
                 className="profile-crest-ring"
                 style={{
@@ -527,53 +547,89 @@ export default function ProfileAndRunesTab({
                 }}
               >
                 <img src={getProfileIconUrl(prof?.profileIconId || 29)} alt="" />
-                <span className="profile-stage-dot" style={{ background: connected ? availMeta.dot : '#64748b' }} />
+                <span
+                  className="profile-stage-dot"
+                  style={{ background: connected ? availMeta.dot : '#64748b' }}
+                />
                 {connected && <span className="profile-lv-pill">{prof.summonerLevel}</span>}
               </div>
 
               <div style={{ minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <span className="profile-stage-name">
-                    {connected ? prof.riotId : 'Oczekiwanie na klienta LoL'}
+                    {connected
+                      ? prof.riotId
+                      : leagueConnected
+                      ? 'Ładowanie profilu LoL...'
+                      : 'Oczekiwanie na klienta LoL'}
                   </span>
                   <span className="party-region-pill">
-                    {connected ? (prof.region || 'EUNE').toUpperCase() : 'OFFLINE'}
+                    {connected ? (prof.region || 'EUNE').toUpperCase() : leagueConnected ? 'LCU' : 'OFFLINE'}
                   </span>
                   {connected && (
                     <span className="updater-new-pill">
-                      <ShieldCheck size={11} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 3 }} />
+                      <ShieldCheck
+                        size={11}
+                        style={{ display: 'inline', verticalAlign: '-2px', marginRight: 3 }}
+                      />
                       LCU API
                     </span>
                   )}
                 </div>
 
-                <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 4, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <div
+                  style={{
+                    fontSize: 12,
+                    color: 'var(--text-2)',
+                    marginTop: 4,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    flexWrap: 'wrap'
+                  }}
+                >
                   {connected ? (
                     <>
-                      <span>Honor <strong>Poz. {account.honorLevel}</strong> ({account.honorCheckpoint}/3)</span>
-                      {account.challengeTitle && <span>· <strong>„{account.challengeTitle}”</strong></span>}
+                      <span>
+                        Honor <strong>Poz. {account.honorLevel}</strong> ({account.honorCheckpoint}/3)
+                      </span>
+                      {account.challengeTitle && (
+                        <span>
+                          · <strong>„{account.challengeTitle}”</strong>
+                        </span>
+                      )}
                       {account.rankedSolo && account.rankedSolo !== 'Unranked' && (
-                        <span>· Solo: <strong style={{ color: '#7dd3fc' }}>{account.rankedSolo}</strong></span>
+                        <span>
+                          · Solo: <strong style={{ color: '#7dd3fc' }}>{account.rankedSolo}</strong>
+                        </span>
                       )}
                     </>
                   ) : (
-                    <span>Uruchom klienta League of Legends — profil, skórki, ikony i Warsztat wczytają się automatycznie.</span>
+                    <span>
+                      Uruchom klienta League of Legends — profil, skórki i ikony wczytają się automatycznie.
+                    </span>
                   )}
                 </div>
               </div>
             </div>
 
-            {/* RIGHT STAGE: LIVE RANK SHIELD + ACTION BUTTONS */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               {connected && (
-                <div className="profile-stage-rank-pill" title="Aktualna ranga wyświetlana na karcie znajomych">
+                <div className="profile-stage-rank-pill" title="Aktualna ranga konta">
                   <RankEmblemSvg tier={displayRankTier} size={28} />
                   <div>
-                    <div style={{ fontSize: 10, color: 'var(--text-3)', fontWeight: 700, textTransform: 'uppercase' }}>
-                      Karta rangi
+                    <div
+                      style={{
+                        fontSize: 10,
+                        color: 'var(--text-3)',
+                        fontWeight: 700,
+                        textTransform: 'uppercase'
+                      }}
+                    >
+                      Ranga
                     </div>
                     <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-1)' }}>
-                      {HOVERCARD_TIERS.find((t) => t.id === displayRankTier)?.label || displayRankTier}
+                      {RANK_TIER_STYLES[displayRankTier]?.label || displayRankTier}
                     </div>
                   </div>
                 </div>
@@ -583,10 +639,10 @@ export default function ProfileAndRunesTab({
                 type="button"
                 className="btn btn-xs"
                 onClick={() => {
-                  loadAccount();
-                  if (studioTab === 'appearance') loadOwnedIcons();
-                  if (studioTab === 'challenges') loadChallenges();
-                  if (studioTab === 'loot') loadLoot();
+                  PROFILE_CACHE.champSkinsByKey.clear();
+                  loadAccount(true);
+                  if (studioTab === 'appearance') loadOwnedIcons(true);
+                  if (studioTab === 'challenges') loadChallenges(true);
                 }}
                 disabled={loadingAcc}
               >
@@ -604,9 +660,8 @@ export default function ProfileAndRunesTab({
             </div>
           </div>
 
-          {/* GLOWING ESSENCE & COLLECTION ORBS STRIP */}
           {connected && (
-            <div className="profile-wallet-grid six-cols">
+            <div className="profile-wallet-grid">
               <div className="profile-stat-tile orb-be">
                 <span className="profile-stat-lbl">Niebieska Esencja</span>
                 <strong className="profile-stat-val" style={{ color: '#38bdf8' }}>
@@ -634,13 +689,8 @@ export default function ProfileAndRunesTab({
               <div className="profile-stat-tile">
                 <span className="profile-stat-lbl">Kolekcja</span>
                 <strong className="profile-stat-val" style={{ fontSize: 12 }}>
-                  {account.ownedChampionsCount} post. · {account.ownedSkinsCount} sk. · {account.ownedIconsCount} ik.
-                </strong>
-              </div>
-              <div className="profile-stat-tile">
-                <span className="profile-stat-lbl">Warsztat</span>
-                <strong className="profile-stat-val" style={{ fontSize: 12 }}>
-                  {account.chests} skrz. · {account.keys} kl. · {account.champShards} odł.
+                  {account.ownedChampionsCount} post. · {account.ownedSkinsCount} sk. ·{' '}
+                  {account.ownedIconsCount} ik.
                 </strong>
               </div>
             </div>
@@ -648,13 +698,12 @@ export default function ProfileAndRunesTab({
         </div>
       </div>
 
-      {/* STUDIO NAVIGATION PILLS */}
+      {/* STUDIO NAVIGATION PILLS (3 CLEAN MODULES — HEXTECH/MASTERY REMOVED) */}
       <div className="profile-studio-tabs">
         {[
-          ['appearance', 'Wygląd (Posiadane Skórki · Ikony · Ramka)', ImageIcon],
-          ['presence', 'Status i Obecność (LCU)', User],
-          ['challenges', 'Tytuły i 3 Medaliony', Crown],
-          ['loot', 'Warsztat Hextech i Podium Maestrii', Package]
+          ['appearance', 'Wygląd (Skórki · Ikony · Ramka)', ImageIcon],
+          ['presence', 'Status i Obecność', User],
+          ['challenges', 'Tytuły i 3 Medaliony', Crown]
         ].map(([id, label, IconComp]) => (
           <button
             key={id}
@@ -668,20 +717,26 @@ export default function ProfileAndRunesTab({
         ))}
       </div>
 
-      {/* ===================================================================
-          MODULE 1: VISUAL SPLASH-ART SKIN GALLERY + OWNED ICONS + CREST RING
-          =================================================================== */}
+      {/* MODULE 1: APPEARANCE */}
       {studioTab === 'appearance' && (
         <div className="settings-two-col">
-          {/* LEFT: REAL VISUAL SPLASH-ART SKIN GALLERY */}
+          {/* LEFT: OWNED SPLASH-ART SKIN GALLERY */}
           <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                flexWrap: 'wrap'
+              }}
+            >
               <div>
                 <span className="section-title">
                   <ImageIcon size={14} color="var(--cyan)" /> Posiadane Skórki na Tło ({bgChamp?.name})
                 </span>
                 <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>
-                  Zgodnie z Riot ToS jako tło profilu możesz ustawić wyłącznie posiadane skórki.
+                  Kliknij posiadaną skórkę, aby podejrzeć, lub 2× aby ustawić tło w kliencie LoL.
                 </div>
               </div>
               <button
@@ -690,11 +745,10 @@ export default function ProfileAndRunesTab({
                 disabled={!connected || !selectedSkin?.id || !selectedSkin?.owned || savingAction === 'bg'}
                 onClick={() => handleApplyBg()}
               >
-                <Check size={12} /> Ustaw w kliencie LoL
+                <Check size={12} /> Ustaw w LoL
               </button>
             </div>
 
-            {/* VISUAL 16:9 SPLASH ART CARDS GRID (OWNED-ONLY APPLY PER RIOT TOS) */}
             <div className="bg-skin-visual-grid">
               {loadingSkins ? (
                 <div style={{ fontSize: 12, color: 'var(--text-3)', gridColumn: '1 / -1' }}>
@@ -704,52 +758,51 @@ export default function ProfileAndRunesTab({
                 [...champSkins]
                   .sort((a, b) => Number(Boolean(b.owned)) - Number(Boolean(a.owned)))
                   .map((sk) => {
-                  const isSel = Number(selectedSkin?.id) === Number(sk.id);
-                  const isCurrent = Number(account?.backgroundSkinId) === Number(sk.id);
-                  const isOwned = Boolean(sk.owned);
-                  const thumbUrl = `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${bgChamp?.id || 'Ahri'}_${sk.skinNum}.jpg`;
-                  return (
-                    <button
-                      key={sk.id}
-                      type="button"
-                      disabled={!isOwned}
-                      className={`bg-skin-visual-card ${isSel ? 'selected' : ''} ${isCurrent ? 'equipped' : ''} ${!isOwned ? 'locked-skin' : ''}`}
-                      onClick={() => isOwned && setSelectedSkin(sk)}
-                      onDoubleClick={() => connected && isOwned && handleApplyBg(sk.id)}
-                      title={
-                        isOwned
-                          ? `${sk.name} — kliknij, aby podejrzeć · kliknij 2×, aby ustawić`
-                          : `${sk.name} — nieposiadana (zablokowane zgodnie z Riot ToS)`
-                      }
-                    >
-                      <img
-                        src={thumbUrl}
-                        alt={sk.name}
-                        loading="lazy"
-                        onError={(e) => {
-                          if (e.currentTarget.dataset.fb) return;
-                          e.currentTarget.dataset.fb = '1';
-                          e.currentTarget.src = `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${bgChamp?.id || 'Ahri'}_0.jpg`;
-                        }}
-                      />
-                      <div className="bg-skin-visual-overlay">
-                        <span className="bg-skin-visual-name">{sk.name}</span>
-                        {isCurrent && <span className="bg-skin-eq-dot">✓</span>}
-                        {!isOwned && <span className="bg-skin-lock-tag">Zablokowana</span>}
-                      </div>
-                    </button>
-                  );
-                })
+                    const isSel = Number(selectedSkin?.id) === Number(sk.id);
+                    const isCurrent = Number(account?.backgroundSkinId) === Number(sk.id);
+                    const isOwned = Boolean(sk.owned);
+                    const thumbUrl = `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${bgChamp?.id || 'Ahri'}_${sk.skinNum}.jpg`;
+                    return (
+                      <button
+                        key={sk.id}
+                        type="button"
+                        disabled={!isOwned}
+                        className={`bg-skin-visual-card ${isSel ? 'selected' : ''} ${isCurrent ? 'equipped' : ''} ${!isOwned ? 'locked-skin' : ''}`}
+                        onClick={() => isOwned && setSelectedSkin(sk)}
+                        onDoubleClick={() => connected && isOwned && handleApplyBg(sk.id)}
+                        title={
+                          isOwned
+                            ? `${sk.name} — kliknij 2×, aby ustawić`
+                            : `${sk.name} — skórka nieposiadana`
+                        }
+                      >
+                        <img
+                          src={thumbUrl}
+                          alt={sk.name}
+                          loading="lazy"
+                          onError={(e) => {
+                            if (e.currentTarget.dataset.fb) return;
+                            e.currentTarget.dataset.fb = '1';
+                            e.currentTarget.src = `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${bgChamp?.id || 'Ahri'}_0.jpg`;
+                          }}
+                        />
+                        <div className="bg-skin-visual-overlay">
+                          <span className="bg-skin-visual-name">{sk.name}</span>
+                          {isCurrent && <span className="bg-skin-eq-dot">✓</span>}
+                          {!isOwned && <span className="bg-skin-lock-tag">Zablokowana</span>}
+                        </div>
+                      </button>
+                    );
+                  })
               )}
             </div>
 
-            {/* CHAMPION SEARCH + VISUAL PORTRAIT STRIP */}
             <div className="search-wrap">
               <Search size={13} className="search-icon" />
               <input
                 className="search-input"
                 style={{ height: 34, fontSize: 12 }}
-                placeholder="Zmień bohatera w galerii (np. Ahri, Morgana, Jhin, Aurora)..."
+                placeholder="Zmień bohatera (np. Ahri, Morgana, Jhin, Aurora)..."
                 value={bgSearch}
                 onChange={(e) => setBgSearch(e.target.value)}
               />
@@ -772,14 +825,16 @@ export default function ProfileAndRunesTab({
             </div>
           </div>
 
-          {/* RIGHT: OWNED ICONS WALL + COLOR-CODED PRESTIGE CREST RING PICKER */}
+          {/* RIGHT: ALL OWNED + CLASSIC ICONS (CACHED + FAST PAGINATION) + PRESTIGE CREST */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <span className="section-title">
-                  <Sparkles size={14} color="var(--cyan)" /> Twoje Posiadane Ikony ({ownedIcons.length})
+                  <Sparkles size={14} color="var(--cyan)" /> Dostępne Ikony ({filteredIcons.length})
                 </span>
-                <span style={{ fontSize: 11, color: 'var(--text-3)' }}>Kliknij ikonę, aby ustawić</span>
+                <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                  Pokazano {visibleIcons.length} z {filteredIcons.length}
+                </span>
               </div>
 
               <div className="search-wrap">
@@ -787,23 +842,26 @@ export default function ProfileAndRunesTab({
                 <input
                   className="search-input"
                   style={{ height: 32, fontSize: 12 }}
-                  placeholder="Szukaj posiadanej ikony po nazwie lub numerze..."
+                  placeholder="Szukaj ikony po nazwie lub numerze..."
                   value={iconSearch}
-                  onChange={(e) => setIconSearch(e.target.value)}
+                  onChange={(e) => {
+                    setIconSearch(e.target.value);
+                    setIconVisibleLimit(64);
+                  }}
                 />
               </div>
 
               <div className="owned-icons-grid">
-                {loadingIcons ? (
+                {loadingIcons && ownedIcons.length === 0 ? (
                   <span style={{ fontSize: 12, color: 'var(--text-3)', gridColumn: '1 / -1' }}>
-                    Wczytywanie posiadanych ikon z LCU...
+                    Wczytywanie dostępnych ikon z klienta LoL...
                   </span>
-                ) : filteredIcons.length === 0 ? (
+                ) : visibleIcons.length === 0 ? (
                   <span style={{ fontSize: 12, color: 'var(--text-3)', gridColumn: '1 / -1' }}>
-                    {connected ? 'Brak pasujących ikon.' : 'Połącz klienta LoL, aby wczytać swoje ikony.'}
+                    {connected ? 'Brak pasujących ikon.' : 'Połącz klienta LoL, aby wczytać ikony.'}
                   </span>
                 ) : (
-                  filteredIcons.map((ic) => {
+                  visibleIcons.map((ic) => {
                     const isCur = Number(prof?.profileIconId) === Number(ic.id);
                     return (
                       <button
@@ -814,15 +872,36 @@ export default function ProfileAndRunesTab({
                         onClick={() => handleApplyIcon(ic.id)}
                         title={`${ic.title} (#${ic.id})`}
                       >
-                        <img src={getProfileIconUrl(ic.id)} alt={ic.title} loading="lazy" />
+                        <img src={getProfileIconUrl(ic.id)} alt={ic.title} loading="lazy" decoding="async" />
                       </button>
                     );
                   })
                 )}
               </div>
+
+              {filteredIcons.length > visibleIcons.length && (
+                <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+                  <button
+                    type="button"
+                    className="btn btn-xs btn-cyan"
+                    onClick={() => setIconVisibleLimit((prev) => prev + 80)}
+                  >
+                    Pokaż więcej (+{Math.min(80, filteredIcons.length - visibleIcons.length)})
+                  </button>
+                  {filteredIcons.length - visibleIcons.length > 80 && (
+                    <button
+                      type="button"
+                      className="btn btn-xs"
+                      onClick={() => setIconVisibleLimit(filteredIcons.length)}
+                    >
+                      Wszystkie ({filteredIcons.length})
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
-            {/* COLOR-CODED VISUAL PRESTIGE CREST RING PICKER */}
+            {/* PRESTIGE CREST RING PICKER */}
             <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <span className="section-title">
@@ -892,18 +971,14 @@ export default function ProfileAndRunesTab({
         </div>
       )}
 
-      {/* ===================================================================
-          MODULE 2: INTERACTIVE 1:1 HOVERCARD SIMULATOR + SVG RANK SHIELDS
-          =================================================================== */}
+      {/* MODULE 2: PRESENCE & STATUS */}
       {studioTab === 'presence' && (
         <div className="settings-two-col">
-          {/* LEFT: LIVE 1:1 FRIEND-LIST HOVERCARD SIMULATOR + STATUS CONTROLS */}
           <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
             <span className="section-title">
-              <User size={14} color="var(--cyan)" /> Podgląd 1:1 karty znajomych (Hovercard)
+              <User size={14} color="var(--cyan)" /> Podgląd karty znajomych
             </span>
 
-            {/* REALISTIC INTERACTIVE LOL FRIEND HOVERCARD */}
             <div className="lol-hovercard-sim">
               <div
                 className="lol-hc-banner"
@@ -916,7 +991,7 @@ export default function ProfileAndRunesTab({
                     <span className="lol-hc-status-dot" style={{ background: availMeta.dot }} />
                   </div>
                   <div style={{ minWidth: 0, flex: 1 }}>
-                    <div className="lol-hc-name">{prof?.riotId || 'burzyn#xdd'}</div>
+                    <div className="lol-hc-name">{prof?.riotId || 'Gracz LoL'}</div>
                     <div className="lol-hc-status-text" style={{ color: availMeta.dot }}>
                       {availMeta.label} · {account?.challengeTitle || 'ARAM: Mayhem'}
                     </div>
@@ -930,15 +1005,9 @@ export default function ProfileAndRunesTab({
                 </div>
                 <div className="lol-hc-meta">
                   <span>
-                    Ranga na liście:{' '}
-                    <strong style={{ color: '#e0f2fe' }}>
-                      {hoverTier === 'KEEP'
-                        ? account?.hovercardTier || 'Domyślna'
-                        : hoverTier === 'UNRANKED'
-                        ? 'Unranked'
-                        : `${HOVERCARD_TIERS.find((t) => t.id === hoverTier)?.label || hoverTier}${
-                            ['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(hoverTier) ? '' : ` ${hoverDiv}`
-                          }`}
+                    Ranga:{' '}
+                    <strong style={{ color: 'var(--text-1)' }}>
+                      {account?.rankedSolo || 'Unranked'}
                     </strong>
                   </span>
                 </div>
@@ -995,11 +1064,10 @@ export default function ProfileAndRunesTab({
             </div>
           </div>
 
-          {/* RIGHT: RIOT-TOS-COMPLIANT REAL RANKED & PRESENCE SUMMARY (ZERO FAKE RANK SPOOFING!) */}
           <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <span className="section-title">
-                <Award size={14} color="var(--cyan)" /> Zapisz Status w Kliencie LoL
+                <Award size={14} color="var(--cyan)" /> Statystyki Konta
               </span>
               <button
                 type="button"
@@ -1037,31 +1105,13 @@ export default function ProfileAndRunesTab({
                 </strong>
               </div>
             </div>
-
-            <div
-              style={{
-                padding: '10px 12px',
-                borderRadius: 10,
-                background: 'rgba(16, 185, 129, 0.08)',
-                border: '1px solid rgba(16, 185, 129, 0.24)',
-                fontSize: 11.5,
-                color: 'var(--text-2)',
-                lineHeight: 1.5
-              }}
-            >
-              <strong style={{ color: '#34d399' }}>Zgodność z Riot Games ToS:</strong>{' '}
-              ChaosHub pozwala edytować wyłącznie Twój realny status dostępności i opis pod nickiem. Podszywanie się pod nieposiadaną rangę zostało usunięte, aby aplikacja była gotowa do rejestracji w Riot Developer Portal.
-            </div>
           </div>
         </div>
       )}
 
-      {/* ===================================================================
-          MODULE 3: VISUAL 3-MEDALLION CHALLENGE SHOWCASE + TITLES
-          =================================================================== */}
+      {/* MODULE 3: TITLES & 3 MEDALLIONS */}
       {studioTab === 'challenges' && (
         <div className="settings-two-col">
-          {/* LEFT: UNLOCKED TITLES */}
           <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <span className="section-title">
@@ -1093,7 +1143,7 @@ export default function ProfileAndRunesTab({
 
             <div className="studio-scroll-list">
               {loadingChallenges ? (
-                <span style={{ fontSize: 12, color: 'var(--text-3)' }}>Wczytywanie tytułów z LCU...</span>
+                <span style={{ fontSize: 12, color: 'var(--text-3)' }}>Wczytywanie tytułów...</span>
               ) : filteredTitles.length === 0 ? (
                 <span style={{ fontSize: 12, color: 'var(--text-3)' }}>Brak pasujących tytułów.</span>
               ) : (
@@ -1122,9 +1172,16 @@ export default function ProfileAndRunesTab({
             </div>
           </div>
 
-          {/* RIGHT: 3 BIG GLOWING MEDALLION SLOTS + EARNED TOKENS */}
           <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+                flexWrap: 'wrap'
+              }}
+            >
               <span className="section-title">
                 <Sparkles size={14} color="var(--cyan)" /> 3 Medaliony na Profilu
               </span>
@@ -1151,7 +1208,6 @@ export default function ProfileAndRunesTab({
               </div>
             </div>
 
-            {/* 3 VISUAL CIRCULAR MEDALLION SLOTS */}
             <div className="medallion-slots-row">
               {[0, 1, 2].map((idx) => {
                 const tid = draftTokenIds[idx];
@@ -1162,7 +1218,14 @@ export default function ProfileAndRunesTab({
                     key={idx}
                     type="button"
                     className={`medallion-slot ${tid ? 'filled' : ''}`}
-                    style={col ? { borderColor: col, boxShadow: `0 0 18px color-mix(in srgb, ${col} 35%, transparent)` } : undefined}
+                    style={
+                      col
+                        ? {
+                            borderColor: col,
+                            boxShadow: `0 0 18px color-mix(in srgb, ${col} 35%, transparent)`
+                          }
+                        : undefined
+                    }
                     onClick={() => tid && toggleDraftToken(tid)}
                     title={tk ? `${tk.name} (${tk.level}) — kliknij, aby zdjąć` : `Wolny slot #${idx + 1}`}
                   >
@@ -1208,8 +1271,24 @@ export default function ProfileAndRunesTab({
                       onClick={() => toggleDraftToken(tk.id)}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                        <span style={{ width: 8, height: 8, borderRadius: '50%', background: tierColor, flexShrink: 0 }} />
-                        <span style={{ fontSize: 12, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <span
+                          style={{
+                            width: 8,
+                            height: 8,
+                            borderRadius: '50%',
+                            background: tierColor,
+                            flexShrink: 0
+                          }}
+                        />
+                        <span
+                          style={{
+                            fontSize: 12,
+                            fontWeight: 600,
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap'
+                          }}
+                        >
                           {tk.name}
                         </span>
                       </div>
@@ -1225,195 +1304,8 @@ export default function ProfileAndRunesTab({
           </div>
         </div>
       )}
-
-      {/* ===================================================================
-          MODULE 4: ESPORTS TOP-3 MASTERY PODIUM + VISUAL HEXTECH VAULT
-          =================================================================== */}
-      {studioTab === 'loot' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 15 }}>
-          {/* ESPORTS TOP-3 MASTERY PODIUM (SAME SPATIAL MAGIC AS GRA LOBBY!) */}
-          {connected && podiumSlots.length > 0 && (
-            <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <span className="section-title">
-                <Crown size={14} color="#fbbf24" /> Podium Maestrii Bohaterów
-              </span>
-
-              <div className="mastery-podium-stage">
-                {podiumSlots.map(({ rank, entry, medal }) => {
-                  const ch = getChampionByKey(entry.championKey);
-                  if (!ch) return null;
-                  const splash = `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${ch.id}_0.jpg`;
-                  return (
-                    <div key={entry.championKey} className={`mastery-podium-card medal-${medal}`}>
-                      <div className="podium-splash" style={{ backgroundImage: `url(${splash})` }} />
-                      <div className="podium-scrim" />
-                      <div className="podium-content">
-                        <span className={`podium-rank-badge medal-${medal}`}>#{rank}</span>
-                        <img src={ch.icon} alt={ch.name} className="podium-ava" />
-                        <div className="podium-champ-name">{ch.name}</div>
-                        <div className="podium-pts">
-                          Poz. <strong>{entry.championLevel}</strong> ·{' '}
-                          {Number(entry.championPoints || 0).toLocaleString('pl-PL')} pkt
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {restMastery.length > 0 && (
-                <div className="mastery-studio-grid">
-                  {restMastery.map((m, idx) => {
-                    const ch = getChampionByKey(m.championKey);
-                    if (!ch) return null;
-                    return (
-                      <div key={m.championKey} className="mastery-studio-tile">
-                        <span className="mastery-rank-num">#{idx + 4}</span>
-                        <img src={ch.icon} alt={ch.name} />
-                        <div style={{ minWidth: 0, flex: 1 }}>
-                          <div style={{ fontSize: 12.5, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {ch.name}
-                          </div>
-                          <div style={{ fontSize: 10.5, color: 'var(--text-3)' }}>
-                            Poz. <strong style={{ color: '#fbbf24' }}>{m.championLevel}</strong> ·{' '}
-                            {Number(m.championPoints || 0).toLocaleString('pl-PL')} pkt
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* VISUAL HEXTECH VAULT */}
-          <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-              <div>
-                <span className="section-title">
-                  <Package size={14} color="var(--cyan)" /> Warsztat Hextech
-                </span>
-                {lootData?.ok && (
-                  <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 2 }}>
-                    Odłamki postaci: <strong>{lootData.championShards.length}</strong> (
-                    <strong style={{ color: '#38bdf8' }}>
-                      +{Number(lootData.totalChampBe || 0).toLocaleString('pl-PL')} BE
-                    </strong>
-                    ) · Skórki: <strong>{lootData.skinShards.length}</strong> (
-                    <strong style={{ color: '#fb923c' }}>
-                      +{Number(lootData.totalSkinOe || 0).toLocaleString('pl-PL')} OE
-                    </strong>
-                    )
-                  </div>
-                )}
-              </div>
-
-              {lootData?.duplicateChampCount > 0 && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  {confirmBulkDisenchant ? (
-                    <>
-                      <button
-                        type="button"
-                        className="btn btn-xs btn-cyan"
-                        disabled={savingAction === 'loot'}
-                        onClick={() => handleDisenchant(null, true)}
-                      >
-                        Potwierdź: Rozłóż {lootData.duplicateChampCount} szt. (+
-                        {Number(lootData.duplicateChampBe || 0).toLocaleString('pl-PL')} BE)
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-xs"
-                        onClick={() => setConfirmBulkDisenchant(false)}
-                      >
-                        Anuluj
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      className="btn btn-xs btn-cyan"
-                      disabled={!connected || savingAction === 'loot'}
-                      onClick={() => setConfirmBulkDisenchant(true)}
-                    >
-                      <Trash2 size={12} /> Rozłóż duplikaty bohaterów (+
-                      {Number(lootData.duplicateChampBe || 0).toLocaleString('pl-PL')} BE)
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {[
-                ['champs', `Odłamki bohaterów (${lootData?.championShards?.length || 0})`],
-                ['skins', `Odłamki skórek (${lootData?.skinShards?.length || 0})`],
-                ['materials', `Skrzynki i materiały (${lootData?.materials?.length || 0})`]
-              ].map(([id, lbl]) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={`pill-btn ${lootSubTab === id ? 'active' : ''}`}
-                  onClick={() => setLootSubTab(id)}
-                >
-                  {lbl}
-                </button>
-              ))}
-            </div>
-
-            {loadingLoot ? (
-              <div style={{ fontSize: 12, color: 'var(--text-3)' }}>Wczytywanie Warsztatu Hextech...</div>
-            ) : !lootData?.ok ? (
-              <div style={{ fontSize: 12, color: 'var(--text-3)' }}>
-                Połącz klienta LoL, aby zobaczyć swój ekwipunek Hextech.
-              </div>
-            ) : (
-              <div className="loot-cards-grid">
-                {(lootSubTab === 'champs'
-                  ? lootData.championShards
-                  : lootSubTab === 'skins'
-                  ? lootData.skinShards
-                  : lootData.materials
-                ).map((item) => {
-                  const ch = item.championKey ? getChampionByKey(item.championKey) : null;
-                  return (
-                    <div key={item.lootId} className="loot-item-card">
-                      {ch && <img src={ch.icon} alt="" className="loot-champ-ico" />}
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {item.name} {item.count > 1 ? `×${item.count}` : ''}
-                        </div>
-                        <div style={{ fontSize: 10.5, color: 'var(--text-3)', display: 'flex', gap: 6, alignItems: 'center' }}>
-                          {item.disenchantValue > 0 && (
-                            <span style={{ color: item.category === 'CHAMPION' ? '#38bdf8' : '#fb923c', fontWeight: 600 }}>
-                              +{item.disenchantValue * item.count} {item.disenchantCurrency}
-                            </span>
-                          )}
-                          {item.isOwnedChamp && (
-                            <span style={{ color: '#34d399', fontWeight: 600 }}>Duplikat</span>
-                          )}
-                        </div>
-                      </div>
-                      {lootSubTab === 'champs' && (
-                        <button
-                          type="button"
-                          className="btn btn-xs"
-                          disabled={savingAction === 'loot'}
-                          onClick={() => handleDisenchant(item.lootId, false)}
-                          title={`Rozłóż na +${item.disenchantValue * item.count} BE`}
-                        >
-                          Rozłóż
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
 }
+
+export default React.memo(ProfileAndRunesTab);

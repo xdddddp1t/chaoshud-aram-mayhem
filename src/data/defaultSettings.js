@@ -15,8 +15,8 @@ export const DEFAULT_SETTINGS = {
   autoCalibrateSkillHud: true,
   skillOverlayMode: 'on_levelup', // 'on_levelup' | 'always' | 'hidden'
   skillOverlayStyle: 'slot_border', // 'slot_border' | 'arrow_glow' | 'bar'
-  skillSlotCenterXPct: 46.52,
-  skillSlotBottomPct: 5.02,
+  skillSlotCenterXPct: 46.18,
+  skillSlotBottomPct: 5.26,
   skillSlotScale: 84,
   skillNudgeXPct: 0,
   skillNudgeYPct: 0,
@@ -31,7 +31,7 @@ export const DEFAULT_SETTINGS = {
   scanSpeed: 'balanced',
   // Notifications & Automation
   enablePersonalLearning: true,
-  enableNotifications: true, // Non-intrusive clickable notifications instead of forced tab switching!
+  enableNotifications: true,
   autoSwitchToGameTab: false,
   riskAutomationAccepted: false,
   autoAcceptMatch: false,
@@ -43,14 +43,20 @@ export const DEFAULT_SETTINGS = {
   autoExportItemSet: true,
   autoRecordCards: true,
   tradeAlerts: true,
-  // Discord Rich Presence (100% local IPC, disabled by default, zero telemetry!)
+  // Discord Rich Presence & optional OAuth2 profile (ChaosHub App ID: 1586616994428493898)
   discordRpcEnabled: false,
-  discordAppId: '',
+  discordAppId: '1586616994428493898',
   discordShowChampion: true,
   discordShowKda: true,
+  discordUser: null, // { id, username, globalName, avatarUrl } | null
+  // Window preset (1024x576 | 1280x720 | 1320x840 | 1600x900 | 1920x1080)
+  windowSize: '1320x840',
+  onboardingDone: false,
+  // Personal 1-line champion notes { [championId]: string }
+  championNotes: {},
   // Hidden Developer Mode (unlocked via 5x click on version pill)
   developerMode: false,
-  // ChaosHub Obsidian Theme & User Color Customization (ONE cohesive bespoke look!)
+  // ChaosHub Obsidian Theme & User Color Customization
   uiSkin: 'obsidian',
   surfaceStyle: 'obsidian_glow', // 'obsidian_pure' | 'obsidian_glow' | 'obsidian_grid'
   uiDensity: 'comfortable', // 'comfortable' | 'compact'
@@ -59,10 +65,9 @@ export const DEFAULT_SETTINGS = {
   customBuilds: {}, // { [championId]: [{ id, name, starter, boots, core, situational }] }
   perfMode: 'eco_30', // 'eco_30' | 'ultra_eco' | 'smooth_60'
   enableUiAnimations: true,
-  enableCardFoil: true,
-  soundEffects: false,
+  soundEffects: true,
   soundVolume: 65,
   languageMode: 'pl_dual',
   lolInstallPath: '',
-  themeMigrationVersion: 11
+  themeMigrationVersion: 12
 };

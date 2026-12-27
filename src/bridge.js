@@ -162,6 +162,18 @@ export const rustBridge = {
     isTauri
       ? invoke('send_lobby_chat', { message: String(message || '') })
       : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  getPendingInvites: () =>
+    isTauri ? invoke('get_pending_invites') : Promise.resolve([]),
+  respondPartyInvite: (invitationId, accept = true) =>
+    isTauri
+      ? invoke('respond_party_invite', { invitationId: String(invitationId || ''), accept: Boolean(accept) })
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  respondFriendRequest: (requestId, accept = true) =>
+    isTauri
+      ? invoke('respond_friend_request', { requestId: String(requestId || ''), accept: Boolean(accept) })
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  getChampSelectChat: () =>
+    isTauri ? invoke('get_champ_select_chat') : Promise.resolve([]),
   getFriendPreview: (summonerId, puuid = '') =>
     isTauri
       ? invoke('get_friend_preview', { summonerId: Number(summonerId), puuid: String(puuid || '') })
@@ -269,26 +281,6 @@ export const rustBridge = {
           bannerAccent: String(bannerAccent || '')
         })
       : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
-  getLootInventory: () =>
-    isTauri
-      ? invoke('get_loot_inventory')
-      : Promise.resolve({
-          ok: false,
-          championShards: [],
-          skinShards: [],
-          materials: [],
-          totalChampBe: 0,
-          duplicateChampBe: 0,
-          duplicateChampCount: 0,
-          totalSkinOe: 0
-        }),
-  disenchantChampionShards: (targetLootId = null, onlyDuplicates = true) =>
-    isTauri
-      ? invoke('disenchant_champion_shards', {
-          targetLootId: targetLootId ? String(targetLootId) : null,
-          onlyDuplicates: Boolean(onlyDuplicates)
-        })
-      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
   fetchMatchScouting: () =>
     isTauri
       ? invoke('fetch_match_scouting')
@@ -312,12 +304,24 @@ export const rustBridge = {
           showChampion: Boolean(showChampion)
         })
       : Promise.resolve({ enabled: false, connected: false, clientId: '', lastSummary: '' }),
+  discordOAuthLogin: () =>
+    isTauri
+      ? invoke('discord_oauth_login')
+      : Promise.resolve({
+          ok: false,
+          user: null,
+          message: 'Logowanie przez Discord działa w aplikacji desktopowej.'
+        }),
   restartClientUx: () =>
     isTauri
       ? invoke('restart_client_ux')
       : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
   windowMinimize: () => (isTauri ? invoke('window_minimize') : Promise.resolve()),
   windowToggleMaximize: () => (isTauri ? invoke('window_toggle_maximize') : Promise.resolve(false)),
+  windowSetSize: (width, height) =>
+    isTauri
+      ? invoke('window_set_size', { width: Number(width), height: Number(height) })
+      : Promise.resolve(false),
   windowClose: () => (isTauri ? invoke('window_close') : Promise.resolve()),
   openExternalUrl: (url) =>
     isTauri

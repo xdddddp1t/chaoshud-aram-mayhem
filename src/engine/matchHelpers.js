@@ -516,13 +516,6 @@ export function getChampionDeepProfile(champion, rankedAugments = [], selectedBu
   }
 
   const traits = [];
-  if (kit.passiveOnHit && kit.passiveOnHitPl) {
-    traits.push({
-      tone: 'accent',
-      label: 'On-Hit Pasywka (Pszczoły / Eteryczna Broń)',
-      detail: kit.passiveOnHitPl
-    });
-  }
   if (drawYourSwordNote) traits.push(drawYourSwordNote);
   if (kit.hasLethalityRatio) {
     traits.push({

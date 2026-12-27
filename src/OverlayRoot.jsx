@@ -93,9 +93,8 @@ export default function OverlayRoot() {
     const isIdle = leagueStatus.phase !== 'in_game' && leagueStatus.phase !== 'champ_select';
     const isUltraEco = settings.perfMode === 'ultra_eco';
     const isEco30 = (settings.perfMode || 'eco_30') === 'eco_30';
-    // Never apply light Porcelain paper skin to the transparent in-game HUD over Howling Abyss!
-    const overlaySkin = settings.uiSkin === 'porcelain' ? 'atelier' : settings.uiSkin || 'atelier';
-    applyUiSkinToDocument(overlaySkin);
+    const overlaySkin = 'obsidian';
+    applyUiSkinToDocument(overlaySkin, settings.surfaceStyle || 'obsidian_glow');
     applyAccentThemeToDocument(
       settings.accentTheme || 'champion',
       champion,

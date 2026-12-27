@@ -147,28 +147,6 @@ pub struct LiveRosterPlayer {
     pub items: Vec<i64>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct LiveGameEvent {
-    pub event_id: i64,
-    pub event_name: String,
-    pub event_time: u64,
-    pub killer_name: String,
-    pub victim_name: String,
-    pub assisters: Vec<String>,
-    pub kill_streak: u32,
-    pub turret_name: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MasteryEntry {
-    pub champion_key: i64,
-    pub champion_level: u32,
-    pub champion_points: i64,
-    pub points_until_next_level: i64,
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChampionBgSkin {
@@ -218,32 +196,6 @@ pub struct ChallengesCatalog {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct LootEntry {
-    pub loot_id: String,
-    pub name: String,
-    pub category: String,
-    pub count: u32,
-    pub disenchant_value: i64,
-    pub disenchant_currency: String,
-    pub is_owned_champ: bool,
-    pub champion_key: i64,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct LootInventorySummary {
-    pub ok: bool,
-    pub champion_shards: Vec<LootEntry>,
-    pub skin_shards: Vec<LootEntry>,
-    pub materials: Vec<LootEntry>,
-    pub total_champ_be: i64,
-    pub duplicate_champ_be: i64,
-    pub duplicate_champ_count: u32,
-    pub total_skin_oe: i64,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct RiotAccountDetails {
     pub connected: bool,
     pub profile: Option<SummonerProfile>,
@@ -258,8 +210,6 @@ pub struct RiotAccountDetails {
     pub ranked_solo: String,
     pub ranked_flex: String,
     pub hovercard_tier: String,
-    pub hovercard_division: String,
-    pub hovercard_queue: String,
     pub regalia_crest_type: String,
     pub regalia_prestige_crest: i64,
     pub challenge_title: String,
@@ -271,12 +221,6 @@ pub struct RiotAccountDetails {
     pub owned_champions_count: u32,
     pub owned_skins_count: u32,
     pub owned_icons_count: u32,
-    pub chests: u32,
-    pub keys: u32,
-    pub capsules: u32,
-    pub champ_shards: u32,
-    pub skin_shards: u32,
-    pub top_mastery: Vec<MasteryEntry>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -526,7 +470,6 @@ pub struct LeagueStatus {
     pub player_items: Vec<i64>,
     pub live_abilities: LiveAbilities,
     pub live_stats: LivePlayerStats,
-    pub live_events: Vec<LiveGameEvent>,
     pub live_augment_names: Vec<String>,
     pub auto_picked_champ_key: Option<i64>,
     pub summoner_profile: Option<SummonerProfile>,
@@ -571,7 +514,6 @@ impl LeagueStatus {
             && self.player_items == other.player_items
             && self.live_abilities == other.live_abilities
             && self.live_stats.semantically_eq(&other.live_stats)
-            && self.live_events == other.live_events
             && self.live_augment_names == other.live_augment_names
             && self.auto_picked_champ_key == other.auto_picked_champ_key
             && self.summoner_profile == other.summoner_profile
@@ -618,7 +560,6 @@ impl Default for LeagueStatus {
             player_items: Vec::new(),
             live_abilities: LiveAbilities::default(),
             live_stats: LivePlayerStats::default(),
-            live_events: Vec::new(),
             live_augment_names: Vec::new(),
             auto_picked_champ_key: None,
             summoner_profile: None,
@@ -1811,6 +1752,332 @@ pub async fn lcu_send_lobby_chat(client: &Client, message: &str) -> LobbyActionR
             message: format!("Błąd LCU: {}", e),
         },
     }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PendingInvite {
+    pub id: String,
+    pub kind: String, // "party" | "friend"
+    pub from_name: String,
+    pub detail: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChampSelectChatMessage {
+    pub id: String,
+    pub sender: String,
+    pub body: String,
+    pub is_system: bool,
+}
+
+/// Fetches active party invitations and incoming friend requests for ChaosHub notifications.
+pub async fn lcu_get_pending_invites(client: &Client) -> Vec<PendingInvite> {
+    let Some(lock) = read_lockfile() else {
+        return Vec::new();
+    };
+    let base = lock.base_url();
+    let auth = lock.auth_header();
+    let mut out = Vec::new();
+
+    // 1. Incoming party lobby invitations
+    if let Ok(r) = client
+        .get(format!("{}/lol-lobby/v2/received-invitations", base))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        if r.status().is_success() {
+            if let Ok(arr) = r.json::<Vec<Value>>().await {
+                for inv in arr {
+                    let state = inv.get("state").and_then(|v| v.as_str()).unwrap_or("");
+                    if !state.eq_ignore_ascii_case("Pending") {
+                        continue;
+                    }
+                    let id = inv
+                        .get("invitationId")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    if id.is_empty() {
+                        continue;
+                    }
+                    let from_name = inv
+                        .get("fromSummonerName")
+                        .and_then(|v| v.as_str())
+                        .filter(|s| !s.trim().is_empty())
+                        .map(|s| s.to_string())
+                        .unwrap_or_else(|| "Znajomy".to_string());
+                    let qid = inv
+                        .get("gameConfig")
+                        .and_then(|g| g.get("queueId"))
+                        .and_then(|v| v.as_i64())
+                        .unwrap_or(0);
+                    let detail = match qid {
+                        2400 => "Zaproszenie do ARAM: Mayhem".to_string(),
+                        450 => "Zaproszenie do ARAM".to_string(),
+                        _ => "Zaproszenie do poczekalni LoL".to_string(),
+                    };
+                    out.push(PendingInvite {
+                        id,
+                        kind: "party".to_string(),
+                        from_name,
+                        detail,
+                    });
+                }
+            }
+        }
+    }
+
+    // 2. Incoming friend requests
+    if let Ok(r) = client
+        .get(format!("{}/lol-chat/v1/friend-requests", base))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        if r.status().is_success() {
+            if let Ok(arr) = r.json::<Vec<Value>>().await {
+                for req in arr {
+                    let dir = req.get("direction").and_then(|v| v.as_str()).unwrap_or("");
+                    if !dir.eq_ignore_ascii_case("in") {
+                        continue;
+                    }
+                    let id = req
+                        .get("pid")
+                        .or_else(|| req.get("id"))
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    if id.is_empty() {
+                        continue;
+                    }
+                    let gname = req.get("gameName").and_then(|v| v.as_str()).unwrap_or("");
+                    let tag = req.get("gameTag").and_then(|v| v.as_str()).unwrap_or("");
+                    let from_name = if !gname.is_empty() && !tag.is_empty() {
+                        format!("{}#{}", gname, tag)
+                    } else {
+                        req.get("name")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("Gracz")
+                            .to_string()
+                    };
+                    out.push(PendingInvite {
+                        id,
+                        kind: "friend".to_string(),
+                        from_name,
+                        detail: "Zaproszenie do znajomych".to_string(),
+                    });
+                }
+            }
+        }
+    }
+
+    out
+}
+
+pub async fn lcu_respond_party_invite(
+    client: &Client,
+    invitation_id: &str,
+    accept: bool,
+) -> LobbyActionResult {
+    let clean_id = invitation_id.trim();
+    if clean_id.is_empty()
+        || clean_id.contains('/')
+        || clean_id.contains('\\')
+        || clean_id.contains('?')
+        || clean_id.contains('#')
+        || clean_id.contains("..")
+    {
+        return LobbyActionResult {
+            ok: false,
+            message: "Nieprawidłowy identyfikator zaproszenia.".to_string(),
+        };
+    }
+    let Some(lock) = read_lockfile() else {
+        return LobbyActionResult {
+            ok: false,
+            message: "Klient LoL nie jest uruchomiony".to_string(),
+        };
+    };
+    let action = if accept { "accept" } else { "decline" };
+    let url = format!(
+        "{}/lol-lobby/v2/received-invitations/{}/{}",
+        lock.base_url(),
+        clean_id,
+        action
+    );
+    match client
+        .post(&url)
+        .header("Authorization", lock.auth_header())
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => LobbyActionResult {
+            ok: true,
+            message: if accept {
+                "Dołączono do poczekalni znajomego!".to_string()
+            } else {
+                "Odrzucono zaproszenie do gry.".to_string()
+            },
+        },
+        Ok(r) => LobbyActionResult {
+            ok: false,
+            message: format!("Nie udało się odpowiedzieć na zaproszenie ({})", format_lcu_http_error(r).await),
+        },
+        Err(e) => LobbyActionResult {
+            ok: false,
+            message: format!("Błąd LCU: {}", e),
+        },
+    }
+}
+
+pub async fn lcu_respond_friend_request(
+    client: &Client,
+    request_id: &str,
+    accept: bool,
+) -> LobbyActionResult {
+    let clean_id = request_id.trim();
+    if clean_id.is_empty()
+        || clean_id.contains('/')
+        || clean_id.contains('\\')
+        || clean_id.contains('?')
+        || clean_id.contains('#')
+        || clean_id.contains("..")
+    {
+        return LobbyActionResult {
+            ok: false,
+            message: "Nieprawidłowy identyfikator zaproszenia do znajomych.".to_string(),
+        };
+    }
+    let Some(lock) = read_lockfile() else {
+        return LobbyActionResult {
+            ok: false,
+            message: "Klient LoL nie jest uruchomiony".to_string(),
+        };
+    };
+    let url = format!("{}/lol-chat/v1/friend-requests/{}", lock.base_url(), clean_id);
+    let resp = if accept {
+        client
+            .put(&url)
+            .header("Authorization", lock.auth_header())
+            .json(&json!({ "direction": "both" }))
+            .send()
+            .await
+    } else {
+        client
+            .delete(&url)
+            .header("Authorization", lock.auth_header())
+            .send()
+            .await
+    };
+    match resp {
+        Ok(r) if r.status().is_success() => LobbyActionResult {
+            ok: true,
+            message: if accept {
+                "Zaakceptowano zaproszenie do znajomych!".to_string()
+            } else {
+                "Odrzucono zaproszenie do znajomych.".to_string()
+            },
+        },
+        Ok(r) => LobbyActionResult {
+            ok: false,
+            message: format!("Nie udało się obsłużyć zaproszenia ({})", format_lcu_http_error(r).await),
+        },
+        Err(e) => LobbyActionResult {
+            ok: false,
+            message: format!("Błąd LCU: {}", e),
+        },
+    }
+}
+
+/// Reads recent messages from the active Champ Select team chat conversation.
+pub async fn lcu_get_champ_select_chat(client: &Client) -> Vec<ChampSelectChatMessage> {
+    let Some(lock) = read_lockfile() else {
+        return Vec::new();
+    };
+    let base = lock.base_url();
+    let auth = lock.auth_header();
+
+    let convs: Vec<Value> = match client
+        .get(format!("{}/lol-chat/v1/conversations", base))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => r.json().await.unwrap_or_default(),
+        _ => return Vec::new(),
+    };
+
+    let cid = convs
+        .iter()
+        .find(|c| {
+            c.get("type")
+                .and_then(|v| v.as_str())
+                .map(|t| t.eq_ignore_ascii_case("championSelect"))
+                .unwrap_or(false)
+        })
+        .and_then(|c| c.get("id").and_then(|v| v.as_str()))
+        .unwrap_or("")
+        .trim();
+    if cid.is_empty()
+        || cid.contains('/')
+        || cid.contains('\\')
+        || cid.contains('?')
+        || cid.contains('#')
+        || cid.contains("..")
+    {
+        return Vec::new();
+    }
+
+    let msgs: Vec<Value> = match client
+        .get(format!("{}/lol-chat/v1/conversations/{}/messages", base, cid))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => r.json().await.unwrap_or_default(),
+        _ => return Vec::new(),
+    };
+
+    let mut out = Vec::new();
+    let start = msgs.len().saturating_sub(24);
+    for m in &msgs[start..] {
+        let body = m
+            .get("body")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        if body.is_empty() {
+            continue;
+        }
+        let mtype = m.get("type").and_then(|v| v.as_str()).unwrap_or("chat");
+        let is_system = mtype.eq_ignore_ascii_case("system")
+            || mtype.eq_ignore_ascii_case("celebration")
+            || body == "joined_room";
+        if body == "joined_room" {
+            continue;
+        }
+        let id = m
+            .get("id")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let sender = m
+            .get("fromSummonerId")
+            .and_then(|v| v.as_i64())
+            .map(|sid| format!("#{}", sid))
+            .unwrap_or_else(|| "Gracz".to_string());
+        out.push(ChampSelectChatMessage {
+            id,
+            sender,
+            body,
+            is_system,
+        });
+    }
+    out
 }
 
 /// On-demand cached lookup of a party member's top 3 mastery champions (graceful empty fallback on 403/404).
@@ -3330,8 +3597,6 @@ pub async fn lcu_get_riot_account_details(client: &Client) -> RiotAccountDetails
             ranked_solo: String::new(),
             ranked_flex: String::new(),
             hovercard_tier: String::new(),
-            hovercard_division: String::new(),
-            hovercard_queue: String::new(),
             regalia_crest_type: "prestige".to_string(),
             regalia_prestige_crest: 1,
             challenge_title: String::new(),
@@ -3343,19 +3608,12 @@ pub async fn lcu_get_riot_account_details(client: &Client) -> RiotAccountDetails
             owned_champions_count: 0,
             owned_skins_count: 0,
             owned_icons_count: 0,
-            chests: 0,
-            keys: 0,
-            capsules: 0,
-            champ_shards: 0,
-            skin_shards: 0,
-            top_mastery: Vec::new(),
         };
     };
     let base_url = lock.base_url();
     let auth = lock.auth_header();
 
     let profile = fetch_summoner_profile(client, &base_url, &auth).await;
-    let sid = profile.as_ref().map(|p| p.summoner_id).unwrap_or(0);
 
     let mut rp = 0i64;
     let mut blue_essence = 0i64;
@@ -3393,8 +3651,6 @@ pub async fn lcu_get_riot_account_details(client: &Client) -> RiotAccountDetails
     let mut availability = "chat".to_string();
     let mut status_message = String::new();
     let mut hovercard_tier = String::new();
-    let mut hovercard_division = String::new();
-    let mut hovercard_queue = String::new();
     if let Ok(r) = client
         .get(format!("{}/lol-chat/v1/me", base_url))
         .header("Authorization", &auth)
@@ -3416,16 +3672,6 @@ pub async fn lcu_get_riot_account_details(client: &Client) -> RiotAccountDetails
                 if let Some(lol) = v.get("lol").and_then(|x| x.as_object()) {
                     hovercard_tier = lol
                         .get("rankedLeagueTier")
-                        .and_then(|x| x.as_str())
-                        .unwrap_or("")
-                        .to_string();
-                    hovercard_division = lol
-                        .get("rankedLeagueDivision")
-                        .and_then(|x| x.as_str())
-                        .unwrap_or("")
-                        .to_string();
-                    hovercard_queue = lol
-                        .get("rankedLeagueQueue")
                         .and_then(|x| x.as_str())
                         .unwrap_or("")
                         .to_string();
@@ -3583,11 +3829,6 @@ pub async fn lcu_get_riot_account_details(client: &Client) -> RiotAccountDetails
         }
     }
 
-    let mut chests = 0u32;
-    let mut keys = 0u32;
-    let mut capsules = 0u32;
-    let mut champ_shards = 0u32;
-    let mut skin_shards = 0u32;
     if let Ok(r) = client
         .get(format!("{}/lol-loot/v1/player-loot", base_url))
         .header("Authorization", &auth)
@@ -3598,55 +3839,11 @@ pub async fn lcu_get_riot_account_details(client: &Client) -> RiotAccountDetails
             if let Ok(arr) = r.json::<Vec<Value>>().await {
                 for it in arr {
                     let lid = it.get("lootId").and_then(|x| x.as_str()).unwrap_or("");
-                    let cat = it.get("displayCategories").and_then(|x| x.as_str()).unwrap_or("");
-                    let cnt = it.get("count").and_then(|x| x.as_u64()).unwrap_or(0) as u32;
+                    let cnt = it.get("count").and_then(|x| x.as_u64()).unwrap_or(0) as i64;
                     if lid == "CURRENCY_cosmetic" {
-                        orange_essence = cnt as i64;
+                        orange_essence = cnt;
                     } else if lid == "CURRENCY_champion" && blue_essence == 0 {
-                        blue_essence = cnt as i64;
-                    } else if lid.contains("MATERIAL_key") && !lid.contains("fragment") {
-                        keys += cnt;
-                    } else if cat.eq_ignore_ascii_case("CHEST") || lid.starts_with("CHEST_") {
-                        if lid.to_ascii_lowercase().contains("capsule") {
-                            capsules += cnt;
-                        } else {
-                            chests += cnt;
-                        }
-                    } else if cat.eq_ignore_ascii_case("CHAMPION") {
-                        champ_shards += cnt;
-                    } else if cat.eq_ignore_ascii_case("SKIN") {
-                        skin_shards += cnt;
-                    }
-                }
-            }
-        }
-    }
-
-    let mut top_mastery = Vec::new();
-    if sid > 0 {
-        let ep = format!(
-            "{}/lol-collections/v1/inventories/{}/champion-mastery",
-            base_url, sid
-        );
-        if let Ok(r) = client.get(&ep).header("Authorization", &auth).send().await {
-            if r.status().is_success() {
-                if let Ok(mut arr) = r.json::<Vec<Value>>().await {
-                    arr.sort_by_key(|v| {
-                        std::cmp::Reverse(v.get("championPoints").and_then(|x| x.as_i64()).unwrap_or(0))
-                    });
-                    for m in arr.into_iter().take(15) {
-                        let ckey = m.get("championId").and_then(|x| x.as_i64()).unwrap_or(0);
-                        if ckey > 0 {
-                            top_mastery.push(MasteryEntry {
-                                champion_key: ckey,
-                                champion_level: m.get("championLevel").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
-                                champion_points: m.get("championPoints").and_then(|x| x.as_i64()).unwrap_or(0),
-                                points_until_next_level: m
-                                    .get("championPointsUntilNextLevel")
-                                    .and_then(|x| x.as_i64())
-                                    .unwrap_or(0),
-                            });
-                        }
+                        blue_essence = cnt;
                     }
                 }
             }
@@ -3667,8 +3864,6 @@ pub async fn lcu_get_riot_account_details(client: &Client) -> RiotAccountDetails
         ranked_solo,
         ranked_flex,
         hovercard_tier,
-        hovercard_division,
-        hovercard_queue,
         regalia_crest_type,
         regalia_prestige_crest,
         challenge_title,
@@ -3680,12 +3875,6 @@ pub async fn lcu_get_riot_account_details(client: &Client) -> RiotAccountDetails
         owned_champions_count,
         owned_skins_count,
         owned_icons_count,
-        chests,
-        keys,
-        capsules,
-        champ_shards,
-        skin_shards,
-        top_mastery,
     }
 }
 
@@ -3830,9 +4019,10 @@ pub async fn lcu_get_owned_icons(client: &Client) -> Vec<OwnedIconItem> {
     owned_ids.reverse(); // Newest icons first
 
     let mut seen: HashSet<i64> = HashSet::new();
-    let mut out: Vec<OwnedIconItem> = Vec::with_capacity(420);
+    let mut out: Vec<OwnedIconItem> = Vec::with_capacity(owned_ids.len() + 30);
 
-    for id in owned_ids.into_iter().take(400) {
+    // Include ALL owned summoner icons (removed old 400-icon cap) + full classic free 0..=29 pool!
+    for id in owned_ids {
         if seen.insert(id) {
             out.push(OwnedIconItem {
                 id,
@@ -3844,7 +4034,7 @@ pub async fn lcu_get_owned_icons(client: &Client) -> Vec<OwnedIconItem> {
             });
         }
     }
-    for cid in [29i64, 0, 1, 7, 10, 23, 28] {
+    for cid in 0..=29i64 {
         if seen.insert(cid) {
             out.push(OwnedIconItem {
                 id: cid,
@@ -4241,269 +4431,6 @@ pub async fn lcu_update_challenge_preferences(
             ok: false,
             message: format!("Błąd LCU: {}", e),
         },
-    }
-}
-
-pub async fn lcu_get_loot_inventory(client: &Client) -> LootInventorySummary {
-    let Some(lock) = read_lockfile() else {
-        return LootInventorySummary {
-            ok: false,
-            champion_shards: Vec::new(),
-            skin_shards: Vec::new(),
-            materials: Vec::new(),
-            total_champ_be: 0,
-            duplicate_champ_be: 0,
-            duplicate_champ_count: 0,
-            total_skin_oe: 0,
-        };
-    };
-    let base_url = lock.base_url();
-    let auth = lock.auth_header();
-
-    let mut owned_champs: HashSet<i64> = HashSet::new();
-    if let Ok(r) = client
-        .get(format!("{}/lol-champions/v1/owned-champions-minimal", base_url))
-        .header("Authorization", &auth)
-        .send()
-        .await
-    {
-        if r.status().is_success() {
-            if let Ok(arr) = r.json::<Vec<Value>>().await {
-                for ch in arr {
-                    let id = ch.get("id").and_then(|x| x.as_i64()).unwrap_or(0);
-                    let owned = ch
-                        .get("ownership")
-                        .and_then(|o| o.get("owned"))
-                        .and_then(|x| x.as_bool())
-                        .unwrap_or(false);
-                    if id > 0 && owned {
-                        owned_champs.insert(id);
-                    }
-                }
-            }
-        }
-    }
-
-    let mut champion_shards = Vec::new();
-    let mut skin_shards = Vec::new();
-    let mut materials = Vec::new();
-    let mut total_champ_be = 0i64;
-    let mut duplicate_champ_be = 0i64;
-    let mut duplicate_champ_count = 0u32;
-    let mut total_skin_oe = 0i64;
-
-    if let Ok(r) = client
-        .get(format!("{}/lol-loot/v1/player-loot", base_url))
-        .header("Authorization", &auth)
-        .send()
-        .await
-    {
-        if r.status().is_success() {
-            if let Ok(arr) = r.json::<Vec<Value>>().await {
-                for it in arr {
-                    let lid = it.get("lootId").and_then(|x| x.as_str()).unwrap_or("").to_string();
-                    let cnt = it.get("count").and_then(|x| x.as_u64()).unwrap_or(0) as u32;
-                    if lid.is_empty() || cnt == 0 || lid.starts_with("CURRENCY_") {
-                        continue;
-                    }
-                    let cat = it
-                        .get("displayCategories")
-                        .and_then(|x| x.as_str())
-                        .unwrap_or("")
-                        .to_string();
-                    let name = it
-                        .get("itemDesc")
-                        .or_else(|| it.get("localizedName"))
-                        .and_then(|x| x.as_str())
-                        .filter(|s| !s.trim().is_empty())
-                        .map(|s| s.trim().to_string())
-                        .unwrap_or_else(|| lid.clone());
-                    let dis_val = it.get("disenchantValue").and_then(|x| x.as_i64()).unwrap_or(0);
-                    let dis_cur = it
-                        .get("disenchantLootName")
-                        .and_then(|x| x.as_str())
-                        .unwrap_or("")
-                        .to_string();
-                    let champ_key = it.get("storeItemId").and_then(|x| x.as_i64()).unwrap_or(0);
-
-                    if lid.starts_with("CHAMPION_RENTAL_") {
-                        let owned = owned_champs.contains(&champ_key);
-                        let spare = if owned { cnt } else { cnt.saturating_sub(1) };
-                        total_champ_be += dis_val * cnt as i64;
-                        if spare > 0 {
-                            duplicate_champ_be += dis_val * spare as i64;
-                            duplicate_champ_count += spare;
-                        }
-                        champion_shards.push(LootEntry {
-                            loot_id: lid,
-                            name,
-                            category: "CHAMPION".to_string(),
-                            count: cnt,
-                            disenchant_value: dis_val,
-                            disenchant_currency: "BE".to_string(),
-                            is_owned_champ: owned || spare > 0,
-                            champion_key: champ_key,
-                        });
-                    } else if lid.starts_with("CHAMPION_SKIN_RENTAL_") || cat.eq_ignore_ascii_case("SKIN") {
-                        total_skin_oe += dis_val * cnt as i64;
-                        skin_shards.push(LootEntry {
-                            loot_id: lid,
-                            name,
-                            category: "SKIN".to_string(),
-                            count: cnt,
-                            disenchant_value: dis_val,
-                            disenchant_currency: "OE".to_string(),
-                            is_owned_champ: false,
-                            champion_key: champ_key,
-                        });
-                    } else if cat.eq_ignore_ascii_case("CHEST")
-                        || lid.starts_with("CHEST_")
-                        || lid.contains("MATERIAL_key")
-                        || cat.eq_ignore_ascii_case("WARDSKIN")
-                        || cat.eq_ignore_ascii_case("EMOTE")
-                    {
-                        materials.push(LootEntry {
-                            loot_id: lid,
-                            name,
-                            category: if cat.is_empty() { "MATERIAL".to_string() } else { cat },
-                            count: cnt,
-                            disenchant_value: dis_val,
-                            disenchant_currency: dis_cur,
-                            is_owned_champ: false,
-                            champion_key: 0,
-                        });
-                    }
-                }
-            }
-        }
-    }
-
-    champion_shards.sort_by(|a, b| {
-        b.is_owned_champ
-            .cmp(&a.is_owned_champ)
-            .then_with(|| (b.disenchant_value * b.count as i64).cmp(&(a.disenchant_value * a.count as i64)))
-    });
-    skin_shards.sort_by_key(|a| std::cmp::Reverse(a.disenchant_value));
-
-    LootInventorySummary {
-        ok: true,
-        champion_shards,
-        skin_shards,
-        materials,
-        total_champ_be,
-        duplicate_champ_be,
-        duplicate_champ_count,
-        total_skin_oe,
-    }
-}
-
-pub async fn lcu_disenchant_champion_shards(
-    client: &Client,
-    target_loot_id: Option<&str>,
-    only_duplicates: bool,
-) -> LobbyActionResult {
-    let Some(lock) = read_lockfile() else {
-        return LobbyActionResult {
-            ok: false,
-            message: "Klient LoL nie jest uruchomiony".to_string(),
-        };
-    };
-    let inv = lcu_get_loot_inventory(client).await;
-    if !inv.ok {
-        return LobbyActionResult {
-            ok: false,
-            message: "Nie udało się odczytać Warsztatu Hextech.".to_string(),
-        };
-    }
-
-    // Collect exact (shard, repeat_count) pairs so unowned champions with >1 shards always keep 1 copy!
-    let mut owned_champs_set: HashSet<i64> = HashSet::new();
-    if let Ok(r) = client
-        .get(format!("{}/lol-champions/v1/owned-champions-minimal", lock.base_url()))
-        .header("Authorization", lock.auth_header())
-        .send()
-        .await
-    {
-        if r.status().is_success() {
-            if let Ok(arr) = r.json::<Vec<Value>>().await {
-                for ch in arr {
-                    let id = ch.get("id").and_then(|x| x.as_i64()).unwrap_or(0);
-                    let owned = ch
-                        .get("ownership")
-                        .and_then(|o| o.get("owned"))
-                        .and_then(|x| x.as_bool())
-                        .unwrap_or(false);
-                    if id > 0 && owned {
-                        owned_champs_set.insert(id);
-                    }
-                }
-            }
-        }
-    }
-
-    let targets: Vec<(&LootEntry, u32)> = inv
-        .champion_shards
-        .iter()
-        .filter_map(|s| {
-            if !s.loot_id.starts_with("CHAMPION_RENTAL_") || s.count == 0 {
-                return None;
-            }
-            if let Some(tid) = target_loot_id {
-                return if s.loot_id == tid { Some((s, s.count)) } else { None };
-            }
-            if !only_duplicates {
-                return Some((s, s.count));
-            }
-            let owned = owned_champs_set.contains(&s.champion_key);
-            let repeat = if owned { s.count } else { s.count.saturating_sub(1) };
-            if repeat > 0 { Some((s, repeat)) } else { None }
-        })
-        .collect();
-
-    if targets.is_empty() {
-        return LobbyActionResult {
-            ok: false,
-            message: "Brak pasujących odłamków bohaterów do rozłożenia.".to_string(),
-        };
-    }
-
-    let base_url = lock.base_url();
-    let auth = lock.auth_header();
-    let mut disenchanted_count = 0u32;
-    let mut earned_be = 0i64;
-
-    for (shard, repeat) in targets {
-        let ep = format!(
-            "{}/lol-loot/v1/recipes/CHAMPION_RENTAL_disenchant/craft?repeat={}",
-            base_url, repeat
-        );
-        if let Ok(r) = client
-            .post(&ep)
-            .header("Authorization", &auth)
-            .json(&json!([shard.loot_id]))
-            .send()
-            .await
-        {
-            if r.status().is_success() {
-                disenchanted_count += repeat;
-                earned_be += shard.disenchant_value * repeat as i64;
-            }
-        }
-    }
-
-    if disenchanted_count == 0 {
-        return LobbyActionResult {
-            ok: false,
-            message: "Klient LoL nie pozwolił rozłożyć tych odłamków.".to_string(),
-        };
-    }
-
-    LobbyActionResult {
-        ok: true,
-        message: format!(
-            "Rozłożono {} odłamków bohaterów (+{} BE)!",
-            disenchanted_count, earned_be
-        ),
     }
 }
 
@@ -5632,71 +5559,20 @@ pub async fn poll_league_once_ex(
                             .ceil() as u32,
                     };
 
-                    // Detect official GameEnd event + Live Combat Event Feed (First Blood, Multikills, Ace, Turrets, Inhibs!)
+                    // Detect official GameEnd event only (removed unused live_events combat feed to cut polling CPU)
                     let mut game_result: Option<String> = None;
-                    let mut live_events: Vec<LiveGameEvent> = Vec::new();
                     if let Some(ev_arr) = live
                         .get("events")
                         .and_then(|e| e.get("Events"))
                         .and_then(|v| v.as_array())
                     {
                         for ev in ev_arr {
-                            let ename = ev.get("EventName").and_then(|v| v.as_str()).unwrap_or("");
-                            if ename == "GameEnd" {
+                            if ev.get("EventName").and_then(|v| v.as_str()) == Some("GameEnd") {
                                 if let Some(res) = ev.get("Result").and_then(|v| v.as_str()) {
                                     game_result = Some(res.to_string());
                                 }
-                            } else if matches!(
-                                ename,
-                                "FirstBlood"
-                                    | "ChampionKill"
-                                    | "Multikill"
-                                    | "Ace"
-                                    | "TurretKilled"
-                                    | "InhibKilled"
-                                    | "FirstBrick"
-                            ) {
-                                let event_id = ev.get("EventID").and_then(|v| v.as_i64()).unwrap_or(0);
-                                let event_time = ev.get("EventTime").and_then(|v| v.as_f64()).unwrap_or(0.0) as u64;
-                                let killer_name = ev
-                                    .get("KillerName")
-                                    .or_else(|| ev.get("Recipient"))
-                                    .or_else(|| ev.get("Acer"))
-                                    .and_then(|v| v.as_str())
-                                    .unwrap_or("")
-                                    .to_string();
-                                let victim_name = ev
-                                    .get("VictimName")
-                                    .and_then(|v| v.as_str())
-                                    .unwrap_or("")
-                                    .to_string();
-                                let assisters = ev
-                                    .get("Assisters")
-                                    .and_then(|v| v.as_array())
-                                    .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
-                                    .unwrap_or_default();
-                                let kill_streak = ev.get("KillStreak").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
-                                let turret_name = ev
-                                    .get("TurretKilled")
-                                    .or_else(|| ev.get("InhibKilled"))
-                                    .and_then(|v| v.as_str())
-                                    .unwrap_or("")
-                                    .to_string();
-                                live_events.push(LiveGameEvent {
-                                    event_id,
-                                    event_name: ename.to_string(),
-                                    event_time,
-                                    killer_name,
-                                    victim_name,
-                                    assisters,
-                                    kill_streak,
-                                    turret_name,
-                                });
                             }
                         }
-                    }
-                    if live_events.len() > 24 {
-                        live_events = live_events.split_off(live_events.len() - 24);
                     }
 
                     // Extract any augments exposed in Live Client JSON (for mid-game launch recovery!)
@@ -5754,7 +5630,6 @@ pub async fn poll_league_once_ex(
                                 player_items,
                                 live_abilities,
                                 live_stats,
-                                live_events,
                                 live_augment_names,
                                 summoner_profile: cache.cached_profile.clone(),
                                 ..Default::default()

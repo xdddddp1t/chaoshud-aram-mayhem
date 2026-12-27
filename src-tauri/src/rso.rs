@@ -18,7 +18,7 @@ pub fn open_allowed_external_url(url: &str) -> Result<bool, String> {
         return Err("Dozwolone są wyłącznie adresy HTTPS.".to_string());
     }
     let host = parsed.host_str().unwrap_or("").to_ascii_lowercase();
-    let allowed = matches!(host.as_str(), "playaram.gg" | "github.com");
+    let allowed = matches!(host.as_str(), "playaram.gg" | "github.com" | "discord.com");
     if !allowed {
         return Err(format!("Niedozwolona domena zewnętrzna: {}", host));
     }

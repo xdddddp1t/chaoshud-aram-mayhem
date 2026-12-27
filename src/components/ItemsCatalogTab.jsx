@@ -7,7 +7,8 @@ import {
   Sparkles,
   ArrowUpDown,
   Package,
-  Download
+  Download,
+  Scale
 } from 'lucide-react';
 import { ALL_ITEMS, ALL_AUGMENTS } from '../engine/recommender';
 import { ITEM_CATEGORIES, getItemCategories } from '../engine/itemCatalog';
@@ -28,7 +29,7 @@ const CAT_TO_STAT_ICON = {
   lifesteal: 'lifesteal',
   shield_supp: 'heal',
   boots: 'ms',
-  antiheal: 'lifesteal',
+  antiheal: 'grievous',
   burn: 'ap'
 };
 
@@ -66,6 +67,7 @@ export default function ItemsCatalogTab({
   const [sortBy, setSortBy] = useState('tier');
   const [hideGuardian, setHideGuardian] = useState(true);
   const [activeItemKey, setActiveItemKey] = useState(null);
+  const [compareItemKey, setCompareItemKey] = useState(null);
 
   const enrichedItems = useMemo(() => {
     return ALL_ITEMS.map((it) => ({
@@ -151,6 +153,11 @@ export default function ItemsCatalogTab({
       filteredItems[0] ||
       null,
     [filteredItems, activeItemKey]
+  );
+
+  const compareItem = useMemo(
+    () => (compareItemKey ? enrichedItems.find((x) => x.key === compareItemKey) || null : null),
+    [enrichedItems, compareItemKey]
   );
 
   // Cross-reference matching Augments that directly synergize with the inspected item!
@@ -261,16 +268,16 @@ export default function ItemsCatalogTab({
         </div>
 
         {/* MULTI-CATEGORY FILTER CHIPS */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 7, paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 9, borderTop: '1px solid var(--border-1)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', paddingRight: 4 }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 700, color: 'var(--text-3)' }}>
               <SlidersHorizontal size={12} /> Kategorie (kliknij wiele naraz):
             </span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <button
                 type="button"
                 className={`pill-btn ${catMatchMode === 'AND' ? 'active' : ''}`}
-                style={{ fontSize: 10.5, padding: '2px 8px' }}
+                style={{ fontSize: 11, padding: '3px 10px' }}
                 onClick={() => setCatMatchMode('AND')}
                 title="Przedmiot musi spełniać WSZYSTKIE zaznaczone kategorie naraz"
               >
@@ -279,7 +286,7 @@ export default function ItemsCatalogTab({
               <button
                 type="button"
                 className={`pill-btn ${catMatchMode === 'OR' ? 'active' : ''}`}
-                style={{ fontSize: 10.5, padding: '2px 8px' }}
+                style={{ fontSize: 11, padding: '3px 10px' }}
                 onClick={() => setCatMatchMode('OR')}
                 title="Przedmiot spełnia DOWOLNĄ z zaznaczonych kategorii"
               >
@@ -306,10 +313,10 @@ export default function ItemsCatalogTab({
                   key={c.id}
                   type="button"
                   className={`pill-btn ${active ? 'active' : ''}`}
-                  style={{ fontSize: 11, padding: '3px 9px', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                  style={{ fontSize: 11, padding: '4px 10px', display: 'inline-flex', alignItems: 'center', gap: 6 }}
                   onClick={() => toggleCat(c.id)}
                 >
-                  {statKey && <LolStatIcon stat={statKey} size={12} />}
+                  {statKey && <LolStatIcon stat={statKey} size={14} />}
                   {c.label} <span style={{ opacity: 0.65 }}>({catCounts[c.id] || 0})</span>
                 </button>
               );
@@ -376,9 +383,86 @@ export default function ItemsCatalogTab({
                     {activeItem.gold} złota
                   </span>
                   <span style={{ fontSize: 11, color: 'var(--text-3)' }}>ID #{activeItem.id}</span>
+                  <button
+                    type="button"
+                    className={`pill-btn ${compareItemKey === activeItem.key ? 'active' : ''}`}
+                    style={{ marginLeft: 'auto', fontSize: 10.5, padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                    onClick={() =>
+                      setCompareItemKey((prev) => (prev === activeItem.key ? null : activeItem.key))
+                    }
+                    title="Przypnij przedmiot A, a następnie kliknij drugi z listy, aby porównać je obok siebie"
+                  >
+                    <Scale size={11} />
+                    {compareItemKey === activeItem.key ? 'Przypięto (A)' : 'Porównaj'}
+                  </button>
                 </div>
               </div>
             </div>
+
+            {/* SIDE-BY-SIDE 2-ITEM COMPARATOR */}
+            {compareItem && compareItem.key !== activeItem.key && (
+              <div className="compare-dock-box">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                  <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--cyan)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    <Scale size={12} /> Porównanie: A vs B
+                  </span>
+                  <button
+                    type="button"
+                    className="icon-btn-sm"
+                    onClick={() => setCompareItemKey(null)}
+                    title="Zamknij porównanie"
+                  >
+                    <X size={11} />
+                  </button>
+                </div>
+                <div className="compare-two-cols">
+                  {[compareItem, activeItem].map((ci, idx) => {
+                    const other = idx === 0 ? activeItem : compareItem;
+                    const goldDiff = (ci.gold || 0) - (other.gold || 0);
+                    const wrDiff = Number(((ci.aramkit?.winRate || 0) - (other.aramkit?.winRate || 0)).toFixed(1));
+                    return (
+                      <div key={ci.key} className="compare-col-card">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 6 }}>
+                          <img src={ci.icon} alt="" style={{ width: 26, height: 26, borderRadius: 6 }} />
+                          <div style={{ fontSize: 11.5, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {labelFor(ci)}
+                          </div>
+                        </div>
+                        <div className="compare-metric-row">
+                          <span>Cena</span>
+                          <strong style={{ color: goldDiff < 0 ? '#34d399' : goldDiff > 0 ? '#fbbf24' : 'var(--text-1)' }}>
+                            {ci.gold}g {goldDiff !== 0 ? `(${goldDiff > 0 ? '+' : ''}${goldDiff})` : ''}
+                          </strong>
+                        </div>
+                        <div className="compare-metric-row">
+                          <span>Winrate</span>
+                          <strong style={{ color: wrDiff > 0 ? '#34d399' : wrDiff < 0 ? '#f87171' : 'var(--text-1)' }}>
+                            {ci.aramkit?.winRate ? `${ci.aramkit.winRate}%` : '—'}
+                            {ci.aramkit?.winRate && other.aramkit?.winRate && wrDiff !== 0
+                              ? ` (${wrDiff > 0 ? '+' : ''}${wrDiff}%)`
+                              : ''}
+                          </strong>
+                        </div>
+                        <div className="compare-metric-row">
+                          <span>Tier</span>
+                          <strong>{ci.aramkit?.tier || '—'}</strong>
+                        </div>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginTop: 5 }}>
+                          {ci.categories.slice(0, 4).map((cid) => {
+                            const m = ITEM_CATEGORIES.find((x) => x.id === cid);
+                            return (
+                              <span key={cid} style={{ fontSize: 9.5, padding: '1px 5px', borderRadius: 4, background: 'var(--bg-3)', color: 'var(--text-2)' }}>
+                                {m?.label || cid}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {activeItem.aramkit && (
               <div className="item-inspector-stats">

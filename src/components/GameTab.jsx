@@ -22,7 +22,8 @@ import {
   Clock,
   Crown,
   Heart,
-  Flame
+  Flame,
+  Camera
 } from 'lucide-react';
 import {
   findChampionByName,
@@ -45,6 +46,7 @@ import ChampionBuildsModal from './ChampionBuildsModal';
 import AugmentCard from './AugmentCard';
 import LolStatIcon from './LolStatIcon';
 import { getItemIconUrl } from '../utils/ddragon';
+import { copyMatchSummaryCardPng } from '../utils/matchSummaryPng';
 import { rustBridge } from '../bridge';
 
 const MOCK_HONOR_BALLOT = {
@@ -329,6 +331,17 @@ const GameTab = React.memo(function GameTab({
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={async () => {
+                    const res = await copyMatchSummaryCardPng(postGameSummary, settings.languageMode);
+                    if (onToast && res?.message) onToast(res.message);
+                  }}
+                  title="Kopiuj gotową Kartę Meczu PNG do schowka (Ctrl+V na Discorda)"
+                >
+                  <Camera size={12} /> Karta PNG
+                </button>
                 {leagueStatus.connected && !isInQueue && !isReadyCheck && onPlayAgain && (
                   <button
                     type="button"
@@ -517,6 +530,13 @@ const GameTab = React.memo(function GameTab({
           onReroll={onReroll}
           onSelectSkin={onSelectSkin}
           onSetSpells={onSetSpells}
+          onSendChat={onSendChat}
+          onSaveChampionNote={(cid, txt) =>
+            onUpdateSettings({
+              ...settings,
+              championNotes: { ...(settings.championNotes || {}), [cid]: txt }
+            })
+          }
         />
 
         {/* COMPACT BUILD PICKER RIGHT INSIDE LOBBY */}

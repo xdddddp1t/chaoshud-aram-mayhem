@@ -1,6 +1,6 @@
 {
   "version": "16.24.1",
-  "source": "https://wiki.leagueoflegends.com/en-us/ARAM:_Mayhem/Augments",
+  "source": "League of Legends Wiki + CommunityDragon + ARAMKit + ArenaTracker + MayhemStats (Patch 26.24 / 16.24.1)",
   "generalNotes": [
     "Ulepszenia (Augments) wybierasz na starcie meczu (poz. 3) oraz na poziomach 7, 11 i 15 — wyłącznie po śmierci / w bazie.",
     "W ARAM: Mayhem Błysk (Flash) jest obowiązkowy, runy są wyłączone, a Wyczerpanie (Exhaust) nie jest dostępne.",
@@ -151,7 +151,7 @@
       "synergyGroups": [],
       "namePl": "AD-AP-tacja",
       "mechanics": {},
-      "descPl": "Zamieniasz dodatkowe obrażenia od ataku na moc umiejętności i zyskujesz bonus pkt. mocy umiejętności.\n\nAktualna konwersja: pkt.\n\nZamieniasz 1.67 pkt. mocy umiejętności na jeden punkt obrażeń od ataku.",
+      "descPl": "Zamienia całe Twoje dodatkowe AD na Moc Umiejętności (1 AP za każde 0,6 bonus AD). Dodatkowo zwiększa Twoje AP o 15%.",
       "mechanicTags": [
         "ap_amp"
       ],
@@ -761,7 +761,7 @@
       "mechanics": {
         "isMagicOnly": true
       },
-      "descPl": "Na początku każdej rundy zyskujesz a scaling pkt. tarczy.",
+      "descPl": "Zyskujesz tarczę pochłaniającą obrażenia równe 300% AP (trwa do zniszczenia). Odnawia się po odrodzeniu i co 70 sek.",
       "mechanicTags": [
         "ap_amp"
       ],
@@ -958,7 +958,7 @@
       ],
       "namePl": "Taniec Ostrzy",
       "mechanics": {},
-      "descPl": "Sprawia, że nie można obrać cię za cel, gdy 6 razy doskakujesz do wrogów i zadajesz im bonus pkt. obrażeń fizycznych (zadaje 50% obrażeń przy trafieniu).\n\nCałkowite zadane obrażenia: pkt.",
+      "descPl": "Zastępuje czar przywoływacza Tańcem Ostrzy: stajesz się niemożliwy do obrania za cel, wykonując 8 błyskawicznych doskoków do wrogów i zadając obrażenia fizyczne oraz 50% efektów przy trafieniu (On-Hit).",
       "mechanicTags": [
         "ap_amp",
         "ad_amp",
@@ -1734,7 +1734,7 @@
       "synergyGroups": [],
       "namePl": "Krąg Śmierci",
       "mechanics": {},
-      "descPl": "Zadajesz najbliższemu wrogiemu bohaterowi obrażenia magiczne równe 50% zapewnianego przez ciebie leczenia oraz regeneracji zdrowia.\n\nObrażenia zadane w tej rundzie: pkt.\nCałkowite zadane obrażenia: pkt.",
+      "descPl": "Twoje leczenie i regeneracja zdrowia zadają najbliższemu wrogiemu bohaterowi (w zasięgu 1000) obrażenia magiczne równe 70% wyleczonej wartości.",
       "mechanicTags": [],
       "bestUsers": [
         "Yuumi",
@@ -1855,7 +1855,7 @@
       "mechanics": {
         "requiresHardCC": true
       },
-      "descPl": "Zyskujesz tarczę o wytrzymałości a scaling pkt. po unieruchomieniu lub uziemieniu wrogiego bohatera.\n\nWartość tarcz wygenerowanych w tej rundzie: pkt.\nCałkowita wartość wygenerowanych tarcz: pkt.",
+      "descPl": "Unieruchomienie lub uziemienie wrogiego bohatera zapewnia tarczę na 3 sek. o wytrzymałości 150–450 (zależnie od poziomu) + 4% maks. zdrowia (5 sek. CD).",
       "mechanicTags": [
         "hp_stack"
       ],
@@ -2312,7 +2312,7 @@
       "mechanics": {
         "isCloseRange": true
       },
-      "descPl": "Bohater, który zginie jako pierwszy w twojej drużynie, wybucha, zadając pobliskim wrogom obrażenia nieuchronne równe 15% ich maksymalnego zdrowia.\n\nObrażenia zadane w tej rundzie: pkt.\nCałkowite zadane obrażenia: pkt.",
+      "descPl": "Po śmierci wybuchasz, zadając wrogom w promieniu 500 jedn. obrażenia nieuchronne równe 20% ich maksymalnego zdrowia.",
       "mechanicTags": [
         "burst_proc"
       ],
@@ -2427,7 +2427,7 @@
       ],
       "namePl": "Nie Mrugaj",
       "mechanics": {},
-      "descPl": "Zyskujesz 1% obrażeń dodatkowych za każde 10 jedn. prędkości ruchu więcej od celu.\n\nObrażenia dodatkowe w tej rundzie: pkt.\nCałkowite obrażenia dodatkowe: pkt.",
+      "descPl": "Zadajesz o 1% większe obrażenia za każde 10 pkt. prędkości ruchu, o które przewyższasz cel.",
       "mechanicTags": [
         "move_speed"
       ],
@@ -2789,7 +2789,7 @@
       "mechanics": {
         "requiresAutoAttack": true
       },
-      "descPl": "Podczas ataków wystrzeliwujesz pocisk, który zadaje 40% obrażeń i nakłada efekty On-Hit o skuteczności 40%. \n\nZyskujesz 20% całkowitej prędkości ataku.",
+      "descPl": "Twoje ataki podstawowe wystrzeliwują dodatkowy pocisk zadający 40% obrażeń i nakładający efekty przy trafieniu (On-Hit) z 40% skutecznością. Dodatkowo zyskujesz 10% całkowitej prędkości ataku.",
       "mechanicTags": [
         "on_hit",
         "attack_speed_convert"
@@ -2856,7 +2856,7 @@
       "mechanics": {
         "requiresDash": true
       },
-      "descPl": "Twoje umiejętności doskoku, skoku, mignięcia i teleportacji pozostawiają ślad, który wybucha po 1 sek., zadając bonus pkt. obrażeń fizycznych.\n\nObrażenia zadane w tej rundzie: pkt.\nCałkowite zadane obrażenia: pkt.",
+      "descPl": "Doskoki i mignięcia pozostawiają ślad, który wybucha po 0,75 sek. (promień 300), zadając 90–250 (zależnie od poziomu) + 125% bonus AD + 50% AP obrażeń fizycznych.",
       "mechanicTags": [],
       "bestUsers": [
         "Aurora",
@@ -3345,7 +3345,7 @@
       "synergyGroups": [],
       "namePl": "Eskapada",
       "mechanics": {},
-      "descPl": "Zamieniasz moc umiejętności na dodatkowe obrażenia od ataku i zyskujesz bonus pkt. obrażeń od ataku.\n\nAktualna konwersja: pkt.\n\nZamieniasz 0.6 pkt. obrażeń od ataku na jeden punkt mocy umiejętności.",
+      "descPl": "Zamienia całe Twoje AP na dodatkowe Obrażenia od Ataku (1 bonus AD za każde 1,66 AP). Dodatkowo zwiększa Twoje całkowite AD o 15%.",
       "mechanicTags": [
         "ad_amp"
       ],
@@ -3470,7 +3470,7 @@
       ],
       "namePl": "Eteryczna Broń",
       "mechanics": {},
-      "descPl": "Twoje umiejętności nakładają efekty On-Hit 1 raz(y). 1.5 sek. czasu odnowienia na cel.",
+      "descPl": "Twoje umiejętności nakładają efekty przy trafieniu (On-Hit) — 1 sek. odnowienia na cel.",
       "mechanicTags": [
         "on_hit"
       ],
@@ -3726,7 +3726,7 @@
       "mechanics": {
         "requiresAutoAttack": true
       },
-      "descPl": "Twoje ataki podpalają On-Hit wrogów, zadając im obrażenia magiczne w wysokości 0.6% ich maks. zdrowia w czasie 5 sek. Podpalenie kumuluje się w nieskończoność.\n\nObrażenia zadane w tej rundzie: pkt.\nCałkowite zadane obrażenia: pkt.",
+      "descPl": "Ataki podstawowe podpalają wrogów na 5 sek., zadając obrażenia magiczne równe 0,4% maks. zdrowia celu na sekundę (2% łącznie). Podpalenie kumuluje się w nieskończoność.",
       "mechanicTags": [
         "burn_dot",
         "on_hit"
@@ -5185,7 +5185,7 @@
         "requiresAutoAttack": true,
         "isCloseRange": true
       },
-      "descPl": "Twoje ataki zadają dodatkowo scaled pkt. obrażeń fizycznych.",
+      "descPl": "Twoje ataki podstawowe zadają dodatkowe obrażenia fizyczne równe 3,5% Twojego maksymalnego zdrowia.",
       "mechanicTags": [
         "on_hit"
       ],
@@ -5683,7 +5683,7 @@
       ],
       "namePl": "Piekielny Przewodnik",
       "mechanics": {},
-      "descPl": "Twoje umiejętności nakładają kumulujące się w nieskończoność podpalenie, zadające scaled pkt. obrażeń magicznych na sekundę przez 5 sek.\n\nWszystkie twoje efekty podpalenia skracają czas odnowienia twoich umiejętności podstawowych o 0.08 sek., gdy zadają obrażenia wrogom.\n\nObrażenia zadane w tej rundzie: pkt.\nCałkowite zadane obrażenia: pkt.",
+      "descPl": "Trafienia umiejętnościami podpalają wrogów na 3 sek. (2–20 + 4,6% bonus AD + 2% AP obrażeń magicznych/sek., kumuluje się bez limitu). Wszystkie efekty podpalenia skracają czas odnowienia podstawowych umiejętności.",
       "mechanicTags": [
         "ap_amp",
         "ad_amp",
@@ -6451,7 +6451,7 @@
       "mechanics": {
         "requiresAutoAttack": true
       },
-      "descPl": "Każdy co 4. atak zadaje dodatkowo bonus pkt. obrażeń magicznych On-Hit.\n\nObrażenia zadane w tej rundzie: pkt.\nCałkowite zadane obrażenia: pkt.",
+      "descPl": "Co 4. atak podstawowy wystrzeliwuje 4 pociski w cel, z których każdy zadaje 11–80 (+35% bonus AD + 20% AP) obrażeń magicznych.",
       "mechanicTags": [
         "ap_amp",
         "ad_amp",
@@ -6762,7 +6762,7 @@
       "mechanics": {
         "requiresAutoAttack": true
       },
-      "descPl": "Twoje ataki zadają dodatkowo pkt. obrażeń fizycznych.\n\nObrażenia zadane w tej rundzie: pkt.\nCałkowite zadane obrażenia: pkt.",
+      "descPl": "Twoje ataki podstawowe zadają dodatkowe obrażenia fizyczne równe 75% Twojego AP.",
       "mechanicTags": [
         "ap_amp",
         "on_hit"
@@ -6827,7 +6827,7 @@
       ],
       "namePl": "Podwójny Mistrz",
       "mechanics": {},
-      "descPl": "Twoje ataki zapewniają ci stacking pkt. mocy umiejętności On-Hit, a twoje umiejętności zapewniają ci stacking pkt. obrażeń od ataku do końca rundy.",
+      "descPl": "Ataki podstawowe dają 6–18 AP, a trafienia umiejętnościami 3–9 bonus AD (kumulują się i trwają przez walkę).",
       "mechanicTags": [
         "ap_amp",
         "ad_amp"
@@ -7015,7 +7015,7 @@
       "mechanics": {
         "requiresMana": true
       },
-      "descPl": "Zyskujesz scaled pkt. zdrowia.",
+      "descPl": "Zyskujesz dodatkowe zdrowie równe 50% Twojej maksymalnej many.",
       "mechanicTags": [
         "mana_scaling"
       ],
@@ -7185,7 +7185,7 @@
       ],
       "namePl": "Górska Dusza",
       "mechanics": {},
-      "descPl": "Zyskujesz Górską Duszę, dzięki której otrzymujesz tarczę, gdy znajdziesz się poza walką przez krótki czas.\n\nCałkowita wytrzymałość wygenerowanych tarcz: pkt.",
+      "descPl": "Zyskujesz Duszę Górskiego Smoka — poza walką otrzymujesz odnawiającą się tarczę.",
       "mechanicTags": [],
       "bestUsers": [
         "Ryze",
@@ -7351,7 +7351,7 @@
       "mechanics": {
         "requiresAutoAttack": true
       },
-      "descPl": "On-Hit skraca czas odnowienia twoich umiejętności o 1.25 sek..",
+      "descPl": "Ataki podstawowe przy trafieniu (On-Hit) skracają pozostały czas odnowienia Twoich umiejętności o 1,25 sek.",
       "mechanicTags": [
         "on_hit"
       ],
@@ -7589,7 +7589,7 @@
       "synergyGroups": [],
       "namePl": "OK, Bumerangu",
       "mechanics": {},
-      "descPl": "Automatycznie ciskasz bumerangiem w pobliskiego wroga co 7 sek., zadając bonus pkt. obrażeń fizycznych trafionym wrogom.\n\nObrażenia zadane w tej rundzie: pkt.\nCałkowite zadane obrażenia: pkt.",
+      "descPl": "Automatycznie rzuca ulepszony Bumerang Sivir w najbliższego wroga (zasięg 1250), zadając 40–200 (+30% bonus AD + 24% AP) obrażeń adaptacyjnych.",
       "mechanicTags": [
         "ap_amp",
         "ad_amp"
@@ -7827,7 +7827,7 @@
       "mechanics": {
         "isTrueHaste": true
       },
-      "descPl": "Twój pierwszy atak lub umiejętność przeciwko wrogiemu bohaterowi zadaje ogromne dodatkowe obrażenia (CD na cel).",
+      "descPl": "Czas odnowienia jednej z Twoich umiejętności nie jest już skracany przez Ability Haste (w tym Haste konkretnego slotu). W zamian ta umiejętność zadaje +7,5% obrażeń za każde 10 pkt. Ability Haste.",
       "mechanicTags": [
         "ability_haste",
         "burst_proc"
@@ -7883,7 +7883,7 @@
       "synergyGroups": [],
       "namePl": "Męstwo Banity",
       "mechanics": {},
-      "descPl": "Po użyciu umiejętności doskoku, skoku, mignięcia lub teleportacji zyskujesz 10 pkt. pancerza i odporności ma magię, maks. scaled pkt. przy 5 ładunkach.",
+      "descPl": "Doskok lub mignięcie daje +12 pancerza i odporności na magię na 15 sek. (kumuluje się do 5 razy — maks. +60 pancerza i MR).",
       "mechanicTags": [
         "hp_stack"
       ],
@@ -7995,7 +7995,7 @@
       "mechanics": {
         "requiresMana": true
       },
-      "descPl": "Twoje koszty many zostają podwojone. Leczenie, tarcze oraz obrażenia zadawane przez twoje umiejętności są o scaled skuteczniejsze.",
+      "descPl": "Koszty many Twoich umiejętności są podwojone, ale zadawane obrażenia, leczenie oraz tarcze są silniejsze o 10% (+0,5% za każde 100 maks. many).",
       "mechanicTags": [
         "mana_scaling"
       ],
@@ -9391,7 +9391,7 @@
       "mechanics": {
         "isSkillUpgrade": true
       },
-      "descPl": "Użycie umiejętności przywraca pkt. zdrowia.\n\nObrażenia wyleczone w tej rundzie: pkt.\nCałkowite wyleczone obrażenia: pkt.",
+      "descPl": "Ulepsza jedną z Twoich umiejętności: jej użycie leczy Cię za 30–100 (+25% bonus AD + 15% AP + 5% bonus HP).",
       "mechanicTags": [
         "ap_amp",
         "ad_amp"
@@ -9860,7 +9860,7 @@
       "synergyGroups": [],
       "namePl": "Żarliwa Jutrzenka",
       "mechanics": {},
-      "descPl": "Twoje umiejętności oznaczają wrogów, sprawiając, że otrzymują oni dodatkowe obrażenia magiczne równe bonus pkt. + 2.5% maksymalnego zdrowia od następnego ataku lub umiejętności twojego sojusznika.\n\nObrażenia zadane w tej rundzie: pkt.\nCałkowite zadane obrażenia: pkt.",
+      "descPl": "Umiejętności oznaczają wrogów Słonecznym Blaskiem: następny atak lub umiejętność sojusznika zadaje im dodatkowo 40–200 obrażeń magicznych.",
       "mechanicTags": [],
       "bestUsers": [
         "Brand",
@@ -10345,7 +10345,7 @@
       "mechanics": {
         "isCloseRange": true
       },
-      "descPl": "Co 8 sek. z twojego ciała automatycznie wybucha śluz, zadając pobliskim wrogom obrażenia magiczne równe pkt. plus scaled maksymalnego zdrowia. Jeśli trafisz bohatera, wydzielasz w pobliżu kapkę. Przejście po kapce regeneruje zdrowia. Przejście wroga niszczy kapkę.",
+      "descPl": "Automatycznie uwalnia wybuch śluzu Zaca (promień 450), zadając 40–80 (+3–8% + 1,5% za 100 AP maks. zdrowia) obrażeń magicznych. Trafienie bohatera tworzy kulkę leczącą.",
       "mechanicTags": [
         "hp_stack",
         "tank_burn"
@@ -10612,7 +10612,7 @@
       "mechanics": {
         "requiresAllySupport": true
       },
-      "descPl": "Wzmacnianie, leczenie i nakładanie tarcz na sojusznika zadaje bonus pkt. obrażeń nieuchronnych otaczającym go wrogom i spowalnia ich o % na 1.5 sek.\n\n2 sek. odnowienia na każde użycie.\n\nObrażenia zadane w tej rundzie: pkt.\nCałkowite zadane obrażenia: pkt.",
+      "descPl": "Wzmocnienie, uleczenie lub osłonięcie sojusznika zadaje wrogom w pobliżu (450 jedn.) 30–150 obrażeń nieuchronnych i spowalnia ich o 30% na 2 sek. (2 sek. CD).",
       "mechanicTags": [
         "shield_heal_amp"
       ],
@@ -11150,53 +11150,6 @@
       ]
     },
     {
-      "id": "stackosaurus_rex",
-      "name": "Stackosaurus Rex",
-      "tier": "Silver",
-      "icon": "https://wiki.leagueoflegends.com/en-us/images/thumb/Stackosaurus_Rex_mayhem_augment.png/80px-Stackosaurus_Rex_mayhem_augment.png?9018e",
-      "description": "Increase the number of permanent stacks you gain from abilities by 100%.",
-      "notes": "Działa teraz również ze Stalowym Sercem (Heartsteel) oraz kartami stackującymi i bohaterami ze stałymi ładunkami!",
-      "tags": [],
-      "synergyGroups": [],
-      "namePl": "Ładunkozaurus Rex",
-      "mechanics": {},
-      "descPl": "Gdy otrzymasz stałe ładunki umiejętności, zyskujesz 75% więcej!",
-      "mechanicTags": [],
-      "synergyItems": [
-        "luden_s_echo",
-        "stormsurge",
-        "shadowflame",
-        "hubris",
-        "voltaic_cyclosword"
-      ],
-      "blitzTier": 2,
-      "blitzTopChamps": [
-        136,
-        45,
-        901,
-        235,
-        31
-      ],
-      "profile": {
-        "requiresPermanentStacks": true
-      },
-      "aramkit": {
-        "tier": "S",
-        "winRate": 53.4,
-        "pickRate": 0.5,
-        "stages": [
-          1,
-          2,
-          3
-        ]
-      },
-      "stages": [
-        1,
-        2,
-        3
-      ]
-    },
-    {
       "id": "stats_on_stats_on_stats",
       "name": "Stats on Stats on Stats!",
       "tier": "Prismatic",
@@ -11599,7 +11552,7 @@
       "mechanics": {
         "isTrueHaste": true
       },
-      "descPl": "Zastępuje czar przywoływacza Polem Przypływu (10 s, promień 300): stojąc w środku zyskujesz +150 Ability Haste, +40% prędkości ruchu i zwiększone obrażenia.",
+      "descPl": "Zastępuje czar przywoływacza Polem Przypływu (60 s CD): tworzysz strefę na 10 sek., w której masz +40% prędkości ruchu, +150 Ability Haste i wystrzeliwujesz pociski zadające 30% zadanych przez Ciebie obrażeń.",
       "mechanicTags": [
         "ability_haste",
         "move_speed"
@@ -11894,7 +11847,7 @@
       ],
       "namePl": "Obrona albo Nic",
       "mechanics": {},
-      "descPl": "Możesz wykonać krytyczną obronę przy użyciu swojej szansy na trafienie krytyczne (maks. 50% szansy) i zmniejszyć otrzymywane obrażenia o scaled.\n\nZyskujesz 25% szansy na trafienie krytyczne.",
+      "descPl": "Zyskujesz Szansę na Krytyczną Obronę równą 100% szansy na kryta (maks. 50%) oraz +25% szansy na kryta. Krytyczna obrona mocno redukuje otrzymywane obrażenia.",
       "mechanicTags": [
         "crit_spell"
       ],
@@ -11957,7 +11910,7 @@
       "mechanics": {
         "requiresAutoAttack": true
       },
-      "descPl": "Twoje ataki zapewniają ci 8 jedn. prędkości ruchu On-Hit. \n\nZyskujesz bonus jedn. prędkości ataku.",
+      "descPl": "Ataki podstawowe dają +10 prędkości ruchu na 5 sek. (kumuluje się w nieskończoność) oraz dodatkową prędkość ataku zależną od prędkości ruchu.",
       "mechanicTags": [
         "move_speed",
         "on_hit",
@@ -12963,7 +12916,7 @@
         "requiresAutoAttack": true,
         "isPhysicalOnly": true
       },
-      "descPl": "Twoje ataki wystrzeliwują w dodatkowy cel pocisk, który zadaje 20% obrażeń i nakłada efekty On-Hit.",
+      "descPl": "Twoje ataki podstawowe wystrzeliwują dodatkowy pocisk w pobliskiego wroga (priorytet: bohaterowie), zadając 30% AD obrażeń fizycznych i nakładając efekty przy trafieniu (On-Hit).",
       "mechanicTags": [
         "ad_amp",
         "on_hit"
@@ -14334,7 +14287,7 @@
       "mechanics": {
         "isTrueHaste": true
       },
-      "descPl": "Zyskujesz scaled jedn. prędkości ruchu.",
+      "descPl": "Zyskujesz dodatkową prędkość ruchu równą 70% Twojego Przyspieszenia Umiejętności (Ability Haste).",
       "mechanicTags": [
         "ability_haste",
         "move_speed"

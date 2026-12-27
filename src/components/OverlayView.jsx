@@ -1777,6 +1777,14 @@ export default function OverlayView({
             : aug.descPl || aug.description || '';
         const alpha = Math.max(0.75, (cfg.crestOpacity || 94) / 100);
         const tierCssKey = aug.dynamicTier === 'MUST HAVE' ? 'MUST' : aug.dynamicTier;
+        const isSuperTier = aug.dynamicTier === 'MUST HAVE' || aug.isFavorite || (aug.dynamicTier === 'S' && isBest);
+        const tierVfxClass = isSuperTier
+          ? 'tier-vfx-must'
+          : aug.dynamicTier === 'S'
+          ? 'tier-vfx-s'
+          : aug.dynamicTier === 'A'
+          ? 'tier-vfx-a'
+          : 'tier-vfx-low';
 
         return (
           <React.Fragment key={aug.id}>
@@ -1805,6 +1813,8 @@ export default function OverlayView({
               className={[
                 'card-crest',
                 'crest-stagger-in',
+                tierVfxClass,
+                `rarity-accent-${aug.tier || 'Silver'}`,
                 cfg.crestCompact ? 'compact-crest' : '',
                 aug.isFavorite ? 'favorite' : isBest ? 'best' : '',
                 favVfxActive ? `fav-vfx-wow vfx-${favVfxStyle}` : '',
@@ -1827,9 +1837,21 @@ export default function OverlayView({
                 zIndex: isHovered ? 65 : aug.isFavorite ? 45 : isBest ? 35 : 30,
                 transform: `translateX(-50%) scale(${scale})`,
                 transformOrigin: 'bottom center',
-                backgroundColor: `rgba(17, 17, 19, ${alpha})`
+                backgroundColor: `rgba(9, 9, 13, ${alpha})`
               }}
             >
+              {/* GPU-COMPOSITED TIER SHIMMER & SPARKS FOR MUST / S+ CARDS */}
+              {fxEnabled && (tierVfxClass === 'tier-vfx-must' || tierVfxClass === 'tier-vfx-s') && (
+                <div className="crest-tier-fx-layer" aria-hidden="true">
+                  <span className="crest-shimmer-beam" />
+                  {tierVfxClass === 'tier-vfx-must' && (
+                    <>
+                      <span className="crest-must-spark sp-a">✦</span>
+                      <span className="crest-must-spark sp-b">✦</span>
+                    </>
+                  )}
+                </div>
+              )}
               {favVfxActive && favVfxStyle !== 'minimal_glow' && (
                 <div className={`fav-shimmer-banner vfx-${favVfxStyle}`}>
                   <Star size={10} fill="#111113" color="#111113" />

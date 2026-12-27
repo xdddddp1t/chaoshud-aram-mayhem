@@ -1,4 +1,4 @@
-import React, { useRef, useCallback } from 'react';
+import React from 'react';
 import { Sparkles, Check, Plus, Star } from 'lucide-react';
 
 const AugmentCard = React.memo(function AugmentCard({
@@ -8,12 +8,10 @@ const AugmentCard = React.memo(function AugmentCard({
   compact = false,
   highlightBest = false,
   languageMode = 'pl_dual',
-  itemSynergyMode = 'hover'
+  itemSynergyMode = 'hover',
+  isCompareSelected = false,
+  onToggleCompare = null
 }) {
-  const cardRef = useRef(null);
-  const rafRef = useRef(0);
-  const lastFoilTsRef = useRef(0);
-
   const primaryName =
     languageMode === 'en_only' ? augment.name : augment.namePl || augment.name;
   const secondaryName =
@@ -30,70 +28,18 @@ const AugmentCard = React.memo(function AugmentCard({
   const hasHoverExtras = (synItems.length > 0 && itemSynergyMode !== 'hidden') || Boolean(augment.notes);
   const tierCssKey = augment.dynamicTier === 'MUST HAVE' ? 'MUST' : augment.dynamicTier;
 
-  // Smooth interactive 3D tilt + specular foil on every Augment Card (strongest on Prismatic / MUST / Fav!)
-  const isFoilCard = true;
-  const isRareFoil =
-    augment.tier === 'Prismatic' || Boolean(augment.isMustHave) || Boolean(augment.isFavorite);
-
-  const handleMouseMove = useCallback(
-    (e) => {
-      if (!isFoilCard || !cardRef.current) return;
-      if (document.documentElement.classList.contains('no-card-foil')) return;
-      const minGap = document.documentElement.classList.contains('fps-cap-30') ? 33 : 16;
-      const now = performance.now();
-      if (now - lastFoilTsRef.current < minGap) return;
-      lastFoilTsRef.current = now;
-      const clientX = e.clientX;
-      const clientY = e.clientY;
-      if (rafRef.current) return;
-      rafRef.current = requestAnimationFrame(() => {
-        rafRef.current = 0;
-        const el = cardRef.current;
-        if (!el) return;
-        const rect = el.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) return;
-        const px = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-        const py = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
-        const tx = ((px - 0.5) * 2).toFixed(3);
-        const ty = ((py - 0.5) * 2).toFixed(3);
-        el.style.setProperty('--foil-x', `${(px * 100).toFixed(1)}%`);
-        el.style.setProperty('--foil-y', `${(py * 100).toFixed(1)}%`);
-        el.style.setProperty('--tilt-x', tx);
-        el.style.setProperty('--tilt-y', ty);
-      });
-    },
-    [isFoilCard]
-  );
-
-  const handleMouseLeave = useCallback(() => {
-    if (rafRef.current) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = 0;
-    }
-    const el = cardRef.current;
-    if (!el) return;
-    el.style.removeProperty('--tilt-x');
-    el.style.removeProperty('--tilt-y');
-    el.style.removeProperty('--foil-x');
-    el.style.removeProperty('--foil-y');
-  }, []);
-
   return (
     <div
-      ref={cardRef}
-      onMouseMove={isFoilCard ? handleMouseMove : undefined}
-      onMouseLeave={isFoilCard ? handleMouseLeave : undefined}
       className={[
         'aug-card',
-        isFoilCard ? 'foil-card' : '',
-        isRareFoil ? 'foil-rare' : 'foil-soft',
         compact ? 'compact' : '',
         augment.isPicked ? 'picked' : '',
         augment.isFavorite ? 'fav-glow' : '',
         highlightBest ? 'best-glow' : '',
         augment.isMustHave ? 'must-vfx' : '',
         augment.tier === 'Prismatic' ? 'prismatic-vfx' : '',
-        hasPrevSynergy ? 'combo-vfx' : ''
+        hasPrevSynergy ? 'combo-vfx' : '',
+        isCompareSelected ? 'compare-selected' : ''
       ]
         .filter(Boolean)
         .join(' ')}

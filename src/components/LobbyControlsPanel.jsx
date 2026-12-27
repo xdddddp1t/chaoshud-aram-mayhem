@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Check,
   X,
@@ -11,7 +11,10 @@ import {
   Wand2,
   AlertTriangle,
   Users,
-  ExternalLink
+  ExternalLink,
+  MessageSquare,
+  Send,
+  StickyNote
 } from 'lucide-react';
 import { getChampionByKey } from '../engine/recommender';
 import {
@@ -67,14 +70,56 @@ export default function LobbyControlsPanel({
   onTradeAction,
   onReroll,
   onSelectSkin,
-  onSetSpells
+  onSetSpells,
+  onSendChat,
+  onSaveChampionNote
 }) {
   const [editingSpellSlot, setEditingSpellSlot] = useState(null);
+  const [chatMessages, setChatMessages] = useState([]);
+  const [chatInput, setChatInput] = useState('');
+  const [sendingChat, setSendingChat] = useState(false);
 
   const isReadyCheck = leagueStatus.readyCheckActive;
   const isInQueue = leagueStatus.inQueue;
   const isChampSelect = leagueStatus.phase === 'champ_select';
   const isConnected = leagueStatus.connected;
+
+  useEffect(() => {
+    if (!isChampSelect || !rustBridge.isDesktop) {
+      setChatMessages([]);
+      return;
+    }
+    let alive = true;
+    const poll = () => {
+      rustBridge.getChampSelectChat().then((msgs) => {
+        if (alive && Array.isArray(msgs)) setChatMessages(msgs);
+      });
+    };
+    poll();
+    const id = setInterval(poll, 2500);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [isChampSelect]);
+
+  const handleSendTeamChat = async (e) => {
+    e.preventDefault();
+    const txt = chatInput.trim();
+    if (!txt || sendingChat || !onSendChat) return;
+    setSendingChat(true);
+    try {
+      await onSendChat(txt);
+      setChatInput('');
+      setTimeout(() => {
+        rustBridge.getChampSelectChat().then((msgs) => {
+          if (Array.isArray(msgs)) setChatMessages(msgs);
+        });
+      }, 300);
+    } finally {
+      setSendingChat(false);
+    }
+  };
 
   const formatTime = (sec) => {
     const m = Math.floor((sec || 0) / 60);
@@ -326,8 +371,47 @@ export default function LobbyControlsPanel({
                   <Dices size={12} /> Reroll ({leagueStatus.rerollsRemaining})
                 </button>
               )}
+
+              {(() => {
+                const pool = [
+                  ...offeredKeys.map((k) => ({ key: Number(k), src: 'offered' })),
+                  ...benchKeys.map((k) => ({ key: Number(k), src: 'bench' }))
+                ].filter((x) => x.key > 0 && x.key !== curChampKey);
+                if (pool.length === 0) return null;
+                return (
+                  <button
+                    type="button"
+                    className="btn btn-xs"
+                    title="Wylosuj losowego bohatera z dostępnej ławki lub oferty"
+                    onClick={() => {
+                      const pick = pool[Math.floor(Math.random() * pool.length)];
+                      if (!pick) return;
+                      if (pick.src === 'bench' && onBenchSwap) onBenchSwap(pick.key);
+                      else if (onPickOffered) onPickOffered(pick.key);
+                    }}
+                  >
+                    <Dices size={12} /> Losuj postać
+                  </button>
+                );
+              })()}
             </div>
           </div>
+
+          {/* PERSONAL 1-LINE CHAMPION NOTE RIGHT IN LOBBY */}
+          {champion?.id && (settings?.championNotes?.[champion.id] || onSaveChampionNote) && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderRadius: 8, background: 'var(--bg-2)', border: '1px solid var(--border-1)' }}>
+              <StickyNote size={13} color="var(--cyan)" style={{ flexShrink: 0 }} />
+              <input
+                type="text"
+                className="search-input"
+                style={{ height: 26, fontSize: 11.5, paddingLeft: 8, background: 'transparent', border: 'none' }}
+                placeholder={`Notatka dla ${champion.name} (np. buduj najpierw Zhonya)...`}
+                maxLength={120}
+                value={settings?.championNotes?.[champion.id] || ''}
+                onChange={(e) => onSaveChampionNote && onSaveChampionNote(champion.id, e.target.value)}
+              />
+            </div>
+          )}
 
           {editingSpellSlot && (
             <div
@@ -787,6 +871,43 @@ export default function LobbyControlsPanel({
                   );
                 })}
               </div>
+            </div>
+          )}
+
+          {/* CHAMP SELECT TEAM CHAT BAR */}
+          {onSendChat && (
+            <div style={{ paddingTop: 8, borderTop: '1px solid var(--border-1)', display: 'flex', flexDirection: 'column', gap: 7 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 700, color: 'var(--text-2)' }}>
+                <MessageSquare size={12} color="var(--cyan)" /> Czat drużynowy (Champ Select)
+              </div>
+              {chatMessages.length > 0 && (
+                <div className="cs-chat-log">
+                  {chatMessages.map((m, idx) => (
+                    <div key={m.id || idx} className={`cs-chat-msg ${m.isSystem ? 'sys' : ''}`}>
+                      {!m.isSystem && <strong className="cs-chat-sender">{m.sender}: </strong>}
+                      <span>{m.body}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <form onSubmit={handleSendTeamChat} style={{ display: 'flex', gap: 6 }}>
+                <input
+                  type="text"
+                  className="search-input"
+                  style={{ height: 32, fontSize: 12, paddingLeft: 10, flex: 1 }}
+                  placeholder="Napisz wiadomość do drużyny w lobby..."
+                  maxLength={160}
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                />
+                <button
+                  type="submit"
+                  className="btn btn-xs btn-cyan"
+                  disabled={sendingChat || !chatInput.trim()}
+                >
+                  <Send size={11} /> Wyślij
+                </button>
+              </form>
             </div>
           )}
         </div>

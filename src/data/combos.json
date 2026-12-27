@@ -210,20 +210,6 @@
   },
   {
     "a": [
-      "Phenomenal Evil"
-    ],
-    "b": [
-      "Stackosaurus Rex",
-      "Infinite Recursion",
-      "Eureka",
-      "Magic Missile"
-    ],
-    "bonus": 22,
-    "label": "Ekspresowe Stackowanie AP",
-    "whyPl": "Szybsze stackowanie AP daje +75% przyrostu z Stackosaurus Rex lub błyskawiczny spam czarów."
-  },
-  {
-    "a": [
       "Arcane Axiom"
     ],
     "b": [
@@ -356,23 +342,6 @@
     "bonus": 22,
     "label": "Potężny Strzelec w Zwarciu",
     "whyPl": "Ogromne bonusowe AD, HP i kradzież życia z Draw Your Sword mnożą się z Goliath i podwójnymi atakami."
-  },
-  {
-    "a": [
-      "Stackosaurus Rex"
-    ],
-    "b": [
-      "Phenomenal Evil",
-      "Slap Around",
-      "Tap Dancer",
-      "Master of Duality",
-      "BONK!",
-      "Quest: Steel Your Heart",
-      "Tank Engine"
-    ],
-    "bonus": 28,
-    "label": "+75% Szybsze Stacki",
-    "whyPl": "Stackosaurus Rex zwiększa tempo zdobywania WSZYSTKICH stacków o 75% — potężne skalowanie."
   },
   {
     "a": [
@@ -514,20 +483,6 @@
     "bonus": 24,
     "label": "Zestaw Bread Sandwich",
     "whyPl": "Zebranie wszystkich 3 kart Bread daje sekretny bonus +250 Ultimate Haste oraz +50 Basic Haste!"
-  },
-  {
-    "a": [
-      "BONK!"
-    ],
-    "b": [
-      "Stackosaurus Rex",
-      "Heavy Hitter",
-      "Goliath",
-      "The Boom and the Bass"
-    ],
-    "bonus": 22,
-    "label": "Potężny Pierwszy Cios (BONK)",
-    "whyPl": "Skalowanie stacków i wzmocnione ataki po umiejętności mnożą siłę ciosu BONK!"
   },
   {
     "a": [
@@ -871,24 +826,6 @@
     "bonus": 23,
     "label": "Natychmiastowe -30% Odporności",
     "whyPl": "Ciągłe tyknięcia DoT lub On-Hit błyskawicznie wbijają 20 ładunków Erozji (-30% Pancerza i MR dla całej drużyny!)."
-  },
-  {
-    "a": [
-      "Stackosaurus Rex"
-    ],
-    "b": [
-      "Quest: Steel Your Heart",
-      "Tooth Fairy",
-      "Double Time",
-      "Infinite Recursion",
-      "Shrink Engine",
-      "Stay Resolute",
-      "Tap Dancer",
-      "Soul Eater"
-    ],
-    "bonus": 24,
-    "label": "Podwójne Stałe Ładunki",
-    "whyPl": "Ładunkozaurus Rex przyspiesza zbieranie stałych ładunków ze Stalowego Serca, Wróżki Zębuszki, Szybkich Ruchów i innych kart stackujących!"
   },
   {
     "a": [

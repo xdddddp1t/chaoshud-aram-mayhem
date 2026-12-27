@@ -27,7 +27,8 @@ import {
   Bell,
   MessageSquare,
   Terminal,
-  Lock
+  LogIn,
+  LogOut
 } from 'lucide-react';
 import { DEFAULT_SETTINGS } from '../data/defaultSettings';
 import { ACCENT_PRESETS, SURFACE_STYLES } from '../engine/themeAccents';
@@ -35,6 +36,8 @@ import { rustBridge } from '../bridge';
 import { matchAugmentFromText } from '../engine/recommender';
 import { getPatchMismatchInfo, getDdragonVersion } from '../utils/ddragon';
 import { APP_VERSION } from '../utils/appVersion';
+import { WINDOW_SIZE_PRESETS } from './OnboardingModal';
+import BrandLogo from './BrandLogo';
 
 export { DEFAULT_SETTINGS };
 
@@ -141,6 +144,12 @@ export default function SettingsTab({
   clientPatch = null,
   matchPhase = 'offline',
   onToast,
+  onTestNotification,
+  onResizeWindow,
+  onDiscordLogin,
+  onDiscordLogout,
+  discordLoggingIn = false,
+  onOpenOnboarding,
   onToggleRiskAutomation,
   onAutoCalibrateSkillHud,
   onImportBackup,
@@ -488,6 +497,47 @@ export default function SettingsTab({
                 />
                 <span>{(settings.customAccentHex || '#10b981').toUpperCase()}</span>
               </label>
+            )}
+          </div>
+        </div>
+
+        {/* LOL-STYLE WINDOW SIZE PRESET DROPDOWN (INSTANT LIVE RESIZE!) + ONBOARDING */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <span className="setting-group-label" style={{ marginBottom: 0 }}>Rozmiar okna</span>
+            <select
+              className="clean-select"
+              style={{ minWidth: 195 }}
+              value={settings.windowSize || '1320x840'}
+              onChange={(e) => {
+                const val = e.target.value;
+                set('windowSize', val);
+                const preset = WINDOW_SIZE_PRESETS.find((p) => p.id === val);
+                if (preset && onResizeWindow) onResizeWindow(preset.w, preset.h);
+              }}
+            >
+              {WINDOW_SIZE_PRESETS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+            {onTestNotification && (
+              <button
+                type="button"
+                className="btn btn-xs"
+                onClick={onTestNotification}
+                title="Pokaż przykładowe powiadomienie w prawym górnym rogu"
+              >
+                <Bell size={11} /> Testuj powiadomienie
+              </button>
+            )}
+            {onOpenOnboarding && (
+              <button type="button" className="btn btn-xs" onClick={onOpenOnboarding}>
+                <Sparkles size={11} /> Kreator startowy
+              </button>
             )}
           </div>
         </div>
@@ -877,15 +927,15 @@ export default function SettingsTab({
         </div>
       </div>
 
-      {/* 4B. OPTIONAL DISCORD RICH PRESENCE (100% LOCAL IPC, ZERO DATA COLLECTION!) */}
-      <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+      {/* 4B. DISCORD ACCOUNT (OAUTH2) & LIVE RICH PRESENCE PREVIEW */}
+      <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <MessageSquare size={15} color="#818cf8" />
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 13.5, fontWeight: 700 }}>
-                  Discord Rich Presence (Opcjonalne)
+                  Discord · Status Aktywności (ARAM: Mayhem)
                 </span>
                 <span
                   className="party-region-pill"
@@ -902,30 +952,76 @@ export default function SettingsTab({
                 </span>
               </div>
               <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 2 }}>
-                Pokazuje Twoim znajomym na Discordzie aktualną fazę (Lobby / Mecz), bohatera, minutę i KDA przez lokalny potok Discord IPC — bez logowania i bez przesyłania IP/danych.
+                Wyświetla znajomym na Discordzie aktualną fazę gry (Lobby / Mecz), bohatera, czas i statystyki KDA.
               </div>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => applyDiscordRpc({ discordRpcEnabled: !settings.discordRpcEnabled })}
-            className={`vodka-switch ${settings.discordRpcEnabled ? 'on' : ''}`}
-          >
-            <span className="vodka-switch-knob" />
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {settings.discordUser ? (
+              <div className="discord-user-chip">
+                <img src={settings.discordUser.avatarUrl} alt="" />
+                <span>{settings.discordUser.globalName || settings.discordUser.username}</span>
+                {onDiscordLogout && (
+                  <button
+                    type="button"
+                    className="icon-btn-sm"
+                    onClick={onDiscordLogout}
+                    title="Wyloguj z Discorda"
+                  >
+                    <LogOut size={11} />
+                  </button>
+                )}
+              </div>
+            ) : (
+              onDiscordLogin && (
+                <button
+                  type="button"
+                  className="btn btn-xs discord-login-btn"
+                  disabled={discordLoggingIn}
+                  onClick={onDiscordLogin}
+                >
+                  <LogIn size={12} />
+                  {discordLoggingIn ? 'Otwieranie Discord...' : 'Zaloguj przez Discord'}
+                </button>
+              )
+            )}
+            <button
+              type="button"
+              onClick={() => applyDiscordRpc({ discordRpcEnabled: !settings.discordRpcEnabled })}
+              className={`vodka-switch ${settings.discordRpcEnabled ? 'on' : ''}`}
+            >
+              <span className="vodka-switch-knob" />
+            </button>
+          </div>
         </div>
 
-        {settings.discordRpcEnabled && (
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-              gap: 10,
-              paddingTop: 10,
-              borderTop: '1px solid var(--border-1)'
-            }}
-          >
+        <div className="discord-rpc-studio-grid">
+          {/* LIVE MINIATURE DISCORD ACTIVITY CARD PREVIEW */}
+          <div className={`discord-rpc-preview ${settings.discordRpcEnabled ? '' : 'dimmed'}`}>
+            <div className="discord-rpc-preview-head">PODGLĄD AKTYWNOŚCI NA DISCORDZIE</div>
+            <div className="discord-rpc-preview-body">
+              <div className="discord-rpc-logo-tile">
+                <BrandLogo size={38} />
+              </div>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ fontSize: 13, fontWeight: 800, color: '#ffffff' }}>ChaosHub</div>
+                <div style={{ fontSize: 11.5, color: '#d4d4dc', marginTop: 1 }}>
+                  {settings.discordShowChampion !== false
+                    ? 'ARAM: Mayhem · Malphite'
+                    : 'ARAM: Mayhem · W meczu'}
+                </div>
+                <div style={{ fontSize: 11, color: '#a1a1b0', marginTop: 1 }}>
+                  {settings.discordShowKda !== false ? 'KDA 7/2/16' : 'W trakcie rozgrywki'}
+                </div>
+                <div style={{ fontSize: 10.5, color: '#34d399', marginTop: 3, fontWeight: 600 }}>
+                  11:42 upłynęło
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, justifyContent: 'center' }}>
             <ToggleRow
               title="Pokazuj nazwę bohatera"
               desc="Np. ARAM: Mayhem · Malphite"
@@ -934,40 +1030,12 @@ export default function SettingsTab({
             />
             <ToggleRow
               title="Pokazuj statystyki KDA i czas"
-              desc="Np. KDA 5/2/14 + licznik minut meczu"
+              desc="Np. KDA 7/2/16 + licznik minut meczu"
               checked={settings.discordShowKda !== false}
               onChange={(v) => applyDiscordRpc({ discordShowKda: v })}
             />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-3)' }}>
-                Własne Discord App ID (opcjonalnie)
-              </span>
-              <input
-                type="text"
-                className="search-input"
-                style={{ paddingLeft: 10, height: 32, fontSize: 11.5 }}
-                placeholder="Domyślne ChaosHub App ID"
-                value={settings.discordAppId || ''}
-                onChange={(e) => applyDiscordRpc({ discordAppId: e.target.value })}
-              />
-            </div>
-            {discordStatus?.lastSummary && (
-              <div
-                style={{
-                  gridColumn: '1 / -1',
-                  fontSize: 11.5,
-                  color: 'var(--text-2)',
-                  padding: '7px 10px',
-                  borderRadius: 8,
-                  background: 'var(--bg-2)',
-                  border: '1px solid var(--border-1)'
-                }}
-              >
-                Aktywny status: <strong>{discordStatus.lastSummary}</strong>
-              </div>
-            )}
           </div>
-        )}
+        </div>
       </div>
 
       {/* 5. SHORTCUTS + COLLAPSIBLE ADVANCED PANEL */}
@@ -1057,14 +1125,14 @@ export default function SettingsTab({
                   <div>
                     <div className="slider-label-row">
                       <span>QWER Pozycja X</span>
-                      <strong>{(settings.skillSlotCenterXPct ?? 46.52).toFixed(1)}%</strong>
+                      <strong>{(settings.skillSlotCenterXPct ?? 46.18).toFixed(1)}%</strong>
                     </div>
                     <input
                       type="range"
                       min={36}
                       max={56}
                       step={0.15}
-                      value={settings.skillSlotCenterXPct ?? 46.52}
+                      value={settings.skillSlotCenterXPct ?? 46.18}
                       onChange={(e) => set('skillSlotCenterXPct', Number(e.target.value))}
                       className="clean-slider"
                     />
@@ -1072,14 +1140,14 @@ export default function SettingsTab({
                   <div>
                     <div className="slider-label-row">
                       <span>QWER Pozycja Y</span>
-                      <strong>{(settings.skillSlotBottomPct ?? 5.02).toFixed(1)}%</strong>
+                      <strong>{(settings.skillSlotBottomPct ?? 5.26).toFixed(1)}%</strong>
                     </div>
                     <input
                       type="range"
                       min={1.5}
                       max={14}
                       step={0.15}
-                      value={settings.skillSlotBottomPct ?? 5.02}
+                      value={settings.skillSlotBottomPct ?? 5.26}
                       onChange={(e) => set('skillSlotBottomPct', Number(e.target.value))}
                       className="clean-slider"
                     />
@@ -1092,8 +1160,9 @@ export default function SettingsTab({
                   onChange={(v) => set('enablePersonalLearning', v)}
                 />
                 <ToggleRow
-                  title="Dźwięki powiadomień UI"
-                  checked={Boolean(settings.soundEffects)}
+                  title="Dźwięki rzadkich wydarzeń"
+                  desc="Ulubiona postać w lobby, najlepsza karta (MUST / ★) lub znaleziony mecz"
+                  checked={settings.soundEffects !== false}
                   onChange={(v) => set('soundEffects', v)}
                 />
                 <ToggleRow
@@ -1107,31 +1176,14 @@ export default function SettingsTab({
                   onChange={(v) => set('showLevelProgressHud', v)}
                 />
                 <ToggleRow
-                  title="Timery 4 punktów leczenia na minimapie i alerty"
-                  checked={settings.showHealthRelicTimer !== false}
-                  onChange={(v) =>
-                    onUpdateSettings({
-                      ...settings,
-                      showHealthRelicTimer: v,
-                      showPowerSpikeAlerts: v
-                    })
-                  }
-                />
-                <ToggleRow
                   title="Przepuszczaj prawy klik przez nakładkę (PPM)"
                   checked={settings.blockRightClick !== false}
                   onChange={(v) => set('blockRightClick', v)}
                 />
                 <ToggleRow
-                  title="Animacje UI i połysk 3D kart"
+                  title="Animacje interfejsu"
                   checked={settings.enableUiAnimations !== false}
-                  onChange={(v) =>
-                    onUpdateSettings({
-                      ...settings,
-                      enableUiAnimations: v,
-                      enableCardFoil: v
-                    })
-                  }
+                  onChange={(v) => set('enableUiAnimations', v)}
                 />
               </div>
 
@@ -1316,23 +1368,9 @@ export default function SettingsTab({
         </div>
       )}
 
-      {/* 7. ZERO-TELEMETRY PRIVACY GUARANTEE + OFFICIAL RIOT LEGAL JIBBER JABBER */}
-      <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '14px 18px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 700, color: '#34d399' }}>
-          <Lock size={13} /> Prywatność 100% Lokalna · Zero zbierania danych
-        </div>
-        <div style={{ fontSize: 11.5, color: 'var(--text-2)', lineHeight: 1.55 }}>
-          ChaosHub działa w 100% lokalnie na Twoim komputerze. Aplikacja <strong>nie zbiera</strong> Twojego adresu IP, lokalizacji, danych konta ani żadnej telemetrii — wszystkie konfiguracje zapisywane są wyłącznie w lokalnym folderze <code>%APPDATA%\MayhemOverlay</code>.
-        </div>
-        <div
-          style={{
-            fontSize: 10.5,
-            color: 'var(--text-3)',
-            lineHeight: 1.5,
-            paddingTop: 7,
-            borderTop: '1px solid var(--border-1)'
-          }}
-        >
+      {/* 7. OFFICIAL RIOT GAMES LEGAL JIBBER JABBER */}
+      <div className="card-surface" style={{ padding: '12px 16px' }}>
+        <div style={{ fontSize: 10.5, color: 'var(--text-3)', lineHeight: 1.5 }}>
           ChaosHub isn&apos;t endorsed by Riot Games and doesn&apos;t reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
         </div>
       </div>

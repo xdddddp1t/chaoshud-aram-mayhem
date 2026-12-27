@@ -48,6 +48,10 @@ export function getItemIconUrl(numId, knownIcon = null) {
   return `https://ddragon.leagueoflegends.com/cdn/${activeDdragonVer}/img/item/${numId}.png`;
 }
 
+export function getChampionIconUrl(champId) {
+  return `https://ddragon.leagueoflegends.com/cdn/${activeDdragonVer}/img/champion/${champId}.png`;
+}
+
 const SPELL_ID_TO_KEY = {
   1: 'SummonerBoost',
   3: 'SummonerExhaust',
@@ -74,4 +78,40 @@ export function getSpellIconUrl(spellIconKey) {
 export function getProfileIconUrl(iconId = 29) {
   const safe = Number(iconId) > 0 ? Number(iconId) : 29;
   return `https://ddragon.leagueoflegends.com/cdn/${activeDdragonVer}/img/profileicon/${safe}.png`;
+}
+
+const PASSIVE_CACHE = new Map();
+
+function stripLoLHtml(raw = '') {
+  return String(raw || '')
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export async function fetchChampionPassive(championId, lang = 'pl_PL') {
+  if (!championId) return null;
+  const cacheKey = `${activeDdragonVer}:${lang}:${championId}`;
+  if (PASSIVE_CACHE.has(cacheKey)) return PASSIVE_CACHE.get(cacheKey);
+  try {
+    const res = await fetch(
+      `https://ddragon.leagueoflegends.com/cdn/${activeDdragonVer}/data/${lang}/champion/${championId}.json`
+    );
+    if (!res.ok) return null;
+    const json = await res.json();
+    const passive = json?.data?.[championId]?.passive;
+    if (!passive) return null;
+    const parsed = {
+      name: passive.name || '',
+      description: stripLoLHtml(passive.description || ''),
+      icon: passive.image?.full
+        ? `https://ddragon.leagueoflegends.com/cdn/${activeDdragonVer}/img/passive/${passive.image.full}`
+        : ''
+    };
+    PASSIVE_CACHE.set(cacheKey, parsed);
+    return parsed;
+  } catch {
+    return null;
+  }
 }

@@ -9,8 +9,9 @@ mod scanner;
 mod updater;
 
 use discord_rpc::{
-    build_activity_payload, now_unix_secs, DiscordActivitySnapshot, DiscordRpcConfig,
-    DiscordRpcStatus, LocalDiscordPipe, DEFAULT_DISCORD_APP_ID,
+    build_activity_payload, discord_oauth_pkce_login, now_unix_secs, DiscordActivitySnapshot,
+    DiscordOAuthResult, DiscordRpcConfig, DiscordRpcStatus, LocalDiscordPipe,
+    DEFAULT_DISCORD_APP_ID,
 };
 
 use favorites::{
@@ -25,18 +26,19 @@ use itemsets::{
 };
 use league::{
     build_local_lcu_client, execute_auto_pick_plan, lcu_clear_challenge_tokens,
-    lcu_create_mayhem_lobby, lcu_disenchant_champion_shards, lcu_fetch_match_history,
-    lcu_fetch_match_scouting, lcu_get_challenges_catalog, lcu_get_champion_bg_skins,
-    lcu_get_friend_preview, lcu_get_loot_inventory, lcu_get_online_friends, lcu_get_owned_icons,
+    lcu_create_mayhem_lobby, lcu_fetch_match_history, lcu_fetch_match_scouting,
+    lcu_get_challenges_catalog, lcu_get_champ_select_chat, lcu_get_champion_bg_skins,
+    lcu_get_friend_preview, lcu_get_online_friends, lcu_get_owned_icons, lcu_get_pending_invites,
     lcu_get_riot_account_details, lcu_honor_player, lcu_invite_friend, lcu_pick_champion,
-    lcu_play_again, lcu_reroll, lcu_respond_ready_check, lcu_restart_client_ux, lcu_select_skin,
-    lcu_send_lobby_chat, lcu_set_profile_background, lcu_set_profile_icon, lcu_set_spells,
-    lcu_skip_honor, lcu_swap_bench, lcu_toggle_queue, lcu_trade_action,
-    lcu_update_challenge_preferences, lcu_update_presence_studio, lcu_update_profile_status,
-    lcu_update_regalia, poll_league_once, poll_league_once_ex, read_lol_hud_config,
-    set_custom_league_install_dir, ChallengesCatalog, ChampSelectCache, ChampionBgSkin,
-    FriendPreview, LcuMatchHistoryPayload, LeagueStatus, LobbyActionResult, LolHudConfig,
-    LootInventorySummary, MatchScoutingPayload, OnlineFriend, OwnedIconItem, RiotAccountDetails,
+    lcu_play_again, lcu_reroll, lcu_respond_friend_request, lcu_respond_party_invite,
+    lcu_respond_ready_check, lcu_restart_client_ux, lcu_select_skin, lcu_send_lobby_chat,
+    lcu_set_profile_background, lcu_set_profile_icon, lcu_set_spells, lcu_skip_honor,
+    lcu_swap_bench, lcu_toggle_queue, lcu_trade_action, lcu_update_challenge_preferences,
+    lcu_update_presence_studio, lcu_update_profile_status, lcu_update_regalia, poll_league_once,
+    poll_league_once_ex, read_lol_hud_config, set_custom_league_install_dir, ChallengesCatalog,
+    ChampSelectCache, ChampSelectChatMessage, ChampionBgSkin, FriendPreview,
+    LcuMatchHistoryPayload, LeagueStatus, LobbyActionResult, LolHudConfig, MatchScoutingPayload,
+    OnlineFriend, OwnedIconItem, PendingInvite, RiotAccountDetails,
 };
 use updater::{
     check_for_github_update, download_and_apply_update, UpdateCheckResult, UpdateInstallResult,
@@ -57,7 +59,45 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::window::Color;
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State};
+use tauri::{
+    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, PhysicalSize, State, WebviewUrl,
+    WebviewWindowBuilder,
+};
+
+fn ensure_overlay_window(app: &AppHandle, target_rect: WindowRect) -> Option<tauri::WebviewWindow> {
+    if let Some(existing) = app.get_webview_window("overlay") {
+        return Some(existing);
+    }
+    let builder = WebviewWindowBuilder::new(
+        app,
+        "overlay",
+        WebviewUrl::App("index.html#overlay".into()),
+    )
+    .title("ChaosHub In-Game HUD")
+    .visible(false)
+    .decorations(false)
+    .transparent(true)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .resizable(false)
+    .focused(false)
+    .shadow(false)
+    .additional_browser_args("--js-flags=--max-old-space-size=192 --disable-features=msWebOOUI,msPdfOOUI");
+
+    match builder.build() {
+        Ok(win) => {
+            let _ = win.set_background_color(Some(Color(0, 0, 0, 0)));
+            let _ = win.set_ignore_cursor_events(true);
+            let _ = win.set_position(PhysicalPosition::new(target_rect.left, target_rect.top));
+            let _ = win.set_size(PhysicalSize::new(
+                target_rect.width.max(320) as u32,
+                target_rect.height.max(200) as u32,
+            ));
+            Some(win)
+        }
+        Err(_) => None,
+    }
+}
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -710,6 +750,40 @@ async fn send_lobby_chat(
 }
 
 #[tauri::command]
+async fn get_pending_invites(state: State<'_, SharedState>) -> Result<Vec<PendingInvite>, String> {
+    let client = state.http_client.clone();
+    Ok(lcu_get_pending_invites(&client).await)
+}
+
+#[tauri::command]
+async fn respond_party_invite(
+    state: State<'_, SharedState>,
+    invitation_id: String,
+    accept: bool,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    Ok(lcu_respond_party_invite(&client, &invitation_id, accept).await)
+}
+
+#[tauri::command]
+async fn respond_friend_request(
+    state: State<'_, SharedState>,
+    request_id: String,
+    accept: bool,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    Ok(lcu_respond_friend_request(&client, &request_id, accept).await)
+}
+
+#[tauri::command]
+async fn get_champ_select_chat(
+    state: State<'_, SharedState>,
+) -> Result<Vec<ChampSelectChatMessage>, String> {
+    let client = state.http_client.clone();
+    Ok(lcu_get_champ_select_chat(&client).await)
+}
+
+#[tauri::command]
 async fn get_friend_preview(
     state: State<'_, SharedState>,
     summoner_id: i64,
@@ -862,24 +936,6 @@ async fn update_challenge_preferences(
 }
 
 #[tauri::command]
-async fn get_loot_inventory(state: State<'_, SharedState>) -> Result<LootInventorySummary, String> {
-    let client = state.http_client.clone();
-    Ok(lcu_get_loot_inventory(&client).await)
-}
-
-#[tauri::command]
-async fn disenchant_champion_shards(
-    state: State<'_, SharedState>,
-    target_loot_id: Option<String>,
-    only_duplicates: bool,
-) -> Result<LobbyActionResult, String> {
-    let client = state.http_client.clone();
-    Ok(
-        lcu_disenchant_champion_shards(&client, target_loot_id.as_deref(), only_duplicates).await,
-    )
-}
-
-#[tauri::command]
 async fn fetch_match_scouting(
     state: State<'_, SharedState>,
 ) -> Result<MatchScoutingPayload, String> {
@@ -890,6 +946,11 @@ async fn fetch_match_scouting(
 #[tauri::command]
 fn get_discord_rpc_status(state: State<SharedState>) -> DiscordRpcStatus {
     state.discord_status.lock().unwrap().clone()
+}
+
+#[tauri::command]
+async fn discord_oauth_login() -> Result<DiscordOAuthResult, String> {
+    Ok(discord_oauth_pkce_login().await)
 }
 
 #[tauri::command]
@@ -959,6 +1020,22 @@ fn window_toggle_maximize(app: AppHandle) -> bool {
 #[tauri::command]
 fn window_close(app: AppHandle) {
     app.exit(0);
+}
+
+#[tauri::command]
+fn window_set_size(app: AppHandle, width: u32, height: u32) -> Result<bool, String> {
+    let w = width.clamp(960, 2560);
+    let h = height.clamp(540, 1440);
+    if let Some(win) = app.get_webview_window("main") {
+        if win.is_maximized().unwrap_or(false) {
+            let _ = win.unmaximize();
+        }
+        win.set_size(LogicalSize::new(w as f64, h as f64))
+            .map_err(|e| format!("Nie udało się zmienić rozmiaru okna: {}", e))?;
+        let _ = win.center();
+        return Ok(true);
+    }
+    Ok(false)
 }
 
 #[tauri::command]
@@ -1077,17 +1154,6 @@ fn main() {
             updater: UpdaterState::default(),
         })
         .setup(|app| {
-
-            let mut overlay_hwnd_val: Option<isize> = None;
-            if let Some(overlay) = app.get_webview_window("overlay") {
-                let _ = overlay.set_background_color(Some(Color(0, 0, 0, 0)));
-                let _ = overlay.set_ignore_cursor_events(true);
-                let _ = overlay.hide();
-                if let Ok(hwnd) = overlay.hwnd() {
-                    overlay_hwnd_val = Some(hwnd.0 as isize);
-                }
-            }
-
             let app_handle_close = app.handle().clone();
             if let Some(main_win) = app.get_webview_window("main") {
                 main_win.on_window_event(move |event| {
@@ -1099,9 +1165,11 @@ fn main() {
                 });
             }
 
-            // TASK 1: Adaptive Win32 League-Only Window Tracker + Dynamic Click-Through + Auto-Pick Click Watcher
+            // TASK 1: Adaptive Win32 League-Only Window Tracker + On-Demand Overlay Lifecycle + Dynamic Click-Through
             let app_tracker = app.handle().clone();
             tauri::async_runtime::spawn(async move {
+                let mut overlay_hwnd_val: Option<isize> = None;
+                let mut overlay_idle_since: Option<Instant> = None;
                 let mut last_rect: Option<WindowRect> = None;
                 let mut last_ignoring = true;
                 let mut was_lmb_down = false;
@@ -1195,8 +1263,25 @@ fn main() {
                     was_lmb_down = lmb_down;
 
                     let should_show = enabled && (lol_focused || preview_mode);
+                    let want_overlay_alive = enabled && (lol_win.is_some() || preview_mode);
 
-                    if let Some(overlay) = app_tracker.get_webview_window("overlay") {
+                    // Create overlay WebView2 ONLY when LoL game is active or user opens HUD Preview — saves 3-4 WebView2 processes & ~50MB RAM in menu/lobby!
+                    let overlay_opt = if want_overlay_alive {
+                        overlay_idle_since = None;
+                        let win = ensure_overlay_window(&app_tracker, target_rect);
+                        if overlay_hwnd_val.is_none() {
+                            if let Some(ref w) = win {
+                                if let Ok(h) = w.hwnd() {
+                                    overlay_hwnd_val = Some(h.0 as isize);
+                                }
+                            }
+                        }
+                        win
+                    } else {
+                        app_tracker.get_webview_window("overlay")
+                    };
+
+                    if let Some(overlay) = overlay_opt {
                         if should_show {
                             if last_rect != Some(target_rect) {
                                 let _ = overlay.set_position(PhysicalPosition::new(
@@ -1262,13 +1347,26 @@ fn main() {
                                 }
                                 last_ignoring = want_ignore;
                             }
-                        } else if was_visible {
-                            let _ = overlay.hide();
-                            let _ = overlay.set_ignore_cursor_events(true);
-                            if !last_ignoring {
-                                let _ = app_tracker.emit_to("overlay", "overlay:cursor_left", true);
+                        } else {
+                            if was_visible {
+                                let _ = overlay.hide();
+                                let _ = overlay.set_ignore_cursor_events(true);
+                                if !last_ignoring {
+                                    let _ = app_tracker.emit_to("overlay", "overlay:cursor_left", true);
+                                }
+                                last_ignoring = true;
                             }
-                            last_ignoring = true;
+                            // Destroy unused overlay WebView2 12s after match/preview ends to free RAM & WebView2 processes!
+                            if !want_overlay_alive {
+                                let idle_at = *overlay_idle_since.get_or_insert_with(Instant::now);
+                                if idle_at.elapsed() >= Duration::from_secs(12) {
+                                    let _ = overlay.close();
+                                    overlay_hwnd_val = None;
+                                    overlay_idle_since = None;
+                                    last_rect = None;
+                                    last_ignoring = true;
+                                }
+                            }
                         }
                     }
 
@@ -1872,6 +1970,10 @@ fn main() {
             create_mayhem_lobby,
             invite_friend,
             send_lobby_chat,
+            get_pending_invites,
+            respond_party_invite,
+            respond_friend_request,
+            get_champ_select_chat,
             get_friend_preview,
             honor_player,
             skip_honor,
@@ -1886,14 +1988,14 @@ fn main() {
             update_regalia,
             get_challenges_catalog,
             update_challenge_preferences,
-            get_loot_inventory,
-            disenchant_champion_shards,
             fetch_match_scouting,
             get_discord_rpc_status,
             set_discord_rpc_config,
+            discord_oauth_login,
             restart_client_ux,
             window_minimize,
             window_toggle_maximize,
+            window_set_size,
             window_close,
             open_external_url,
             check_for_update,

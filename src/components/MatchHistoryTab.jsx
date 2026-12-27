@@ -11,7 +11,8 @@ import {
   RefreshCw,
   ExternalLink,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Camera
 } from 'lucide-react';
 import {
   ALL_AUGMENTS,
@@ -20,6 +21,7 @@ import {
 } from '../engine/recommender';
 import { formatDuration } from '../engine/matchHelpers';
 import { getItemIconUrl } from '../utils/ddragon';
+import { copyMatchSummaryCardPng } from '../utils/matchSummaryPng';
 import { rustBridge } from '../bridge';
 import PostGameEogBoard from './PostGameEogBoard';
 
@@ -40,7 +42,8 @@ export default function MatchHistoryTab({
   champion,
   selectedBuild,
   pickedAugmentIds = [],
-  languageMode = 'pl_dual'
+  languageMode = 'pl_dual',
+  onToast
 }) {
   const [filterChamp, setFilterChamp] = useState('ALL');
   const [expandedEogId, setExpandedEogId] = useState(null);
@@ -529,6 +532,17 @@ export default function MatchHistoryTab({
                       {eogOpen ? <ChevronUp size={11} /> : <ChevronDown size={11} />} EOG
                     </button>
                   )}
+                  <button
+                    type="button"
+                    className="btn btn-xs"
+                    onClick={async () => {
+                      const res = await copyMatchSummaryCardPng(entry, languageMode);
+                      if (onToast && res?.message) onToast(res.message);
+                    }}
+                    title="Wygeneruj Kartę Podsumowania Meczu PNG i skopiuj do schowka (Ctrl+V na Discorda)"
+                  >
+                    <Camera size={11} /> PNG
+                  </button>
                   <button
                     type="button"
                     className="btn btn-xs"

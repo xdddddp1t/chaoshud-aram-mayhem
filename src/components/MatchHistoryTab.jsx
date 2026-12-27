@@ -9,7 +9,9 @@ import {
   Play,
   Brain,
   RefreshCw,
-  ExternalLink
+  ExternalLink,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import {
   ALL_AUGMENTS,
@@ -18,6 +20,7 @@ import {
 } from '../engine/recommender';
 import { formatDuration } from '../engine/matchHelpers';
 import { getItemIconUrl } from '../utils/ddragon';
+import PostGameEogBoard from './PostGameEogBoard';
 
 const AUG_BY_ID = Object.fromEntries(ALL_AUGMENTS.map((a) => [a.id, a]));
 
@@ -39,6 +42,7 @@ export default function MatchHistoryTab({
   languageMode = 'pl_dual'
 }) {
   const [filterChamp, setFilterChamp] = useState('ALL');
+  const [expandedEogId, setExpandedEogId] = useState(null);
 
   const stats = useMemo(() => {
     const total = history.length;
@@ -428,8 +432,12 @@ export default function MatchHistoryTab({
             const resClass =
               entry.result === 'Win' ? 'win' : entry.result === 'Lose' ? 'lose' : 'saved';
 
+            const hasEog = Array.isArray(entry.eogPlayers) && entry.eogPlayers.length > 0;
+            const eogOpen = expandedEogId === entry.id;
+
             return (
-              <div key={entry.id} className={`history-row ${resClass}`}>
+              <div key={entry.id} style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
+              <div className={`history-row ${resClass}`}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 185 }}>
                   <img
                     src={c.icon}
@@ -510,6 +518,16 @@ export default function MatchHistoryTab({
 
                 {/* ACTIONS */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+                  {hasEog && (
+                    <button
+                      type="button"
+                      className={`btn btn-xs ${eogOpen ? 'btn-cyan' : ''}`}
+                      onClick={() => setExpandedEogId(eogOpen ? null : entry.id)}
+                      title="Pokaż pełne statystyki 10 graczy (EOG)"
+                    >
+                      {eogOpen ? <ChevronUp size={11} /> : <ChevronDown size={11} />} EOG
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="btn btn-xs"
@@ -527,6 +545,16 @@ export default function MatchHistoryTab({
                     <Trash2 size={12} />
                   </button>
                 </div>
+              </div>
+              {hasEog && eogOpen && (
+                <div className="card-surface" style={{ marginTop: 6 }}>
+                  <PostGameEogBoard
+                    players={entry.eogPlayers}
+                    localTeamId={entry.localTeamId || 100}
+                    languageMode={languageMode}
+                  />
+                </div>
+              )}
               </div>
             );
           })}

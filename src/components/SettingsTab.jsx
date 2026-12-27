@@ -53,6 +53,7 @@ export default function SettingsTab({
   clientPatch = null,
   matchPhase = 'offline',
   onToast,
+  onToggleRiskAutomation,
   onAutoCalibrateSkillHud,
   onImportBackup,
   onUpdateSettings,
@@ -404,7 +405,7 @@ export default function SettingsTab({
                   Aktualizacje ChaosHUD
                 </span>
                 <span className="party-region-pill">
-                  v{updateInfo?.currentVersion || '0.5.0'}
+                  v{updateInfo?.currentVersion || '0.6.0'}
                 </span>
                 {updateInfo?.updateAvailable && (
                   <span className="updater-new-pill">
@@ -738,15 +739,24 @@ export default function SettingsTab({
               onChange={(v) => set('autoSwitchToGameTab', v)}
             />
             <ToggleRow
-              title="Auto-Akceptuj znaleziony mecz"
+              title="Auto-Akceptuj znaleziony mecz (Na własną odpowiedzialność)"
+              desc="Automatycznie akceptuje okno gotowości przez LCU. Wymaga potwierdzenia wyboru."
               checked={Boolean(settings.autoAcceptMatch)}
-              onChange={(v) => set('autoAcceptMatch', v)}
+              onChange={(v) =>
+                onToggleRiskAutomation
+                  ? onToggleRiskAutomation('autoAcceptMatch', v)
+                  : set('autoAcceptMatch', v)
+              }
             />
             <ToggleRow
-              title="Auto-Wybór ulubionych postaci w Lobby"
-              desc="Automatycznie zabiera najwyższą dostępną postać ★ z kart lub ławki (nie walczy z Twoją ręczną zmianą)."
+              title="Auto-Wybór ulubionych postaci w Lobby (Na własną odpowiedzialność)"
+              desc="Automatycznie zabiera najwyższą dostępną postać ★ z kart lub ławki (tylko Mayhem 2400/2450). Wymaga potwierdzenia wyboru."
               checked={Boolean(settings.autoPickFavorites)}
-              onChange={(v) => set('autoPickFavorites', v)}
+              onChange={(v) =>
+                onToggleRiskAutomation
+                  ? onToggleRiskAutomation('autoPickFavorites', v)
+                  : set('autoPickFavorites', v)
+              }
             />
             <ToggleRow
               title="Auto-czary w Lobby (Błysk + Śnieżka / Mana)"

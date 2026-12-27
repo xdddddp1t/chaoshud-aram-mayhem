@@ -17,13 +17,17 @@ use itemsets::{
     RiotItemBlock,
 };
 use league::{
-    build_local_lcu_client, execute_auto_pick_plan, lcu_create_mayhem_lobby,
-    lcu_fetch_match_history, lcu_get_friend_preview, lcu_get_online_friends, lcu_honor_player,
-    lcu_invite_friend, lcu_pick_champion, lcu_play_again, lcu_reroll, lcu_respond_ready_check,
-    lcu_select_skin, lcu_send_lobby_chat, lcu_set_spells, lcu_skip_honor, lcu_swap_bench,
-    lcu_toggle_queue, lcu_trade_action, poll_league_once, poll_league_once_ex, read_lol_hud_config,
+    build_local_lcu_client, execute_auto_pick_plan, lcu_clear_challenge_tokens,
+    lcu_create_mayhem_lobby, lcu_delete_rune_page, lcu_fetch_match_history,
+    lcu_get_friend_preview, lcu_get_online_friends, lcu_get_riot_account_details,
+    lcu_get_rune_pages, lcu_honor_player, lcu_import_rune_page, lcu_invite_friend,
+    lcu_pick_champion, lcu_play_again, lcu_reroll, lcu_respond_ready_check, lcu_select_skin,
+    lcu_send_lobby_chat, lcu_set_profile_background, lcu_set_profile_icon, lcu_set_spells,
+    lcu_skip_honor, lcu_swap_bench, lcu_toggle_queue, lcu_trade_action,
+    lcu_update_profile_status, poll_league_once, poll_league_once_ex, read_lol_hud_config,
     set_custom_league_install_dir, ChampSelectCache, FriendPreview, LcuMatchHistoryPayload,
-    LeagueStatus, LobbyActionResult, LolHudConfig, OnlineFriend,
+    LeagueStatus, LobbyActionResult, LolHudConfig, OnlineFriend, RiotAccountDetails,
+    RunePageSummary,
 };
 use updater::{
     check_for_github_update, download_and_apply_update, UpdateCheckResult, UpdateInstallResult,
@@ -701,6 +705,77 @@ async fn skip_honor(
     *state.league.lock().unwrap() = next.clone();
     let _ = app.emit("league:update", next);
     Ok(res)
+}
+
+#[tauri::command]
+async fn get_riot_account_details(
+    state: State<'_, SharedState>,
+) -> Result<RiotAccountDetails, String> {
+    let client = state.http_client.clone();
+    Ok(lcu_get_riot_account_details(&client).await)
+}
+
+#[tauri::command]
+async fn update_profile_status(
+    state: State<'_, SharedState>,
+    availability: String,
+    status_message: String,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    Ok(lcu_update_profile_status(&client, &availability, &status_message).await)
+}
+
+#[tauri::command]
+async fn set_profile_background(
+    state: State<'_, SharedState>,
+    skin_id: i64,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    Ok(lcu_set_profile_background(&client, skin_id).await)
+}
+
+#[tauri::command]
+async fn set_profile_icon(
+    state: State<'_, SharedState>,
+    icon_id: i64,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    Ok(lcu_set_profile_icon(&client, icon_id).await)
+}
+
+#[tauri::command]
+async fn clear_challenge_tokens(
+    state: State<'_, SharedState>,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    Ok(lcu_clear_challenge_tokens(&client).await)
+}
+
+#[tauri::command]
+async fn get_rune_pages(state: State<'_, SharedState>) -> Result<Vec<RunePageSummary>, String> {
+    let client = state.http_client.clone();
+    Ok(lcu_get_rune_pages(&client).await)
+}
+
+#[tauri::command]
+async fn import_rune_page(
+    state: State<'_, SharedState>,
+    name: String,
+    primary_style_id: i64,
+    sub_style_id: i64,
+    selected_perk_ids: Vec<i64>,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    Ok(lcu_import_rune_page(&client, &name, primary_style_id, sub_style_id, selected_perk_ids).await)
+}
+
+#[tauri::command]
+async fn delete_rune_page(
+    state: State<'_, SharedState>,
+    page_id: i64,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    Ok(lcu_delete_rune_page(&client, page_id).await)
 }
 
 #[tauri::command]
@@ -1403,6 +1478,14 @@ fn main() {
             get_friend_preview,
             honor_player,
             skip_honor,
+            get_riot_account_details,
+            update_profile_status,
+            set_profile_background,
+            set_profile_icon,
+            clear_challenge_tokens,
+            get_rune_pages,
+            import_rune_page,
+            delete_rune_page,
             check_for_update,
             install_update
         ])

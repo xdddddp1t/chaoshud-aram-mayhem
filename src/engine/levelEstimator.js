@@ -261,9 +261,11 @@ export function computeSkillHudCalibration(lolHudConfig) {
   const aspect = width > 0 && height > 0 ? width / height : 16 / 9;
 
   const m = 0.65 + 0.35 * gs;
-  const skillSlotScale = Math.max(65, Math.min(140, Math.round(((5.33 * m) / 4.18) * 100)));
-  const skillSlotBottomPct = Number((7.59 * m).toFixed(2));
-  const skillSlotCenterXPct = Number((50.0 - (9.6 / aspect) * m).toFixed(2));
+  // Pixel-calibrated against 1920x1080 Morgana HUD frame at GlobalScale = 0.10:
+  // Exact icon centerX = 46.52%, bottom = 5.02%, scale = 84% of 4.18vh
+  const skillSlotScale = Math.max(65, Math.min(140, Math.round(((5.15 * m) / 4.18) * 100)));
+  const skillSlotBottomPct = Number((7.33 * m).toFixed(2));
+  const skillSlotCenterXPct = Number((50.0 - (9.05 / aspect) * m).toFixed(2));
 
   return {
     globalScalePct: Math.round(gs * 100),

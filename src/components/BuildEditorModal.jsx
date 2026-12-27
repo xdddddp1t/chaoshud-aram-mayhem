@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { X, Plus, Trash2, ArrowUp, ArrowDown, Search, Save, RotateCcw } from 'lucide-react';
 import { ALL_ITEMS, getItem } from '../engine/recommender';
-import { TIER2_BOOTS_IDS } from '../engine/matchHelpers';
+import { getItemCategories } from '../engine/itemCatalog';
 
 const SECTIONS = [
   { key: 'starter', label: 'Start (Komponent)', max: 2 },
@@ -48,17 +48,13 @@ export default function BuildEditorModal({
     const q = search.trim().toLowerCase();
     return ALL_ITEMS.filter((it) => {
       if (!it || String(it.key || '').startsWith('guardian_s_')) return false;
-      const isBoot = TIER2_BOOTS_IDS.has(String(it.id));
-      const isComp = Number(it.gold || 0) > 0 && Number(it.gold || 0) <= 1400 && !isBoot;
-      const tags = (it.tags || []).map((t) => String(t).toLowerCase());
-      if (cat === 'BOOTS' && !isBoot) return false;
-      if (cat === 'COMP' && !isComp) return false;
-      if (cat === 'AP' && !tags.some((t) => ['ap', 'mana', 'burn', 'burst'].includes(t))) return false;
-      if (cat === 'AD' && !tags.some((t) => ['ad', 'crit', 'lethality', 'onhit', 'bruiser', 'as'].includes(t)))
-        return false;
-      if (cat === 'TANK' && !tags.some((t) => ['tank', 'hp', 'armor', 'mr'].includes(t))) return false;
-      if (cat === 'SUPP' && !tags.some((t) => ['enchanter', 'heal', 'shield', 'support'].includes(t)))
-        return false;
+      const cats = getItemCategories(it);
+      if (cat === 'BOOTS' && !cats.includes('boots')) return false;
+      if (cat === 'COMP' && !cats.includes('components')) return false;
+      if (cat === 'AP' && !cats.includes('ap')) return false;
+      if (cat === 'AD' && !cats.includes('ad')) return false;
+      if (cat === 'TANK' && !cats.includes('hp') && !cats.includes('armor') && !cats.includes('mr')) return false;
+      if (cat === 'SUPP' && !cats.includes('shield_supp')) return false;
       if (
         q &&
         !(it.name || '').toLowerCase().includes(q) &&

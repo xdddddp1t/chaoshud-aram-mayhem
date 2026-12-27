@@ -15,9 +15,9 @@ export const DEFAULT_SETTINGS = {
   autoCalibrateSkillHud: true,
   skillOverlayMode: 'on_levelup', // 'on_levelup' | 'always' | 'hidden'
   skillOverlayStyle: 'slot_border', // 'slot_border' | 'arrow_glow' | 'bar'
-  skillSlotCenterXPct: 46.3,
-  skillSlotBottomPct: 5.2,
-  skillSlotScale: 87,
+  skillSlotCenterXPct: 46.52,
+  skillSlotBottomPct: 5.02,
+  skillSlotScale: 84,
   skillNudgeXPct: 0,
   skillNudgeYPct: 0,
   skillNudgeScale: 0,
@@ -32,8 +32,9 @@ export const DEFAULT_SETTINGS = {
   // Automation & Personal Learning
   enablePersonalLearning: true,
   autoSwitchToGameTab: true,
+  riskAutomationAccepted: false,
   autoAcceptMatch: false,
-  autoPickFavorites: true,
+  autoPickFavorites: false,
   favoriteChampionKeys: [],
   autoSetLobbySpells: true,
   flashSlot: 'F', // 'F' | 'D' (user default: Flash on F, Snowball/Clarity on D)

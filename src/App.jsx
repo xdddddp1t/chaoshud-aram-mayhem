@@ -20,7 +20,9 @@ import {
   History,
   SlidersHorizontal,
   Palette,
-  Pencil
+  Pencil,
+  Package,
+  UserCircle
 } from 'lucide-react';
 import {
   ALL_CHAMPIONS,
@@ -70,6 +72,7 @@ import BrandLogo from './components/BrandLogo';
 import GameTab from './components/GameTab';
 import AugmentCard from './components/AugmentCard';
 import BuildEditorModal from './components/BuildEditorModal';
+import RiskConfirmModal from './components/RiskConfirmModal';
 import { rustBridge } from './bridge';
 import { playSoftTap, playSoftNotify, playFavoriteFanfare } from './engine/sfx';
 
@@ -80,6 +83,8 @@ const MatchHistoryTab = React.lazy(() => import('./components/MatchHistoryTab'))
 const SettingsTab = React.lazy(() => import('./components/SettingsTab'));
 const AutoPickTab = React.lazy(() => import('./components/AutoPickTab'));
 const ItemsAndCountersTab = React.lazy(() => import('./components/ItemsAndCountersTab'));
+const ItemsCatalogTab = React.lazy(() => import('./components/ItemsCatalogTab'));
+const ProfileAndRunesTab = React.lazy(() => import('./components/ProfileAndRunesTab'));
 
 const SETTINGS_KEY = 'chaoshud_settings_v6';
 const LOCAL_FAV_FALLBACK_KEY = 'mayhem_favorites_fallback_v1';
@@ -132,12 +137,14 @@ const ChampionTile = React.memo(function ChampionTile({ champ, selected, favCoun
 });
 
 export default function App() {
-  // ONLY 4 CLEAN TOP-LEVEL TABS: 'gra' | 'cards' | 'history' | 'settings'
+  // 5 CLEAN TOP-LEVEL TABS: 'gra' | 'cards' | 'items' | 'history' | 'settings'
   const [activeTab, setActiveTab] = useState('gra');
   const [graSubView, setGraSubView] = useState('live'); // 'live' | 'planner' | 'counters' | 'autopick'
   const [cardsSubView, setCardsSubView] = useState('tierlist'); // 'tierlist' | 'combos' | 'catalog'
+  const [profileSubView, setProfileSubView] = useState('history'); // 'history' | 'account' | 'runes'
   const [champModalOpen, setChampModalOpen] = useState(false);
   const [buildEditorOpen, setBuildEditorOpen] = useState(false);
+  const [riskModal, setRiskModal] = useState(null); // { key, featureLabel } | null
 
   const [championId, setChampionId] = useState('Malphite');
   const [buildId, setBuildId] = useState('');
@@ -268,6 +275,7 @@ export default function App() {
       } else if (e.key === 'Escape') {
         setChampModalOpen(false);
         setBuildEditorOpen(false);
+        setRiskModal(null);
       }
     };
     syncActive();
@@ -442,6 +450,22 @@ export default function App() {
     }
   }, []);
 
+  const handleToggleRiskAutomation = useCallback(
+    (key, nextVal) => {
+      const cur = settingsRef.current || DEFAULT_SETTINGS;
+      if (!nextVal || cur.riskAutomationAccepted) {
+        updateSettings({ ...cur, [key]: Boolean(nextVal) });
+        return;
+      }
+      const featureLabel =
+        key === 'autoPickFavorites'
+          ? 'Auto-Wybór ulubionych postaci w Lobby'
+          : 'Auto-Akceptuj znaleziony mecz';
+      setRiskModal({ key, featureLabel });
+    },
+    [updateSettings]
+  );
+
   const togglePickAugment = useCallback(
     (augId) => {
       playSoftTap(settingsRef.current?.soundEffects, settingsRef.current?.soundVolume);
@@ -461,8 +485,8 @@ export default function App() {
         let merged = { ...DEFAULT_SETTINGS };
         if (payload && payload.config && Object.keys(payload.config).length > 0) {
           merged = { ...DEFAULT_SETTINGS, ...payload.config };
-          if ((payload.config.themeMigrationVersion || 0) < 8) {
-            merged.themeMigrationVersion = 8;
+          if ((payload.config.themeMigrationVersion || 0) < 9) {
+            merged.themeMigrationVersion = 9;
             merged.autoCalibrateSkillHud = true;
             if (!payload.config.uiSkin) merged.uiSkin = 'atelier';
             if (!payload.config.perfMode) merged.perfMode = 'eco_30';
@@ -788,6 +812,8 @@ export default function App() {
         assists: eog.assists,
         duration: eog.duration || 0,
         result: eog.result,
+        localTeamId: eog.localTeamId || 100,
+        eogPlayers: Array.isArray(eog.players) ? eog.players : [],
         playedAt: Date.now()
       };
       if (lastLoggedRunIdRef.current) {
@@ -798,7 +824,9 @@ export default function App() {
           deaths: eog.deaths,
           assists: eog.assists,
           duration: eog.duration || undefined,
-          finalItems: eog.items && eog.items.length > 0 ? eog.items : undefined
+          finalItems: eog.items && eog.items.length > 0 ? eog.items : undefined,
+          localTeamId: eog.localTeamId || 100,
+          eogPlayers: Array.isArray(eog.players) ? eog.players : undefined
         });
       } else if (eogChamp) {
         upsertHistoryEntry(summaryEntry);
@@ -1445,6 +1473,32 @@ export default function App() {
     [champion.id, settings, updateSettings, showToast]
   );
 
+  const handleAddItemToCustomBuild = useCallback(
+    (itemKey, section = 'core') => {
+      const base = selectedBuild || {};
+      const list = [...(base[section] || [])];
+      if (!list.includes(itemKey)) {
+        list.push(itemKey);
+      }
+      const customId = base.isCustom ? base.id : `custom_${champion.id}_${Date.now()}`;
+      const nextBuild = {
+        id: customId,
+        name: base.isCustom ? base.name : `${base.name || 'Mój Build'} (Własny)`,
+        badge: 'WŁASNY',
+        damageType: base.damageType || 'AP',
+        style: base.style || 'custom',
+        description: `Twój spersonalizowany build dla ${champion.name}.`,
+        isCustom: true,
+        starter: [...(base.starter || [])],
+        core: section === 'core' ? list.slice(0, 5) : [...(base.core || [])],
+        boots: [...(base.boots || [])],
+        situational: section === 'situational' ? list.slice(0, 6) : [...(base.situational || [])]
+      };
+      handleSaveCustomBuild(nextBuild);
+    },
+    [champion.id, champion.name, selectedBuild, handleSaveCustomBuild]
+  );
+
   const lobbyAction = (fn) => async (...args) => {
     playSoftTap(settings.soundEffects, settings.soundVolume);
     const res = await fn(...args);
@@ -1563,7 +1617,8 @@ export default function App() {
             {[
               ['gra', 'GRA', Gamepad2],
               ['cards', 'KARTY', Layers],
-              ['history', 'HISTORIA', History],
+              ['items', 'ITEMY', Package],
+              ['history', 'PROFIL', UserCircle],
               ['settings', 'OPCJE', SlidersHorizontal]
             ].map(([id, label, IconComp]) => (
               <button
@@ -1744,7 +1799,26 @@ export default function App() {
             </div>
           )}
 
-          {(activeTab === 'history' || activeTab === 'settings') && (
+          {activeTab === 'history' && (
+            <div className="vodka-subtabs">
+              {[
+                ['history', 'Historia i EOG'],
+                ['account', 'Konto Riot i Personalizacja'],
+                ['runes', 'Strony Run']
+              ].map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`vodka-subtab ${profileSubView === id ? 'active' : ''}`}
+                  onClick={() => setProfileSubView(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {(activeTab === 'items' || activeTab === 'settings') && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
               {showActiveChampChip ? (
                 <>
@@ -1762,7 +1836,9 @@ export default function App() {
                 </>
               ) : (
                 <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-2)' }}>
-                  {activeTab === 'history' ? 'Twoja historia ARAM: Mayhem' : 'Konfiguracja ChaosHUD v0.5.0'}
+                  {activeTab === 'items'
+                    ? 'Encyklopedia wszystkich przedmiotów ARAM'
+                    : 'Konfiguracja ChaosHUD v0.6.0'}
                 </span>
               )}
             </div>
@@ -1863,6 +1939,7 @@ export default function App() {
                 region={summonerInfo.region || 'eune'}
                 settings={settings}
                 onUpdateSettings={updateSettings}
+                onToggleRiskAutomation={handleToggleRiskAutomation}
                 onTogglePick={togglePickAugment}
                 onToggleFavorite={handleToggleFavorite}
                 onAcceptMatch={lobbyAction(() => rustBridge.lobbyRespondReadyCheck(true))}
@@ -1908,8 +1985,8 @@ export default function App() {
                 onUpdateFavorites={(keys) =>
                   updateSettings({ ...settings, favoriteChampionKeys: keys })
                 }
-                onToggleAutoPick={(v) => updateSettings({ ...settings, autoPickFavorites: v })}
-                onToggleAutoAccept={(v) => updateSettings({ ...settings, autoAcceptMatch: v })}
+                onToggleAutoPick={(v) => handleToggleRiskAutomation('autoPickFavorites', v)}
+                onToggleAutoAccept={(v) => handleToggleRiskAutomation('autoAcceptMatch', v)}
               />
             )}
 
@@ -2355,8 +2432,20 @@ export default function App() {
               </div>
             )}
 
-            {/* TAB 3: HISTORIA & UCZENIE */}
-            {activeTab === 'history' && (
+            {/* TAB 3: ITEMY (DEDICATED MULTI-CATEGORY ITEMS ENCYCLOPEDIA) */}
+            {activeTab === 'items' && (
+              <ItemsCatalogTab
+                champion={champion}
+                selectedBuild={selectedBuild}
+                languageMode={settings.languageMode}
+                onAddItemToCustomBuild={handleAddItemToCustomBuild}
+                onForceExportItemSet={doExportItemSets}
+                itemSetStatus={itemSetStatus}
+              />
+            )}
+
+            {/* TAB 4: PROFIL (HISTORIA + EOG / KONTO RIOT & PERSONALIZACJA / STRONY RUN) */}
+            {activeTab === 'history' && profileSubView === 'history' && (
               <MatchHistoryTab
                 history={matchHistory}
                 personalProfile={personalProfile}
@@ -2408,7 +2497,27 @@ export default function App() {
               />
             )}
 
-            {/* TAB 4: OPCJE */}
+            {activeTab === 'history' && profileSubView === 'account' && (
+              <ProfileAndRunesTab
+                mode="profile"
+                champion={champion}
+                selectedBuild={selectedBuild}
+                leagueConnected={leagueStatus.connected}
+                onToast={showToast}
+              />
+            )}
+
+            {activeTab === 'history' && profileSubView === 'runes' && (
+              <ProfileAndRunesTab
+                mode="runes"
+                champion={champion}
+                selectedBuild={selectedBuild}
+                leagueConnected={leagueStatus.connected}
+                onToast={showToast}
+              />
+            )}
+
+            {/* TAB 5: OPCJE */}
             {activeTab === 'settings' && (
               <SettingsTab
                 settings={settings}
@@ -2418,6 +2527,7 @@ export default function App() {
                 clientPatch={leagueStatus.clientPatch}
                 matchPhase={leagueStatus.phase}
                 onToast={showToast}
+                onToggleRiskAutomation={handleToggleRiskAutomation}
                 onAutoCalibrateSkillHud={handleAutoCalibrateSkillHud}
                 onImportBackup={async (data) => {
                   if (data.settings) {
@@ -2447,7 +2557,7 @@ export default function App() {
       <footer className="vodka-footer">
         <div className="vodka-footer-left">
           <div className="vodka-ver-box">
-            <span style={{ fontWeight: 700, color: 'var(--text-1)', fontSize: 12 }}>v0.5.0</span>
+            <span style={{ fontWeight: 700, color: 'var(--text-1)', fontSize: 12 }}>v0.6.0</span>
             <span style={{ fontSize: 10.5, color: patchInfo.mismatch ? '#fbbf24' : 'var(--text-3)' }}>
               {patchInfo.mismatch
                 ? `Dane ${patchInfo.dataPatch} · Klient ${patchInfo.clientShort}`
@@ -2499,6 +2609,23 @@ export default function App() {
           </div>
         )}
       </footer>
+
+      {/* AUTOMATION RISK CONFIRMATION MODAL ("NA WŁASNĄ ODPOWIEDZIALNOŚĆ") */}
+      {riskModal && (
+        <RiskConfirmModal
+          featureLabel={riskModal.featureLabel}
+          onConfirm={() => {
+            updateSettings({
+              ...settings,
+              riskAutomationAccepted: true,
+              [riskModal.key]: true
+            });
+            showToast(`Włączono (na własną odpowiedzialność): ${riskModal.featureLabel}`);
+            setRiskModal(null);
+          }}
+          onCancel={() => setRiskModal(null)}
+        />
+      )}
 
       {/* CUSTOM BUILD EDITOR MODAL */}
       {buildEditorOpen && (

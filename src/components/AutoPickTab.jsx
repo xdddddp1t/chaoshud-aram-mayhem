@@ -58,11 +58,14 @@ export default function AutoPickTab({
         }}
       >
         <div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-1)' }}>
-            Auto-Wybór Ulubionych Postaci w Lobby
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-1)' }}>
+              Auto-Wybór Ulubionych Postaci w Lobby
+            </span>
+            <span className="risk-warn-pill">Na własną odpowiedzialność</span>
           </div>
           <div style={{ fontSize: 12.5, color: 'var(--text-2)', marginTop: 3 }}>
-            Gdy jedna z poniższych postaci pojawi się w Twoich pierwszych kartach lub na ławce (Dostępni Bohaterowie), aplikacja zabierze ją automatycznie zgodnie z kolejnością priorytetu (pomijając zablokowane/nieposiadane postacie).
+            Gdy jedna z poniższych postaci pojawi się w Twoich pierwszych kartach lub na ławce (Dostępni Bohaterowie), aplikacja zabierze ją automatycznie zgodnie z kolejnością priorytetu (pomijając zablokowane/nieposiadane postacie). Włączenie wymaga potwierdzenia ryzyka.
           </div>
         </div>
 

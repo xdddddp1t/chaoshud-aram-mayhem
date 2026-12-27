@@ -175,12 +175,69 @@ export const rustBridge = {
     isTauri
       ? invoke('skip_honor', { gameId: Number(gameId || 0) })
       : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  getRiotAccountDetails: () =>
+    isTauri
+      ? invoke('get_riot_account_details')
+      : Promise.resolve({
+          connected: false,
+          profile: null,
+          rp: 0,
+          blueEssence: 0,
+          orangeEssence: 0,
+          honorLevel: 0,
+          honorCheckpoint: 0,
+          availability: 'offline',
+          statusMessage: '',
+          backgroundSkinId: 0,
+          challengeTitle: '',
+          challengeLevel: '',
+          challengePoints: 0,
+          chests: 0,
+          keys: 0,
+          capsules: 0,
+          champShards: 0,
+          skinShards: 0,
+          topMastery: []
+        }),
+  updateProfileStatus: (availability, statusMessage) =>
+    isTauri
+      ? invoke('update_profile_status', {
+          availability: String(availability || 'chat'),
+          statusMessage: String(statusMessage || '')
+        })
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  setProfileBackground: (skinId) =>
+    isTauri
+      ? invoke('set_profile_background', { skinId: Number(skinId) })
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  setProfileIcon: (iconId) =>
+    isTauri
+      ? invoke('set_profile_icon', { iconId: Number(iconId) })
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  clearChallengeTokens: () =>
+    isTauri
+      ? invoke('clear_challenge_tokens')
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  getRunePages: () => (isTauri ? invoke('get_rune_pages') : Promise.resolve([])),
+  importRunePage: (name, primaryStyleId, subStyleId, selectedPerkIds) =>
+    isTauri
+      ? invoke('import_rune_page', {
+          name: String(name || 'ChaosHUD'),
+          primaryStyleId: Number(primaryStyleId),
+          subStyleId: Number(subStyleId),
+          selectedPerkIds: (selectedPerkIds || []).map(Number)
+        })
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  deleteRunePage: (pageId) =>
+    isTauri
+      ? invoke('delete_rune_page', { pageId: Number(pageId) })
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
   checkForUpdate: () =>
     isTauri
       ? invoke('check_for_update')
       : Promise.resolve({
           ok: false,
-          currentVersion: '0.5.0',
+          currentVersion: '0.6.0',
           updateAvailable: false,
           hasVerifiedChecksum: false,
           releaseNotes: '',

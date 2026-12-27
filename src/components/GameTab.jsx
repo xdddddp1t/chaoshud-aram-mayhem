@@ -23,7 +23,8 @@ import {
   Crown,
   Heart,
   Flame,
-  TrendingUp
+  TrendingUp,
+  Activity
 } from 'lucide-react';
 import {
   findChampionByName,
@@ -42,6 +43,7 @@ import {
 import LobbyControlsPanel from './LobbyControlsPanel';
 import PartyLobbyStage from './PartyLobbyStage';
 import HonorScreenStage from './HonorScreenStage';
+import PostGameEogBoard from './PostGameEogBoard';
 import AugmentCard from './AugmentCard';
 import { getItemIconUrl } from '../utils/ddragon';
 
@@ -118,6 +120,7 @@ const GameTab = React.memo(function GameTab({
   region = 'eune',
   settings,
   onUpdateSettings,
+  onToggleRiskAutomation,
   onTogglePick,
   onToggleFavorite,
   onAcceptMatch,
@@ -209,6 +212,9 @@ const GameTab = React.memo(function GameTab({
   }, [isInGame, leagueStatus.liveRoster, leagueStatus.liveStats, leagueStatus.playerItems, champion.name, enemyIds, skillRec.level]);
 
   const effectiveMatchSec = isInGame ? liveMatchClockSec || leagueStatus.gameTime || 0 : 742;
+  const elapsedSinceSync = isInGame
+    ? Math.max(0, Math.min(20, effectiveMatchSec - Number(leagueStatus.gameTime || 0)))
+    : 0;
   const matchIntel = useMemo(
     () => analyzeLiveMatchState([...allyRoster, ...enemyRoster], effectiveMatchSec, selectedBuild),
     [allyRoster, enemyRoster, effectiveMatchSec, selectedBuild]
@@ -217,6 +223,16 @@ const GameTab = React.memo(function GameTab({
     () => (showMatchCockpit ? getHealthRelicTimerInfo(effectiveMatchSec) : null),
     [showMatchCockpit, effectiveMatchSec]
   );
+  const liveEventFeed = useMemo(() => {
+    const real = leagueStatus.liveEvents || [];
+    if (isInGame) return [...real].reverse().slice(0, 14);
+    return [
+      { eventId: 4, eventName: 'Multikill', eventTime: 710, killerName: champion.name, victimName: '', killStreak: 3, turretName: '' },
+      { eventId: 3, eventName: 'TurretKilled', eventTime: 645, killerName: champion.name, victimName: '', killStreak: 0, turretName: 'Wieża zewnętrzna' },
+      { eventId: 2, eventName: 'Ace', eventTime: 530, killerName: champion.name, victimName: '', killStreak: 0, turretName: '' },
+      { eventId: 1, eventName: 'FirstBlood', eventTime: 78, killerName: champion.name, victimName: '', killStreak: 0, turretName: '' }
+    ];
+  }, [isInGame, leagueStatus.liveEvents, champion.name]);
 
   // Ultra-fast quick search results (augments + items!)
   const quickSearchResults = useMemo(() => {
@@ -374,6 +390,14 @@ const GameTab = React.memo(function GameTab({
                 )}
               </div>
             )}
+
+            {Array.isArray(postGameSummary.eogPlayers) && postGameSummary.eogPlayers.length > 0 && (
+              <PostGameEogBoard
+                players={postGameSummary.eogPlayers}
+                localTeamId={postGameSummary.localTeamId || 100}
+                languageMode={settings.languageMode}
+              />
+            )}
           </div>
         )}
 
@@ -383,6 +407,7 @@ const GameTab = React.memo(function GameTab({
           personalProfile={personalProfile}
           settings={settings}
           onUpdateSettings={onUpdateSettings}
+          onToggleRiskAutomation={onToggleRiskAutomation}
           onAcceptMatch={onAcceptMatch}
           onDeclineMatch={onDeclineMatch}
           onToggleQueue={onToggleQueue}
@@ -483,7 +508,11 @@ const GameTab = React.memo(function GameTab({
           autoAccept={Boolean(settings.autoAcceptMatch)}
           autoPickFavorites={Boolean(settings.autoPickFavorites)}
           favoriteChampionKeys={settings.favoriteChampionKeys || []}
-          onToggleAutoAccept={(v) => onUpdateSettings({ ...settings, autoAcceptMatch: v })}
+          onToggleAutoAccept={(v) =>
+            onToggleRiskAutomation
+              ? onToggleRiskAutomation('autoAcceptMatch', v)
+              : onUpdateSettings({ ...settings, autoAcceptMatch: v })
+          }
           onAcceptMatch={onAcceptMatch}
           onDeclineMatch={onDeclineMatch}
           onToggleQueue={onToggleQueue}
@@ -872,18 +901,39 @@ const GameTab = React.memo(function GameTab({
             )}
           </div>
 
-          {/* LIVE STATS PILLS */}
+          {/* FULL LIVE COMBAT STATS PILLS */}
           <div className="gra-stat-pills">
             <span>
               KDA <strong>{st.kills ?? 0}/{st.deaths ?? 0}/{st.assists ?? 0}</strong>
             </span>
             <span>AP <strong>{st.abilityPower ?? 0}</strong></span>
             <span>AD <strong>{st.attackDamage ?? 0}</strong></span>
+            <span>AS <strong>{((st.attackSpeedX100 ?? 0) / 100).toFixed(2)}</strong></span>
             <span>Haste <strong>{st.abilityHaste ?? 0}</strong></span>
             <span>Crit <strong>{st.critChance ?? 0}%</strong></span>
             <span>Arm <strong>{st.armor ?? 0}</strong></span>
             <span>MR <strong>{st.magicResist ?? 0}</strong></span>
             <span>HP <strong>{st.maxHealth ?? 0}</strong></span>
+            {((st.magicPenFlat ?? 0) > 0 || (st.magicPenPct ?? 0) > 0) && (
+              <span>
+                MPen <strong>{st.magicPenFlat ?? 0} / {st.magicPenPct ?? 0}%</strong>
+              </span>
+            )}
+            {((st.armorPenFlat ?? 0) > 0 || (st.armorPenPct ?? 0) > 0) && (
+              <span>
+                Leth/Pen <strong>{st.armorPenFlat ?? 0} / {st.armorPenPct ?? 0}%</strong>
+              </span>
+            )}
+            {((st.omnivamp ?? 0) > 0 || (st.lifesteal ?? 0) > 0) && (
+              <span>
+                Vamp/LS <strong>{st.omnivamp ?? 0}% / {st.lifesteal ?? 0}%</strong>
+              </span>
+            )}
+            <span>Tenacity <strong>{st.tenacity ?? 0}%</strong></span>
+            <span>MS <strong>{st.moveSpeed ?? 0}</strong></span>
+            {(st.attackRange ?? 0) > 0 && (
+              <span>Zasięg <strong>{st.attackRange}</strong></span>
+            )}
           </div>
 
           {/* OWNED ITEMS + BUILD PATH COMPACT */}
@@ -1091,6 +1141,9 @@ const GameTab = React.memo(function GameTab({
             {allyRoster.map((p, idx) => {
               const ch = findChampionByName(p.championName) || getChampionById(p.championName);
               const aramUrl = buildPlayAramUrl(p.riotId, region);
+              const respawnLeft = p.isDead
+                ? Math.max(0, Math.ceil(Number(p.respawnTimer || 0) - elapsedSinceSync))
+                : 0;
               return (
                 <div key={`${p.championName}-${idx}`} className={`roster-row ${p.isMe ? 'me' : ''}`}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 135 }}>
@@ -1110,10 +1163,19 @@ const GameTab = React.memo(function GameTab({
                       <span className="roster-lv-badge">{p.level}</span>
                     </div>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <div style={{ fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
                         <span>{ch ? ch.name : p.championName}</span>
                         {p.isMe && <span className="roster-me-tag">TY</span>}
-                        {p.isDead && <Skull size={11} color="#f87171" />}
+                        {p.isDead && (
+                          <span className="roster-respawn-pill" title="Czas do odrodzenia">
+                            <Skull size={10} /> {respawnLeft > 0 ? `${respawnLeft}s` : 'Martwy'}
+                          </span>
+                        )}
+                        {(p.summonerSpell1 || p.summonerSpell2) && (
+                          <span className="roster-spell-pill">
+                            {[p.summonerSpell1, p.summonerSpell2].filter(Boolean).join(' · ')}
+                          </span>
+                        )}
                       </div>
                       <div style={{ fontSize: 10.5, color: 'var(--text-3)', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                         <span style={{ fontVariantNumeric: 'tabular-nums' }}>
@@ -1219,7 +1281,19 @@ const GameTab = React.memo(function GameTab({
                           {weak?.aramkit && (
                             <span className="roster-ak-tag">{weak.aramkit.tier}</span>
                           )}
-                          {p.isDead && <Skull size={11} color="#f87171" />}
+                          {p.isDead && (
+                            <span className="roster-respawn-pill" title="Dokładny czas do odrodzenia">
+                              <Skull size={10} />{' '}
+                              {Math.max(0, Math.ceil(Number(p.respawnTimer || 0) - elapsedSinceSync)) > 0
+                                ? `${Math.max(0, Math.ceil(Number(p.respawnTimer || 0) - elapsedSinceSync))}s`
+                                : 'Martwy'}
+                            </span>
+                          )}
+                          {(p.summonerSpell1 || p.summonerSpell2) && (
+                            <span className="roster-spell-pill">
+                              {[p.summonerSpell1, p.summonerSpell2].filter(Boolean).join(' · ')}
+                            </span>
+                          )}
                         </div>
                         <div style={{ fontSize: 10.5, color: 'var(--text-3)', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                           <span style={{ fontVariantNumeric: 'tabular-nums' }}>
@@ -1313,6 +1387,56 @@ const GameTab = React.memo(function GameTab({
           </div>
         </div>
       </div>
+
+      {/* LIVE COMBAT EVENT FEED (FIRST BLOOD, MULTIKILLS, ACE, TURRETS, INHIBS) */}
+      {liveEventFeed.length > 0 && (
+        <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <span className="section-title">
+              <Activity size={14} color="var(--cyan)" /> Live Feed zdarzeń ({liveEventFeed.length})
+            </span>
+            <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
+              First Blood · Multikille · Ace · Wieże · Inhibitory
+            </span>
+          </div>
+          <div className="live-feed-list">
+            {liveEventFeed.map((ev, i) => {
+              let badge = 'ZABÓJSTWO';
+              let tone = 'kill';
+              let desc = `${ev.killerName || 'Gracz'} wyeliminował ${ev.victimName || 'przeciwnika'}`;
+              if (ev.eventName === 'FirstBlood') {
+                badge = 'FIRST BLOOD';
+                tone = 'fb';
+                desc = `${ev.killerName || 'Gracz'} zdobył Pierwszą Krew!`;
+              } else if (ev.eventName === 'Multikill') {
+                const ks = Number(ev.killStreak || 2);
+                badge = ks >= 5 ? 'PENTA KILL!' : ks === 4 ? 'QUADRA KILL' : ks === 3 ? 'TRIPLE KILL' : 'DOUBLE KILL';
+                tone = ks >= 4 ? 'penta' : 'multi';
+                desc = `${ev.killerName || 'Gracz'} — seria ${ks} zabójstw!`;
+              } else if (ev.eventName === 'Ace') {
+                badge = 'ACE!';
+                tone = 'ace';
+                desc = `As! Cała drużyna wyeliminowana (${ev.killerName || 'Zespół'})`;
+              } else if (ev.eventName === 'TurretKilled' || ev.eventName === 'FirstBrick') {
+                badge = ev.eventName === 'FirstBrick' ? '1. WIEŻA' : 'WIEŻA';
+                tone = 'obj';
+                desc = `${ev.killerName || 'Drużyna'} zniszczył wieżę`;
+              } else if (ev.eventName === 'InhibKilled') {
+                badge = 'INHIBITOR';
+                tone = 'obj';
+                desc = `${ev.killerName || 'Drużyna'} zniszczył inhibitor!`;
+              }
+              return (
+                <div key={`${ev.eventId}-${i}`} className={`live-feed-row tone-${tone}`}>
+                  <span className="live-feed-time">{formatDuration(ev.eventTime)}</span>
+                  <span className={`live-feed-badge tone-${tone}`}>{badge}</span>
+                  <span className="live-feed-desc">{desc}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* COMPACT TOP 4 RECOMMENDED CARDS */}
       <div className="card-surface">

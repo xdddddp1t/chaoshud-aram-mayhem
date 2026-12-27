@@ -82,6 +82,16 @@ pub struct LivePlayerStats {
     pub armor: i32,
     pub magic_resist: i32,
     pub max_health: i32,
+    pub armor_pen_flat: i32,
+    pub armor_pen_pct: i32,
+    pub magic_pen_flat: i32,
+    pub magic_pen_pct: i32,
+    pub lifesteal: i32,
+    pub omnivamp: i32,
+    pub tenacity: i32,
+    pub move_speed: i32,
+    pub attack_range: i32,
+    pub hp_regen: i32,
     pub kills: u32,
     pub deaths: u32,
     pub assists: u32,
@@ -101,6 +111,15 @@ impl LivePlayerStats {
             && self.armor == other.armor
             && self.magic_resist == other.magic_resist
             && (self.max_health / 25) == (other.max_health / 25)
+            && self.armor_pen_flat == other.armor_pen_flat
+            && self.armor_pen_pct == other.armor_pen_pct
+            && self.magic_pen_flat == other.magic_pen_flat
+            && self.magic_pen_pct == other.magic_pen_pct
+            && self.lifesteal == other.lifesteal
+            && self.omnivamp == other.omnivamp
+            && self.tenacity == other.tenacity
+            && (self.move_speed / 5) == (other.move_speed / 5)
+            && self.attack_range == other.attack_range
             && self.kills == other.kills
             && self.deaths == other.deaths
             && self.assists == other.assists
@@ -123,7 +142,66 @@ pub struct LiveRosterPlayer {
     pub creep_score: u32,
     pub is_dead: bool,
     pub respawn_timer: u32,
+    pub summoner_spell_1: String,
+    pub summoner_spell_2: String,
     pub items: Vec<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LiveGameEvent {
+    pub event_id: i64,
+    pub event_name: String,
+    pub event_time: u64,
+    pub killer_name: String,
+    pub victim_name: String,
+    pub assisters: Vec<String>,
+    pub kill_streak: u32,
+    pub turret_name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MasteryEntry {
+    pub champion_key: i64,
+    pub champion_level: u32,
+    pub champion_points: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RiotAccountDetails {
+    pub connected: bool,
+    pub profile: Option<SummonerProfile>,
+    pub rp: i64,
+    pub blue_essence: i64,
+    pub orange_essence: i64,
+    pub honor_level: u32,
+    pub honor_checkpoint: u32,
+    pub availability: String,
+    pub status_message: String,
+    pub background_skin_id: i64,
+    pub challenge_title: String,
+    pub challenge_level: String,
+    pub challenge_points: i64,
+    pub chests: u32,
+    pub keys: u32,
+    pub capsules: u32,
+    pub champ_shards: u32,
+    pub skin_shards: u32,
+    pub top_mastery: Vec<MasteryEntry>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunePageSummary {
+    pub id: i64,
+    pub name: String,
+    pub primary_style_id: i64,
+    pub sub_style_id: i64,
+    pub selected_perk_ids: Vec<i64>,
+    pub current: bool,
+    pub is_editable: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -223,6 +301,28 @@ pub struct LcuMatchHistoryPayload {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
+pub struct EogPlayerStats {
+    pub summoner_name: String,
+    pub riot_id: String,
+    pub champion_key: i64,
+    pub team_id: i64,
+    pub is_local: bool,
+    pub kills: u32,
+    pub deaths: u32,
+    pub assists: u32,
+    pub damage_to_champs: i64,
+    pub damage_taken: i64,
+    pub total_heal: i64,
+    pub total_shielded: i64,
+    pub cc_time: i64,
+    pub gold_earned: i64,
+    pub cs: u32,
+    pub largest_multi_kill: u32,
+    pub items: Vec<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct EogMatchResult {
     pub game_id: i64,
     pub champion_key: i64,
@@ -232,6 +332,8 @@ pub struct EogMatchResult {
     pub assists: u32,
     pub duration: u64,
     pub items: Vec<i64>,
+    pub local_team_id: i64,
+    pub players: Vec<EogPlayerStats>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -296,6 +398,7 @@ pub struct LeagueStatus {
     pub player_items: Vec<i64>,
     pub live_abilities: LiveAbilities,
     pub live_stats: LivePlayerStats,
+    pub live_events: Vec<LiveGameEvent>,
     pub live_augment_names: Vec<String>,
     pub auto_picked_champ_key: Option<i64>,
     pub summoner_profile: Option<SummonerProfile>,
@@ -339,6 +442,7 @@ impl LeagueStatus {
             && self.player_items == other.player_items
             && self.live_abilities == other.live_abilities
             && self.live_stats.semantically_eq(&other.live_stats)
+            && self.live_events == other.live_events
             && self.live_augment_names == other.live_augment_names
             && self.auto_picked_champ_key == other.auto_picked_champ_key
             && self.summoner_profile == other.summoner_profile
@@ -384,6 +488,7 @@ impl Default for LeagueStatus {
             player_items: Vec::new(),
             live_abilities: LiveAbilities::default(),
             live_stats: LivePlayerStats::default(),
+            live_events: Vec::new(),
             live_augment_names: Vec::new(),
             auto_picked_champ_key: None,
             summoner_profile: None,
@@ -2802,6 +2907,555 @@ pub async fn lcu_skip_honor(client: &Client, game_id: i64) -> LobbyActionResult 
     }
 }
 
+fn normalize_summoner_spell_label(raw: &str) -> String {
+    let low = raw.to_ascii_lowercase();
+    if low.contains("flash") || low.contains("błysk") || low.contains("blysk") {
+        "Błysk".to_string()
+    } else if low.contains("snowball") || low.contains("mark") || low.contains("dash") || low.contains("naznaczenie") || low.contains("śnież") {
+        "Śnieżka".to_string()
+    } else if low.contains("clarity") || low.contains("mana") || low.contains("przejrzyst") {
+        "Mana".to_string()
+    } else if low.contains("barrier") || low.contains("barier") {
+        "Bariera".to_string()
+    } else if low.contains("cleanse") || low.contains("boost") || low.contains("oczyszcz") {
+        "Oczyszcz.".to_string()
+    } else if low.contains("ghost") || low.contains("haste") || low.contains("duch") {
+        "Duch".to_string()
+    } else if low.contains("ignite") || low.contains("dot") || low.contains("podpal") {
+        "Podpal.".to_string()
+    } else if low.contains("heal") || low.contains("uzdrow") {
+        "Uzdrow.".to_string()
+    } else if low.contains("exhaust") || low.contains("wyczerp") {
+        "Wyczerp.".to_string()
+    } else {
+        raw.trim().to_string()
+    }
+}
+
+fn norm_live_pct(raw: f64) -> i32 {
+    if raw <= 0.0 {
+        0
+    } else if raw <= 1.0 {
+        (raw * 100.0).round() as i32
+    } else {
+        raw.round() as i32
+    }
+}
+
+fn norm_pen_pct(raw: f64) -> i32 {
+    if raw > 0.01 && raw <= 1.0 {
+        ((1.0 - raw) * 100.0).round().max(0.0) as i32
+    } else if raw > 1.0 && raw <= 100.0 {
+        raw.round() as i32
+    } else {
+        0
+    }
+}
+
+pub async fn lcu_get_riot_account_details(client: &Client) -> RiotAccountDetails {
+    let Some(lock) = read_lockfile() else {
+        return RiotAccountDetails {
+            connected: false,
+            profile: None,
+            rp: 0,
+            blue_essence: 0,
+            orange_essence: 0,
+            honor_level: 0,
+            honor_checkpoint: 0,
+            availability: "offline".to_string(),
+            status_message: String::new(),
+            background_skin_id: 0,
+            challenge_title: String::new(),
+            challenge_level: String::new(),
+            challenge_points: 0,
+            chests: 0,
+            keys: 0,
+            capsules: 0,
+            champ_shards: 0,
+            skin_shards: 0,
+            top_mastery: Vec::new(),
+        };
+    };
+    let base_url = lock.base_url();
+    let auth = lock.auth_header();
+
+    let profile = fetch_summoner_profile(client, &base_url, &auth).await;
+    let sid = profile.as_ref().map(|p| p.summoner_id).unwrap_or(0);
+
+    let mut rp = 0i64;
+    let mut blue_essence = 0i64;
+    let mut orange_essence = 0i64;
+    if let Ok(r) = client
+        .get(format!("{}/lol-store/v1/wallet", base_url))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        if r.status().is_success() {
+            if let Ok(v) = r.json::<Value>().await {
+                rp = v.get("rp").and_then(|x| x.as_i64()).unwrap_or(0);
+                blue_essence = v.get("ip").and_then(|x| x.as_i64()).unwrap_or(0);
+            }
+        }
+    }
+
+    let mut honor_level = 0u32;
+    let mut honor_checkpoint = 0u32;
+    if let Ok(r) = client
+        .get(format!("{}/lol-honor-v2/v1/profile", base_url))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        if r.status().is_success() {
+            if let Ok(v) = r.json::<Value>().await {
+                honor_level = v.get("honorLevel").and_then(|x| x.as_u64()).unwrap_or(0) as u32;
+                honor_checkpoint = v.get("checkpoint").and_then(|x| x.as_u64()).unwrap_or(0) as u32;
+            }
+        }
+    }
+
+    let mut availability = "chat".to_string();
+    let mut status_message = String::new();
+    if let Ok(r) = client
+        .get(format!("{}/lol-chat/v1/me", base_url))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        if r.status().is_success() {
+            if let Ok(v) = r.json::<Value>().await {
+                availability = v
+                    .get("availability")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("chat")
+                    .to_string();
+                status_message = v
+                    .get("statusMessage")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string();
+            }
+        }
+    }
+
+    let mut background_skin_id = 0i64;
+    if let Ok(r) = client
+        .get(format!("{}/lol-summoner/v1/current-summoner/summoner-profile", base_url))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        if r.status().is_success() {
+            if let Ok(v) = r.json::<Value>().await {
+                background_skin_id = v.get("backgroundSkinId").and_then(|x| x.as_i64()).unwrap_or(0);
+            }
+        }
+    }
+
+    let mut challenge_title = String::new();
+    let mut challenge_level = String::new();
+    let mut challenge_points = 0i64;
+    if let Ok(r) = client
+        .get(format!("{}/lol-challenges/v1/summary-player-data/local-player", base_url))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        if r.status().is_success() {
+            if let Ok(v) = r.json::<Value>().await {
+                challenge_title = v
+                    .get("title")
+                    .and_then(|t| t.get("name"))
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                challenge_level = v
+                    .get("overallChallengeLevel")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                challenge_points = v.get("totalChallengeScore").and_then(|x| x.as_i64()).unwrap_or(0);
+            }
+        }
+    }
+
+    let mut chests = 0u32;
+    let mut keys = 0u32;
+    let mut capsules = 0u32;
+    let mut champ_shards = 0u32;
+    let mut skin_shards = 0u32;
+    if let Ok(r) = client
+        .get(format!("{}/lol-loot/v1/player-loot", base_url))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        if r.status().is_success() {
+            if let Ok(arr) = r.json::<Vec<Value>>().await {
+                for it in arr {
+                    let lid = it.get("lootId").and_then(|x| x.as_str()).unwrap_or("");
+                    let cat = it.get("displayCategories").and_then(|x| x.as_str()).unwrap_or("");
+                    let cnt = it.get("count").and_then(|x| x.as_u64()).unwrap_or(0) as u32;
+                    if lid == "CURRENCY_cosmetic" {
+                        orange_essence = cnt as i64;
+                    } else if lid == "CURRENCY_champion" && blue_essence == 0 {
+                        blue_essence = cnt as i64;
+                    } else if lid.contains("MATERIAL_key") && !lid.contains("fragment") {
+                        keys += cnt;
+                    } else if cat.eq_ignore_ascii_case("CHEST") || lid.starts_with("CHEST_") {
+                        if lid.to_ascii_lowercase().contains("capsule") {
+                            capsules += cnt;
+                        } else {
+                            chests += cnt;
+                        }
+                    } else if cat.eq_ignore_ascii_case("CHAMPION") {
+                        champ_shards += cnt;
+                    } else if cat.eq_ignore_ascii_case("SKIN") {
+                        skin_shards += cnt;
+                    }
+                }
+            }
+        }
+    }
+
+    let mut top_mastery = Vec::new();
+    if sid > 0 {
+        let ep = format!(
+            "{}/lol-collections/v1/inventories/{}/champion-mastery",
+            base_url, sid
+        );
+        if let Ok(r) = client.get(&ep).header("Authorization", &auth).send().await {
+            if r.status().is_success() {
+                if let Ok(mut arr) = r.json::<Vec<Value>>().await {
+                    arr.sort_by_key(|v| {
+                        std::cmp::Reverse(v.get("championPoints").and_then(|x| x.as_i64()).unwrap_or(0))
+                    });
+                    for m in arr.into_iter().take(6) {
+                        let ckey = m.get("championId").and_then(|x| x.as_i64()).unwrap_or(0);
+                        if ckey > 0 {
+                            top_mastery.push(MasteryEntry {
+                                champion_key: ckey,
+                                champion_level: m.get("championLevel").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
+                                champion_points: m.get("championPoints").and_then(|x| x.as_i64()).unwrap_or(0),
+                            });
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    RiotAccountDetails {
+        connected: true,
+        profile,
+        rp,
+        blue_essence,
+        orange_essence,
+        honor_level,
+        honor_checkpoint,
+        availability,
+        status_message,
+        background_skin_id,
+        challenge_title,
+        challenge_level,
+        challenge_points,
+        chests,
+        keys,
+        capsules,
+        champ_shards,
+        skin_shards,
+        top_mastery,
+    }
+}
+
+pub async fn lcu_update_profile_status(
+    client: &Client,
+    availability: &str,
+    status_message: &str,
+) -> LobbyActionResult {
+    let Some(lock) = read_lockfile() else {
+        return LobbyActionResult {
+            ok: false,
+            message: "Klient LoL nie jest uruchomiony".to_string(),
+        };
+    };
+    let clean_avail = match availability {
+        "chat" | "dnd" | "away" | "mobile" | "offline" => availability,
+        _ => "chat",
+    };
+    let body = json!({
+        "availability": clean_avail,
+        "statusMessage": status_message.chars().take(120).collect::<String>()
+    });
+    match client
+        .put(format!("{}/lol-chat/v1/me", lock.base_url()))
+        .header("Authorization", lock.auth_header())
+        .json(&body)
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => LobbyActionResult {
+            ok: true,
+            message: "Zaktualizowano status profilu w kliencie LoL!".to_string(),
+        },
+        Ok(r) => LobbyActionResult {
+            ok: false,
+            message: format!("Nie udało się zmienić statusu (HTTP {})", r.status().as_u16()),
+        },
+        Err(e) => LobbyActionResult {
+            ok: false,
+            message: format!("Błąd połączenia z LCU: {}", e),
+        },
+    }
+}
+
+pub async fn lcu_set_profile_background(client: &Client, skin_id: i64) -> LobbyActionResult {
+    let Some(lock) = read_lockfile() else {
+        return LobbyActionResult {
+            ok: false,
+            message: "Klient LoL nie jest uruchomiony".to_string(),
+        };
+    };
+    let body = json!({
+        "key": "backgroundSkinId",
+        "value": skin_id
+    });
+    match client
+        .post(format!(
+            "{}/lol-summoner/v1/current-summoner/summoner-profile",
+            lock.base_url()
+        ))
+        .header("Authorization", lock.auth_header())
+        .json(&body)
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => LobbyActionResult {
+            ok: true,
+            message: "Ustawiono nowe tło profilu w kliencie LoL!".to_string(),
+        },
+        Ok(r) => LobbyActionResult {
+            ok: false,
+            message: format!("Nie udało się ustawić tła profilu (HTTP {})", r.status().as_u16()),
+        },
+        Err(e) => LobbyActionResult {
+            ok: false,
+            message: format!("Błąd LCU: {}", e),
+        },
+    }
+}
+
+pub async fn lcu_set_profile_icon(client: &Client, icon_id: i64) -> LobbyActionResult {
+    let Some(lock) = read_lockfile() else {
+        return LobbyActionResult {
+            ok: false,
+            message: "Klient LoL nie jest uruchomiony".to_string(),
+        };
+    };
+    let body = json!({ "profileIconId": icon_id });
+    match client
+        .put(format!(
+            "{}/lol-summoner/v1/current-summoner/icon",
+            lock.base_url()
+        ))
+        .header("Authorization", lock.auth_header())
+        .json(&body)
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => LobbyActionResult {
+            ok: true,
+            message: format!("Zmieniono ikonę przywoływacza (#{})!", icon_id),
+        },
+        Ok(r) => LobbyActionResult {
+            ok: false,
+            message: format!(
+                "Nie udało się zmienić ikony (upewnij się, że ją posiadasz — HTTP {})",
+                r.status().as_u16()
+            ),
+        },
+        Err(e) => LobbyActionResult {
+            ok: false,
+            message: format!("Błąd LCU: {}", e),
+        },
+    }
+}
+
+pub async fn lcu_clear_challenge_tokens(client: &Client) -> LobbyActionResult {
+    let Some(lock) = read_lockfile() else {
+        return LobbyActionResult {
+            ok: false,
+            message: "Klient LoL nie jest uruchomiony".to_string(),
+        };
+    };
+    let body = json!({ "challengeIds": [] });
+    match client
+        .post(format!(
+            "{}/lol-challenges/v1/update-player-preferences",
+            lock.base_url()
+        ))
+        .header("Authorization", lock.auth_header())
+        .json(&body)
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => LobbyActionResult {
+            ok: true,
+            message: "Wyczyszczono odznaki Wyzwań na profilu!".to_string(),
+        },
+        Ok(r) => LobbyActionResult {
+            ok: false,
+            message: format!("Nie udało się zaktualizować odznak (HTTP {})", r.status().as_u16()),
+        },
+        Err(e) => LobbyActionResult {
+            ok: false,
+            message: format!("Błąd LCU: {}", e),
+        },
+    }
+}
+
+pub async fn lcu_get_rune_pages(client: &Client) -> Vec<RunePageSummary> {
+    let Some(lock) = read_lockfile() else {
+        return Vec::new();
+    };
+    let Ok(r) = client
+        .get(format!("{}/lol-perks/v1/pages", lock.base_url()))
+        .header("Authorization", lock.auth_header())
+        .send()
+        .await
+    else {
+        return Vec::new();
+    };
+    if !r.status().is_success() {
+        return Vec::new();
+    }
+    let Ok(arr) = r.json::<Vec<Value>>().await else {
+        return Vec::new();
+    };
+    arr.into_iter()
+        .filter_map(|p| {
+            let id = p.get("id").and_then(|v| v.as_i64())?;
+            let is_editable = p.get("isEditable").and_then(|v| v.as_bool()).unwrap_or(false);
+            if !is_editable {
+                return None;
+            }
+            Some(RunePageSummary {
+                id,
+                name: p.get("name").and_then(|v| v.as_str()).unwrap_or("Strona run").to_string(),
+                primary_style_id: p.get("primaryStyleId").and_then(|v| v.as_i64()).unwrap_or(0),
+                sub_style_id: p.get("subStyleId").and_then(|v| v.as_i64()).unwrap_or(0),
+                selected_perk_ids: p
+                    .get("selectedPerkIds")
+                    .and_then(|v| v.as_array())
+                    .map(|a| a.iter().filter_map(|x| x.as_i64()).collect())
+                    .unwrap_or_default(),
+                current: p.get("current").and_then(|v| v.as_bool()).unwrap_or(false),
+                is_editable,
+            })
+        })
+        .collect()
+}
+
+pub async fn lcu_import_rune_page(
+    client: &Client,
+    name: &str,
+    primary_style_id: i64,
+    sub_style_id: i64,
+    selected_perk_ids: Vec<i64>,
+) -> LobbyActionResult {
+    let Some(lock) = read_lockfile() else {
+        return LobbyActionResult {
+            ok: false,
+            message: "Klient LoL nie jest uruchomiony".to_string(),
+        };
+    };
+    let base_url = lock.base_url();
+    let auth = lock.auth_header();
+
+    let pages = lcu_get_rune_pages(client).await;
+    if let Some(existing) = pages
+        .iter()
+        .find(|p| p.name.starts_with("ChaosHUD:") && p.is_editable)
+        .or_else(|| pages.iter().find(|p| p.current && p.is_editable))
+    {
+        let _ = client
+            .delete(format!("{}/lol-perks/v1/pages/{}", base_url, existing.id))
+            .header("Authorization", &auth)
+            .send()
+            .await;
+    }
+
+    let body = json!({
+        "name": name,
+        "primaryStyleId": primary_style_id,
+        "subStyleId": sub_style_id,
+        "selectedPerkIds": selected_perk_ids,
+        "current": true
+    });
+
+    match client
+        .post(format!("{}/lol-perks/v1/pages", base_url))
+        .header("Authorization", &auth)
+        .json(&body)
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => {
+            if let Ok(created) = r.json::<Value>().await {
+                if let Some(pid) = created.get("id").and_then(|v| v.as_i64()) {
+                    let _ = client
+                        .put(format!("{}/lol-perks/v1/currentpage", base_url))
+                        .header("Authorization", &auth)
+                        .json(&pid)
+                        .send()
+                        .await;
+                }
+            }
+            LobbyActionResult {
+                ok: true,
+                message: format!("Zaimportowano stronę run: {}", name),
+            }
+        }
+        Ok(r) => LobbyActionResult {
+            ok: false,
+            message: format!("Nie udało się zapisać strony run (HTTP {})", r.status().as_u16()),
+        },
+        Err(e) => LobbyActionResult {
+            ok: false,
+            message: format!("Błąd LCU: {}", e),
+        },
+    }
+}
+
+pub async fn lcu_delete_rune_page(client: &Client, page_id: i64) -> LobbyActionResult {
+    let Some(lock) = read_lockfile() else {
+        return LobbyActionResult {
+            ok: false,
+            message: "Klient LoL nie jest uruchomiony".to_string(),
+        };
+    };
+    match client
+        .delete(format!("{}/lol-perks/v1/pages/{}", lock.base_url(), page_id))
+        .header("Authorization", lock.auth_header())
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => LobbyActionResult {
+            ok: true,
+            message: "Usunięto stronę run".to_string(),
+        },
+        Ok(r) => LobbyActionResult {
+            ok: false,
+            message: format!("Nie można usunąć strony run (HTTP {})", r.status().as_u16()),
+        },
+        Err(e) => LobbyActionResult {
+            ok: false,
+            message: format!("Błąd LCU: {}", e),
+        },
+    }
+}
+
 pub async fn poll_league_once(
     client: &Client,
     auto_accept: bool,
@@ -2925,6 +3579,17 @@ pub async fn poll_league_once_ex(
                                 }
                             }
                             let p_sc = p.get("scores");
+                            let sp_obj = p.get("summonerSpells");
+                            let sp1_raw = sp_obj
+                                .and_then(|s| s.get("summonerSpellOne"))
+                                .and_then(|x| x.get("rawDisplayName").or_else(|| x.get("displayName")))
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("");
+                            let sp2_raw = sp_obj
+                                .and_then(|s| s.get("summonerSpellTwo"))
+                                .and_then(|x| x.get("rawDisplayName").or_else(|| x.get("displayName")))
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("");
                             live_roster.push(LiveRosterPlayer {
                                 champion_name: cname.to_string(),
                                 summoner_name: p_sname.to_string(),
@@ -2942,6 +3607,8 @@ pub async fn poll_league_once_ex(
                                     .and_then(|v| v.as_f64())
                                     .unwrap_or(0.0)
                                     .ceil() as u32,
+                                summoner_spell_1: normalize_summoner_spell_label(sp1_raw),
+                                summoner_spell_2: normalize_summoner_spell_label(sp2_raw),
                                 items: p_items,
                             });
                         }
@@ -2988,13 +3655,23 @@ pub async fn poll_league_once_ex(
                             .and_then(|v| v.as_f64())
                             .unwrap_or(0.0) as i64,
                         ability_haste: stat_f("abilityHaste").round() as i32,
-                        crit_chance: (stat_f("critChance") * 100.0).round() as i32,
+                        crit_chance: norm_live_pct(stat_f("critChance")),
                         attack_speed_x100: (stat_f("attackSpeed") * 100.0).round() as i32,
                         ability_power: stat_f("abilityPower").round() as i32,
                         attack_damage: stat_f("attackDamage").round() as i32,
                         armor: stat_f("armor").round() as i32,
                         magic_resist: stat_f("magicResist").round() as i32,
                         max_health: stat_f("maxHealth").round() as i32,
+                        armor_pen_flat: stat_f("physicalLethality").round() as i32,
+                        armor_pen_pct: norm_pen_pct(stat_f("armorPenetrationPercent")),
+                        magic_pen_flat: stat_f("magicPenetrationFlat").round() as i32,
+                        magic_pen_pct: norm_pen_pct(stat_f("magicPenetrationPercent")),
+                        lifesteal: norm_live_pct(stat_f("lifeSteal")),
+                        omnivamp: norm_live_pct(stat_f("omnivamp")),
+                        tenacity: norm_live_pct(stat_f("tenacity")),
+                        move_speed: stat_f("moveSpeed").round() as i32,
+                        attack_range: stat_f("attackRange").round() as i32,
+                        hp_regen: stat_f("healthRegenRate").round() as i32,
                         kills: scores
                             .and_then(|s| s.get("kills"))
                             .and_then(|v| v.as_u64())
@@ -3018,20 +3695,71 @@ pub async fn poll_league_once_ex(
                             .ceil() as u32,
                     };
 
-                    // Detect official GameEnd event ("Win" / "Lose") for automatic match history logging!
+                    // Detect official GameEnd event + Live Combat Event Feed (First Blood, Multikills, Ace, Turrets, Inhibs!)
                     let mut game_result: Option<String> = None;
+                    let mut live_events: Vec<LiveGameEvent> = Vec::new();
                     if let Some(ev_arr) = live
                         .get("events")
                         .and_then(|e| e.get("Events"))
                         .and_then(|v| v.as_array())
                     {
                         for ev in ev_arr {
-                            if ev.get("EventName").and_then(|v| v.as_str()) == Some("GameEnd") {
+                            let ename = ev.get("EventName").and_then(|v| v.as_str()).unwrap_or("");
+                            if ename == "GameEnd" {
                                 if let Some(res) = ev.get("Result").and_then(|v| v.as_str()) {
                                     game_result = Some(res.to_string());
                                 }
+                            } else if matches!(
+                                ename,
+                                "FirstBlood"
+                                    | "ChampionKill"
+                                    | "Multikill"
+                                    | "Ace"
+                                    | "TurretKilled"
+                                    | "InhibKilled"
+                                    | "FirstBrick"
+                            ) {
+                                let event_id = ev.get("EventID").and_then(|v| v.as_i64()).unwrap_or(0);
+                                let event_time = ev.get("EventTime").and_then(|v| v.as_f64()).unwrap_or(0.0) as u64;
+                                let killer_name = ev
+                                    .get("KillerName")
+                                    .or_else(|| ev.get("Recipient"))
+                                    .or_else(|| ev.get("Acer"))
+                                    .and_then(|v| v.as_str())
+                                    .unwrap_or("")
+                                    .to_string();
+                                let victim_name = ev
+                                    .get("VictimName")
+                                    .and_then(|v| v.as_str())
+                                    .unwrap_or("")
+                                    .to_string();
+                                let assisters = ev
+                                    .get("Assisters")
+                                    .and_then(|v| v.as_array())
+                                    .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
+                                    .unwrap_or_default();
+                                let kill_streak = ev.get("KillStreak").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
+                                let turret_name = ev
+                                    .get("TurretKilled")
+                                    .or_else(|| ev.get("InhibKilled"))
+                                    .and_then(|v| v.as_str())
+                                    .unwrap_or("")
+                                    .to_string();
+                                live_events.push(LiveGameEvent {
+                                    event_id,
+                                    event_name: ename.to_string(),
+                                    event_time,
+                                    killer_name,
+                                    victim_name,
+                                    assisters,
+                                    kill_streak,
+                                    turret_name,
+                                });
                             }
                         }
+                    }
+                    if live_events.len() > 24 {
+                        live_events = live_events.split_off(live_events.len() - 24);
                     }
 
                     // Extract any augments exposed in Live Client JSON (for mid-game launch recovery!)
@@ -3088,6 +3816,7 @@ pub async fn poll_league_once_ex(
                             player_items,
                             live_abilities,
                             live_stats,
+                            live_events,
                             live_augment_names,
                             summoner_profile: cache.cached_profile.clone(),
                             ..Default::default()
@@ -3699,6 +4428,65 @@ pub async fn poll_league_once_ex(
                                                 items.push(iid);
                                             }
                                         }
+                                        let local_team_id = lp.get("teamId").and_then(|v| v.as_i64()).unwrap_or(100);
+                                        let local_sid_eog = lp.get("summonerId").and_then(|v| v.as_i64()).unwrap_or(0);
+                                        let mut eog_players: Vec<EogPlayerStats> = Vec::new();
+                                        if let Some(teams_arr) = eog.get("teams").and_then(|v| v.as_array()) {
+                                            for team in teams_arr {
+                                                let tid = team.get("teamId").and_then(|v| v.as_i64()).unwrap_or(100);
+                                                if let Some(pl_arr) = team.get("players").and_then(|v| v.as_array()) {
+                                                    for pl in pl_arr {
+                                                        let ps = pl.get("stats");
+                                                        let ps_i = |k: &str| -> i64 {
+                                                            ps.and_then(|s| s.get(k)).and_then(|v| v.as_i64()).unwrap_or(0)
+                                                        };
+                                                        let mut p_items = Vec::new();
+                                                        for slot in ["ITEM0", "ITEM1", "ITEM2", "ITEM3", "ITEM4", "ITEM5"] {
+                                                            let iid = ps_i(slot);
+                                                            if iid > 0 && iid != 2052 {
+                                                                p_items.push(iid);
+                                                            }
+                                                        }
+                                                        let psid = pl.get("summonerId").and_then(|v| v.as_i64()).unwrap_or(0);
+                                                        let gname = pl
+                                                            .get("riotIdGameName")
+                                                            .or_else(|| pl.get("summonerName"))
+                                                            .and_then(|v| v.as_str())
+                                                            .unwrap_or("Gracz")
+                                                            .to_string();
+                                                        let gtag = pl
+                                                            .get("riotIdTagLine")
+                                                            .and_then(|v| v.as_str())
+                                                            .unwrap_or("");
+                                                        let rid = if !gtag.is_empty() {
+                                                            format!("{}#{}", gname, gtag)
+                                                        } else {
+                                                            gname.clone()
+                                                        };
+                                                        eog_players.push(EogPlayerStats {
+                                                            summoner_name: gname,
+                                                            riot_id: rid,
+                                                            champion_key: pl.get("championId").and_then(|v| v.as_i64()).unwrap_or(0),
+                                                            team_id: tid,
+                                                            is_local: pl.get("isLocalPlayer").and_then(|v| v.as_bool()).unwrap_or(false)
+                                                                || (local_sid_eog > 0 && psid == local_sid_eog),
+                                                            kills: ps_i("CHAMPIONS_KILLED").max(0) as u32,
+                                                            deaths: ps_i("NUM_DEATHS").max(0) as u32,
+                                                            assists: ps_i("ASSISTS").max(0) as u32,
+                                                            damage_to_champs: ps_i("TOTAL_DAMAGE_DEALT_TO_CHAMPIONS").max(0),
+                                                            damage_taken: ps_i("TOTAL_DAMAGE_TAKEN").max(0),
+                                                            total_heal: ps_i("TOTAL_HEAL").max(0),
+                                                            total_shielded: ps_i("TOTAL_DAMAGE_SHIELDED_ON_TEAMMATES").max(0),
+                                                            cc_time: ps_i("TIME_CCING_OTHERS").max(0),
+                                                            gold_earned: ps_i("GOLD_EARNED").max(0),
+                                                            cs: (ps_i("MINIONS_KILLED") + ps_i("NEUTRAL_MINIONS_KILLED")).max(0) as u32,
+                                                            largest_multi_kill: ps_i("LARGEST_MULTI_KILL").max(0) as u32,
+                                                            items: p_items,
+                                                        });
+                                                    }
+                                                }
+                                            }
+                                        }
                                         last_eog_result = Some(EogMatchResult {
                                             game_id,
                                             champion_key: lp
@@ -3718,6 +4506,8 @@ pub async fn poll_league_once_ex(
                                                 .and_then(|v| v.as_u64())
                                                 .unwrap_or(0),
                                             items,
+                                            local_team_id,
+                                            players: eog_players,
                                         });
                                     }
                                 }

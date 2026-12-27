@@ -18,7 +18,12 @@ import {
   Brain,
   Skull,
   ExternalLink,
-  Pencil
+  Pencil,
+  Clock,
+  Crown,
+  Heart,
+  Flame,
+  TrendingUp
 } from 'lucide-react';
 import {
   findChampionByName,
@@ -30,12 +35,34 @@ import {
   getEnemyWeaknessProfile,
   getRerollVerdict,
   formatDuration,
+  analyzeLiveMatchState,
+  getHealthRelicTimerInfo,
   TIER2_BOOTS_IDS
 } from '../engine/matchHelpers';
 import LobbyControlsPanel from './LobbyControlsPanel';
 import PartyLobbyStage from './PartyLobbyStage';
+import HonorScreenStage from './HonorScreenStage';
 import AugmentCard from './AugmentCard';
 import { getItemIconUrl } from '../utils/ddragon';
+
+const MOCK_HONOR_BALLOT = {
+  gameId: 0,
+  votesRemaining: 3,
+  votesTotal: 4,
+  allies: [
+    { summonerId: 1, puuid: 'a1', summonerName: 'FierceHobbit', championKey: 202, championName: 'Jhin', skinNum: 1, isAlly: true, honored: false },
+    { summonerId: 2, puuid: 'a2', summonerName: 'two peaches', championKey: 79, championName: 'Gragas', skinNum: 6, isAlly: true, honored: false },
+    { summonerId: 3, puuid: 'a3', summonerName: 'Daejvid', championKey: 166, championName: 'Akshan', skinNum: 0, isAlly: true, honored: false },
+    { summonerId: 4, puuid: 'a4', summonerName: 'FoczkaObiboczka', championKey: 61, championName: 'Orianna', skinNum: 0, isAlly: true, honored: true }
+  ],
+  opponents: [
+    { summonerId: 5, puuid: 'e1', summonerName: 'King Crimson', championKey: 9, championName: 'Fiddlesticks', skinNum: 6, isAlly: false, honored: false },
+    { summonerId: 6, puuid: 'e2', summonerName: 'sielunsarkija', championKey: 412, championName: 'Thresh', skinNum: 0, isAlly: false, honored: false },
+    { summonerId: 7, puuid: 'e3', summonerName: 'JustASHad0w', championKey: 59, championName: 'JarvanIV', skinNum: 0, isAlly: false, honored: false },
+    { summonerId: 8, puuid: 'e4', summonerName: 'Rina', championKey: 1, championName: 'Annie', skinNum: 0, isAlly: false, honored: false },
+    { summonerId: 9, puuid: 'e5', summonerName: 'MUTEALL', championKey: 72, championName: 'Skarner', skinNum: 0, isAlly: false, honored: false }
+  ]
+};
 
 const AUG_MILESTONE_LEVELS = [3, 7, 11, 15];
 
@@ -76,9 +103,13 @@ const GameTab = React.memo(function GameTab({
   nextBuyInfo,
   augmentMilestone,
   levelProgress = null,
+  liveMatchClockSec = 0,
+  liveEnemyProfile = null,
   postGameSummary = null,
   onDismissPostGame,
   onPlayAgain,
+  onHonorPlayer,
+  onSkipHonor,
   skillRec,
   teamCompAnalysis,
   personalProfile,
@@ -106,6 +137,7 @@ const GameTab = React.memo(function GameTab({
   onOpenTab
 }) {
   const [previewMatchLayout, setPreviewMatchLayout] = useState(false);
+  const [previewHonor, setPreviewHonor] = useState(false);
   const [quickSearch, setQuickSearch] = useState('');
   const [expandedEnemyKey, setExpandedEnemyKey] = useState(null);
 
@@ -115,6 +147,7 @@ const GameTab = React.memo(function GameTab({
   const isReadyCheck = Boolean(leagueStatus.readyCheckActive);
   const isInQueue = Boolean(leagueStatus.inQueue);
   const showMatchCockpit = isInGame || previewMatchLayout;
+  const activeHonorBallot = !isInGame && !isChampSelect ? leagueStatus.honorBallot || (previewHonor ? MOCK_HONOR_BALLOT : null) : null;
 
   const pickedAugObjects = useMemo(
     () =>
@@ -150,22 +183,40 @@ const GameTab = React.memo(function GameTab({
     ];
     const mockEnemies = (enemyIds || []).map((eid, idx) => {
       const ec = getChampionById(eid);
+      const mockPresets = [
+        { k: 8, d: 2, a: 7, items: [6655, 4645, 3020] },
+        { k: 3, d: 4, a: 11, items: [3084, 3075, 3047] },
+        { k: 5, d: 3, a: 6, items: [3031, 3032, 3006] },
+        { k: 2, d: 5, a: 9, items: [6653, 2503, 3158] },
+        { k: 4, d: 4, a: 5, items: [6697, 3142, 3158] }
+      ];
+      const mp = mockPresets[idx % mockPresets.length];
       return {
         championName: ec ? ec.name : eid,
         summonerName: `Wróg #${idx + 1}`,
         isAlly: false,
         isMe: false,
-        level: skillRec.level || 7,
-        kills: 0,
-        deaths: 0,
-        assists: 0,
-        creepScore: 0,
+        level: skillRec.level || 9,
+        kills: mp.k,
+        deaths: mp.d,
+        assists: mp.a,
+        creepScore: 28 + idx * 7,
         isDead: false,
-        items: []
+        items: mp.items
       };
     });
     return { allyRoster: mockAllies, enemyRoster: mockEnemies };
   }, [isInGame, leagueStatus.liveRoster, leagueStatus.liveStats, leagueStatus.playerItems, champion.name, enemyIds, skillRec.level]);
+
+  const effectiveMatchSec = isInGame ? liveMatchClockSec || leagueStatus.gameTime || 0 : 742;
+  const matchIntel = useMemo(
+    () => analyzeLiveMatchState([...allyRoster, ...enemyRoster], effectiveMatchSec, selectedBuild),
+    [allyRoster, enemyRoster, effectiveMatchSec, selectedBuild]
+  );
+  const relicInfo = useMemo(
+    () => (showMatchCockpit ? getHealthRelicTimerInfo(effectiveMatchSec) : null),
+    [showMatchCockpit, effectiveMatchSec]
+  );
 
   // Ultra-fast quick search results (augments + items!)
   const quickSearchResults = useMemo(() => {
@@ -186,6 +237,23 @@ const GameTab = React.memo(function GameTab({
     () => rankedAugments.filter((a) => !a.isPicked).slice(0, 4),
     [rankedAugments]
   );
+
+  // =========================================================================
+  // PHASE A0: 1:1 POST-GAME HONOR SCREEN (AUTOMATIC RIGHT AFTER MATCH!)
+  // =========================================================================
+  if (activeHonorBallot && !showMatchCockpit) {
+    return (
+      <div className="gra-queue-wrap tab-view-enter">
+        <HonorScreenStage
+          ballot={activeHonorBallot}
+          isPreview={!leagueStatus.honorBallot && previewHonor}
+          onHonorPlayer={onHonorPlayer}
+          onSkipHonor={onSkipHonor}
+          onClosePreview={() => setPreviewHonor(false)}
+        />
+      </div>
+    );
+  }
 
   // =========================================================================
   // PHASE A: SEARCHING / QUEUE / READY-CHECK / CLIENT LOBBY
@@ -321,6 +389,7 @@ const GameTab = React.memo(function GameTab({
           onCreateLobby={onCreateLobby}
           onSendChat={onSendChat}
           onPreviewMatchLayout={() => setPreviewMatchLayout(true)}
+          onPreviewHonor={() => setPreviewHonor(true)}
           onToast={onToast}
         />
 
@@ -537,8 +606,132 @@ const GameTab = React.memo(function GameTab({
             className="btn btn-sm"
             onClick={() => setPreviewMatchLayout(false)}
           >
-            <X size={13} /> Wróć do Szukania meczu
+            <X size={13} /> Wróć do Poczekalni
           </button>
+        )}
+      </div>
+
+      {/* LIVE MATCH TELEMETRY COMMAND BANNER: MINUTE + TOTAL K/D + DOMINATING THREAT + HOW TO BEAT */}
+      <div className="card-surface live-match-banner">
+        <div className="live-scoreboard-strip">
+          {/* LEFT: MATCH CLOCK + RELIC */}
+          <div className="live-clock-group">
+            <div className="live-clock-pill">
+              <Clock size={14} color="var(--cyan)" />
+              <span className="live-clock-val">{matchIntel.matchTimeFormatted}</span>
+              <span className="live-clock-tag">{isInGame ? 'NA ŻYWO' : 'PODGLĄD'}</span>
+            </div>
+            {relicInfo && (
+              <div className={`live-relic-chip ${relicInfo.readyNow ? 'ready' : relicInfo.spawningSoon ? 'soon' : ''}`}>
+                <Heart size={12} />
+                <span>
+                  {relicInfo.readyNow
+                    ? 'Relikt HEAL gotowy!'
+                    : relicInfo.isExactFirstSpawn
+                    ? `Relikt za ${relicInfo.secondsLeft}s`
+                    : `Relikt ~${relicInfo.secondsLeft}s`}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* CENTER: TOTAL TEAM KILLS / DEATHS / ALIVE */}
+          <div className="live-score-center">
+            <div className="live-team-score ally">
+              <span className="live-team-lbl">SOJUSZNICY</span>
+              <span className="live-team-num">{matchIntel.allyKills}</span>
+              <span className="live-team-sub">
+                {matchIntel.allyDeaths} zg. · {matchIntel.alliesAlive} żywych
+              </span>
+            </div>
+
+            <div className="live-score-vs">
+              <span className={`live-diff-pill ${matchIntel.killDiff > 0 ? 'pos' : matchIntel.killDiff < 0 ? 'neg' : ''}`}>
+                {matchIntel.killDiff > 0 ? `+${matchIntel.killDiff}` : matchIntel.killDiff}
+              </span>
+              <span style={{ fontSize: 10, color: 'var(--text-3)' }}>VS</span>
+            </div>
+
+            <div className="live-team-score enemy">
+              <span className="live-team-lbl">PRZECIWNICY</span>
+              <span className="live-team-num">{matchIntel.enemyKills}</span>
+              <span className="live-team-sub">
+                {matchIntel.enemyDeaths} zg. · {matchIntel.enemiesAlive} żywych
+              </span>
+            </div>
+          </div>
+
+          {/* RIGHT: ALLY LEADER */}
+          {matchIntel.allyMvp && (
+            <div className="live-ally-mvp">
+              <Crown size={13} color="#fbbf24" />
+              {matchIntel.allyMvp.champ && (
+                <img src={matchIntel.allyMvp.champ.icon} alt="" className="live-mvp-mini-ava" />
+              )}
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 10, color: 'var(--text-3)', fontWeight: 700 }}>TWÓJ LIDER</div>
+                <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-1)', whiteSpace: 'nowrap' }}>
+                  {matchIntel.allyMvp.champ?.name || matchIntel.allyMvp.championName}{' '}
+                  <span style={{ color: '#34d399', fontVariantNumeric: 'tabular-nums' }}>
+                    {matchIntel.allyMvp.kills}/{matchIntel.allyMvp.deaths}/{matchIntel.allyMvp.assists}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* DOMINATING ENEMY + ACTIONABLE "HOW TO BEAT THEM" PANEL */}
+        {matchIntel.dominatingEnemy && (
+          <div className="live-dominating-box">
+            <div className="live-dom-left">
+              <div style={{ position: 'relative', flexShrink: 0 }}>
+                {matchIntel.dominatingEnemy.champ && (
+                  <img
+                    src={matchIntel.dominatingEnemy.champ.icon}
+                    alt=""
+                    className="live-dom-ava"
+                  />
+                )}
+                <span className="live-dom-flame">
+                  <Flame size={10} />
+                </span>
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <span className="live-dom-badge">{matchIntel.dominatingEnemy.statusBadge}</span>
+                  <strong style={{ fontSize: 13 }}>
+                    {matchIntel.dominatingEnemy.champ?.name || matchIntel.dominatingEnemy.championName}
+                  </strong>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: '#fca5a5', fontVariantNumeric: 'tabular-nums' }}>
+                    {matchIntel.dominatingEnemy.kills}/{matchIntel.dominatingEnemy.deaths}/{matchIntel.dominatingEnemy.assists}
+                  </span>
+                  <span className={`enemy-build-badge tone-${matchIntel.dominatingEnemy.liveBuild.tone}`}>
+                    {matchIntel.dominatingEnemy.liveBuild.fromLiveItems ? 'Build: ' : 'Styl: '}
+                    {matchIntel.dominatingEnemy.liveBuild.label}
+                  </span>
+                </div>
+                <div className="live-dom-tip">
+                  <strong>Jak go łatwiej pokonać:</strong> {matchIntel.dominatingEnemy.liveBuild.howToBeat}
+                </div>
+              </div>
+            </div>
+
+            {matchIntel.dominatingEnemy.weakness?.counterItems?.length > 0 && (
+              <div className="live-dom-counters">
+                {matchIntel.dominatingEnemy.weakness.counterItems.slice(0, 2).map((it) => (
+                  <div
+                    key={it.key}
+                    className={`item-chip-compact ${ownedSet.has(String(it.id)) ? 'owned' : ''}`}
+                    title={`Kontra na ${matchIntel.dominatingEnemy.champ?.name}: ${it.namePl || it.name}`}
+                  >
+                    <img src={it.icon} alt="" />
+                    <span>{settings.languageMode === 'en_only' ? it.name : it.namePl || it.name}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         )}
       </div>
 
@@ -1009,8 +1202,20 @@ const GameTab = React.memo(function GameTab({
                         <span className="roster-lv-badge">{p.level}</span>
                       </div>
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5 }}>
+                        <div style={{ fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
                           <span>{ch ? ch.name : p.championName}</span>
+                          {weak?.liveBuild && (
+                            <span
+                              className={`enemy-build-badge tone-${weak.liveBuild.tone} ${weak.liveBuild.isOffMeta ? 'offmeta' : ''}`}
+                              title={
+                                weak.liveBuild.fromLiveItems
+                                  ? `Wykryto na podstawie przedmiotów: ${weak.liveBuild.label}`
+                                  : `Domyślny styl: ${weak.liveBuild.label}`
+                              }
+                            >
+                              {weak.liveBuild.label}
+                            </span>
+                          )}
                           {weak?.aramkit && (
                             <span className="roster-ak-tag">{weak.aramkit.tier}</span>
                           )}
@@ -1075,6 +1280,11 @@ const GameTab = React.memo(function GameTab({
                   {/* EXPANDED ENEMY WEAKNESS DETAIL */}
                   {isOpen && weak && (
                     <div className="enemy-weakness-drawer">
+                      {weak.liveBuild && (
+                        <div style={{ fontSize: 11.5, color: 'var(--text-1)', lineHeight: 1.42, marginBottom: 5, padding: '5px 8px', borderRadius: 6, background: 'var(--bg-1)', borderLeft: '2px solid var(--cyan)' }}>
+                          <strong>Jak pokonać ({weak.liveBuild.label}):</strong> {weak.liveBuild.howToBeat}
+                        </div>
+                      )}
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                         {weak.weaknesses.map((w, wi) => (
                           <div key={wi} style={{ fontSize: 11.5, color: 'var(--text-2)', lineHeight: 1.4 }}>
@@ -1106,10 +1316,37 @@ const GameTab = React.memo(function GameTab({
 
       {/* COMPACT TOP 4 RECOMMENDED CARDS */}
       <div className="card-surface">
-        <div className="section-head" style={{ marginBottom: 10 }}>
-          <span className="section-title">
-            Najlepsze karty do polowania ({selectedBuild.name})
-          </span>
+        <div className="section-head" style={{ marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span className="section-title">
+              Najlepsze karty do polowania ({selectedBuild.name})
+            </span>
+            {(liveEnemyProfile || matchIntel.liveEnemyProfile) && (
+              <span className="live-adapt-pill">
+                <TrendingUp size={11} />
+                Dopasowane pod buildy wrogów (
+                {[
+                  (liveEnemyProfile || matchIntel.liveEnemyProfile).hpTankCount > 0
+                    ? `${(liveEnemyProfile || matchIntel.liveEnemyProfile).hpTankCount}× Tank`
+                    : null,
+                  (liveEnemyProfile || matchIntel.liveEnemyProfile).apBurstCount > 0
+                    ? `${(liveEnemyProfile || matchIntel.liveEnemyProfile).apBurstCount}× AP`
+                    : null,
+                  (liveEnemyProfile || matchIntel.liveEnemyProfile).adCritCount +
+                    (liveEnemyProfile || matchIntel.liveEnemyProfile).lethalityCount >
+                  0
+                    ? `${
+                        (liveEnemyProfile || matchIntel.liveEnemyProfile).adCritCount +
+                        (liveEnemyProfile || matchIntel.liveEnemyProfile).lethalityCount
+                      }× AD`
+                    : null
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || 'Mix'}
+                )
+              </span>
+            )}
+          </div>
           <button type="button" className="btn btn-xs" onClick={() => onOpenTab('cards')}>
             Wszystkie karty →
           </button>

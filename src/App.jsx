@@ -43,6 +43,7 @@ import {
   getAugmentMilestoneInfo,
   getChampionDeepProfile,
   getRecommendedLobbySpells,
+  analyzeLiveMatchState,
   TIER2_BOOTS_IDS
 } from './engine/matchHelpers';
 import {
@@ -644,11 +645,11 @@ export default function App() {
     }
     prevReadyRef.current = Boolean(st.readyCheckActive);
 
-    // Smart Auto-Switch to GRA when Ready-Check, Champ Select, or In-Game begins!
+    // Smart Auto-Switch to GRA when Ready-Check, Champ Select, In-Game, or Post-Game Honor begins!
     if (
       settingsRef.current?.autoSwitchToGameTab !== false &&
-      st.phase !== prevPhase &&
-      ['ready_check', 'champ_select', 'in_game'].includes(st.phase)
+      ((st.phase !== prevPhase && ['ready_check', 'champ_select', 'in_game'].includes(st.phase)) ||
+        Boolean(st.honorBallot))
     ) {
       setActiveTab('gra');
       setGraSubView('live');
@@ -1046,6 +1047,12 @@ export default function App() {
   const activeLearningProfile =
     settings.enablePersonalLearning !== false ? personalProfile : null;
 
+  const liveEnemyProfile = useMemo(() => {
+    const roster = leagueStatus.liveRoster || [];
+    if (roster.length === 0) return null;
+    return analyzeLiveMatchState(roster, 0, selectedBuild)?.liveEnemyProfile || null;
+  }, [leagueStatus.liveRoster, selectedBuild]);
+
   const rankedAugments = useMemo(
     () =>
       getRankedAugments(
@@ -1056,7 +1063,8 @@ export default function App() {
         currentChampFavIds,
         null,
         enemyIds,
-        activeLearningProfile
+        activeLearningProfile,
+        liveEnemyProfile
       ),
     [
       champion,
@@ -1065,7 +1073,8 @@ export default function App() {
       stablePlayerItems,
       currentChampFavIds,
       enemyIds,
-      activeLearningProfile
+      activeLearningProfile,
+      liveEnemyProfile
     ]
   );
 
@@ -1160,6 +1169,13 @@ export default function App() {
   useEffect(() => {
     setLiveXpPct(null);
   }, [isInGameNow, leagueStatus.liveAbilities?.level]);
+
+  const liveMatchClockSec = useMemo(() => {
+    void clockTick;
+    if (!isInGameNow) return 0;
+    const elapsed = Math.max(0, (Date.now() - syncAnchorRef.current.wallMs) / 1000);
+    return Math.floor(Number(syncAnchorRef.current.gameTime || 0) + elapsed);
+  }, [clockTick, isInGameNow]);
 
   const levelProgress = useMemo(() => {
     void clockTick;
@@ -1746,7 +1762,7 @@ export default function App() {
                 </>
               ) : (
                 <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-2)' }}>
-                  {activeTab === 'history' ? 'Twoja historia ARAM: Mayhem' : 'Konfiguracja ChaosHUD v0.4.0'}
+                  {activeTab === 'history' ? 'Twoja historia ARAM: Mayhem' : 'Konfiguracja ChaosHUD v0.5.0'}
                 </span>
               )}
             </div>
@@ -1827,9 +1843,18 @@ export default function App() {
                 nextBuyInfo={nextBuyInfo}
                 augmentMilestone={augmentMilestone}
                 levelProgress={levelProgress}
+                liveMatchClockSec={liveMatchClockSec}
+                liveEnemyProfile={liveEnemyProfile}
                 postGameSummary={postGameSummary}
                 onDismissPostGame={() => setPostGameSummary(null)}
                 onPlayAgain={lobbyAction(() => rustBridge.lobbyPlayAgain())}
+                onHonorPlayer={async (gid, puuid, sid, htype) => {
+                  playSoftTap(settings.soundEffects, settings.soundVolume);
+                  const res = await rustBridge.honorPlayer(gid, puuid, sid, htype);
+                  if (res?.message) showToast(res.message);
+                  return res;
+                }}
+                onSkipHonor={lobbyAction((gid) => rustBridge.skipHonor(gid))}
                 skillRec={skillRec}
                 teamCompAnalysis={teamCompAnalysis}
                 personalProfile={personalProfile}
@@ -2422,7 +2447,7 @@ export default function App() {
       <footer className="vodka-footer">
         <div className="vodka-footer-left">
           <div className="vodka-ver-box">
-            <span style={{ fontWeight: 700, color: 'var(--text-1)', fontSize: 12 }}>v0.4.0</span>
+            <span style={{ fontWeight: 700, color: 'var(--text-1)', fontSize: 12 }}>v0.5.0</span>
             <span style={{ fontSize: 10.5, color: patchInfo.mismatch ? '#fbbf24' : 'var(--text-3)' }}>
               {patchInfo.mismatch
                 ? `Dane ${patchInfo.dataPatch} · Klient ${patchInfo.clientShort}`

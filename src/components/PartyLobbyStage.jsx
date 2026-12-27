@@ -16,18 +16,11 @@ import {
   RefreshCw,
   UserPlus,
   Sparkles,
-  MessageSquare
+  Award
 } from 'lucide-react';
 import { rustBridge } from '../bridge';
 import { getChampionById, getChampionByKey } from '../engine/recommender';
 import { getProfileIconUrl } from '../utils/ddragon';
-
-const FUN_CHAT_PRESETS = [
-  { label: 'HEAL! 🩸', text: 'Pamiętajcie o relikcie leczenia! 🩸' },
-  { label: 'GL HF Chaos 🔥', text: 'GL HF — lecimy ARAM: Mayhem! 🔥' },
-  { label: 'Kto ma kości? 🎲', text: 'Kto ma jeszcze kości do przerzucenia? 🎲' },
-  { label: 'Gotowi? ⚡', text: 'Wszyscy gotowi na kolejkę? ⚡' }
-];
 
 function buildPlayAramUrl(riotId, region = 'eune') {
   const raw = String(riotId || '').trim();
@@ -52,6 +45,7 @@ export default function PartyLobbyStage({
   onCreateLobby,
   onSendChat,
   onPreviewMatchLayout,
+  onPreviewHonor,
   onToast
 }) {
   const [onlineFriends, setOnlineFriends] = useState([]);
@@ -206,11 +200,15 @@ export default function PartyLobbyStage({
 
   const handleSendChatText = async (text) => {
     const clean = String(text || '').trim();
-    if (!clean || sendingChat) return;
+    if (!clean || sendingChat || !party) return;
     setSendingChat(true);
     try {
       const res = await (onSendChat ? onSendChat(clean) : rustBridge.sendLobbyChat(clean));
-      if (res?.ok) setChatInput('');
+      if (res?.ok) {
+        setChatInput('');
+      } else if (!onSendChat && onToast) {
+        onToast(res?.message || 'Nie udało się wysłać wiadomości na czat pokoju');
+      }
     } finally {
       setSendingChat(false);
     }
@@ -351,6 +349,11 @@ export default function PartyLobbyStage({
                 <Eye size={11} /> Podgląd meczu
               </button>
             )}
+            {onPreviewHonor && (
+              <button type="button" className="btn btn-xs" onClick={onPreviewHonor}>
+                <Award size={11} /> Podgląd Honoru
+              </button>
+            )}
           </div>
         </div>
 
@@ -488,57 +491,37 @@ export default function PartyLobbyStage({
           </div>
         </div>
 
-        {/* FUN LOBBY CHAT QUICK-PINGS (LCU-ONLY, 100% RIOT-SAFE — NEVER IN-GAME!) */}
-        <div className="party-chat-bar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 700, color: 'var(--text-3)' }}>
-              <MessageSquare size={12} /> Czat pokoju:
-            </span>
-            {FUN_CHAT_PRESETS.map((p) => (
-              <button
-                key={p.label}
-                type="button"
-                className="pill-btn"
-                style={{ fontSize: 11, padding: '3px 9px' }}
-                disabled={!isConnected || sendingChat}
-                onClick={() => handleSendChatText(p.text)}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-
-          <form
-            className="party-chat-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleSendChatText(chatInput);
-            }}
-          >
-            <input
-              type="text"
-              className="search-input"
-              style={{ paddingLeft: 10, height: 32, fontSize: 12 }}
-              placeholder={
-                isConnected
-                  ? 'Wyślij szybką wiadomość na czat poczekalni...'
-                  : 'Połącz klienta LoL, aby pisać na czacie poczekalni'
-              }
-              value={chatInput}
-              disabled={!isConnected || sendingChat}
-              onChange={(e) => setChatInput(e.target.value)}
-              maxLength={160}
-            />
-            <button
-              type="submit"
-              className="btn btn-xs btn-cyan"
-              style={{ height: 32, padding: '0 12px' }}
-              disabled={!isConnected || sendingChat || !chatInput.trim()}
+        {/* CLEAN LOBBY CHAT BAR (ONLY WHEN IN AN ACTIVE PARTY ROOM) */}
+        {party && (
+          <div className="party-chat-bar">
+            <form
+              className="party-chat-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleSendChatText(chatInput);
+              }}
             >
-              <Send size={12} /> Wyślij
-            </button>
-          </form>
-        </div>
+              <input
+                type="text"
+                className="search-input"
+                style={{ paddingLeft: 10, height: 32, fontSize: 12 }}
+                placeholder="Napisz wiadomość na czacie pokoju..."
+                value={chatInput}
+                disabled={sendingChat}
+                onChange={(e) => setChatInput(e.target.value)}
+                maxLength={160}
+              />
+              <button
+                type="submit"
+                className="btn btn-xs btn-cyan"
+                style={{ height: 32, padding: '0 12px' }}
+                disabled={sendingChat || !chatInput.trim()}
+              >
+                <Send size={12} /> Wyślij
+              </button>
+            </form>
+          </div>
+        )}
       </div>
 
       {/* RIGHT SIDEBAR: ONLINE FRIENDS LIST (SPOŁECZNOŚĆ — ON-LINE) */}

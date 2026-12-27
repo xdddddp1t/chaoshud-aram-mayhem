@@ -404,7 +404,7 @@ export default function SettingsTab({
                   Aktualizacje ChaosHUD
                 </span>
                 <span className="party-region-pill">
-                  v{updateInfo?.currentVersion || '0.4.0'}
+                  v{updateInfo?.currentVersion || '0.5.0'}
                 </span>
                 {updateInfo?.updateAvailable && (
                   <span className="updater-new-pill">

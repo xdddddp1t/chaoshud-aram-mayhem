@@ -1705,6 +1705,10 @@ export default function OverlayView({
         const showLaserBorder = Boolean(!favVfxActive && (isBest || aug.isMustHave || hasPrevCardSynergy));
 
         const dispName = cfg.languageMode === 'en_only' ? aug.name : aug.namePl || aug.name;
+        const fullDescText =
+          cfg.languageMode === 'en_only'
+            ? aug.description
+            : aug.descPl || aug.description || '';
         const alpha = Math.max(0.75, (cfg.crestOpacity || 94) / 100);
         const tierCssKey = aug.dynamicTier === 'MUST HAVE' ? 'MUST' : aug.dynamicTier;
 
@@ -1836,17 +1840,18 @@ export default function OverlayView({
                           fontWeight: 600,
                           color: '#6ee7b7',
                           display: 'flex',
-                          alignItems: 'center',
+                          alignItems: isHovered ? 'flex-start' : 'center',
                           gap: 4,
                           minWidth: 0,
                           flex: 1,
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis'
+                          whiteSpace: isHovered ? 'normal' : 'nowrap',
+                          overflow: isHovered ? 'visible' : 'hidden',
+                          textOverflow: isHovered ? 'clip' : 'ellipsis',
+                          lineHeight: 1.35
                         }}
                       >
-                        <Sparkles size={10.5} style={{ flexShrink: 0, color: '#34d399' }} />
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        <Sparkles size={10.5} style={{ flexShrink: 0, color: '#34d399', marginTop: isHovered ? 2 : 0 }} />
+                        <span style={{ overflow: isHovered ? 'visible' : 'hidden', textOverflow: isHovered ? 'clip' : 'ellipsis' }}>
                           {aug.activeSynergies[0].label}: {aug.activeSynergies[0].partners}
                         </span>
                       </div>
@@ -1854,12 +1859,13 @@ export default function OverlayView({
                       <div
                         style={{
                           fontSize: 11,
-                          color: !aug.isFavorite && aug.score < 54 ? '#fca5a5' : '#a1a1aa',
+                          color: !aug.isFavorite && aug.score < 54 ? '#fca5a5' : '#d4d4d8',
                           minWidth: 0,
                           flex: 1,
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis'
+                          whiteSpace: isHovered ? 'normal' : 'nowrap',
+                          overflow: isHovered ? 'visible' : 'hidden',
+                          textOverflow: isHovered ? 'clip' : 'ellipsis',
+                          lineHeight: 1.35
                         }}
                       >
                         {aug.reasons && aug.reasons[0]}
@@ -1869,7 +1875,7 @@ export default function OverlayView({
                 )}
               </div>
 
-              {/* DOWNWARD-OPENING HOVER PANEL — NEVER CLIPS OFF TOP OF SCREEN! */}
+              {/* DOWNWARD-OPENING FULL HOVER PANEL — SHOWS ENTIRE DESCRIPTION, ALL REASONS, NOTES & SYNERGY ITEMS! */}
               {(showItemsNow || showNotesNow || isHovered) && (
                 <div className="crest-hover-panel" data-hit="true">
                   <div
@@ -1880,8 +1886,8 @@ export default function OverlayView({
                       gap: 8
                     }}
                   >
-                    <span style={{ fontSize: 10.5, fontWeight: 600, color: '#a1a1aa' }}>
-                      {showItemsNow ? 'Pasujące przedmioty' : 'Opcje karty'}
+                    <span style={{ fontSize: 11, fontWeight: 700, color: '#e4e4e7' }}>
+                      {isHovered ? `${dispName} · ${aug.tier}` : 'Pasujące przedmioty'}
                     </span>
                     {onToggleFavorite && (
                       <button
@@ -1904,64 +1910,80 @@ export default function OverlayView({
                     )}
                   </div>
 
+                  {/* FULL CARD DESCRIPTION (NEVER TRUNCATED ON HOVER!) */}
+                  {isHovered && fullDescText && (
+                    <div className="crest-full-desc">{fullDescText}</div>
+                  )}
+
+                  {/* ALL SCORING REASONS & WARNINGS */}
+                  {isHovered && ((aug.reasons && aug.reasons.length > 1) || (aug.warnings && aug.warnings.length > 0)) && (
+                    <div className="crest-reasons-list">
+                      {(aug.reasons || []).slice(0, 4).map((r, ri) => (
+                        <div key={`r-${ri}`} className="crest-reason-item">
+                          • {r}
+                        </div>
+                      ))}
+                      {(aug.warnings || []).slice(0, 2).map((w, wi) => (
+                        <div key={`w-${wi}`} className="crest-reason-item warn">
+                          ⚠ {w}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
                   {showItemsNow && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-                      {synItems.slice(0, 4).map((it) => {
-                        const iname =
-                          cfg.languageMode === 'en_only' ? it.name : it.namePl || it.name;
-                        const hi = it.owned || it.inBuild;
-                        return (
-                          <div
-                            key={it.key}
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: 5,
-                              background: hi ? 'rgba(255, 255, 255, 0.14)' : '#1c1c21',
-                              border: hi
-                                ? '1px solid rgba(255, 255, 255, 0.36)'
-                                : '1px solid rgba(255, 255, 255, 0.09)',
-                              borderRadius: 6,
-                              padding: '3px 7px 3px 3px'
-                            }}
-                          >
-                            <img
-                              src={it.icon}
-                              alt=""
-                              style={{ width: 18, height: 18, borderRadius: 4, flexShrink: 0 }}
-                            />
-                            <span
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      {isHovered && (
+                        <span style={{ fontSize: 10, fontWeight: 700, color: '#a1a1aa', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                          Pasujące przedmioty
+                        </span>
+                      )}
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                        {synItems.slice(0, 4).map((it) => {
+                          const iname =
+                            cfg.languageMode === 'en_only' ? it.name : it.namePl || it.name;
+                          const hi = it.owned || it.inBuild;
+                          return (
+                            <div
+                              key={it.key}
                               style={{
-                                fontSize: 10.5,
-                                fontWeight: 500,
-                                color: hi ? '#ffffff' : '#d4d4d8'
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 5,
+                                background: hi ? 'rgba(255, 255, 255, 0.14)' : '#1c1c21',
+                                border: hi
+                                  ? '1px solid rgba(255, 255, 255, 0.36)'
+                                  : '1px solid rgba(255, 255, 255, 0.09)',
+                                borderRadius: 6,
+                                padding: '3px 7px 3px 3px'
                               }}
                             >
-                              {iname}
-                            </span>
-                          </div>
-                        );
-                      })}
+                              <img
+                                src={it.icon}
+                                alt=""
+                                style={{ width: 18, height: 18, borderRadius: 4, flexShrink: 0 }}
+                              />
+                              <span
+                                style={{
+                                  fontSize: 10.5,
+                                  fontWeight: 500,
+                                  color: hi ? '#ffffff' : '#d4d4d8'
+                                }}
+                              >
+                                {iname}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
 
                   {showNotesNow && (
-                    <div
-                      style={{
-                        fontSize: 10.5,
-                        lineHeight: 1.4,
-                        color: '#d4d4d8',
-                        background: 'rgba(255, 255, 255, 0.04)',
-                        borderLeft: '2px solid var(--cyan)',
-                        padding: '4px 8px',
-                        borderRadius: '2px 5px 5px 2px',
-                        whiteSpace: 'normal',
-                        wordBreak: 'break-word'
-                      }}
-                    >
+                    <div className="crest-full-note">
                       <Info
-                        size={10}
-                        style={{ display: 'inline', verticalAlign: '-1px', marginRight: 4, color: 'var(--cyan)' }}
+                        size={11}
+                        style={{ display: 'inline', verticalAlign: '-1.5px', marginRight: 5, color: 'var(--cyan)' }}
                       />
                       {aug.notes}
                     </div>

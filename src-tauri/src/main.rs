@@ -18,12 +18,12 @@ use itemsets::{
 };
 use league::{
     build_local_lcu_client, execute_auto_pick_plan, lcu_create_mayhem_lobby,
-    lcu_fetch_match_history, lcu_get_friend_preview, lcu_get_online_friends, lcu_invite_friend,
-    lcu_pick_champion, lcu_play_again, lcu_reroll, lcu_respond_ready_check, lcu_select_skin,
-    lcu_send_lobby_chat, lcu_set_spells, lcu_swap_bench, lcu_toggle_queue, lcu_trade_action,
-    poll_league_once, poll_league_once_ex, read_lol_hud_config, set_custom_league_install_dir,
-    ChampSelectCache, FriendPreview, LcuMatchHistoryPayload, LeagueStatus, LobbyActionResult,
-    LolHudConfig, OnlineFriend,
+    lcu_fetch_match_history, lcu_get_friend_preview, lcu_get_online_friends, lcu_honor_player,
+    lcu_invite_friend, lcu_pick_champion, lcu_play_again, lcu_reroll, lcu_respond_ready_check,
+    lcu_select_skin, lcu_send_lobby_chat, lcu_set_spells, lcu_skip_honor, lcu_swap_bench,
+    lcu_toggle_queue, lcu_trade_action, poll_league_once, poll_league_once_ex, read_lol_hud_config,
+    set_custom_league_install_dir, ChampSelectCache, FriendPreview, LcuMatchHistoryPayload,
+    LeagueStatus, LobbyActionResult, LolHudConfig, OnlineFriend,
 };
 use updater::{
     check_for_github_update, download_and_apply_update, UpdateCheckResult, UpdateInstallResult,
@@ -666,6 +666,41 @@ async fn get_friend_preview(
 ) -> Result<FriendPreview, String> {
     let client = state.http_client.clone();
     Ok(lcu_get_friend_preview(&client, summoner_id, &puuid).await)
+}
+
+#[tauri::command]
+async fn honor_player(
+    app: AppHandle,
+    state: State<'_, SharedState>,
+    game_id: i64,
+    puuid: String,
+    summoner_id: i64,
+    honor_type: String,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    let (auto_acc, auto_pick, fav_keys) = extract_poll_flags(&state);
+    let res = lcu_honor_player(&client, game_id, &puuid, summoner_id, &honor_type).await;
+    if res.ok {
+        let next = poll_league_once(&client, auto_acc, auto_pick, &fav_keys).await;
+        *state.league.lock().unwrap() = next.clone();
+        let _ = app.emit("league:update", next);
+    }
+    Ok(res)
+}
+
+#[tauri::command]
+async fn skip_honor(
+    app: AppHandle,
+    state: State<'_, SharedState>,
+    game_id: i64,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    let (auto_acc, auto_pick, fav_keys) = extract_poll_flags(&state);
+    let res = lcu_skip_honor(&client, game_id).await;
+    let next = poll_league_once(&client, auto_acc, auto_pick, &fav_keys).await;
+    *state.league.lock().unwrap() = next.clone();
+    let _ = app.emit("league:update", next);
+    Ok(res)
 }
 
 #[tauri::command]
@@ -1366,6 +1401,8 @@ fn main() {
             invite_friend,
             send_lobby_chat,
             get_friend_preview,
+            honor_player,
+            skip_honor,
             check_for_update,
             install_update
         ])

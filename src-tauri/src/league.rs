@@ -236,6 +236,29 @@ pub struct EogMatchResult {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
+pub struct HonorPlayerCandidate {
+    pub summoner_id: i64,
+    pub puuid: String,
+    pub summoner_name: String,
+    pub champion_key: i64,
+    pub champion_name: String,
+    pub skin_num: i64,
+    pub is_ally: bool,
+    pub honored: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct HonorBallot {
+    pub game_id: i64,
+    pub votes_remaining: u32,
+    pub votes_total: u32,
+    pub allies: Vec<HonorPlayerCandidate>,
+    pub opponents: Vec<HonorPlayerCandidate>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct LeagueStatus {
     pub connected: bool,
     /// Normalized UI phase: "offline" | "menu" | "lobby" | "matchmaking" | "ready_check" | "champ_select" | "game_start" | "loading" | "in_game" | "reconnect" | "end_of_game" | "error"
@@ -277,6 +300,7 @@ pub struct LeagueStatus {
     pub auto_picked_champ_key: Option<i64>,
     pub summoner_profile: Option<SummonerProfile>,
     pub party_lobby: Option<PartyLobbyState>,
+    pub honor_ballot: Option<HonorBallot>,
 }
 
 impl LeagueStatus {
@@ -319,6 +343,7 @@ impl LeagueStatus {
             && self.auto_picked_champ_key == other.auto_picked_champ_key
             && self.summoner_profile == other.summoner_profile
             && self.party_lobby == other.party_lobby
+            && self.honor_ballot == other.honor_ballot
     }
 }
 
@@ -363,6 +388,7 @@ impl Default for LeagueStatus {
             auto_picked_champ_key: None,
             summoner_profile: None,
             party_lobby: None,
+            honor_ballot: None,
         }
     }
 }
@@ -2478,6 +2504,304 @@ async fn fetch_pickable_champion_set(
     None
 }
 
+fn extract_skin_num_from_honor_entry(p: &Value) -> i64 {
+    if let Some(sn) = p.get("skinIndex").or_else(|| p.get("skinNum")).and_then(|v| v.as_i64()) {
+        if sn >= 0 {
+            return sn;
+        }
+    }
+    if let Some(sid) = p.get("skinId").and_then(|v| v.as_i64()) {
+        if sid > 0 {
+            return sid % 1000;
+        }
+    }
+    if let Some(path) = p.get("skinSplashPath").and_then(|v| v.as_str()) {
+        if let Some(file) = path.rsplit('/').next() {
+            let digits: String = file.chars().take_while(|c| c.is_ascii_digit()).collect();
+            if let Ok(num) = digits.parse::<i64>() {
+                if num >= 1000 {
+                    return num % 1000;
+                }
+            }
+        }
+    }
+    0
+}
+
+pub fn parse_honor_ballot_json(val: &Value) -> Option<HonorBallot> {
+    let game_id = val.get("gameId").and_then(|v| v.as_i64()).unwrap_or(0);
+    if game_id <= 0 {
+        return None;
+    }
+
+    let mut honored_keys: HashSet<String> = HashSet::new();
+    for key in ["honoredPlayers", "honoredPlayerIds", "votedPuuids", "votedPlayers"] {
+        if let Some(arr) = val.get(key).and_then(|v| v.as_array()) {
+            for item in arr {
+                if let Some(s) = item.as_str() {
+                    if !s.is_empty() {
+                        honored_keys.insert(s.to_string());
+                    }
+                } else if let Some(n) = item.as_i64() {
+                    if n > 0 {
+                        honored_keys.insert(n.to_string());
+                    }
+                } else if let Some(obj) = item.as_object() {
+                    if let Some(p) = obj.get("puuid").and_then(|v| v.as_str()) {
+                        if !p.is_empty() {
+                            honored_keys.insert(p.to_string());
+                        }
+                    }
+                    if let Some(sid) = obj.get("summonerId").and_then(|v| v.as_i64()) {
+                        if sid > 0 {
+                            honored_keys.insert(sid.to_string());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let parse_list = |arr: &[Value], is_ally: bool| -> Vec<HonorPlayerCandidate> {
+        arr.iter()
+            .filter_map(|p| {
+                let summoner_id = p
+                    .get("summonerId")
+                    .or_else(|| p.get("playerId"))
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(0);
+                let puuid = p
+                    .get("puuid")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                if summoner_id == 0 && puuid.is_empty() {
+                    return None;
+                }
+                let summoner_name = p
+                    .get("gameName")
+                    .or_else(|| p.get("riotIdGameName"))
+                    .or_else(|| p.get("summonerName"))
+                    .or_else(|| p.get("playerName"))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("Gracz")
+                    .to_string();
+                let champion_key = p
+                    .get("championId")
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(0);
+                let champion_name = p
+                    .get("championName")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                let skin_num = extract_skin_num_from_honor_entry(p);
+                let honored = p.get("honored").and_then(|v| v.as_bool()).unwrap_or(false)
+                    || (!puuid.is_empty() && honored_keys.contains(&puuid))
+                    || (summoner_id > 0 && honored_keys.contains(&summoner_id.to_string()));
+                Some(HonorPlayerCandidate {
+                    summoner_id,
+                    puuid,
+                    summoner_name,
+                    champion_key,
+                    champion_name,
+                    skin_num,
+                    is_ally,
+                    honored,
+                })
+            })
+            .collect()
+    };
+
+    let allies = val
+        .get("eligibleAllies")
+        .or_else(|| val.get("eligiblePlayers"))
+        .and_then(|v| v.as_array())
+        .map(|arr| parse_list(arr, true))
+        .unwrap_or_default();
+
+    let opponents = val
+        .get("eligibleOpponents")
+        .and_then(|v| v.as_array())
+        .map(|arr| parse_list(arr, false))
+        .unwrap_or_default();
+
+    if allies.is_empty() && opponents.is_empty() {
+        return None;
+    }
+
+    let honored_count = allies.iter().filter(|p| p.honored).count() as u32
+        + opponents.iter().filter(|p| p.honored).count() as u32;
+
+    let votes_remaining = val
+        .get("votePool")
+        .and_then(|vp| {
+            vp.get("votes")
+                .or_else(|| vp.get("remainingVotes"))
+                .and_then(|v| v.as_u64())
+        })
+        .or_else(|| {
+            val.get("votesRemaining")
+                .or_else(|| val.get("numHonorsLeft"))
+                .or_else(|| val.get("remainingVotes"))
+                .and_then(|v| v.as_u64())
+        })
+        .map(|v| v as u32)
+        .unwrap_or_else(|| 1u32.saturating_sub(honored_count));
+
+    let pool_total = val
+        .get("votePool")
+        .map(|vp| {
+            let from_game = vp.get("fromGamePlayed").and_then(|v| v.as_u64()).unwrap_or(0);
+            let from_roll = vp.get("fromRollover").and_then(|v| v.as_u64()).unwrap_or(0);
+            let from_level = vp.get("fromHonorLevel").and_then(|v| v.as_u64()).unwrap_or(0);
+            (from_game + from_roll + from_level) as u32
+        })
+        .unwrap_or(0);
+
+    let votes_total = pool_total.max(votes_remaining + honored_count).clamp(1, 4);
+
+    Some(HonorBallot {
+        game_id,
+        votes_remaining,
+        votes_total,
+        allies,
+        opponents,
+    })
+}
+
+async fn fetch_honor_ballot(
+    client: &Client,
+    base_url: &str,
+    auth_header: &str,
+) -> Option<HonorBallot> {
+    let resp = client
+        .get(format!("{}/lol-honor-v2/v1/ballot", base_url))
+        .header("Authorization", auth_header)
+        .send()
+        .await
+        .ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let val: Value = resp.json().await.ok()?;
+    parse_honor_ballot_json(&val)
+}
+
+pub async fn lcu_honor_player(
+    client: &Client,
+    game_id: i64,
+    puuid: &str,
+    summoner_id: i64,
+    honor_type: &str,
+) -> LobbyActionResult {
+    let Some(lock) = read_lockfile() else {
+        return LobbyActionResult {
+            ok: false,
+            message: "Klient LoL nie jest uruchomiony".to_string(),
+        };
+    };
+    let base_url = lock.base_url();
+    let auth = lock.auth_header();
+    let cat = if honor_type.trim().is_empty() {
+        "HEART"
+    } else {
+        honor_type.trim()
+    };
+
+    let payloads = [
+        json!({
+            "gameId": game_id,
+            "honorCategory": cat,
+            "honorType": cat,
+            "summonerId": summoner_id,
+            "puuid": puuid
+        }),
+        json!({
+            "gameId": game_id,
+            "honorCategory": "COOL",
+            "summonerId": summoner_id,
+            "puuid": puuid
+        }),
+        json!({
+            "gameId": game_id,
+            "honorType": "VOTED",
+            "summonerId": summoner_id,
+            "puuid": puuid
+        }),
+    ];
+
+    let mut last_status = 0u16;
+    for body in &payloads {
+        if let Ok(r) = client
+            .post(format!("{}/lol-honor-v2/v1/honor-player", base_url))
+            .header("Authorization", &auth)
+            .json(body)
+            .send()
+            .await
+        {
+            last_status = r.status().as_u16();
+            if r.status().is_success() {
+                return LobbyActionResult {
+                    ok: true,
+                    message: "Przyznano honor graczowi!".to_string(),
+                };
+            }
+        }
+    }
+
+    LobbyActionResult {
+        ok: false,
+        message: format!("Nie udało się przyznać honoru (HTTP {})", last_status),
+    }
+}
+
+pub async fn lcu_skip_honor(client: &Client, game_id: i64) -> LobbyActionResult {
+    let Some(lock) = read_lockfile() else {
+        return LobbyActionResult {
+            ok: false,
+            message: "Klient LoL nie jest uruchomiony".to_string(),
+        };
+    };
+    let base_url = lock.base_url();
+    let auth = lock.auth_header();
+
+    let body = json!({
+        "gameId": game_id,
+        "honorCategory": "OPT_OUT",
+        "honorType": "OPT_OUT",
+        "summonerId": 0,
+        "puuid": ""
+    });
+
+    if let Ok(r) = client
+        .post(format!("{}/lol-honor-v2/v1/honor-player", base_url))
+        .header("Authorization", &auth)
+        .json(&body)
+        .send()
+        .await
+    {
+        if r.status().is_success() {
+            return LobbyActionResult {
+                ok: true,
+                message: "Przeszło do ekranu po meczu".to_string(),
+            };
+        }
+    }
+
+    let _ = client
+        .post(format!("{}/lol-honor-v2/v1/vote-completion", base_url))
+        .header("Authorization", &auth)
+        .header("Content-Length", "0")
+        .send()
+        .await;
+
+    LobbyActionResult {
+        ok: true,
+        message: "Zamknięto ekran honoru".to_string(),
+    }
+}
+
 pub async fn poll_league_once(
     client: &Client,
     auto_accept: bool,
@@ -3336,11 +3660,13 @@ pub async fn poll_league_once_ex(
                 let (normalized_phase, clean_raw) = map_gameflow_phase(&raw_text);
                 let mut last_eog_result: Option<EogMatchResult> = None;
 
-                // Fetch EOG stats ONLY in actual post-game phases (NEVER in ordinary Lobby/None!)
+                // Fetch EOG stats & Honor Ballot ONLY in actual post-game phases (NEVER in ordinary Lobby/None!)
+                let mut honor_ballot: Option<HonorBallot> = None;
                 if matches!(
                     clean_raw.as_str(),
                     "PreEndOfGame" | "EndOfGame" | "WaitingForStats"
                 ) {
+                    honor_ballot = fetch_honor_ballot(client, &base_url, &auth_header).await;
                     if let Ok(eog_resp) = client
                         .get(format!(
                             "{}/lol-end-of-game/v1/eog-stats-block",
@@ -3410,6 +3736,7 @@ pub async fn poll_league_once_ex(
                         last_eog_result,
                         summoner_profile: cache.cached_profile.clone(),
                         party_lobby,
+                        honor_ballot,
                         ..Default::default()
                     },
                     None,
@@ -3540,5 +3867,51 @@ mod tests {
             queue_display_name(Some(420), None),
             Some("Ranked Solo/Duo".to_string())
         );
+    }
+
+    #[test]
+    fn test_parse_honor_ballot_multi_honor() {
+        let sample = json!({
+            "gameId": 99887766,
+            "votePool": { "votes": 3, "fromGamePlayed": 1, "fromRollover": 2, "fromHonorLevel": 1 },
+            "honoredPlayers": ["puuid-ori"],
+            "eligibleAllies": [
+                {
+                    "summonerId": 101,
+                    "puuid": "puuid-jhin",
+                    "gameName": "FierceHobbit",
+                    "championId": 202,
+                    "championName": "Jhin",
+                    "skinSplashPath": "/lol-game-data/assets/v1/champion-splashes/202/202004.jpg"
+                },
+                {
+                    "summonerId": 102,
+                    "puuid": "puuid-ori",
+                    "gameName": "FoczkaObiboczka",
+                    "championId": 61,
+                    "championName": "Orianna",
+                    "skinIndex": 2
+                }
+            ],
+            "eligibleOpponents": [
+                {
+                    "summonerId": 201,
+                    "puuid": "puuid-fid",
+                    "gameName": "King Crimson",
+                    "championId": 9,
+                    "championName": "Fiddlesticks"
+                }
+            ]
+        });
+        let ballot = parse_honor_ballot_json(&sample).expect("valid multi-honor ballot");
+        assert_eq!(ballot.game_id, 99887766);
+        assert_eq!(ballot.votes_remaining, 3);
+        assert_eq!(ballot.votes_total, 4);
+        assert_eq!(ballot.allies.len(), 2);
+        assert_eq!(ballot.allies[0].skin_num, 4);
+        assert!(!ballot.allies[0].honored);
+        assert!(ballot.allies[1].honored);
+        assert_eq!(ballot.opponents.len(), 1);
+        assert!(!ballot.opponents[0].is_ally);
     }
 }

@@ -4,7 +4,8 @@ import {
   getChampionById,
   getChampionByKey,
   findChampionByName,
-  getItem
+  getItem,
+  getItemByNumericId
 } from './recommender';
 
 /**
@@ -908,7 +909,362 @@ const LIVE_HEAL_IDS = new Set([6610, 3072, 3153, 4633, 3065, 6617, 3074, 6630]);
 const LIVE_SHIELD_IDS = new Set([3053, 6692, 3040, 6673, 2504, 3121, 3190]);
 const LIVE_ARMOR_IDS = new Set([3075, 3143, 3110, 3068, 3026, 3047, 2502, 3742, 6665, 3157]);
 const LIVE_MR_IDS = new Set([2504, 3065, 4401, 3111, 3091, 3156, 3102, 6665]);
-const LIVE_HP_TANK_IDS = new Set([3084, 3083, 6665, 2502, 3068, 3119, 3121]);
+const LIVE_HP_TANK_IDS = new Set([3084, 3083, 6665, 2502, 3068, 3119, 3121, 3075, 3143, 3110, 4401]);
+const LIVE_AP_BURN_IDS = new Set([6653, 2503, 3118, 3116, 4633]);
+const LIVE_AP_BURST_IDS = new Set([6655, 4646, 4645, 3089, 3100, 3135, 3152, 4628, 3157, 3102, 3040, 3137]);
+const LIVE_AD_CRIT_IDS = new Set([3031, 3032, 3033, 3036, 3046, 3094, 3085, 6675, 6676, 3508, 6673]);
+const LIVE_AD_ONHIT_IDS = new Set([3153, 3124, 6672, 3302, 3091, 3115]);
+const LIVE_AD_LETHALITY_IDS = new Set([6697, 3142, 6701, 6696, 6698, 6694, 3814, 6695, 6676, 6692]);
+const LIVE_AD_BRUISER_IDS = new Set([6610, 3071, 6333, 3053, 3161, 3078, 3074, 3748, 3026, 3156, 6692]);
+const LIVE_ENCHANTER_IDS = new Set([6617, 6620, 6621, 3504, 6616, 3107, 3190, 3222, 4005, 2065]);
+
+const ENEMY_BUILD_META = {
+  hp_tank: {
+    label: 'Full Tank / HP',
+    tone: 'tank',
+    howToBeat: (name, dmg) =>
+      dmg === 'AP'
+        ? `${name} stackuje HP/odporności — topi go Liandry's + Kostur Pustki i karty % HP / Podpalenie.`
+        : `${name} buduje Full Tanka — składaj Ostrze Zniszczonego Króla + LDR/Czarną Siekierę i omijaj go w focusie na start.`
+  },
+  ap_burn: {
+    label: 'AP Podpalenie',
+    tone: 'ap',
+    howToBeat: (name) =>
+      `${name} idzie w AP Burn (DoT) — nie przeciągaj walk na niskim HP; kup Całun Banshee / Kaenic Rookern lub zanurkuj w niego twardym CC.`
+  },
+  ap_burst: {
+    label: 'AP Burst',
+    tone: 'ap',
+    howToBeat: (name) =>
+      `${name} idzie w pełny AP Burst — rozstaw się przed jego combo, kup Całun Banshee / Paszczę Malmortiusa / Zhonyę i ukarz długie CD.`
+  },
+  ad_crit: {
+    label: 'AD Krytyk',
+    tone: 'ad',
+    howToBeat: (name) =>
+      `${name} buduje Full Krytyk — Omen Randuina / Zbroja Strażnika / Mroźne Serce drastycznie tną jego DPS; złap go Śnieżką lub twardym CC!`
+  },
+  ad_onhit: {
+    label: 'On-Hit / AS',
+    tone: 'ad',
+    howToBeat: (name) =>
+      `${name} idzie w prędkość ataku i On-Hit — Mroźne Serce, Kolczasta Kolczuga i szybki burst (zero czasu na auto-ataki) wyłączają go najszybciej.`
+  },
+  ad_lethality: {
+    label: 'Lethality / Zabójca',
+    tone: 'ad',
+    howToBeat: (name) =>
+      `${name} składa Lethality pod one-shoty — nawet 1 przedmiot z Pancerzem (Zhonya / Taniec Śmierci / Tabi) całkowicie psuje mu próg zabójstwa!`
+  },
+  ad_bruiser: {
+    label: 'Bruiser / Drain',
+    tone: 'bruiser',
+    howToBeat: (name) =>
+      `${name} idzie w Bruisera z samoleczeniem — Głębokie Rany (Anty-Heal) + kitowanie i niegrupujcie się w jego zasięgu melee!`
+  },
+  enchanter: {
+    label: 'Wsparcie / Heal',
+    tone: 'supp',
+    howToBeat: (name) =>
+      `${name} wzmacnia drużynę leczeniem i tarczami — obowiązkowy Anty-Heal / Anty-Tarcze (Kieł Węża / Morello) i focusuj go jako pierwszego!`
+  }
+};
+
+/**
+ * Classifies what build an enemy champion is ACTUALLY going in the current live match
+ * based on their real bought items (detecting e.g. AP Malphite vs Full Tank Malphite!).
+ */
+export function classifyEnemyLiveBuild(champion, liveItemIds = [], yourBuild = null) {
+  const rawIds = (liveItemIds || []).map(Number).filter((id) => id > 0 && id !== 2052);
+  const completedCount = rawIds.filter((id) => {
+    const it = getItemByNumericId(id);
+    return it && Number(it.gold || 0) >= 2100 && !TIER2_BOOTS_IDS.has(String(id));
+  }).length;
+
+  const scores = {
+    hp_tank: 0,
+    ap_burn: 0,
+    ap_burst: 0,
+    ad_crit: 0,
+    ad_onhit: 0,
+    ad_lethality: 0,
+    ad_bruiser: 0,
+    enchanter: 0
+  };
+
+  let armorItems = 0;
+  let mrItems = 0;
+  let healItems = 0;
+  let shieldItems = 0;
+  let hpTankItems = 0;
+
+  for (const id of rawIds) {
+    if (LIVE_HP_TANK_IDS.has(id)) {
+      scores.hp_tank += 2.2;
+      hpTankItems++;
+    }
+    if (LIVE_ARMOR_IDS.has(id)) armorItems++;
+    if (LIVE_MR_IDS.has(id)) mrItems++;
+    if (LIVE_HEAL_IDS.has(id)) healItems++;
+    if (LIVE_SHIELD_IDS.has(id)) shieldItems++;
+
+    if (LIVE_AP_BURN_IDS.has(id)) scores.ap_burn += 2.5;
+    if (LIVE_AP_BURST_IDS.has(id)) scores.ap_burst += 2.2;
+    if (LIVE_AD_CRIT_IDS.has(id)) scores.ad_crit += 2.3;
+    if (LIVE_AD_ONHIT_IDS.has(id)) scores.ad_onhit += 2.4;
+    if (LIVE_AD_LETHALITY_IDS.has(id)) scores.ad_lethality += 2.4;
+    if (LIVE_AD_BRUISER_IDS.has(id)) scores.ad_bruiser += 2.2;
+    if (LIVE_ENCHANTER_IDS.has(id)) scores.enchanter += 2.6;
+
+    // Also inspect item tags for newer/unlisted items
+    const it = getItemByNumericId(id);
+    if (it && Number(it.gold || 0) >= 1800) {
+      const tags = (it.tags || []).map((t) => String(t).toLowerCase());
+      if (tags.includes('burn')) scores.ap_burn += 0.9;
+      if (tags.includes('ap') && !tags.includes('enchanter')) scores.ap_burst += 0.6;
+      if (tags.includes('crit')) scores.ad_crit += 0.8;
+      if (tags.includes('lethality')) scores.ad_lethality += 0.8;
+      if (tags.includes('onhit')) scores.ad_onhit += 0.8;
+      if (tags.includes('bruiser')) scores.ad_bruiser += 0.7;
+      if (tags.includes('tank') || tags.includes('hp')) scores.hp_tank += 0.7;
+      if (tags.includes('enchanter') || tags.includes('support')) scores.enchanter += 0.9;
+    }
+  }
+
+  let bestKey = null;
+  let bestVal = 0;
+  for (const [k, v] of Object.entries(scores)) {
+    if (v > bestVal) {
+      bestVal = v;
+      bestKey = k;
+    }
+  }
+
+  const fromLiveItems = bestVal >= 2.0;
+  if (!fromLiveItems) {
+    // Fallback to champion's default primary build when <1 major item bought yet
+    const primary = (champion?.builds || champion?.preferredBuilds || [])[0] || '';
+    if (primary.includes('tank')) bestKey = 'hp_tank';
+    else if (primary === 'ap_burn') bestKey = 'ap_burn';
+    else if (primary.startsWith('ap_')) bestKey = 'ap_burst';
+    else if (primary === 'adc_onhit') bestKey = 'ad_onhit';
+    else if (primary === 'adc_crit') bestKey = 'ad_crit';
+    else if (primary.includes('lethality') || primary.includes('assassin')) bestKey = 'ad_lethality';
+    else if (primary.includes('enchanter')) bestKey = 'enchanter';
+    else if (primary.includes('bruiser')) bestKey = 'ad_bruiser';
+    else bestKey = 'ap_burst';
+  }
+
+  const primaryDefault = (champion?.builds || champion?.preferredBuilds || [])[0] || '';
+  const isOffMeta =
+    fromLiveItems &&
+    ((primaryDefault.includes('tank') && (bestKey === 'ap_burst' || bestKey === 'ap_burn')) ||
+      (primaryDefault.startsWith('adc') && (bestKey === 'ap_burst' || bestKey === 'ad_lethality')) ||
+      (primaryDefault.startsWith('ap_') && bestKey === 'hp_tank'));
+
+  const meta = ENEMY_BUILD_META[bestKey] || ENEMY_BUILD_META.ap_burst;
+  const dmg = yourBuild?.damageType || 'AP';
+
+  return {
+    key: bestKey,
+    label: meta.label,
+    tone: meta.tone,
+    fromLiveItems,
+    isOffMeta,
+    completedCount,
+    armorItems,
+    mrItems,
+    healItems,
+    shieldItems,
+    hpTankItems,
+    howToBeat: meta.howToBeat(champion?.name || 'Przeciwnik', dmg)
+  };
+}
+
+/**
+ * Full Live Match Intelligence: exact match clock, team total Kills/Deaths/Assists,
+ * dominating enemy MVP + actionable "How to beat them" advice, ally MVP,
+ * and aggregated `liveEnemyProfile` fed directly into Augment Scoring!
+ */
+export function analyzeLiveMatchState(liveRoster = [], gameTimeSec = 0, yourBuild = null) {
+  const allies = (liveRoster || []).filter((p) => p.isAlly);
+  const enemies = (liveRoster || []).filter((p) => !p.isAlly);
+
+  let allyKills = 0;
+  let allyDeaths = 0;
+  let allyAssists = 0;
+  let enemyKills = 0;
+  let enemyDeaths = 0;
+  let enemyAssists = 0;
+
+  let allyMvp = null;
+  let allyMvpScore = -999;
+
+  for (const p of allies) {
+    const k = Number(p.kills || 0);
+    const d = Number(p.deaths || 0);
+    const a = Number(p.assists || 0);
+    allyKills += k;
+    allyDeaths += d;
+    allyAssists += a;
+    const sc = k * 3 + a * 0.9 - d * 1.2 + Number(p.level || 0) * 0.4;
+    if (sc > allyMvpScore) {
+      allyMvpScore = sc;
+      const ch = findChampionByName(p.championName) || getChampionById(p.championName);
+      allyMvp = { ...p, champ: ch, kdaRatio: ((k + a) / Math.max(1, d)).toFixed(1) };
+    }
+  }
+
+  const enemyDetails = [];
+  let hpTankCount = 0;
+  let armorStackCount = 0;
+  let mrStackCount = 0;
+  let apBurstCount = 0;
+  let adCritCount = 0;
+  let lethalityCount = 0;
+  let healDrainCount = 0;
+  let shieldCount = 0;
+  let squishyCount = 0;
+  const tankNames = [];
+  const apNames = [];
+  const adNames = [];
+  const healNames = [];
+
+  let dominatingEnemy = null;
+  let topEnemyThreat = -999;
+
+  for (const p of enemies) {
+    const k = Number(p.kills || 0);
+    const d = Number(p.deaths || 0);
+    const a = Number(p.assists || 0);
+    enemyKills += k;
+    enemyDeaths += d;
+    enemyAssists += a;
+
+    const ch = findChampionByName(p.championName) || getChampionById(p.championName);
+    const liveBuild = classifyEnemyLiveBuild(ch, p.items || [], yourBuild);
+    const weakness = ch ? getEnemyWeaknessProfile(ch, p.items || [], yourBuild) : null;
+
+    if (liveBuild.key === 'hp_tank' || liveBuild.hpTankItems >= 2) {
+      hpTankCount++;
+      if (ch) tankNames.push(ch.name);
+    } else if (liveBuild.key !== 'ad_bruiser') {
+      squishyCount++;
+    }
+    if (liveBuild.armorItems >= 2) armorStackCount++;
+    if (liveBuild.mrItems >= 2) mrStackCount++;
+    if (liveBuild.key === 'ap_burst' || liveBuild.key === 'ap_burn') {
+      apBurstCount++;
+      if (ch) apNames.push(ch.name);
+    }
+    if (liveBuild.key === 'ad_crit' || liveBuild.key === 'ad_onhit') {
+      adCritCount++;
+      if (ch) adNames.push(ch.name);
+    }
+    if (liveBuild.key === 'ad_lethality') {
+      lethalityCount++;
+      if (ch) adNames.push(ch.name);
+    }
+    if (
+      liveBuild.healItems >= 1 ||
+      liveBuild.key === 'ad_bruiser' ||
+      liveBuild.key === 'enchanter' ||
+      (ch?.threats || []).includes('healing')
+    ) {
+      healDrainCount++;
+      if (ch) healNames.push(ch.name);
+    }
+    if (liveBuild.shieldItems >= 1 || (ch?.threats || []).includes('shields')) {
+      shieldCount++;
+    }
+
+    const threatScore =
+      k * 3.2 + a * 0.85 - d * 1.35 + liveBuild.completedCount * 2.4 + Number(p.level || 0) * 0.5;
+    const detail = {
+      ...p,
+      champ: ch,
+      liveBuild,
+      weakness,
+      threatScore,
+      kdaRatio: ((k + a) / Math.max(1, d)).toFixed(1)
+    };
+    enemyDetails.push(detail);
+
+    if (threatScore > topEnemyThreat) {
+      topEnemyThreat = threatScore;
+      dominatingEnemy = detail;
+    }
+  }
+
+  const isTrulyDominating =
+    dominatingEnemy &&
+    (Number(dominatingEnemy.kills || 0) >= 5 ||
+      (Number(dominatingEnemy.kills || 0) >= 3 &&
+        Number(dominatingEnemy.kills || 0) > Number(dominatingEnemy.deaths || 0) + 1));
+
+  if (dominatingEnemy) {
+    dominatingEnemy = {
+      ...dominatingEnemy,
+      statusBadge: isTrulyDominating
+        ? 'DOMINUJE'
+        : Number(dominatingEnemy.kills || 0) >= 3
+        ? 'NIEBEZPIECZNY'
+        : 'GŁÓWNE ZAGROŻENIE'
+    };
+  }
+
+  let dominantDmgProfile = 'MIXED';
+  if (hpTankCount >= 2 && apBurstCount < 3 && adCritCount + lethalityCount < 3) {
+    dominantDmgProfile = 'TANK';
+  } else if (apBurstCount >= 3 && apBurstCount > adCritCount + lethalityCount) {
+    dominantDmgProfile = 'AP';
+  } else if (adCritCount + lethalityCount >= 3 && adCritCount + lethalityCount > apBurstCount) {
+    dominantDmgProfile = 'AD';
+  }
+
+  const liveEnemyProfile =
+    enemies.length > 0
+      ? {
+          enemyCount: enemies.length,
+          hpTankCount,
+          armorStackCount,
+          mrStackCount,
+          apBurstCount,
+          adCritCount,
+          lethalityCount,
+          healDrainCount,
+          shieldCount,
+          squishyCount,
+          tankNames: tankNames.slice(0, 3),
+          apNames: apNames.slice(0, 3),
+          adNames: adNames.slice(0, 3),
+          healNames: healNames.slice(0, 3),
+          dominantDmgProfile,
+          dominatingBuildKey: dominatingEnemy?.liveBuild?.key || null,
+          dominatingChampName: dominatingEnemy?.champ?.name || dominatingEnemy?.championName || null,
+          hasLiveItems: enemyDetails.some((e) => e.liveBuild.fromLiveItems)
+        }
+      : null;
+
+  return {
+    matchTimeSec: Math.max(0, Math.floor(Number(gameTimeSec || 0))),
+    matchTimeFormatted: formatDuration(gameTimeSec),
+    allyKills,
+    allyDeaths,
+    allyAssists,
+    enemyKills,
+    enemyDeaths,
+    enemyAssists,
+    killDiff: allyKills - enemyKills,
+    alliesAlive: allies.filter((p) => !p.isDead).length,
+    enemiesAlive: enemies.filter((p) => !p.isDead).length,
+    dominatingEnemy,
+    allyMvp,
+    enemyDetails,
+    liveEnemyProfile
+  };
+}
 
 /**
  * Deep enemy weakness analyzer combining champion kit, ARAM balance nerfs/buffs,
@@ -920,6 +1276,7 @@ export function getEnemyWeaknessProfile(champion, liveItemIds = [], yourBuild = 
   const threats = champion.threats || [];
   const mods = champion.aramModifiers || {};
   const dmg = yourBuild?.damageType || 'AP';
+  const liveBuild = classifyEnemyLiveBuild(champion, liveItemIds, yourBuild);
   const itemsSet = new Set((liveItemIds || []).map(Number));
 
   const countMatches = (set) => {
@@ -936,6 +1293,15 @@ export function getEnemyWeaknessProfile(champion, liveItemIds = [], yourBuild = 
   const weaknesses = [];
   const counterItemKeys = [];
 
+  // 0. Live off-meta / actual build override alert (e.g. AP Malphite or Full Crit ADC!)
+  if (liveBuild.isOffMeta) {
+    weaknesses.push({
+      tag: `Idzie w: ${liveBuild.label}`,
+      tone: 'warn',
+      detail: liveBuild.howToBeat
+    });
+  }
+
   // 1. ARAM balance vulnerability (takes extra damage!)
   if (mods.dmg_taken && mods.dmg_taken > 1.02) {
     const pct = Math.round((mods.dmg_taken - 1) * 100);
@@ -947,7 +1313,7 @@ export function getEnemyWeaknessProfile(champion, liveItemIds = [], yourBuild = 
   }
 
   // 2. Healing vulnerability
-  if (threats.includes('healing') || healCnt >= 1) {
+  if (threats.includes('healing') || healCnt >= 1 || liveBuild.key === 'ad_bruiser' || liveBuild.key === 'enchanter') {
     weaknesses.push({
       tag: 'Anty-Heal',
       tone: 'warn',
@@ -962,7 +1328,7 @@ export function getEnemyWeaknessProfile(champion, liveItemIds = [], yourBuild = 
   }
 
   // 3. Shield vulnerability
-  if (threats.includes('shields') || shieldCnt >= 1) {
+  if (threats.includes('shields') || shieldCnt >= 1 || liveBuild.key === 'enchanter') {
     weaknesses.push({
       tag: 'Anty-Tarcze',
       tone: 'warn',
@@ -972,8 +1338,33 @@ export function getEnemyWeaknessProfile(champion, liveItemIds = [], yourBuild = 
     else if (dmg === 'AD' || dmg === 'Hybrid') counterItemKeys.push('serpent_s_fang');
   }
 
-  // 4. Armor / MR / HP stacking (live!)
-  if (hpCnt >= 1 || threats.includes('tanky') || kit.isArmorTank) {
+  // 4. Live AP Burst / AD Crit / Tank adaptation!
+  if (liveBuild.fromLiveItems && (liveBuild.key === 'ap_burst' || liveBuild.key === 'ap_burn')) {
+    weaknesses.push({
+      tag: 'Duży AP Burst',
+      tone: 'accent',
+      detail: liveBuild.howToBeat
+    });
+    if (dmg === 'AP') counterItemKeys.push('banshee_s_veil', 'zhonya_s_hourglass');
+    else if (dmg === 'AD' || dmg === 'Hybrid') counterItemKeys.push('maw_of_malmortius', 'wit_s_end');
+    else if (dmg === 'Tank') counterItemKeys.push('kaenic_rookern', 'force_of_nature');
+  } else if (liveBuild.fromLiveItems && (liveBuild.key === 'ad_crit' || liveBuild.key === 'ad_onhit')) {
+    weaknesses.push({
+      tag: liveBuild.key === 'ad_crit' ? 'Anty-Krytyk' : 'Anty-AS',
+      tone: 'accent',
+      detail: liveBuild.howToBeat
+    });
+    if (dmg === 'Tank') counterItemKeys.push('randuin_s_omen', 'frozen_heart');
+    else if (dmg === 'AP') counterItemKeys.push('zhonya_s_hourglass');
+    else if (dmg === 'AD' || dmg === 'Hybrid') counterItemKeys.push('death_s_dance');
+  }
+
+  // 5. Armor / MR / HP stacking (live — skipped if champion actually went AP Burst off-meta!)
+  if (
+    hpCnt >= 1 ||
+    liveBuild.key === 'hp_tank' ||
+    (!liveBuild.fromLiveItems && (threats.includes('tanky') || kit.isArmorTank))
+  ) {
     weaknesses.push({
       tag: '% Max HP / Pen',
       tone: 'accent',
@@ -982,7 +1373,7 @@ export function getEnemyWeaknessProfile(champion, liveItemIds = [], yourBuild = 
           ? `Złożył dużo pancerza (${armorCnt} itemy) — obowiązkowe Przebicie Pancerza!`
           : mrCnt >= 2 && dmg === 'AP'
           ? `Złożył dużo MR (${mrCnt} itemy) — kup Kostur Pustki lub Kryptykwiat!`
-          : `Wysoka pula HP — wrażliwy na obrażenia % max HP (Liandry's / BotRK / karta Pochodnia)!`
+          : `Wysoka pula HP — wrażliwy na obrażenia % max HP (Liandry's / BotRK / karta Pogromca Olbrzymów)!`
     });
     if (dmg === 'AP') counterItemKeys.push('liandry_s_torment', 'void_staff');
     else if (dmg === 'AD' || dmg === 'Hybrid')
@@ -998,7 +1389,7 @@ export function getEnemyWeaknessProfile(champion, liveItemIds = [], yourBuild = 
     });
   }
 
-  // 5. Mobility / CC weakness
+  // 6. Mobility / CC weakness
   if (!kit.hasDash) {
     weaknesses.push({
       tag: 'Brak mobilności',
@@ -1007,9 +1398,14 @@ export function getEnemyWeaknessProfile(champion, liveItemIds = [], yourBuild = 
     });
   }
 
-  // 6. Burst / Assassin / Attack-Speed threat warning
-  if (threats.includes('burst_assassin') || threats.includes('assassin') || threats.includes('ap_burst')) {
-    if (threats.includes('burst_assassin') || threats.includes('assassin')) {
+  // 7. Burst / Assassin / Attack-Speed threat warning
+  if (
+    liveBuild.key === 'ad_lethality' ||
+    threats.includes('burst_assassin') ||
+    threats.includes('assassin') ||
+    threats.includes('ap_burst')
+  ) {
+    if (liveBuild.key === 'ad_lethality' || threats.includes('burst_assassin') || threats.includes('assassin')) {
       weaknesses.push({
         tag: 'Burst / Zabójca',
         tone: 'accent',
@@ -1046,6 +1442,7 @@ export function getEnemyWeaknessProfile(champion, liveItemIds = [], yourBuild = 
     weaknesses: weaknesses.slice(0, 4),
     counterItems: uniqueItems.slice(0, 3),
     threatLevel,
+    liveBuild,
     aramkit: champion.aramkit || null
   };
 }

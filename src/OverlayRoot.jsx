@@ -4,6 +4,7 @@ import {
   resolveSelectedBuild,
   getRankedAugments
 } from './engine/recommender';
+import { analyzeLiveMatchState } from './engine/matchHelpers';
 import OverlayView from './components/OverlayView';
 import { DEFAULT_SETTINGS } from './data/defaultSettings';
 import { rustBridge } from './bridge';
@@ -144,6 +145,13 @@ export default function OverlayRoot() {
       leagueStatus.phase === 'in_game'
   );
 
+  const liveEnemyProfile = useMemo(() => {
+    if (!overlayShouldMount) return null;
+    const roster = leagueStatus.liveRoster || [];
+    if (roster.length === 0) return null;
+    return analyzeLiveMatchState(roster, 0, selectedBuild)?.liveEnemyProfile || null;
+  }, [overlayShouldMount, leagueStatus.liveRoster, selectedBuild]);
+
   const rankedAugments = useMemo(
     () =>
       overlayShouldMount
@@ -154,7 +162,9 @@ export default function OverlayRoot() {
             stablePlayerItems,
             currentChampFavIds,
             null,
-            enemyIds
+            enemyIds,
+            null,
+            liveEnemyProfile
           )
         : [],
     [
@@ -164,7 +174,8 @@ export default function OverlayRoot() {
       pickedAugmentIds,
       stablePlayerItems,
       currentChampFavIds,
-      enemyIds
+      enemyIds,
+      liveEnemyProfile
     ]
   );
 

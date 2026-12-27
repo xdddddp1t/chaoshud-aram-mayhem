@@ -1438,6 +1438,102 @@ export function scoreAugment(
   }
 
   // ===================================================================
+  // PILLAR 3.5: LIVE ENEMY BUILD ADAPTATION (WHAT ENEMIES ACTUALLY BUILD!)
+  // ===================================================================
+  const ep = ctx?.liveEnemyProfile || null;
+  if (ep && warnings.length === 0) {
+    const augTags = new Set((augment.tags || []).map((t) => String(t).toLowerCase()));
+    const augMechTags = new Set((augment.mechanicTags || []).map((t) => String(t).toLowerCase()));
+    let enemyDelta = 0;
+    let enemyReason = null;
+
+    // A. Enemy stacking HP / Tanks (live items or 2+ tanks)
+    if (ep.hpTankCount >= 2 || ep.dominatingBuildKey === 'hp_tank') {
+      const tankList = ep.tankNames?.length ? ` (${ep.tankNames.join(', ')})` : '';
+      if (name === 'Giant Slayer') {
+        enemyDelta += 12;
+        enemyReason = `Wrogowie idą w HP/Tanka${tankList} — maksymalna premia obrażeń!`;
+      } else if (
+        ['Infernal Conduit', 'Firebrand', 'Slow Cooker', 'Vulnerability', 'Erosion', 'True Shot Prodigy'].includes(name) ||
+        augMechTags.has('burn_dot')
+      ) {
+        enemyDelta += 7;
+        enemyReason = `Topi wrogich tanków HP${tankList} w długich walkach!`;
+      } else if (name === 'Weapon of Destiny' && dmg === 'AD') {
+        enemyDelta += 6;
+        enemyReason = `Szybszy BotRK przeciwko wrogim tankom HP${tankList}!`;
+      }
+    } else if (ep.hpTankCount === 0 && ep.squishyCount >= 4) {
+      // B. Enemy team is 4-5 full squishies (zero tanks!)
+      if (name === 'Giant Slayer') {
+        enemyDelta -= 6;
+        warnings.push('Wrogowie nie budują HP (brak tanków — mniejszy bonus % obrażeń)');
+      } else if (
+        ['Executioner', 'Jeweled Gauntlet', 'Biggest Snowball Ever', 'Snowball Roulette', 'Shadow Runner', 'Skilled Sniper', 'Quantum Computing'].includes(name) ||
+        augMechTags.has('burst_proc')
+      ) {
+        enemyDelta += 6;
+        enemyReason = 'Przeciwnicy idą w miękkie buildy — łatwy burst i szybkie eliminacje!';
+      }
+    }
+
+    // C. Heavy Live AP Burst (e.g. AP Malphite + AP Kai'Sa + Mage!)
+    if (ep.apBurstCount >= 3 || ep.dominatingBuildKey === 'ap_burst' || ep.dominatingBuildKey === 'ap_burn') {
+      const apList = ep.apNames?.length ? ` (${ep.apNames.join(', ')})` : '';
+      if (
+        ['Can\'t Touch This', 'Perseverance', 'Courage of the Colossus', 'Goliath', 'Apex Inventor', 'Dashing', 'Restless Restoration', 'Spirit Link', 'Dive Bomber'].includes(name)
+      ) {
+        enemyDelta += 7;
+        enemyReason = `Wrogowie idą mocno w AP${apList} — świetna przeżywalność na ich burst!`;
+      }
+    }
+
+    // D. Heavy Live AD / Crit / Lethality
+    if (
+      ep.adCritCount + ep.lethalityCount >= 3 ||
+      ep.dominatingBuildKey === 'ad_crit' ||
+      ep.dominatingBuildKey === 'ad_lethality'
+    ) {
+      const adList = ep.adNames?.length ? ` (${ep.adNames.join(', ')})` : '';
+      if (
+        ['Outlaw\'s Grit', 'Shrink Ray', 'Ice Cold', 'Can\'t Touch This', 'Apex Inventor', 'Courage of the Colossus', 'Tank It Or Leave It', 'Protein Shake'].includes(name) ||
+        augTags.has('armor')
+      ) {
+        enemyDelta += 7;
+        enemyReason = `Wrogowie budują AD/Krytyk${adList} — odcina ich obrażenia w walkach!`;
+      }
+    }
+
+    // E. Heavy Live Armor stacking against our AD Lethality build
+    if (dmg === 'AD' && buildId === 'ad_lethality' && ep.armorStackCount >= 2) {
+      if (name === 'Tooth Fairy' || name === 'Blunt Force') {
+        enemyDelta -= 4;
+      } else if (name === 'Erosion' || name === 'Giant Slayer' || name === 'Blade Waltz') {
+        enemyDelta += 7;
+        enemyReason = 'Wrogowie składają Pancerz — przebijasz ich odporności!';
+      }
+    }
+
+    // F. Heavy Live Shields / Healing
+    if (ep.shieldCount >= 2 && name === 'Weapon of Destiny' && (dmg === 'AD' || dmg === 'AP')) {
+      enemyDelta += 8;
+      enemyReason = 'Wrogowie mają silne tarcze — szybki Kieł Węża / Płomień Cienia!';
+    }
+    if (ep.healDrainCount >= 2) {
+      const hList = ep.healNames?.length ? ` (${ep.healNames.join(', ')})` : '';
+      if (['Executioner', 'Shrink Ray', 'Infernal Conduit', 'Jeweled Gauntlet'].includes(name)) {
+        enemyDelta += 5;
+        if (!enemyReason) enemyReason = `Wrogowie mają duże leczenie${hList} — szybsze dobicie celu!`;
+      }
+    }
+
+    if (enemyDelta !== 0) {
+      score += Math.max(-8, Math.min(13, enemyDelta));
+      if (enemyReason) reasons.unshift(enemyReason);
+    }
+  }
+
+  // ===================================================================
   // PILLAR 4: PER-CHAMPION STARRED FAVORITE & REALISTIC TIER CEILING
   // ===================================================================
   if (isFavorite) {
@@ -1522,6 +1618,7 @@ export function scoreAugment(
     isAtBestUser: Boolean(isAtBestUser && warnings.length === 0),
     resolvedSynergyItems,
     reasons: displayReasons,
+    warnings,
     activeSynergies,
     isPicked: pickedIdSet.has(augment.id)
   };
@@ -1535,10 +1632,12 @@ export function getRankedAugments(
   favoriteIds = [],
   _unusedHeadliner = null,
   enemyIds = [],
-  personalProfile = null
+  personalProfile = null,
+  liveEnemyProfile = null
 ) {
   const favSet = new Set(favoriteIds || []);
   const ctx = buildScoringContext(champion, buildTemplate, pickedIds, liveItemIds, enemyIds);
+  ctx.liveEnemyProfile = liveEnemyProfile || null;
   return ALL_AUGMENTS.map((a) =>
     scoreAugment(
       a,

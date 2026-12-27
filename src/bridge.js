@@ -162,12 +162,25 @@ export const rustBridge = {
     isTauri
       ? invoke('get_friend_preview', { summonerId: Number(summonerId), puuid: String(puuid || '') })
       : Promise.resolve({ ok: false, summonerId, topChampionKeys: [], masteryPoints: [] }),
+  honorPlayer: (gameId, puuid, summonerId, honorType = 'HEART') =>
+    isTauri
+      ? invoke('honor_player', {
+          gameId: Number(gameId),
+          puuid: String(puuid || ''),
+          summonerId: Number(summonerId || 0),
+          honorType: String(honorType || 'HEART')
+        })
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  skipHonor: (gameId) =>
+    isTauri
+      ? invoke('skip_honor', { gameId: Number(gameId || 0) })
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
   checkForUpdate: () =>
     isTauri
       ? invoke('check_for_update')
       : Promise.resolve({
           ok: false,
-          currentVersion: '0.4.0',
+          currentVersion: '0.5.0',
           updateAvailable: false,
           hasVerifiedChecksum: false,
           releaseNotes: '',

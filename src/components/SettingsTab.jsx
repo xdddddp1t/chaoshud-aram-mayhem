@@ -24,6 +24,7 @@ import { ACCENT_PRESETS, UI_SKINS, normalizeUiSkin } from '../engine/themeAccent
 import { rustBridge } from '../bridge';
 import { matchAugmentFromText } from '../engine/recommender';
 import { getPatchMismatchInfo } from '../utils/ddragon';
+import { APP_VERSION } from '../utils/appVersion';
 
 export { DEFAULT_SETTINGS };
 
@@ -291,7 +292,7 @@ export default function SettingsTab({
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 13.5, fontWeight: 700 }}>Aktualizacje ChaosHUD</span>
-                <span className="party-region-pill">v{updateInfo?.currentVersion || '0.6.2'}</span>
+                <span className="party-region-pill">v{updateInfo?.currentVersion || APP_VERSION}</span>
                 {updateInfo?.updateAvailable && (
                   <span className="updater-new-pill">Nowa: v{updateInfo.latestVersion}</span>
                 )}
@@ -330,14 +331,13 @@ export default function SettingsTab({
               </button>
             )}
             {updateInfo?.updateAvailable && !updateInfo?.hasVerifiedChecksum && updateInfo?.releaseUrl && (
-              <a
-                href={updateInfo.releaseUrl}
-                target="_blank"
-                rel="noreferrer"
+              <button
+                type="button"
+                onClick={() => rustBridge.openExternalUrl(updateInfo.releaseUrl)}
                 className="btn btn-xs btn-cyan"
               >
                 Otwórz GitHub Release
-              </a>
+              </button>
             )}
           </div>
         </div>
@@ -814,7 +814,7 @@ export default function SettingsTab({
                   onChange={(v) => set('showLevelProgressHud', v)}
                 />
                 <ToggleRow
-                  title="Timer Reliktu Leczenia i alerty Power-Spike"
+                  title="Timery 4 punktów leczenia na minimapie i alerty"
                   checked={settings.showHealthRelicTimer !== false}
                   onChange={(v) =>
                     onUpdateSettings({

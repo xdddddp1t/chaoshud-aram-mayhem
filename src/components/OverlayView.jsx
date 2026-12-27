@@ -32,8 +32,7 @@ import {
   getEnemyWeaknessProfile,
   getComboHuntTargets,
   detectEnemyPowerSpikes,
-  getTeamWipeAdvantage,
-  getHealthRelicTimerInfo
+  getTeamWipeAdvantage
 } from '../engine/matchHelpers';
 import {
   createInitialLevelTracker,
@@ -97,6 +96,7 @@ export default function OverlayView({
   const [clockTick, setClockTick] = useState(0);
   const [activeSpikeAlert, setActiveSpikeAlert] = useState(null);
   const [liveXpPct, setLiveXpPct] = useState(null);
+  const [minimapRelics, setMinimapRelics] = useState([]);
   const [hoverSync, setHoverSync] = useState({ active: false, remainingSec: 0 });
   const [lastHoverAdded, setLastHoverAdded] = useState(null);
   const prevPickedCountRef = useRef((pickedAugmentIds || []).length);
@@ -621,6 +621,9 @@ export default function OverlayView({
     const offXpPct = rustBridge.onLiveXpPct((pct) => {
       setLiveXpPct(typeof pct === 'number' ? pct : null);
     });
+    const offMinimapRelics = rustBridge.onMinimapRelics((arr) => {
+      setMinimapRelics(Array.isArray(arr) ? arr : []);
+    });
     return () => {
       offScan && offScan();
       offPicked && offPicked();
@@ -628,6 +631,7 @@ export default function OverlayView({
       offTactical && offTactical();
       offHoverSync && offHoverSync();
       offXpPct && offXpPct();
+      offMinimapRelics && offMinimapRelics();
       rustBridge.setCardHoverActive(false);
       if (clearTimerRef.current) clearTimeout(clearTimerRef.current);
       if (watchdogRef.current) clearTimeout(watchdogRef.current);
@@ -817,13 +821,32 @@ export default function OverlayView({
   const nudgeY = cfg.skillNudgeYPct ?? 0;
   const effectiveScalePct = Math.max(55, Math.min(150, Math.round(baseSlotScale + nudgeScale)));
   const slotScale = effectiveScalePct / 100;
-  const slotCenterX = Number(((cfg.skillSlotCenterXPct ?? 46.3) + nudgeX).toFixed(2));
-  const slotBottom = Number(((cfg.skillSlotBottomPct ?? 5.2) + nudgeY).toFixed(2));
+  const slotCenterX = Number(((cfg.skillSlotCenterXPct ?? 46.52) + nudgeX).toFixed(2));
+  const slotBottom = Number(((cfg.skillSlotBottomPct ?? 5.02) + nudgeY).toFixed(2));
 
-  const relicTimer = useMemo(
-    () => (inGame && cfg.showHealthRelicTimer !== false ? getHealthRelicTimerInfo(gameTime) : null),
-    [inGame, cfg.showHealthRelicTimer, gameTime]
-  );
+  // 4 independent Health Relic timers directly over the ARAM minimap (replaces old single top-bar Relic pill!)
+  const visibleMinimapRelics = useMemo(() => {
+    if (cfg.showHealthRelicTimer === false) return [];
+    if (inGame && minimapRelics.length > 0) {
+      return minimapRelics.filter((r) => r.state !== 'ready' && r.remainingSec > 0);
+    }
+    if (isPreview) {
+      return [
+        { id: 'sw_inner', screenXPct: 87.2, screenYPct: 90.4, state: 'cooldown', remainingSec: 78 },
+        { id: 'sw_outer', screenXPct: 88.7, screenYPct: 87.6, state: 'cooldown', remainingSec: 42 },
+        { id: 'ne_outer', screenXPct: 93.6, screenYPct: 78.7, state: 'cooldown', remainingSec: 9 },
+        { id: 'ne_inner', screenXPct: 95.1, screenYPct: 75.8, state: 'pre_spawn', remainingSec: 55 }
+      ];
+    }
+    return [];
+  }, [cfg.showHealthRelicTimer, inGame, minimapRelics, isPreview]);
+
+  const formatRelicClock = (sec) => {
+    const s = Math.max(0, Math.floor(Number(sec || 0)));
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return m > 0 ? `${m}:${rem < 10 ? '0' : ''}${rem}` : `${rem}s`;
+  };
 
   // Show green inline badge inside Hover-Sync HUD pill whenever a card gets detected!
   useEffect(() => {
@@ -1134,27 +1157,6 @@ export default function OverlayView({
                 <div className="hud-xp-bar">
                   <div className="hud-xp-fill" style={{ width: `${levelProgress.pct}%` }} />
                 </div>
-              </div>
-            </>
-          )}
-
-          {!cfg.capsuleCompact && relicTimer && (
-            <>
-              <div className="hud-divider" />
-              <div
-                className={`hud-relic-pill ${
-                  relicTimer.readyNow
-                    ? 'ready'
-                    : relicTimer.spawningSoon
-                    ? 'soon'
-                    : ''
-                }`}
-                title="Szacowany czas do odnowienia Reliktu Leczenia na Howling Abyss (3:00, potem co 90s)"
-              >
-                <Heart size={10.5} />
-                <span>
-                  {relicTimer.readyNow ? 'HEAL!' : `Relikt ~${relicTimer.secondsLeft}s`}
-                </span>
               </div>
             </>
           )}
@@ -2106,7 +2108,7 @@ export default function OverlayView({
                 {skillOverlayStyle === 'arrow_glow' ? (
                   isTarget ? (
                     <div className="skill-arrow-only-indicator">
-                      <span className="skill-arrow-chevron">▲</span>
+                      <span className="skill-arrow-chevron">▲ {key}</span>
                     </div>
                   ) : isPreview ? (
                     <div className="skill-arrow-ghost">{key}</div>
@@ -2119,7 +2121,10 @@ export default function OverlayView({
                         <span className="sk-c sk-tr" />
                         <span className="sk-c sk-bl" />
                         <span className="sk-c sk-br" />
-                        <span className="sk-top-pip">▲</span>
+                        <span className="sk-top-pip">
+                          ▲ {key}
+                          <span className="sk-top-pip-arrow" />
+                        </span>
                       </div>
                     )}
                     {isPreview && <span className="skill-ghost-label">{key}</span>}
@@ -2182,6 +2187,23 @@ export default function OverlayView({
               );
             })}
           </div>
+        </div>
+      )}
+      {/* 4. INDEPENDENT 4-HEALTH-RELIC MINIMAP TIMERS (100% CLICK-THROUGH!) */}
+      {visibleMinimapRelics.length > 0 && (
+        <div className="minimap-relics-layer">
+          {visibleMinimapRelics.map((rel) => (
+            <div
+              key={rel.id}
+              className={`minimap-heal-timer ${rel.remainingSec <= 12 ? 'soon' : ''}`}
+              style={{
+                left: `${rel.screenXPct}%`,
+                top: `${rel.screenYPct}%`
+              }}
+            >
+              {formatRelicClock(rel.remainingSec)}
+            </div>
+          ))}
         </div>
       )}
     </div>

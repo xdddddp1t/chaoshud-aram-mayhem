@@ -20,6 +20,7 @@ import {
 } from '../engine/recommender';
 import { formatDuration } from '../engine/matchHelpers';
 import { getItemIconUrl } from '../utils/ddragon';
+import { rustBridge } from '../bridge';
 import PostGameEogBoard from './PostGameEogBoard';
 
 const AUG_BY_ID = Object.fromEntries(ALL_AUGMENTS.map((a) => [a.id, a]));
@@ -126,29 +127,29 @@ export default function MatchHistoryTab({
             </button>
           )}
           {summonerInfo?.riotId ? (
-            <a
-              href={`https://playaram.gg/en/profile/${summonerInfo?.region || 'eune'}/${encodeURIComponent(
-                summonerInfo.riotId
-              )}`}
-              target="_blank"
-              rel="noreferrer"
+            <button
+              type="button"
               className="btn"
-              style={{ textDecoration: 'none' }}
+              onClick={() =>
+                rustBridge.openExternalUrl(
+                  `https://playaram.gg/en/profile/${summonerInfo?.region || 'eune'}/${encodeURIComponent(
+                    summonerInfo.riotId
+                  )}`
+                )
+              }
               title={`Otwórz profil ${summonerInfo.riotId} na playaram.gg`}
             >
               <ExternalLink size={13} /> playaram.gg ({summonerInfo.riotId})
-            </a>
+            </button>
           ) : (
-            <a
-              href="https://playaram.gg/"
-              target="_blank"
-              rel="noreferrer"
+            <button
+              type="button"
               className="btn"
-              style={{ textDecoration: 'none' }}
+              onClick={() => rustBridge.openExternalUrl('https://playaram.gg/')}
               title="Otwórz playaram.gg"
             >
               <ExternalLink size={13} /> playaram.gg
-            </a>
+            </button>
           )}
           {onToggleLearning && (
             <button

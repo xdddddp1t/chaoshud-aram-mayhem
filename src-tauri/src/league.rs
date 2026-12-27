@@ -197,6 +197,8 @@ pub struct RiotAccountDetails {
 pub struct LolHudConfig {
     pub found: bool,
     pub global_scale: f64,
+    pub minimap_scale: f64,
+    pub flip_minimap: bool,
     pub width: u32,
     pub height: u32,
     pub source: String,
@@ -828,6 +830,8 @@ async fn fetch_client_patch(
 /// Read user's real LoL HUD GlobalScale + Resolution from Config/PersistedSettings.json (with game.cfg fallback).
 pub fn read_lol_hud_config() -> LolHudConfig {
     let mut global_scale: Option<f64> = None;
+    let mut minimap_scale_opt: Option<f64> = None;
+    let mut flip_minimap_opt: Option<bool> = None;
     let mut width: u32 = 1920;
     let mut height: u32 = 1080;
     let mut source = String::new();
@@ -844,15 +848,40 @@ pub fn read_lol_hud_config() -> LolHudConfig {
                                 if sname == "HUD" {
                                     if let Some(settings) = s.get("settings").and_then(|v| v.as_array()) {
                                         for st in settings {
-                                            if st.get("name").and_then(|v| v.as_str()) == Some("GlobalScale") {
-                                                if let Some(val_str) = st.get("value").and_then(|v| v.as_str()) {
-                                                    if let Ok(parsed) = val_str.trim().parse::<f64>() {
-                                                        global_scale = Some(parsed.clamp(0.0, 1.0));
-                                                        source = "PersistedSettings.json".to_string();
+                                            let key = st.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                                            let val = st.get("value");
+                                            let parse_num = || -> Option<f64> {
+                                                val.and_then(|v| v.as_str())
+                                                    .and_then(|s| s.trim().parse::<f64>().ok())
+                                                    .or_else(|| val.and_then(|v| v.as_f64()))
+                                            };
+                                            let parse_bool = || -> Option<bool> {
+                                                if let Some(b) = val.and_then(|v| v.as_bool()) {
+                                                    return Some(b);
+                                                }
+                                                if let Some(s) = val.and_then(|v| v.as_str()) {
+                                                    let t = s.trim().to_ascii_lowercase();
+                                                    if t == "true" {
+                                                        return Some(true);
                                                     }
-                                                } else if let Some(val_num) = st.get("value").and_then(|v| v.as_f64()) {
-                                                    global_scale = Some(val_num.clamp(0.0, 1.0));
+                                                    if t == "false" {
+                                                        return Some(false);
+                                                    }
+                                                }
+                                                parse_num().map(|n| n >= 0.5)
+                                            };
+                                            if key == "GlobalScale" {
+                                                if let Some(parsed) = parse_num() {
+                                                    global_scale = Some(parsed.clamp(0.0, 1.0));
                                                     source = "PersistedSettings.json".to_string();
+                                                }
+                                            } else if key == "MinimapScale" {
+                                                if let Some(parsed) = parse_num() {
+                                                    minimap_scale_opt = Some(parsed.clamp(0.0, 3.0));
+                                                }
+                                            } else if key == "FlipMiniMap" {
+                                                if let Some(parsed) = parse_bool() {
+                                                    flip_minimap_opt = Some(parsed);
                                                 }
                                             }
                                         }
@@ -881,11 +910,28 @@ pub fn read_lol_hud_config() -> LolHudConfig {
                             height = n;
                         }
                     }
-                } else if global_scale.is_none() {
+                } else if global_scale.is_none() && trimmed.starts_with("GlobalScale=") {
                     if let Some(v) = trimmed.strip_prefix("GlobalScale=") {
                         if let Ok(n) = v.trim().parse::<f64>() {
                             global_scale = Some(n.clamp(0.0, 1.0));
                             source = "game.cfg".to_string();
+                        }
+                    }
+                } else if minimap_scale_opt.is_none() && trimmed.starts_with("MinimapScale=") {
+                    if let Some(v) = trimmed.strip_prefix("MinimapScale=") {
+                        if let Ok(n) = v.trim().parse::<f64>() {
+                            minimap_scale_opt = Some(n.clamp(0.0, 3.0));
+                        }
+                    }
+                } else if flip_minimap_opt.is_none() && trimmed.starts_with("FlipMiniMap=") {
+                    if let Some(v) = trimmed.strip_prefix("FlipMiniMap=") {
+                        let t = v.trim().to_ascii_lowercase();
+                        if t == "true" || t == "1" {
+                            flip_minimap_opt = Some(true);
+                        } else if t == "false" || t == "0" {
+                            flip_minimap_opt = Some(false);
+                        } else if let Ok(n) = t.parse::<f64>() {
+                            flip_minimap_opt = Some(n >= 0.5);
                         }
                     }
                 }
@@ -893,10 +939,15 @@ pub fn read_lol_hud_config() -> LolHudConfig {
         }
     }
 
+    let minimap_scale = minimap_scale_opt.unwrap_or(1.0);
+    let flip_minimap = flip_minimap_opt.unwrap_or(false);
+
     match global_scale {
         Some(gs) => LolHudConfig {
             found: true,
             global_scale: gs,
+            minimap_scale,
+            flip_minimap,
             width,
             height,
             source,
@@ -904,6 +955,8 @@ pub fn read_lol_hud_config() -> LolHudConfig {
         None => LolHudConfig {
             found: false,
             global_scale: 0.5,
+            minimap_scale,
+            flip_minimap,
             width,
             height,
             source: "default".to_string(),
@@ -2985,28 +3038,83 @@ pub async fn lcu_skip_honor(client: &Client, game_id: i64) -> LobbyActionResult 
 }
 
 fn normalize_summoner_spell_label(raw: &str) -> String {
-    let low = raw.to_ascii_lowercase();
-    if low.contains("flash") || low.contains("błysk") || low.contains("blysk") {
-        "Błysk".to_string()
-    } else if low.contains("snowball") || low.contains("mark") || low.contains("dash") || low.contains("naznaczenie") || low.contains("śnież") {
-        "Śnieżka".to_string()
-    } else if low.contains("clarity") || low.contains("mana") || low.contains("przejrzyst") {
-        "Mana".to_string()
-    } else if low.contains("barrier") || low.contains("barier") {
-        "Bariera".to_string()
-    } else if low.contains("cleanse") || low.contains("boost") || low.contains("oczyszcz") {
-        "Oczyszcz.".to_string()
-    } else if low.contains("ghost") || low.contains("haste") || low.contains("duch") {
-        "Duch".to_string()
-    } else if low.contains("ignite") || low.contains("dot") || low.contains("podpal") {
-        "Podpal.".to_string()
-    } else if low.contains("heal") || low.contains("uzdrow") {
-        "Uzdrow.".to_string()
-    } else if low.contains("exhaust") || low.contains("wyczerp") {
-        "Wyczerp.".to_string()
-    } else {
-        raw.trim().to_string()
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return String::new();
     }
+    let low = trimmed.to_ascii_lowercase();
+    if low.contains("bladewaltz") {
+        return "Walc Ostrzy".to_string();
+    }
+    if low.contains("vanish") {
+        return "Zniknięcie".to_string();
+    }
+    if low.contains("castle") {
+        return "Roszada".to_string();
+    }
+    if low.contains("feeltheburn") {
+        return "Poczuj Ogień".to_string();
+    }
+    if low.contains("dieanotherday") {
+        return "Śmierć Innego Dnia".to_string();
+    }
+    if low.contains("nowyouseeme") {
+        return "Teraz Mnie Widzisz".to_string();
+    }
+    if low.contains("flee") {
+        return "Ucieczka".to_string();
+    }
+    // Strip Riot raw localization keys FIRST (before generic substring checks like `mark`/`dash`/`heal`)!
+    if low.starts_with("generatedtip_") || low.contains("augment_") || low.ends_with("_displayname") {
+        let core = trimmed
+            .trim_start_matches("GeneratedTip_")
+            .trim_start_matches("Spell_")
+            .trim_start_matches("Augment_")
+            .trim_start_matches("ARAM_")
+            .trim_start_matches("Kiwi_")
+            .trim_end_matches("_DisplayName")
+            .trim_end_matches("_Name")
+            .replace('_', " ");
+        let mut spaced = String::new();
+        for (i, ch) in core.chars().enumerate() {
+            if i > 0 && ch.is_uppercase() && !spaced.ends_with(' ') {
+                spaced.push(' ');
+            }
+            spaced.push(ch);
+        }
+        let clean = spaced.trim();
+        if !clean.is_empty() {
+            return clean.to_string();
+        }
+    }
+    if low.contains("flash") || low.contains("błysk") || low.contains("blysk") {
+        return "Błysk".to_string();
+    }
+    if low.contains("snowball") || low.contains("mark") || low.contains("dash") || low.contains("naznaczenie") || low.contains("śnież") {
+        return "Śnieżka".to_string();
+    }
+    if low.contains("clarity") || low.contains("mana") || low.contains("przejrzyst") {
+        return "Mana".to_string();
+    }
+    if low.contains("barrier") || low.contains("barier") {
+        return "Bariera".to_string();
+    }
+    if low.contains("cleanse") || low.contains("boost") || low.contains("oczyszcz") {
+        return "Oczyszcz.".to_string();
+    }
+    if low.contains("ghost") || low.contains("haste") || low.contains("duch") {
+        return "Duch".to_string();
+    }
+    if low.contains("ignite") || low.contains("dot") || low.contains("podpal") {
+        return "Podpal.".to_string();
+    }
+    if low.contains("heal") || low.contains("uzdrow") {
+        return "Uzdrow.".to_string();
+    }
+    if low.contains("exhaust") || low.contains("wyczerp") {
+        return "Wyczerp.".to_string();
+    }
+    trimmed.to_string()
 }
 
 fn norm_live_pct(raw: f64) -> i32 {
@@ -4643,5 +4751,21 @@ mod tests {
         assert!(ballot.allies[1].honored);
         assert_eq!(ballot.opponents.len(), 1);
         assert!(!ballot.opponents[0].is_ally);
+    }
+
+    #[test]
+    fn test_normalize_augment_summoner_spell_keys() {
+        assert_eq!(
+            normalize_summoner_spell_label("GeneratedTip_Spell_Augment_ARAM_BladeWaltz_DisplayName"),
+            "Walc Ostrzy"
+        );
+        assert_eq!(
+            normalize_summoner_spell_label("GeneratedTip_Spell_Augment_ARAM_CustomBeam_DisplayName"),
+            "Custom Beam"
+        );
+        assert_eq!(
+            normalize_summoner_spell_label("GeneratedTip_Spell_Augment_ARAM_MarkOfTheReaper_DisplayName"),
+            "Mark Of The Reaper"
+        );
     }
 }

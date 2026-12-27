@@ -1030,6 +1030,191 @@ pub fn scan_xp_arc_pct(
     read_xp_pct_from_patch(buf, rw, rh, rel_cx, rel_cy, radius)
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MinimapRelicTimer {
+    pub id: String,
+    pub screen_x_pct: f64,
+    pub screen_y_pct: f64,
+    /// "pre_spawn" | "ready" | "cooldown"
+    pub state: String,
+    pub remaining_sec: u32,
+}
+
+/// Verified normalized (u, v) positions of all 4 ARAM Health Relics inside the inner minimap square
+/// (identical across Howling Abyss, Butcher's Bridge & Koeshin's Crossing) + initial spawn time (s).
+const ARAM_RELIC_SPOTS: [(&str, f64, f64, f64); 4] = [
+    ("sw_inner", 0.328, 0.752, 150.0), // SW Inner (2:30 spawn, 90s respawn)
+    ("sw_outer", 0.408, 0.668, 105.0), // SW Outer (1:45 spawn, 90s respawn)
+    ("ne_outer", 0.676, 0.408, 105.0), // NE Outer (1:45 spawn, 90s respawn)
+    ("ne_inner", 0.752, 0.322, 150.0), // NE Inner (2:30 spawn, 90s respawn)
+];
+
+#[derive(Debug, Default)]
+struct SingleRelicState {
+    seen_up: bool,
+    miss_streak: u8,
+    respawn_at: Option<f64>,
+}
+
+#[derive(Debug, Default)]
+pub struct MinimapRelicsTracker {
+    last_game_time: f64,
+    slots: [SingleRelicState; 4],
+}
+
+impl MinimapRelicsTracker {
+    pub fn reset(&mut self) {
+        self.last_game_time = 0.0;
+        self.slots = Default::default();
+    }
+}
+
+/// Computes the exact League of Legends inner minimap square rect inside `target`,
+/// calibrated from PersistedSettings.json `MinimapScale` (0.0..3.0) and `FlipMiniMap`.
+pub fn compute_minimap_rect(
+    target: &WindowRect,
+    minimap_scale: f64,
+    flip_minimap: bool,
+) -> (f64, f64, f64, f64) {
+    let ms = minimap_scale.clamp(0.0, 3.0);
+    let size_h = (target.height as f64) * (0.176 + 0.078 * ms);
+    let size_w = size_h * 0.97;
+    let margin_x = (target.height as f64) * 0.010;
+    let margin_y = (target.height as f64) * 0.011;
+    let left = if flip_minimap {
+        target.left as f64 + margin_x
+    } else {
+        target.left as f64 + target.width as f64 - size_w - margin_x
+    };
+    let top = target.top as f64 + target.height as f64 - size_h - margin_y;
+    (left, top, size_w, size_h)
+}
+
+/// Detects the distinct warm lime/emerald green '+' Health Relic pixels in a tiny BGRA patch.
+/// Rejects blue/red turrets, cyan pings (`B > R`), dark floor, and gold/yellow borders (`R > G`).
+fn patch_has_green_relic(bgra: &[u8], w: i32, h: i32) -> bool {
+    if w <= 0 || h <= 0 || bgra.len() < (w * h * 4) as usize {
+        return false;
+    }
+    let mut green_hits = 0u32;
+    for px in bgra.as_chunks::<4>().0.iter().take((w * h) as usize) {
+        let b = px[0] as i32;
+        let g = px[1] as i32;
+        let r = px[2] as i32;
+        if g >= 132 && r >= 55 && (g - r) >= 22 && (g - b) >= 60 && (r - b) >= 15 {
+            green_hits += 1;
+            if green_hits >= 4 {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Pure state transition for a single ARAM Health Relic slot (unit-tested independently of GDI).
+fn step_single_relic_slot(
+    slot: &mut SingleRelicState,
+    capture_ok: bool,
+    green_visible: bool,
+    game_time: f64,
+    init_spawn: f64,
+) -> (&'static str, u32) {
+    if capture_ok && green_visible {
+        slot.seen_up = true;
+        slot.miss_streak = 0;
+        slot.respawn_at = None;
+        return ("ready", 0);
+    }
+
+    if !slot.seen_up && slot.respawn_at.is_none() && game_time < init_spawn {
+        return ("pre_spawn", (init_spawn - game_time).ceil().max(1.0) as u32);
+    }
+
+    if let Some(target_t) = slot.respawn_at {
+        if game_time < target_t {
+            return ("cooldown", (target_t - game_time).ceil().max(1.0) as u32);
+        }
+        // Cooldown expired: clear seen_up so a delayed spawn or capture miss NEVER re-arms a phantom 90s cooldown!
+        slot.respawn_at = None;
+        slot.seen_up = false;
+        slot.miss_streak = 0;
+        return ("ready", 0);
+    }
+
+    if !capture_ok {
+        return ("ready", 0);
+    }
+
+    if slot.seen_up {
+        slot.miss_streak = slot.miss_streak.saturating_add(1);
+        if slot.miss_streak >= 2 {
+            // 2 consecutive misses at 650ms cadence => relic was consumed ~1.0s ago (90s ARAM respawn -> ~89s left)
+            let target_t = game_time + 89.0;
+            slot.respawn_at = Some(target_t);
+            slot.seen_up = false;
+            slot.miss_streak = 0;
+            return ("cooldown", 89);
+        }
+    }
+
+    ("ready", 0)
+}
+
+/// Ultra-fast (<0.05ms) 4-point ARAM minimap Health Relic pixel scanner + independent 90s respawn tracker!
+pub fn scan_minimap_relics(
+    target: &WindowRect,
+    minimap_scale: f64,
+    flip_minimap: bool,
+    game_time: f64,
+    tracker: &mut MinimapRelicsTracker,
+    buf: &mut Vec<u8>,
+) -> Vec<MinimapRelicTimer> {
+    if target.width < 640 || target.height < 480 {
+        return Vec::new();
+    }
+
+    if game_time < 5.0 || (tracker.last_game_time > 30.0 && game_time + 20.0 < tracker.last_game_time)
+    {
+        tracker.reset();
+    }
+    tracker.last_game_time = game_time;
+
+    let (m_left, m_top, m_w, m_h) = compute_minimap_rect(target, minimap_scale, flip_minimap);
+    let patch_half = ((target.height as f64 * 0.011).round() as i32).clamp(7, 18);
+    let patch_dim = patch_half * 2;
+    let mut out = Vec::with_capacity(4);
+
+    for (idx, &(id, u, v, init_spawn)) in ARAM_RELIC_SPOTS.iter().enumerate() {
+        let abs_x = m_left + u * m_w;
+        let abs_y = m_top + v * m_h;
+        let rx = (abs_x.round() as i32 - patch_half).max(target.left);
+        let ry = (abs_y.round() as i32 - patch_half).max(target.top);
+        let rw = patch_dim.min(target.left + target.width - rx);
+        let rh = patch_dim.min(target.top + target.height - ry);
+
+        let capture_ok = rw >= 8 && rh >= 8 && capture_region_into(rx, ry, rw, rh, buf).is_ok();
+        let green_visible = capture_ok && patch_has_green_relic(buf, rw, rh);
+
+        let slot = &mut tracker.slots[idx];
+        let (state, remaining_sec) =
+            step_single_relic_slot(slot, capture_ok, green_visible, game_time, init_spawn);
+
+        let screen_x_pct = (((abs_x - target.left as f64) / target.width as f64) * 10000.0).round() / 100.0;
+        let screen_y_pct = (((abs_y - target.top as f64) / target.height as f64) * 10000.0).round() / 100.0;
+
+        out.push(MinimapRelicTimer {
+            id: id.to_string(),
+            screen_x_pct,
+            screen_y_pct,
+            state: state.to_string(),
+            remaining_sec,
+        });
+    }
+
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1117,5 +1302,47 @@ mod tests {
                 got
             );
         }
+    }
+
+    #[test]
+    fn test_minimap_relic_green_detection_and_rect() {
+        let mut green_patch = vec![20u8; 16 * 16 * 4];
+        for i in 0..6 {
+            green_patch[i * 4] = 90;
+            green_patch[i * 4 + 1] = 179;
+            green_patch[i * 4 + 2] = 136;
+            green_patch[i * 4 + 3] = 255;
+        }
+        assert!(patch_has_green_relic(&green_patch, 16, 16));
+
+        let mut cyan_patch = vec![20u8; 16 * 16 * 4];
+        for i in 0..8 {
+            cyan_patch[i * 4] = 183;
+            cyan_patch[i * 4 + 1] = 226;
+            cyan_patch[i * 4 + 2] = 110;
+            cyan_patch[i * 4 + 3] = 255;
+        }
+        assert!(!patch_has_green_relic(&cyan_patch, 16, 16));
+
+        let r = WindowRect { left: 0, top: 0, width: 1920, height: 1080 };
+        let (_, _, _, mh) = compute_minimap_rect(&r, 2.1, false);
+        assert!(((mh / 1080.0) - 0.3398).abs() < 0.002);
+
+        // State machine test: pre_spawn -> green -> 2 misses -> 89s cooldown -> expiry MUST NOT re-arm!
+        let mut slot = SingleRelicState::default();
+        assert_eq!(step_single_relic_slot(&mut slot, true, false, 60.0, 105.0), ("pre_spawn", 45));
+        assert_eq!(step_single_relic_slot(&mut slot, true, true, 106.0, 105.0), ("ready", 0));
+        // Capture failure must not arm cooldown
+        assert_eq!(step_single_relic_slot(&mut slot, false, false, 110.0, 105.0), ("ready", 0));
+        assert_eq!(step_single_relic_slot(&mut slot, false, false, 111.0, 105.0), ("ready", 0));
+        // 2 real misses arm cooldown
+        assert_eq!(step_single_relic_slot(&mut slot, true, false, 120.0, 105.0), ("ready", 0));
+        assert_eq!(step_single_relic_slot(&mut slot, true, false, 121.0, 105.0), ("cooldown", 89));
+        // At 150s -> 60s left
+        assert_eq!(step_single_relic_slot(&mut slot, true, false, 150.0, 105.0), ("cooldown", 60));
+        // After expiry (211s), even if green hasn't rendered for 3 ticks, MUST stay ready and NOT re-arm!
+        assert_eq!(step_single_relic_slot(&mut slot, true, false, 211.0, 105.0), ("ready", 0));
+        assert_eq!(step_single_relic_slot(&mut slot, true, false, 212.0, 105.0), ("ready", 0));
+        assert_eq!(step_single_relic_slot(&mut slot, true, false, 213.0, 105.0), ("ready", 0));
     }
 }

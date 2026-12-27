@@ -11,6 +11,7 @@ import {
 import { classifyEnemyLiveBuild } from '../engine/matchHelpers';
 import { getNextSkillRecommendation } from '../data/skillOrders';
 import { getItemIconUrl } from '../utils/ddragon';
+import { rustBridge } from '../bridge';
 
 function formatItemName(it, languageMode) {
   if (!it) return '';
@@ -217,6 +218,11 @@ export default function ChampionBuildsModal({
                     href={aramUrl}
                     target="_blank"
                     rel="noreferrer"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      rustBridge.openExternalUrl(aramUrl);
+                    }}
                     style={{ color: 'var(--cyan)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, fontWeight: 600 }}
                   >
                     {player.riotId} <ExternalLink size={10} />

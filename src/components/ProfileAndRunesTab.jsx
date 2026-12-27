@@ -49,6 +49,7 @@ export default function ProfileAndRunesTab({
   const [rsoClientId, setRsoClientId] = useState('');
   const [rsoPort, setRsoPort] = useState('47821');
   const [rsoLoggingIn, setRsoLoggingIn] = useState(false);
+  const [showRsoSetup, setShowRsoSetup] = useState(false);
 
   const loadAccount = useCallback(async () => {
     if (!rustBridge.isDesktop) return;
@@ -484,81 +485,110 @@ export default function ProfileAndRunesTab({
         </div>
       </div>
 
-      {/* COMPACT RIOT SIGN-ON (AUTHORIZED APP IN CONNECTED ACCOUNTS) */}
+      {/* 1-CLICK RIOT CONNECTED ACCOUNTS (AUTHORIZED APP · OAUTH 2.0 + PKCE) */}
       <div className="card-surface rso-auth-card">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Globe size={15} color="var(--cyan)" />
-            <span style={{ fontSize: 13, fontWeight: 700 }}>
-              Riot Connected Accounts (Authorized App · OAuth 2.0)
-            </span>
-            {rsoStatus?.connected && (
-              <span className="updater-new-pill">{rsoStatus.riotId}</span>
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 7 }}>
+                <span>Połącz konto Riot (Authorized App)</span>
+                {rsoStatus?.connected && (
+                  <span className="updater-new-pill">{rsoStatus.riotId}</span>
+                )}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                {rsoStatus?.connected
+                  ? `Autoryzowano (${(rsoStatus.region || 'EUNE').toUpperCase()}) · szyfrowanie Windows DPAPI`
+                  : 'Logowanie przez oficjalną stronę Riot Games → Autoryzuj aplikację'}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            {rsoStatus?.connected ? (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-xs"
+                  onClick={() => rustBridge.openExternalUrl('https://account.riotgames.com/')}
+                >
+                  <ExternalLink size={11} /> Connected Accounts
+                </button>
+                <button type="button" className="btn btn-xs" onClick={handleDisconnectRso}>
+                  <LogOut size={11} /> Rozłącz
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-xs btn-cyan"
+                  disabled={!rustBridge.isDesktop || rsoLoggingIn}
+                  onClick={() => {
+                    if (rsoClientId.trim()) {
+                      handleRsoBrowserLogin();
+                    } else {
+                      setShowRsoSetup(true);
+                    }
+                  }}
+                >
+                  <Globe size={12} />
+                  {rsoLoggingIn ? 'Otwarto stronę Riot...' : 'Autoryzuj aplikację'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-xs"
+                  onClick={() => setShowRsoSetup((v) => !v)}
+                >
+                  <KeyRound size={11} /> {showRsoSetup ? 'Ukryj konfigurację' : 'Client ID'}
+                </button>
+              </>
             )}
           </div>
-          <div style={{ display: 'flex', gap: 6 }}>
-            <button
-              type="button"
-              className="btn btn-xs"
-              onClick={() => rustBridge.openExternalUrl('https://developer.riotgames.com/')}
-            >
-              <ExternalLink size={11} /> Riot Developer Portal
-            </button>
-            <button
-              type="button"
-              className="btn btn-xs"
-              onClick={() => rustBridge.openExternalUrl('https://account.riotgames.com/')}
-            >
-              <ExternalLink size={11} /> Connected Accounts
-            </button>
-          </div>
         </div>
 
-        <div style={{ fontSize: 11.5, color: 'var(--text-3)', lineHeight: 1.45 }}>
-          Żeby aplikacja pojawiła się w <strong>Riot Connected Accounts → Authorized Apps</strong> (obok OP.GG / Medal.tv), Riot wymaga zatwierdzonego <code>Client ID</code> z Riot Developer Portal (redirect: <code>http://127.0.0.1:{Math.max(1024, Math.min(65535, Math.floor(Number(rsoPort) || 47821)))}/callback</code>). Gdy go uzyskasz, wklej poniżej i zaloguj się w przeglądarce:
-        </div>
-
-        {rsoStatus?.connected ? (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-            <span style={{ fontSize: 12, color: '#34d399', fontWeight: 600 }}>
-              ✓ Połączono: {rsoStatus.riotId} ({(rsoStatus.region || 'EUNE').toUpperCase()}) · tokeny zaszyfrowane DPAPI
-            </span>
-            <button type="button" className="btn btn-xs" onClick={handleDisconnectRso}>
-              <LogOut size={11} /> Rozłącz
-            </button>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 210 }}>
-              <KeyRound size={13} color="var(--text-3)" style={{ flexShrink: 0 }} />
+        {!rsoStatus?.connected && showRsoSetup && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 9, borderTop: '1px solid var(--border-1)' }}>
+            <div style={{ fontSize: 11.5, color: 'var(--text-3)', lineHeight: 1.45 }}>
+              Riot pozwala wyświetlić aplikację na liście <strong>Connected Accounts → Authorized Apps</strong> (jak OP.GG / Medal.tv) wyłącznie po rejestracji własnego <code>Client ID</code> w Riot Developer Portal z adresem callback:{' '}
+              <code>http://127.0.0.1:{Math.max(1024, Math.min(65535, Math.floor(Number(rsoPort) || 47821)))}/callback</code>.
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <input
                 type="text"
                 className="search-input"
-                style={{ paddingLeft: 10, height: 32, fontSize: 12 }}
-                placeholder="Riot RSO Client ID (z developer.riotgames.com)..."
+                style={{ flex: 1, minWidth: 210, paddingLeft: 10, height: 32, fontSize: 12 }}
+                placeholder="Wklej Riot RSO Client ID..."
                 value={rsoClientId}
                 onChange={(e) => setRsoClientId(e.target.value)}
               />
+              <input
+                type="number"
+                min={1024}
+                max={65535}
+                className="search-input"
+                style={{ width: 76, paddingLeft: 8, height: 32, fontSize: 12 }}
+                value={rsoPort}
+                onChange={(e) => setRsoPort(e.target.value)}
+                title="Port lokalnego callbacku OAuth"
+              />
+              <button
+                type="button"
+                className="btn btn-xs btn-cyan"
+                disabled={!rustBridge.isDesktop || rsoLoggingIn || !rsoClientId.trim()}
+                onClick={handleRsoBrowserLogin}
+              >
+                Połącz teraz
+              </button>
+              <button
+                type="button"
+                className="btn btn-xs"
+                onClick={() => rustBridge.openExternalUrl('https://developer.riotgames.com/')}
+              >
+                <ExternalLink size={11} /> Developer Portal
+              </button>
             </div>
-            <input
-              type="number"
-              min={1024}
-              max={65535}
-              className="search-input"
-              style={{ width: 76, paddingLeft: 8, height: 32, fontSize: 12 }}
-              value={rsoPort}
-              onChange={(e) => setRsoPort(e.target.value)}
-              title="Port lokalnego callbacku OAuth"
-            />
-            <button
-              type="button"
-              className="btn btn-xs btn-cyan"
-              disabled={!rustBridge.isDesktop || rsoLoggingIn || !rsoClientId.trim()}
-              onClick={handleRsoBrowserLogin}
-            >
-              <Globe size={12} />
-              {rsoLoggingIn ? 'Czekam na zgodę...' : 'Zaloguj przez Riot'}
-            </button>
           </div>
         )}
       </div>

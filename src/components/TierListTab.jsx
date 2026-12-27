@@ -1,6 +1,5 @@
 import React, { useState, useMemo } from 'react';
 import { Search, Info, LayoutGrid, List, Star } from 'lucide-react';
-import { GENERAL_NOTES } from '../engine/recommender';
 import AugmentCard from './AugmentCard';
 
 const TIER_ORDER = ['MUST HAVE', 'S', 'A', 'B', 'C', 'D'];
@@ -238,17 +237,6 @@ export default function TierListTab({
             </div>
           );
         })}
-      </div>
-
-      <div className="panel">
-        <div className="panel-title" style={{ marginBottom: 8 }}>
-          <Info size={15} color="var(--accent-light)" /> Zasady mechanik ARAM: Mayhem
-        </div>
-        <ul style={{ paddingLeft: 18, fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-          {GENERAL_NOTES.map((n, i) => (
-            <li key={i}>{n}</li>
-          ))}
-        </ul>
       </div>
     </div>
   );

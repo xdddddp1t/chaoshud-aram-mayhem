@@ -67,6 +67,7 @@ import {
 } from './engine/themeAccents';
 import { getNextSkillRecommendation } from './data/skillOrders';
 import { setDdragonVersion, getPatchMismatchInfo, getProfileIconUrl } from './utils/ddragon';
+import { APP_VERSION } from './utils/appVersion';
 import { DEFAULT_SETTINGS } from './data/defaultSettings';
 import BrandLogo from './components/BrandLogo';
 import GameTab from './components/GameTab';
@@ -139,9 +140,10 @@ const ChampionTile = React.memo(function ChampionTile({ champ, selected, favCoun
 export default function App() {
   // 5 CLEAN TOP-LEVEL TABS: 'gra' | 'cards' | 'items' | 'history' | 'settings'
   const [activeTab, setActiveTab] = useState('gra');
-  const [graSubView, setGraSubView] = useState('live'); // 'live' | 'planner' | 'counters' | 'autopick'
+  const [graSubView, setGraSubView] = useState('live'); // 'live' | 'planner' | 'counters'
   const [cardsSubView, setCardsSubView] = useState('tierlist'); // 'tierlist' | 'combos' | 'catalog'
-  const [profileSubView, setProfileSubView] = useState('history'); // 'history' | 'account' | 'runes'
+  const [profileSubView, setProfileSubView] = useState('history'); // 'history' | 'account'
+  const [settingsSubView, setSettingsSubView] = useState('general'); // 'general' | 'autopick'
   const [champModalOpen, setChampModalOpen] = useState(false);
   const [buildEditorOpen, setBuildEditorOpen] = useState(false);
   const [riskModal, setRiskModal] = useState(null); // { key, featureLabel } | null
@@ -1765,8 +1767,7 @@ export default function App() {
                     : 'Szukanie meczu'
                 ],
                 ['planner', 'Build i Mechaniki'],
-                ['counters', `Kontry (${enemyIds.length}/5)`],
-                ['autopick', `Auto-Pick (${(settings.favoriteChampionKeys || []).length})`]
+                ['counters', `Kontry (${enemyIds.length}/5)`]
               ].map(([id, label]) => (
                 <button
                   key={id}
@@ -1817,7 +1818,25 @@ export default function App() {
             </div>
           )}
 
-          {(activeTab === 'items' || activeTab === 'settings') && (
+          {activeTab === 'settings' && (
+            <div className="vodka-subtabs">
+              {[
+                ['general', `Ustawienia (v${APP_VERSION})`],
+                ['autopick', `Auto-Pick (${(settings.favoriteChampionKeys || []).length})`]
+              ].map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`vodka-subtab ${settingsSubView === id ? 'active' : ''}`}
+                  onClick={() => setSettingsSubView(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {activeTab === 'items' && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
               {showActiveChampChip ? (
                 <>
@@ -1835,9 +1854,7 @@ export default function App() {
                 </>
               ) : (
                 <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-2)' }}>
-                  {activeTab === 'items'
-                    ? 'Encyklopedia wszystkich przedmiotów ARAM'
-                    : 'Konfiguracja ChaosHUD v0.6.2'}
+                  Encyklopedia wszystkich przedmiotów ARAM
                 </span>
               )}
             </div>
@@ -1956,7 +1973,6 @@ export default function App() {
                 onPickOffered={lobbyAction((k) => rustBridge.lobbyPickChampion(k, true))}
                 onTradeAction={lobbyAction((tid, act) => rustBridge.lobbyTradeAction(tid, act))}
                 onReroll={lobbyAction(() => rustBridge.lobbyReroll())}
-                onLockIn={lobbyAction(() => rustBridge.lobbyPickChampion(champion.key, true))}
                 onSelectSkin={lobbyAction((sid) => rustBridge.lobbySelectSkin(sid))}
                 onSetSpells={async (s1, s2) => {
                   if (leagueStatus.championKey) {
@@ -1967,25 +1983,15 @@ export default function App() {
                   if (res?.message) showToast(res.message);
                 }}
                 onOpenTab={(t) => {
-                  if (t === 'autopick' || t === 'planner' || t === 'counters') {
+                  if (t === 'autopick') {
+                    setActiveTab('settings');
+                    setSettingsSubView('autopick');
+                  } else if (t === 'planner' || t === 'counters') {
                     setGraSubView(t);
                   } else {
                     setActiveTab(t);
                   }
                 }}
-              />
-            )}
-
-            {activeTab === 'gra' && graSubView === 'autopick' && (
-              <AutoPickTab
-                favoriteChampionKeys={settings.favoriteChampionKeys || []}
-                autoPickFavorites={Boolean(settings.autoPickFavorites)}
-                autoAcceptMatch={Boolean(settings.autoAcceptMatch)}
-                onUpdateFavorites={(keys) =>
-                  updateSettings({ ...settings, favoriteChampionKeys: keys })
-                }
-                onToggleAutoPick={(v) => handleToggleRiskAutomation('autoPickFavorites', v)}
-                onToggleAutoAccept={(v) => handleToggleRiskAutomation('autoAcceptMatch', v)}
               />
             )}
 
@@ -2504,8 +2510,8 @@ export default function App() {
               />
             )}
 
-            {/* TAB 5: OPCJE */}
-            {activeTab === 'settings' && (
+            {/* TAB 5: OPCJE (USTAWIENIA + AUTO-PICK) */}
+            {activeTab === 'settings' && settingsSubView === 'general' && (
               <SettingsTab
                 settings={settings}
                 favoritesByChamp={favoritesByChamp}
@@ -2536,6 +2542,19 @@ export default function App() {
                 previewActive={overlayStatus.previewMode}
               />
             )}
+
+            {activeTab === 'settings' && settingsSubView === 'autopick' && (
+              <AutoPickTab
+                favoriteChampionKeys={settings.favoriteChampionKeys || []}
+                autoPickFavorites={Boolean(settings.autoPickFavorites)}
+                autoAcceptMatch={Boolean(settings.autoAcceptMatch)}
+                onUpdateFavorites={(keys) =>
+                  updateSettings({ ...settings, favoriteChampionKeys: keys })
+                }
+                onToggleAutoPick={(v) => handleToggleRiskAutomation('autoPickFavorites', v)}
+                onToggleAutoAccept={(v) => handleToggleRiskAutomation('autoAcceptMatch', v)}
+              />
+            )}
           </Suspense>
         </div>
       </main>
@@ -2544,7 +2563,9 @@ export default function App() {
       <footer className="vodka-footer">
         <div className="vodka-footer-left">
           <div className="vodka-ver-box">
-            <span style={{ fontWeight: 700, color: 'var(--text-1)', fontSize: 12 }}>v0.6.0</span>
+            <span style={{ fontWeight: 700, color: 'var(--text-1)', fontSize: 12 }}>
+              v{APP_VERSION}
+            </span>
             <span style={{ fontSize: 10.5, color: patchInfo.mismatch ? '#fbbf24' : 'var(--text-3)' }}>
               {patchInfo.mismatch
                 ? `Dane ${patchInfo.dataPatch} · Klient ${patchInfo.clientShort}`

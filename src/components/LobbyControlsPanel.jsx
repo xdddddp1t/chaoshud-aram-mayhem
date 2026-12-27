@@ -20,6 +20,7 @@ import {
   getRecommendedLobbySpells
 } from '../engine/matchHelpers';
 import { getSpellIconUrl } from '../utils/ddragon';
+import { rustBridge } from '../bridge';
 
 // ARAM: Mayhem Summoner Spells (Flash is mandatory, Exhaust is disabled in ARAM: Mayhem!)
 const ARAM_SPELLS = [
@@ -65,7 +66,6 @@ export default function LobbyControlsPanel({
   onPickOffered,
   onTradeAction,
   onReroll,
-  onLockIn,
   onSelectSkin,
   onSetSpells
 }) {
@@ -324,12 +324,6 @@ export default function LobbyControlsPanel({
               {leagueStatus.benchEnabled && leagueStatus.rerollsRemaining > 0 && (
                 <button className="btn btn-xs btn-cyan" onClick={onReroll}>
                   <Dices size={12} /> Reroll ({leagueStatus.rerollsRemaining})
-                </button>
-              )}
-
-              {leagueStatus.canPickAny && (
-                <button className="btn btn-xs btn-cyan" onClick={onLockIn}>
-                  <Check size={12} /> Zatwierdź {champion.name}
                 </button>
               )}
             </div>
@@ -619,6 +613,11 @@ export default function LobbyControlsPanel({
                                   href={url}
                                   target="_blank"
                                   rel="noreferrer"
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    rustBridge.openExternalUrl(url);
+                                  }}
                                   title={`Sprawdź profil ${tm.riotId} na playaram.gg`}
                                   style={{
                                     fontSize: 9.5,

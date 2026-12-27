@@ -289,6 +289,11 @@ export default function PartyLobbyStage({
             href={playUrl}
             target="_blank"
             rel="noreferrer"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              rustBridge.openExternalUrl(playUrl);
+            }}
             className="party-slot-link"
             title={`Otwórz profil ${member.riotId} na playaram.gg (${region})`}
           >
@@ -427,6 +432,11 @@ export default function PartyLobbyStage({
                 href={myPlayUrl}
                 target="_blank"
                 rel="noreferrer"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  rustBridge.openExternalUrl(myPlayUrl);
+                }}
                 className="party-slot-link"
                 style={{ marginTop: 4 }}
               >

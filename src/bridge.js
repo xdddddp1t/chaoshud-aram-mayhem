@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { APP_VERSION } from './utils/appVersion';
 
 export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
@@ -82,7 +83,7 @@ export const rustBridge = {
   getLolHudConfig: () =>
     isTauri
       ? invoke('get_lol_hud_config')
-      : Promise.resolve({ found: false, globalScale: 0.5, width: 1920, height: 1080, source: 'web' }),
+      : Promise.resolve({ found: false, globalScale: 0.5, minimapScale: 1.0, flipMinimap: false, width: 1920, height: 1080, source: 'web' }),
   fetchLcuMatchHistory: () =>
     isTauri
       ? invoke('fetch_lcu_match_history')
@@ -257,7 +258,7 @@ export const rustBridge = {
       ? invoke('check_for_update')
       : Promise.resolve({
           ok: false,
-          currentVersion: '0.6.2',
+          currentVersion: APP_VERSION,
           updateAvailable: false,
           hasVerifiedChecksum: false,
           releaseNotes: '',
@@ -280,5 +281,6 @@ export const rustBridge = {
   onHotkeyToggleTactical: (cb) => safeListen('hotkey:toggle_tactical', cb),
   onHoverSyncStatus: (cb) => safeListen('hover_sync:status', cb),
   onHoverSyncLines: (cb) => safeListen('hover_sync:lines', cb),
-  onLiveXpPct: (cb) => safeListen('hud:xp_pct', cb)
+  onLiveXpPct: (cb) => safeListen('hud:xp_pct', cb),
+  onMinimapRelics: (cb) => safeListen('hud:minimap_relics', cb)
 };

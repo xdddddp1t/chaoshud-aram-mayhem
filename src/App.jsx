@@ -22,7 +22,9 @@ import {
   Palette,
   Pencil,
   Package,
-  UserCircle
+  UserCircle,
+  Minus,
+  Square
 } from 'lucide-react';
 import {
   ALL_CHAMPIONS,
@@ -1583,15 +1585,27 @@ export default function App() {
       ? `Klient LoL (Menu)`
       : `Gotowy do gry`;
 
+  const ambientSplashUrl = useMemo(() => {
+    const cid = showActiveChampChip ? champion.id : 'Aurora';
+    return `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${cid}_0.jpg`;
+  }, [showActiveChampChip, champion.id]);
+
   return (
     <div className="vodka-shell">
-      {/* FLOATING TOAST FOR SLIM RAIL (NEVER CRAMPED INSIDE 60PX RAIL!) */}
+      {/* LIVING AMBIENT CHAMPION SPLASH BACKDROP (SMOOTHLY CROSSFADES WITH CHAMPION) */}
+      <div
+        className="ambient-splash-backdrop"
+        style={{ backgroundImage: `url(${ambientSplashUrl})` }}
+        aria-hidden="true"
+      />
+
+      {/* FLOATING TOAST FOR SLIM RAIL (NEVER CRAMPED INSIDE RAIL!) */}
       {uiSkin === 'rail' && toastMsg && (
         <div className="rail-floating-toast">{toastMsg}</div>
       )}
 
       {/* 1. NAVIGATION RAIL / BAR */}
-      <header className="vodka-topbar">
+      <header className="vodka-topbar" data-tauri-drag-region>
         <div className="vodka-top-left">
           <div
             className="vodka-brand"
@@ -1809,8 +1823,16 @@ export default function App() {
         </div>
       </header>
 
-      {/* 2. SINGLE CONTEXT SUB-BAR (CLEAN SUB-MODES + RUN SLOTS) */}
-      <div className="vodka-subbar">
+      {/* 2. SINGLE CONTEXT SUB-BAR (FRAMELESS DRAG REGION + SUB-MODES + WINDOW CONTROLS) */}
+      <div
+        className="vodka-subbar"
+        data-tauri-drag-region
+        onDoubleClick={(e) => {
+          if (e.target === e.currentTarget && rustBridge.isDesktop) {
+            rustBridge.windowToggleMaximize();
+          }
+        }}
+      >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           {activeTab === 'gra' && (
             <div className="vodka-subtabs">
@@ -2029,6 +2051,34 @@ export default function App() {
               {overlayStatus.previewMode ? '■ Zamknij HUD' : '▶ Podgląd HUD'}
             </button>
           )}
+        </div>
+
+        {/* CUSTOM FRAMELESS WINDOW CONTROLS (— □ ✕) */}
+        <div className="win-ctrl-strip">
+          <button
+            type="button"
+            className="win-ctrl-btn"
+            onClick={() => rustBridge.windowMinimize()}
+            title="Minimalizuj"
+          >
+            <Minus size={13} />
+          </button>
+          <button
+            type="button"
+            className="win-ctrl-btn"
+            onClick={() => rustBridge.windowToggleMaximize()}
+            title="Maksymalizuj / Przywróć"
+          >
+            <Square size={11} />
+          </button>
+          <button
+            type="button"
+            className="win-ctrl-btn close"
+            onClick={() => rustBridge.windowClose()}
+            title="Zamknij ChaosHUD"
+          >
+            <X size={13} />
+          </button>
         </div>
       </div>
 

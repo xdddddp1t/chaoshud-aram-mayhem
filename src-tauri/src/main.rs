@@ -858,6 +858,33 @@ async fn restart_client_ux(state: State<'_, SharedState>) -> Result<LobbyActionR
 }
 
 #[tauri::command]
+fn window_minimize(app: AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.minimize();
+    }
+}
+
+#[tauri::command]
+fn window_toggle_maximize(app: AppHandle) -> bool {
+    if let Some(w) = app.get_webview_window("main") {
+        let is_max = w.is_maximized().unwrap_or(false);
+        if is_max {
+            let _ = w.unmaximize();
+            return false;
+        } else {
+            let _ = w.maximize();
+            return true;
+        }
+    }
+    false
+}
+
+#[tauri::command]
+fn window_close(app: AppHandle) {
+    app.exit(0);
+}
+
+#[tauri::command]
 fn open_external_url(url: String) -> Result<bool, String> {
     open_allowed_external_url(&url)
 }
@@ -1650,6 +1677,9 @@ fn main() {
             get_loot_inventory,
             disenchant_champion_shards,
             restart_client_ux,
+            window_minimize,
+            window_toggle_maximize,
+            window_close,
             open_external_url,
             check_for_update,
             install_update

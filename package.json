@@ -1,6 +1,6 @@
 {
   "name": "mayhem-overlay",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Zaawansowana nakładka w Rust (Tauri v2) do League of Legends: ARAM Mayhem (Chaos)",
   "scripts": {
     "dev:web": "vite",

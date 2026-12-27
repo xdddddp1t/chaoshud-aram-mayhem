@@ -293,6 +293,9 @@ export const rustBridge = {
     isTauri
       ? invoke('restart_client_ux')
       : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  windowMinimize: () => (isTauri ? invoke('window_minimize') : Promise.resolve()),
+  windowToggleMaximize: () => (isTauri ? invoke('window_toggle_maximize') : Promise.resolve(false)),
+  windowClose: () => (isTauri ? invoke('window_close') : Promise.resolve()),
   openExternalUrl: (url) =>
     isTauri
       ? invoke('open_external_url', { url: String(url || '') })

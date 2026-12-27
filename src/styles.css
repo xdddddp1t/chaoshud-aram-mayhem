@@ -9264,3 +9264,1005 @@ html[data-perf-mode="ultra_eco"][data-ui-skin="rail"] .vodka-subbar {
   text-align: center;
   flex-shrink: 0;
 }
+
+/* =========================================================
+   v0.10.0 INTERACTIVE GAME-NATIVE VISUALS (ZERO VIBECODING!)
+   Frameless Window · Living Splash Backdrop · HUD Monitor Studio
+   Visual Spell Swapper · Splash Skin Gallery · SVG Rank Shields · Mastery Podium
+   ========================================================= */
+.ambient-splash-backdrop {
+  position: fixed;
+  inset: -40px;
+  background-size: cover;
+  background-position: center 18%;
+  filter: blur(44px) saturate(135%);
+  opacity: 0.14;
+  pointer-events: none;
+  z-index: 0;
+  transition: background-image 0.7s ease;
+}
+
+html[data-perf-mode="ultra_eco"] .ambient-splash-backdrop {
+  display: none;
+}
+
+.vodka-shell > *:not(.ambient-splash-backdrop) {
+  position: relative;
+  z-index: 1;
+}
+
+/* CUSTOM FRAMELESS WINDOW CONTROLS */
+.win-ctrl-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border-1);
+  flex-shrink: 0;
+}
+
+.win-ctrl-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.13s ease;
+}
+
+.win-ctrl-btn:hover {
+  background: rgba(148, 192, 255, 0.14);
+  color: var(--text-1);
+}
+
+.win-ctrl-btn.close:hover {
+  background: rgba(239, 68, 68, 0.85);
+  color: #ffffff;
+}
+
+/* INTERACTIVE LIVE HUD MONITOR SIMULATOR (SETTINGS STUDIO) */
+.hud-studio-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hud-studio-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(260px, 1fr);
+  gap: 18px;
+  align-items: center;
+}
+
+@media (max-width: 900px) {
+  .hud-studio-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.hud-sim-monitor {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 235px;
+  border-radius: 15px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 48%, rgba(56, 189, 248, 0.16), transparent 62%),
+    linear-gradient(135deg, #071022 0%, #0b1830 50%, #06101f 100%);
+  border: 1.5px solid rgba(154, 198, 255, 0.24);
+  box-shadow: inset 0 0 40px rgba(2, 6, 20, 0.72), 0 14px 36px rgba(2, 6, 20, 0.55);
+}
+
+.hud-sim-lane-glow {
+  position: absolute;
+  inset: -25%;
+  background: linear-gradient(
+    -38deg,
+    transparent 42%,
+    rgba(56, 189, 248, 0.09) 49%,
+    rgba(129, 140, 248, 0.12) 51%,
+    transparent 58%
+  );
+  pointer-events: none;
+}
+
+.hud-sim-corner {
+  position: absolute;
+  padding: 5px 9px;
+  border-radius: 9px;
+  border: 1px dashed rgba(148, 194, 255, 0.24);
+  background: rgba(10, 18, 36, 0.55);
+  color: #7d96bf;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  z-index: 4;
+}
+
+.hud-sim-corner:hover {
+  border-color: rgba(125, 211, 252, 0.65);
+  background: rgba(18, 34, 68, 0.75);
+  color: #e0f2fe;
+}
+
+.hud-sim-corner.active {
+  border-style: solid;
+  border-color: rgba(125, 211, 252, 0.6);
+  background: rgba(12, 22, 44, 0.92);
+  box-shadow: 0 6px 20px rgba(2, 6, 20, 0.65), 0 0 14px rgba(56, 189, 248, 0.28);
+  padding: 4px 10px;
+}
+
+.hud-sim-corner.pos-top-left { top: 10px; left: 10px; }
+.hud-sim-corner.pos-top-center { top: 10px; left: 50%; transform: translateX(-50%); }
+.hud-sim-corner.pos-top-right { top: 10px; right: 10px; }
+.hud-sim-corner.pos-bottom-left { bottom: 10px; left: 10px; }
+
+.hud-sim-capsule-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  color: #f0f7ff;
+  white-space: nowrap;
+}
+
+.hud-sim-cap-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 6px #34d399;
+}
+
+.hud-sim-cards-row {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  display: flex;
+  gap: 8px;
+  transition: transform 0.14s ease;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.hud-sim-aug-card {
+  width: 78px;
+  padding: 6px 6px 8px;
+  border-radius: 8px;
+  background: rgba(11, 19, 38, 0.88);
+  border: 1px solid rgba(154, 194, 255, 0.22);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.55);
+}
+
+.hud-sim-aug-card.rarity-prismatic {
+  border-color: rgba(192, 132, 252, 0.68);
+  box-shadow: 0 0 14px rgba(192, 132, 252, 0.32);
+}
+
+.hud-sim-aug-card.rarity-gold {
+  border-color: rgba(251, 191, 36, 0.55);
+}
+
+.hud-sim-tier {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(148, 184, 255, 0.16);
+  color: #dbeafe;
+}
+
+.hud-sim-tier.must {
+  background: linear-gradient(135deg, #38bdf8, #a855f7);
+  color: #ffffff;
+}
+
+.hud-sim-aug-name {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #f0f7ff;
+  white-space: nowrap;
+}
+
+.hud-sim-qwer-dock {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  z-index: 3;
+}
+
+.hud-sim-qwer-bar-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2.5px 9px;
+  border-radius: 6px;
+  background: rgba(10, 18, 36, 0.94);
+  border: 1px solid #4ade80;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #dbeafe;
+}
+
+.hud-sim-bar-tag {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #4ade80;
+  color: #03190c;
+  font-weight: 900;
+}
+
+.hud-sim-qwer-slots {
+  display: flex;
+  gap: 5px;
+  padding: 4px 7px;
+  border-radius: 8px;
+  background: rgba(8, 14, 28, 0.88);
+  border: 1px solid rgba(148, 194, 255, 0.22);
+}
+
+.hud-sim-slot {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  background: rgba(24, 38, 70, 0.85);
+  border: 1px solid rgba(148, 194, 255, 0.24);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+  color: #cbd5e1;
+}
+
+.hud-sim-lime-frame {
+  position: absolute;
+  inset: -2.5px;
+  border-radius: 6px;
+  border: 2.5px solid #4ade80;
+  background: rgba(74, 222, 128, 0.16);
+  box-shadow: 0 0 12px rgba(74, 222, 128, 0.9);
+}
+
+.hud-sim-lime-pip {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #4ade80;
+  color: #03190c;
+  font-size: 9px;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 0 10px rgba(74, 222, 128, 0.85);
+}
+
+.hud-sim-minimap {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  width: 68px;
+  height: 68px;
+  border-radius: 8px;
+  background: rgba(6, 12, 24, 0.92);
+  border: 1.5px solid rgba(148, 194, 255, 0.28);
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 0.15s ease;
+  z-index: 4;
+}
+
+.hud-sim-minimap.on {
+  border-color: rgba(74, 222, 128, 0.55);
+}
+
+.hud-sim-bridge-line {
+  position: absolute;
+  left: -10px;
+  right: -10px;
+  top: 50%;
+  height: 10px;
+  background: rgba(56, 189, 248, 0.16);
+  transform: translateY(-50%) rotate(-45deg);
+}
+
+.hud-sim-relic {
+  position: absolute;
+  font-family: ui-monospace, monospace;
+  font-size: 7.5px;
+  font-weight: 800;
+  padding: 0.5px 3px;
+  border-radius: 3px;
+  background: rgba(6, 14, 24, 0.92);
+  border: 1px solid rgba(74, 222, 128, 0.7);
+  color: #86efac;
+  transform: translate(-50%, -50%);
+}
+
+.hud-sim-relic.soon {
+  background: #065f46;
+  color: #ffffff;
+  border-color: #4ade80;
+}
+
+.hud-sim-relic.r1 { left: 26%; top: 76%; }
+.hud-sim-relic.r2 { left: 42%; top: 61%; }
+.hud-sim-relic.r3 { left: 60%; top: 41%; }
+.hud-sim-relic.r4 { left: 76%; top: 24%; }
+
+.hud-studio-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* VISUAL SUMMONER SPELL KEYCAP SWAPPER */
+.spell-swapper-stage {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 12px;
+  padding: 14px 12px;
+  border-radius: 14px;
+  background: rgba(9, 16, 34, 0.58);
+  border: 1px solid rgba(154, 194, 255, 0.14);
+  transition: opacity 0.15s ease;
+}
+
+.spell-swapper-stage.dimmed {
+  opacity: 0.45;
+}
+
+.spell-keycap-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.spell-keycap-img-wrap {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  border-radius: 13px;
+  padding: 2px;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.55), rgba(99, 102, 241, 0.55));
+  box-shadow: 0 8px 20px rgba(2, 6, 20, 0.55);
+}
+
+.spell-keycap-img-wrap img {
+  width: 100%;
+  height: 100%;
+  border-radius: 11px;
+  display: block;
+}
+
+.spell-keycap-badge {
+  position: absolute;
+  bottom: -6px;
+  right: -6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: #0a1226;
+  border: 1.5px solid #38bdf8;
+  color: #f0f9ff;
+  font-size: 11px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6);
+}
+
+.spell-keycap-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-1);
+}
+
+.spell-swap-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 212, 255, 0.28);
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(99, 102, 241, 0.18));
+  color: #e0f2fe;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.spell-swap-btn:hover {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.34), rgba(99, 102, 241, 0.34));
+  transform: scale(1.04);
+}
+
+/* TACTILE INTERACTIVE FEATURE TILES GRID */
+.feature-tiles-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+@media (max-width: 720px) {
+  .feature-tiles-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.feature-tile-btn {
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: 13px;
+  border: 1px solid rgba(154, 194, 255, 0.13);
+  background: rgba(11, 19, 38, 0.56);
+  color: var(--text-2);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: all 0.16s ease;
+}
+
+.feature-tile-btn:hover {
+  border-color: rgba(168, 212, 255, 0.28);
+  background: rgba(20, 34, 66, 0.68);
+  transform: translateY(-1px);
+}
+
+.feature-tile-btn.on {
+  background: linear-gradient(150deg, rgba(28, 52, 98, 0.72), rgba(16, 29, 60, 0.64));
+  border-color: rgba(125, 211, 252, 0.45);
+  box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.20), 0 6px 18px rgba(56, 189, 248, 0.14);
+}
+
+.feature-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 3px;
+}
+
+.feature-tile-ico {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: rgba(148, 192, 255, 0.10);
+  color: #93b4e0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.feature-tile-btn.on .feature-tile-ico {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.34), rgba(99, 102, 241, 0.34));
+  color: #ffffff;
+}
+
+.feature-tile-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(148, 184, 255, 0.22);
+}
+
+.feature-tile-dot.on {
+  background: #34d399;
+  box-shadow: 0 0 9px rgba(52, 211, 153, 0.85);
+}
+
+.feature-tile-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-1);
+}
+
+.feature-tile-sub {
+  font-size: 10.5px;
+  color: var(--text-3);
+  line-height: 1.3;
+}
+
+/* =========================================================
+   VISUAL PROFILE STAGE, SPLASH SKIN GALLERY, HOVERCARD & PODIUM
+   ========================================================= */
+.profile-live-stage {
+  position: relative;
+  overflow: hidden;
+  padding: 0 !important;
+}
+
+.profile-stage-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.profile-stage-identity {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-width: 0;
+}
+
+.profile-crest-ring {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  padding: 3px;
+  border: 2.5px solid #38bdf8;
+  background: rgba(8, 14, 30, 0.85);
+  flex-shrink: 0;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.profile-crest-ring img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
+.profile-stage-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid #091022;
+}
+
+.profile-stage-name {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.profile-stage-rank-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px 5px 7px;
+  border-radius: 12px;
+  background: rgba(11, 20, 42, 0.72);
+  border: 1px solid rgba(154, 198, 255, 0.22);
+}
+
+/* VISUAL 16:9 SPLASH-ART SKIN CARDS GALLERY */
+.bg-skin-visual-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 8px;
+  max-height: 245px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.bg-skin-visual-card {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1.5px solid rgba(154, 194, 255, 0.16);
+  background: #0a1224;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.bg-skin-visual-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(168, 212, 255, 0.45);
+}
+
+.bg-skin-visual-card.selected {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 1px #38bdf8, 0 8px 20px rgba(56, 189, 248, 0.32);
+}
+
+.bg-skin-visual-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+  display: block;
+  transition: transform 0.25s ease;
+}
+
+.bg-skin-visual-card:hover img {
+  transform: scale(1.07);
+}
+
+.bg-skin-visual-overlay {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 14px 7px 5px;
+  background: linear-gradient(180deg, transparent 0%, rgba(5, 9, 20, 0.94) 85%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.bg-skin-visual-name {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #f0f7ff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bg-skin-eq-dot {
+  font-size: 10px;
+  font-weight: 900;
+  color: #34d399;
+  flex-shrink: 0;
+}
+
+/* COLOR-CODED PRESTIGE CREST CHIPS */
+.prestige-crest-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.prestige-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(154, 194, 255, 0.14);
+  background: rgba(12, 20, 40, 0.6);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.13s ease;
+}
+
+.prestige-chip:hover {
+  border-color: rgba(168, 212, 255, 0.3);
+  color: var(--text-1);
+}
+
+.prestige-chip.active {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.26), rgba(99, 102, 241, 0.28));
+  border-color: rgba(148, 212, 255, 0.55);
+  color: #ffffff;
+}
+
+.prestige-gem {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+/* 1:1 INTERACTIVE LOL HOVERCARD SIMULATOR */
+.lol-hovercard-sim {
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(154, 198, 255, 0.24);
+  background: #081022;
+  box-shadow: 0 12px 30px rgba(2, 6, 20, 0.55);
+}
+
+.lol-hc-banner {
+  position: relative;
+  background-size: cover;
+  background-position: center 22%;
+  padding: 14px 15px;
+}
+
+.lol-hc-banner-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(8, 14, 30, 0.58) 0%, rgba(8, 16, 34, 0.94) 100%);
+}
+
+.lol-hc-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.lol-hc-ava-wrap {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+}
+
+.lol-hc-ava-wrap img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 2px solid #38bdf8;
+}
+
+.lol-hc-status-dot {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid #081022;
+}
+
+.lol-hc-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.lol-hc-status-text {
+  font-size: 11px;
+  font-weight: 600;
+  margin-top: 1px;
+}
+
+.lol-hc-body {
+  padding: 10px 15px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 1px solid rgba(154, 194, 255, 0.12);
+}
+
+.lol-hc-quote {
+  font-size: 12px;
+  font-style: italic;
+  color: #dbeafe;
+}
+
+.lol-hc-meta {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+/* VISUAL SVG RANK SHIELD PICKER GRID */
+.rank-shield-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+@media (max-width: 720px) {
+  .rank-shield-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.rank-shield-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 9px 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(154, 194, 255, 0.13);
+  background: rgba(11, 19, 38, 0.58);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.rank-shield-card:hover {
+  border-color: rgba(168, 212, 255, 0.34);
+  background: rgba(20, 34, 66, 0.72);
+  color: #ffffff;
+  transform: translateY(-2px);
+}
+
+.rank-shield-card.active {
+  background: linear-gradient(145deg, rgba(32, 58, 108, 0.76), rgba(18, 30, 62, 0.70));
+  border-color: #38bdf8;
+  color: #ffffff;
+  box-shadow: 0 6px 18px rgba(56, 189, 248, 0.22);
+}
+
+/* 3 BIG VISUAL CHALLENGE MEDALLION SLOTS */
+.medallion-slots-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.medallion-slot {
+  position: relative;
+  height: 52px;
+  padding: 6px 10px;
+  border-radius: 13px;
+  border: 1.5px dashed rgba(154, 194, 255, 0.22);
+  background: rgba(9, 16, 34, 0.55);
+  color: var(--text-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.medallion-slot.filled {
+  border-style: solid;
+  background: rgba(18, 31, 60, 0.72);
+  color: #f0f7ff;
+}
+
+.medallion-tier-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.medallion-name {
+  font-size: 11px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.medallion-empty {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.medallion-rm {
+  opacity: 0.65;
+  flex-shrink: 0;
+}
+
+/* ESPORTS TOP-3 MASTERY PODIUM (GAME-NATIVE STAGE!) */
+.mastery-podium-stage {
+  display: grid;
+  grid-template-columns: 1fr 1.18fr 1fr;
+  gap: 12px;
+  align-items: end;
+}
+
+@media (max-width: 720px) {
+  .mastery-podium-stage {
+    grid-template-columns: 1fr;
+  }
+}
+
+.mastery-podium-card {
+  position: relative;
+  border-radius: 15px;
+  overflow: hidden;
+  min-height: 150px;
+  border: 1.5px solid rgba(154, 194, 255, 0.18);
+  background: #0a1226;
+  display: flex;
+  align-items: flex-end;
+  transition: transform 0.18s ease;
+}
+
+.mastery-podium-card:hover {
+  transform: translateY(-3px);
+}
+
+.mastery-podium-card.medal-gold {
+  min-height: 182px;
+  border-color: rgba(251, 191, 36, 0.65);
+  box-shadow: 0 12px 34px rgba(251, 191, 36, 0.18);
+}
+
+.mastery-podium-card.medal-silver {
+  border-color: rgba(203, 213, 225, 0.42);
+}
+
+.mastery-podium-card.medal-bronze {
+  border-color: rgba(217, 119, 6, 0.45);
+}
+
+.podium-splash {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center 20%;
+  opacity: 0.45;
+}
+
+.podium-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(8, 14, 30, 0.25) 0%, rgba(7, 12, 26, 0.94) 82%);
+}
+
+.podium-content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 5px;
+}
+
+.podium-rank-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+
+.podium-rank-badge.medal-gold {
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  color: #1c1002;
+}
+
+.podium-rank-badge.medal-silver {
+  background: #cbd5e1;
+  color: #0f172a;
+}
+
+.podium-rank-badge.medal-bronze {
+  background: #d97706;
+  color: #ffffff;
+}
+
+.podium-ava {
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
+}
+
+.podium-champ-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.podium-pts {
+  font-size: 11px;
+  color: #cbd5e1;
+}

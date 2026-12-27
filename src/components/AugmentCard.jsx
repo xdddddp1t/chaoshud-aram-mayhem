@@ -30,8 +30,9 @@ const AugmentCard = React.memo(function AugmentCard({
   const hasHoverExtras = (synItems.length > 0 && itemSynergyMode !== 'hidden') || Boolean(augment.notes);
   const tierCssKey = augment.dynamicTier === 'MUST HAVE' ? 'MUST' : augment.dynamicTier;
 
-  // Holographic Prismatic Foil + Subtle 3D Tilt ONLY on Prismatic / MUST HAVE / Favorite cards!
-  const isFoilCard =
+  // Smooth interactive 3D tilt + specular foil on every Augment Card (strongest on Prismatic / MUST / Fav!)
+  const isFoilCard = true;
+  const isRareFoil =
     augment.tier === 'Prismatic' || Boolean(augment.isMustHave) || Boolean(augment.isFavorite);
 
   const handleMouseMove = useCallback(
@@ -85,6 +86,7 @@ const AugmentCard = React.memo(function AugmentCard({
       className={[
         'aug-card',
         isFoilCard ? 'foil-card' : '',
+        isRareFoil ? 'foil-rare' : 'foil-soft',
         compact ? 'compact' : '',
         augment.isPicked ? 'picked' : '',
         augment.isFavorite ? 'fav-glow' : '',

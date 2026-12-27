@@ -17,13 +17,19 @@ import {
   RefreshCw,
   ArrowDownToLine,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  ArrowLeftRight,
+  Zap,
+  Star,
+  Package,
+  Sparkles,
+  EyeOff
 } from 'lucide-react';
 import { DEFAULT_SETTINGS } from '../data/defaultSettings';
 import { ACCENT_PRESETS, UI_SKINS, normalizeUiSkin } from '../engine/themeAccents';
 import { rustBridge } from '../bridge';
 import { matchAugmentFromText } from '../engine/recommender';
-import { getPatchMismatchInfo } from '../utils/ddragon';
+import { getPatchMismatchInfo, getDdragonVersion } from '../utils/ddragon';
 import { APP_VERSION } from '../utils/appVersion';
 
 export { DEFAULT_SETTINGS };
@@ -504,115 +510,296 @@ export default function SettingsTab({
         </div>
       </div>
 
-      {/* 3. CORE 2-COLUMN SETTINGS (SIMPLE & ESSENTIAL) */}
-      <div className="settings-two-col">
-        {/* LEFT: OVERLAY HUD */}
-        <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
-          <div className="section-head" style={{ marginBottom: 0 }}>
+      {/* 3. INTERACTIVE LIVE HUD MONITOR STUDIO (CLICK CORNERS, LIVE QWER PREVIEW, REAL-TIME SCALE!) */}
+      <div className="card-surface hud-studio-card">
+        <div className="section-head" style={{ marginBottom: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
             <span className="section-title">
-              <Sliders size={14} /> Nakładka w grze (HUD)
+              <Monitor size={15} color="var(--cyan)" /> Interaktywne Studio Nakładki (HUD)
             </span>
-            <div style={{ display: 'flex', gap: 6 }}>
+            <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
+              Kliknij róg ekranu, aby przestawić pasek · kliknij styl Q/W/E/R na żywo
+            </span>
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {onAutoCalibrateSkillHud && (
+              <button type="button" className="btn btn-xs" onClick={onAutoCalibrateSkillHud}>
+                <Crosshair size={11} />
+                {lolHudInfo?.found
+                  ? `Dopasuj do LoL (${lolHudInfo.globalScalePct}%)`
+                  : 'Dopasuj do LoL'}
+              </button>
+            )}
+            <button
+              type="button"
+              className={`btn btn-xs ${previewActive ? 'btn-cyan' : ''}`}
+              onClick={onTogglePreview}
+            >
+              <Monitor size={12} />
+              {previewActive ? 'Zamknij podgląd na ekranie' : 'Podgląd na pulpicie'}
+            </button>
+            <button type="button" className="btn btn-xs" onClick={handleResetHudLayout} title="Resetuj układ HUD">
+              <RotateCcw size={11} />
+            </button>
+          </div>
+        </div>
+
+        <div className="hud-studio-layout">
+          {/* LEFT: LIVE MINIATURE LEAGUE OF LEGENDS MONITOR */}
+          <div className="hud-sim-monitor">
+            <div className="hud-sim-lane-glow" aria-hidden="true" />
+
+            {/* 4 CLICKABLE CAPSULE CORNER ZONES */}
+            {[
+              ['top-left', 'Lewy górny'],
+              ['top-center', 'Środek góra'],
+              ['top-right', 'Prawy górny'],
+              ['bottom-left', 'Lewy dolny']
+            ].map(([posKey, posLabel]) => {
+              const isHere = (settings.capsulePos || 'top-left') === posKey;
+              return (
+                <button
+                  key={posKey}
+                  type="button"
+                  className={`hud-sim-corner pos-${posKey} ${isHere ? 'active' : ''}`}
+                  onClick={() => set('capsulePos', posKey)}
+                  title={`Przenieś pasek informacji tutaj: ${posLabel}`}
+                >
+                  {isHere ? (
+                    <span className="hud-sim-capsule-live">
+                      <span className="hud-sim-cap-dot" />
+                      <strong>Brand</strong>
+                      <span style={{ color: '#fbbf24' }}>1420g</span>
+                      <span style={{ color: '#86efac' }}>Poz.7</span>
+                    </span>
+                  ) : (
+                    <span className="hud-sim-corner-hint">+ {posLabel}</span>
+                  )}
+                </button>
+              );
+            })}
+
+            {/* LIVE SCALING 3 AUGMENT CARDS PREVIEW */}
+            <div
+              className="hud-sim-cards-row"
+              style={{ transform: `translate(-50%, -50%) scale(${(settings.hudScale || 100) / 100})` }}
+            >
+              {[
+                { name: 'Piekielny', tier: 'MUST', rarity: 'prismatic', best: true },
+                { name: 'Erozja', tier: 'S', rarity: 'gold', best: false },
+                { name: 'Brylantowa', tier: 'A', rarity: 'silver', best: false }
+              ].map((c) => (
+                <div key={c.name} className={`hud-sim-aug-card rarity-${c.rarity} ${c.best ? 'best' : ''}`}>
+                  <span className={`hud-sim-tier ${c.best ? 'must' : ''}`}>{c.tier}</span>
+                  <span className="hud-sim-aug-name">{c.name}</span>
+                </div>
+              ))}
+            </div>
+
+            {/* LIVE INTERACTIVE Q/W/E/R ACTION BAR */}
+            <div className="hud-sim-qwer-dock">
+              {skillStyle === 'bar' && (
+                <div className="hud-sim-qwer-bar-strip">
+                  <span className="hud-sim-bar-tag">CTRL+W</span>
+                  <span>R › W › E › Q</span>
+                </div>
+              )}
+              <div className="hud-sim-qwer-slots">
+                {['Q', 'W', 'E', 'R'].map((k) => {
+                  const isTarget = k === 'W';
+                  return (
+                    <div key={k} className={`hud-sim-slot ${isTarget ? 'is-target' : ''}`}>
+                      {isTarget && skillStyle === 'slot_border' && (
+                        <div className="hud-sim-lime-frame">
+                          <span className="hud-sim-lime-pip">▲ W</span>
+                        </div>
+                      )}
+                      {isTarget && skillStyle === 'arrow_glow' && (
+                        <span className="hud-sim-lime-pip arrow-only">▲ W</span>
+                      )}
+                      <span>{k}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* LIVE MINIATURE ARAM MINIMAP WITH 4 RELIC TIMERS */}
+            <button
+              type="button"
+              className={`hud-sim-minimap ${settings.showHealthRelicTimer !== false ? 'on' : ''}`}
+              onClick={() => set('showHealthRelicTimer', settings.showHealthRelicTimer === false)}
+              title="Kliknij minimapę, aby włączyć/wyłączyć 4 timery leczenia"
+            >
+              <span className="hud-sim-bridge-line" />
+              {settings.showHealthRelicTimer !== false && (
+                <>
+                  <span className="hud-sim-relic r1">1:18</span>
+                  <span className="hud-sim-relic r2">0:42</span>
+                  <span className="hud-sim-relic r3 soon">0:09</span>
+                  <span className="hud-sim-relic r4">1:24</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          {/* RIGHT: DIRECT TACTILE HUD CONTROLS */}
+          <div className="hud-studio-controls">
+            <div>
+              <div className="setting-group-label">Styl podświetlenia Q / W / E / R</div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {[
+                  ['slot_border', 'Obramówka'],
+                  ['arrow_glow', 'Strzałka'],
+                  ['bar', 'Pasek QWER']
+                ].map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    className={`pill-btn ${skillStyle === val ? 'active' : ''}`}
+                    onClick={() => set('skillOverlayStyle', val)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 6 }}>
+                <span className="setting-group-label" style={{ marginBottom: 0 }}>Skala kart w grze</span>
+                <strong style={{ color: 'var(--cyan)', fontVariantNumeric: 'tabular-nums' }}>
+                  {settings.hudScale}%
+                </strong>
+              </div>
+              <input
+                type="range"
+                min={75}
+                max={120}
+                step={5}
+                value={settings.hudScale}
+                onChange={(e) => set('hudScale', Number(e.target.value))}
+                className="clean-slider"
+              />
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+              <span className="setting-group-label" style={{ marginBottom: 0 }}>Pasek informacji</span>
               <button
                 type="button"
-                className={`btn btn-xs ${previewActive ? 'btn-cyan' : ''}`}
-                onClick={onTogglePreview}
+                className={`pill-btn ${settings.capsulePos === 'hidden' ? 'active' : ''}`}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                onClick={() =>
+                  set('capsulePos', settings.capsulePos === 'hidden' ? 'top-left' : 'hidden')
+                }
               >
-                <Monitor size={12} />
-                {previewActive ? 'Zamknij podgląd' : 'Edytuj pozycje HUD'}
-              </button>
-              <button type="button" className="btn btn-xs" onClick={handleResetHudLayout} title="Resetuj układ HUD">
-                <RotateCcw size={11} />
+                <EyeOff size={11} />
+                {settings.capsulePos === 'hidden' ? 'Ukryty (kliknij, aby pokazać)' : 'Ukryj pasek'}
               </button>
             </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
+              <span style={{ fontSize: 12, color: 'var(--text-2)', fontWeight: 600 }}>Język nazw:</span>
+              <div style={{ display: 'flex', gap: 5 }}>
+                {[
+                  ['pl_dual', 'PL + EN'],
+                  ['pl_only', 'Polski'],
+                  ['en_only', 'English']
+                ].map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    className={`pill-btn ${settings.languageMode === val ? 'active' : ''}`}
+                    onClick={() => set('languageMode', val)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 4. VISUAL SUMMONER SPELL SWAPPER + INTERACTIVE FEATURE TILES */}
+      <div className="settings-two-col">
+        {/* LEFT: VISUAL F <-> D SUMMONER SPELL KEYCAP SWAPPER */}
+        <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <span className="section-title">
+              <Sparkles size={14} color="var(--cyan)" /> Auto-Czary w Lobby
+            </span>
+            <button
+              type="button"
+              onClick={() => set('autoSetLobbySpells', settings.autoSetLobbySpells === false)}
+              className={`vodka-switch ${settings.autoSetLobbySpells !== false ? 'on' : ''}`}
+            >
+              <span className="vodka-switch-knob" />
+            </button>
           </div>
 
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 7, flexWrap: 'wrap' }}>
-              <span className="setting-group-label" style={{ marginBottom: 0 }}>
-                Podświetlenie Q / W / E / R
-              </span>
-              {onAutoCalibrateSkillHud && (
-                <button type="button" className="btn btn-xs" onClick={onAutoCalibrateSkillHud}>
-                  <Crosshair size={11} />
-                  {lolHudInfo?.found
-                    ? `Dopasuj do LoL (${lolHudInfo.globalScalePct}%)`
-                    : 'Dopasuj do LoL'}
-                </button>
-              )}
-            </div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {[
-                ['slot_border', 'Obramówka'],
-                ['arrow_glow', 'Strzałka'],
-                ['bar', 'Pasek QWER']
-              ].map(([val, label]) => (
+          {(() => {
+            const ver = getDdragonVersion();
+            const flashOnF = (settings.flashSlot || 'F') === 'F';
+            const secMode = settings.secondarySpellMode || 'snowball_clarity';
+            const flashImg = `https://ddragon.leagueoflegends.com/cdn/${ver}/img/spell/SummonerFlash.png`;
+            const secImg =
+              secMode === 'clarity_only'
+                ? `https://ddragon.leagueoflegends.com/cdn/${ver}/img/spell/SummonerMana.png`
+                : `https://ddragon.leagueoflegends.com/cdn/${ver}/img/spell/SummonerSnowball.png`;
+            const secLabel =
+              secMode === 'clarity_only'
+                ? 'Mana'
+                : secMode === 'snowball_only'
+                ? 'Śnieżka'
+                : 'Śnieżka / Mana';
+            const dSpell = flashOnF ? { img: secImg, name: secLabel } : { img: flashImg, name: 'Błysk' };
+            const fSpell = flashOnF ? { img: flashImg, name: 'Błysk' } : { img: secImg, name: secLabel };
+            return (
+              <div className={`spell-swapper-stage ${settings.autoSetLobbySpells === false ? 'dimmed' : ''}`}>
+                <div className="spell-keycap-card">
+                  <div className="spell-keycap-img-wrap">
+                    <img src={dSpell.img} alt={dSpell.name} />
+                    <span className="spell-keycap-badge">D</span>
+                  </div>
+                  <span className="spell-keycap-name">{dSpell.name}</span>
+                </div>
+
                 <button
-                  key={val}
                   type="button"
-                  className={`pill-btn ${skillStyle === val ? 'active' : ''}`}
-                  onClick={() => set('skillOverlayStyle', val)}
+                  className="spell-swap-btn"
+                  onClick={() => set('flashSlot', flashOnF ? 'D' : 'F')}
+                  title="Zamień miejscami klawisze D i F"
                 >
-                  {label}
+                  <ArrowLeftRight size={15} />
+                  <span>Zamień D ⇄ F</span>
                 </button>
-              ))}
-            </div>
-          </div>
 
-          <div>
-            <div className="setting-group-label">Pozycja paska informacji</div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <div className="spell-keycap-card">
+                  <div className="spell-keycap-img-wrap">
+                    <img src={fSpell.img} alt={fSpell.name} />
+                    <span className="spell-keycap-badge">F</span>
+                  </div>
+                  <span className="spell-keycap-name">{fSpell.name}</span>
+                </div>
+              </div>
+            );
+          })()}
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+            <span style={{ fontSize: 11.5, color: 'var(--text-3)' }}>Drugi czar:</span>
+            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
               {[
-                ['top-left', 'Lewy górny'],
-                ['top-center', 'Środek góra'],
-                ['top-right', 'Prawy górny'],
-                ['bottom-left', 'Lewy dolny'],
-                ['hidden', 'Ukryty']
+                ['snowball_clarity', 'Śnieżka / Mana'],
+                ['snowball_only', 'Zawsze Śnieżka'],
+                ['clarity_only', 'Zawsze Mana']
               ].map(([val, label]) => (
                 <button
                   key={val}
                   type="button"
-                  className={`pill-btn ${settings.capsulePos === val ? 'active' : ''}`}
-                  onClick={() => set('capsulePos', val)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 5 }}>
-              <span style={{ color: 'var(--text-2)' }}>Skala nakładki</span>
-              <span style={{ fontWeight: 700 }}>{settings.hudScale}%</span>
-            </div>
-            <input
-              type="range"
-              min={75}
-              max={120}
-              step={5}
-              value={settings.hudScale}
-              onChange={(e) => set('hudScale', Number(e.target.value))}
-              className="clean-slider"
-            />
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, paddingTop: 6, borderTop: '1px solid var(--border-1)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Volume2 size={13} color="var(--text-3)" />
-              <span style={{ fontSize: 12, color: 'var(--text-2)' }}>Język nazw:</span>
-            </div>
-            <div style={{ display: 'flex', gap: 5 }}>
-              {[
-                ['pl_dual', 'PL + EN'],
-                ['pl_only', 'Polski'],
-                ['en_only', 'English']
-              ].map(([val, label]) => (
-                <button
-                  key={val}
-                  type="button"
-                  className={`pill-btn ${settings.languageMode === val ? 'active' : ''}`}
-                  onClick={() => set('languageMode', val)}
+                  className={`pill-btn ${(settings.secondarySpellMode || 'snowball_clarity') === val ? 'active' : ''}`}
+                  style={{ padding: '4px 10px', fontSize: 11 }}
+                  onClick={() => set('secondarySpellMode', val)}
                 >
                   {label}
                 </button>
@@ -621,86 +808,88 @@ export default function SettingsTab({
           </div>
         </div>
 
-        {/* RIGHT: AUTOMATION & ESSENTIALS */}
-        <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {/* RIGHT: TACTILE INTERACTIVE FEATURE TILES (ZERO BORING TEXT WALL!) */}
+        <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
           <span className="section-title">
-            <ShieldCheck size={14} /> Automatyzacja i Podstawowe
+            <ShieldCheck size={14} color="var(--cyan)" /> Moduły i Automatyzacja
           </span>
 
-          <div>
-            <ToggleRow
-              title="Auto-Akceptuj mecz (Na własną odpowiedzialność)"
-              checked={Boolean(settings.autoAcceptMatch)}
-              onChange={(v) =>
-                onToggleRiskAutomation
-                  ? onToggleRiskAutomation('autoAcceptMatch', v)
-                  : set('autoAcceptMatch', v)
+          <div className="feature-tiles-grid">
+            {[
+              {
+                key: 'autoAcceptMatch',
+                title: 'Auto-Akceptuj',
+                sub: 'Na własną odpowiedzialność',
+                icon: Zap,
+                on: Boolean(settings.autoAcceptMatch),
+                toggle: () =>
+                  onToggleRiskAutomation
+                    ? onToggleRiskAutomation('autoAcceptMatch', !settings.autoAcceptMatch)
+                    : set('autoAcceptMatch', !settings.autoAcceptMatch)
+              },
+              {
+                key: 'autoPickFavorites',
+                title: 'Auto-Pick',
+                sub: 'Na własną odpowiedzialność',
+                icon: Star,
+                on: Boolean(settings.autoPickFavorites),
+                toggle: () =>
+                  onToggleRiskAutomation
+                    ? onToggleRiskAutomation('autoPickFavorites', !settings.autoPickFavorites)
+                    : set('autoPickFavorites', !settings.autoPickFavorites)
+              },
+              {
+                key: 'autoRecordCards',
+                title: 'Auto-zapis kart',
+                sub: 'Śledzi wybrane Augmenty',
+                icon: Sparkles,
+                on: settings.autoRecordCards !== false,
+                toggle: () => set('autoRecordCards', settings.autoRecordCards === false)
+              },
+              {
+                key: 'autoExportItemSet',
+                title: 'Zestawy w sklepie',
+                sub: 'Eksport buildów do LoL',
+                icon: Package,
+                on: Boolean(settings.autoExportItemSet),
+                toggle: () => set('autoExportItemSet', !settings.autoExportItemSet)
+              },
+              {
+                key: 'soundEffects',
+                title: 'Dźwięki UI',
+                sub: 'Powiadomienia o kartach',
+                icon: Volume2,
+                on: Boolean(settings.soundEffects),
+                toggle: () => set('soundEffects', !settings.soundEffects)
+              },
+              {
+                key: 'showHealthRelicTimer',
+                title: 'Timery leczenia',
+                sub: '4 punkty na minimapie',
+                icon: Monitor,
+                on: settings.showHealthRelicTimer !== false,
+                toggle: () => set('showHealthRelicTimer', settings.showHealthRelicTimer === false)
               }
-            />
-            <ToggleRow
-              title="Auto-Wybór ulubionych postaci (Na własną odpowiedzialność)"
-              checked={Boolean(settings.autoPickFavorites)}
-              onChange={(v) =>
-                onToggleRiskAutomation
-                  ? onToggleRiskAutomation('autoPickFavorites', v)
-                  : set('autoPickFavorites', v)
-              }
-            />
-            <ToggleRow
-              title="Auto-czary w Lobby (Błysk + Śnieżka / Mana)"
-              checked={settings.autoSetLobbySpells !== false}
-              onChange={(v) => set('autoSetLobbySpells', v)}
-            />
-            {settings.autoSetLobbySpells !== false && (
-              <div className="spell-pref-subrow">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                  <span style={{ fontSize: 11.5, color: 'var(--text-3)' }}>Błysk:</span>
-                  {['F', 'D'].map((slot) => (
-                    <button
-                      key={slot}
-                      type="button"
-                      className={`pill-btn ${(settings.flashSlot || 'F') === slot ? 'active' : ''}`}
-                      style={{ padding: '2px 9px', fontSize: 11 }}
-                      onClick={() => set('flashSlot', slot)}
-                    >
-                      {slot}
-                    </button>
-                  ))}
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                  {[
-                    ['snowball_clarity', 'Śnieżka / Mana'],
-                    ['snowball_only', 'Śnieżka'],
-                    ['clarity_only', 'Mana']
-                  ].map(([val, label]) => (
-                    <button
-                      key={val}
-                      type="button"
-                      className={`pill-btn ${(settings.secondarySpellMode || 'snowball_clarity') === val ? 'active' : ''}`}
-                      style={{ padding: '2px 9px', fontSize: 11 }}
-                      onClick={() => set('secondarySpellMode', val)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            <ToggleRow
-              title="Auto-zapisywanie wybranych kart w meczu"
-              checked={settings.autoRecordCards !== false}
-              onChange={(v) => set('autoRecordCards', v)}
-            />
-            <ToggleRow
-              title="Eksport buildów do ZESTAWY w sklepie LoL"
-              checked={settings.autoExportItemSet}
-              onChange={(v) => set('autoExportItemSet', v)}
-            />
-            <ToggleRow
-              title="Dźwięki powiadomień"
-              checked={Boolean(settings.soundEffects)}
-              onChange={(v) => set('soundEffects', v)}
-            />
+            ].map((ft) => {
+              const IconC = ft.icon;
+              return (
+                <button
+                  key={ft.key}
+                  type="button"
+                  className={`feature-tile-btn ${ft.on ? 'on' : ''}`}
+                  onClick={ft.toggle}
+                >
+                  <div className="feature-tile-top">
+                    <span className="feature-tile-ico">
+                      <IconC size={14} />
+                    </span>
+                    <span className={`feature-tile-dot ${ft.on ? 'on' : ''}`} />
+                  </div>
+                  <div className="feature-tile-title">{ft.title}</div>
+                  <div className="feature-tile-sub">{ft.sub}</div>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>

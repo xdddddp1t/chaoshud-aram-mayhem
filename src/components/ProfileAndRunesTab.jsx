@@ -13,7 +13,8 @@ import {
   Trash2,
   Check,
   Layers,
-  Frame
+  Frame,
+  X
 } from 'lucide-react';
 import { rustBridge } from '../bridge';
 import { ALL_CHAMPIONS, getChampionByKey } from '../engine/recommender';
@@ -24,7 +25,7 @@ const AVAILABILITY_OPTIONS = [
   { id: 'dnd', label: 'Zajęty', dot: '#38bdf8' },
   { id: 'away', label: 'Zaraz wracam', dot: '#fbbf24' },
   { id: 'mobile', label: 'Mobile', dot: '#a1a1aa' },
-  { id: 'offline', label: 'Offline', dot: '#52525b' }
+  { id: 'offline', label: 'Offline', dot: '#64748b' }
 ];
 
 const STATUS_PRESETS = [
@@ -35,42 +36,42 @@ const STATUS_PRESETS = [
 ];
 
 const HOVERCARD_TIERS = [
-  { id: 'KEEP', label: 'Bez zmian' },
-  { id: 'CHALLENGER', label: 'Pretendent' },
-  { id: 'GRANDMASTER', label: 'Arcymistrz' },
-  { id: 'MASTER', label: 'Mistrz' },
-  { id: 'DIAMOND', label: 'Diament' },
-  { id: 'EMERALD', label: 'Szmaragd' },
-  { id: 'PLATINUM', label: 'Platyna' },
-  { id: 'GOLD', label: 'Złoto' },
-  { id: 'SILVER', label: 'Srebro' },
-  { id: 'BRONZE', label: 'Brąz' },
-  { id: 'IRON', label: 'Żelazo' },
-  { id: 'UNRANKED', label: 'Unranked' }
+  { id: 'KEEP', label: 'Bez zmian', c1: '#64748b', c2: '#334155', gem: '#cbd5e1' },
+  { id: 'CHALLENGER', label: 'Pretendent', c1: '#38bdf8', c2: '#f59e0b', gem: '#fef08a' },
+  { id: 'GRANDMASTER', label: 'Arcymistrz', c1: '#f43f5e', c2: '#991b1b', gem: '#fda4af' },
+  { id: 'MASTER', label: 'Mistrz', c1: '#c084fc', c2: '#6b21a8', gem: '#f3e8ff' },
+  { id: 'DIAMOND', label: 'Diament', c1: '#60a5fa', c2: '#1d4ed8', gem: '#dbeafe' },
+  { id: 'EMERALD', label: 'Szmaragd', c1: '#34d399', c2: '#047857', gem: '#d1fae5' },
+  { id: 'PLATINUM', label: 'Platyna', c1: '#2dd4bf', c2: '#0f766e', gem: '#ccfbf1' },
+  { id: 'GOLD', label: 'Złoto', c1: '#fbbf24', c2: '#b45309', gem: '#fef3c7' },
+  { id: 'SILVER', label: 'Srebro', c1: '#cbd5e1', c2: '#475569', gem: '#f8fafc' },
+  { id: 'BRONZE', label: 'Brąz', c1: '#d97706', c2: '#78350f', gem: '#fde68a' },
+  { id: 'IRON', label: 'Żelazo', c1: '#71717a', c2: '#27272a', gem: '#d4d4d8' },
+  { id: 'UNRANKED', label: 'Unranked', c1: '#475569', c2: '#1e293b', gem: '#94a3b8' }
 ];
 
 const PRESTIGE_CREST_LEVELS = [
-  { id: 1, label: 'Poz. 1' },
-  { id: 2, label: 'Poz. 30' },
-  { id: 3, label: 'Poz. 50' },
-  { id: 4, label: 'Poz. 75' },
-  { id: 5, label: 'Poz. 100' },
-  { id: 6, label: 'Poz. 125' },
-  { id: 7, label: 'Poz. 150' },
-  { id: 8, label: 'Poz. 175' },
-  { id: 9, label: 'Poz. 200' },
-  { id: 10, label: 'Poz. 225' },
-  { id: 11, label: 'Poz. 250' },
-  { id: 12, label: 'Poz. 275' },
-  { id: 13, label: 'Poz. 300' },
-  { id: 14, label: 'Poz. 325' },
-  { id: 15, label: 'Poz. 350' },
-  { id: 16, label: 'Poz. 375' },
-  { id: 17, label: 'Poz. 400' },
-  { id: 18, label: 'Poz. 425' },
-  { id: 19, label: 'Poz. 450' },
-  { id: 20, label: 'Poz. 475' },
-  { id: 21, label: 'Poz. 500+' }
+  { id: 1, label: 'Poz. 1', color: '#94a3b8' },
+  { id: 2, label: 'Poz. 30', color: '#94a3b8' },
+  { id: 3, label: 'Poz. 50', color: '#38bdf8' },
+  { id: 4, label: 'Poz. 75', color: '#38bdf8' },
+  { id: 5, label: 'Poz. 100', color: '#2dd4bf' },
+  { id: 6, label: 'Poz. 125', color: '#2dd4bf' },
+  { id: 7, label: 'Poz. 150', color: '#34d399' },
+  { id: 8, label: 'Poz. 175', color: '#34d399' },
+  { id: 9, label: 'Poz. 200', color: '#fbbf24' },
+  { id: 10, label: 'Poz. 225', color: '#fbbf24' },
+  { id: 11, label: 'Poz. 250', color: '#f59e0b' },
+  { id: 12, label: 'Poz. 275', color: '#fb923c' },
+  { id: 13, label: 'Poz. 300', color: '#f43f5e' },
+  { id: 14, label: 'Poz. 325', color: '#f43f5e' },
+  { id: 15, label: 'Poz. 350', color: '#c084fc' },
+  { id: 16, label: 'Poz. 375', color: '#c084fc' },
+  { id: 17, label: 'Poz. 400', color: '#818cf8' },
+  { id: 18, label: 'Poz. 425', color: '#60a5fa' },
+  { id: 19, label: 'Poz. 450', color: '#38bdf8' },
+  { id: 20, label: 'Poz. 475', color: '#22d3ee' },
+  { id: 21, label: 'Poz. 500+', color: '#fde047' }
 ];
 
 const CHALLENGE_TIER_COLORS = {
@@ -84,6 +85,35 @@ const CHALLENGE_TIER_COLORS = {
   BRONZE: '#d97706',
   IRON: '#71717a'
 };
+
+function RankEmblemSvg({ tier = 'CHALLENGER', size = 28 }) {
+  const meta =
+    HOVERCARD_TIERS.find((t) => t.id === String(tier || '').toUpperCase()) || HOVERCARD_TIERS[0];
+  const gid = `re_${meta.id}_${size}`;
+  return (
+    <svg width={size} height={size} viewBox="0 0 36 36" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id={gid} x1="4" y1="3" x2="32" y2="33" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor={meta.c1} />
+          <stop offset="100%" stopColor={meta.c2} />
+        </linearGradient>
+      </defs>
+      <path
+        d="M18 3L31 9.5V19.5C31 26.8 24.8 31.8 18 34C11.2 31.8 5 26.8 5 19.5V9.5L18 3Z"
+        fill={`url(#${gid})`}
+        fillOpacity="0.28"
+        stroke={`url(#${gid})`}
+        strokeWidth="2.2"
+      />
+      <path
+        d="M18 7.5L26.5 12V19C26.5 24.1 22.3 27.6 18 29.2C13.7 27.6 9.5 24.1 9.5 19V12L18 7.5Z"
+        fill={`url(#${gid})`}
+        fillOpacity="0.42"
+      />
+      <polygon points="18,11 22.5,18 18,25 13.5,18" fill={meta.gem} />
+    </svg>
+  );
+}
 
 function resolveSplashFromSkinId(skinId) {
   const n = Number(skinId || 0);
@@ -109,7 +139,7 @@ export default function ProfileAndRunesTab({
   const [loadingAcc, setLoadingAcc] = useState(false);
   const [savingAction, setSavingAction] = useState('');
 
-  // Module 1: Appearance (Skins Gallery + Owned Icons + Regalia Border)
+  // Module 1: Appearance (Visual Splash Skin Gallery + Owned Icons + Regalia Border)
   const [bgSearch, setBgSearch] = useState('');
   const [bgChampId, setBgChampId] = useState(champion?.id || 'Ahri');
   const [champSkins, setChampSkins] = useState([]);
@@ -141,7 +171,7 @@ export default function ProfileAndRunesTab({
   // Module 4: Hextech Loot Manager
   const [lootData, setLootData] = useState(null);
   const [loadingLoot, setLoadingLoot] = useState(false);
-  const [lootSubTab, setLootSubTab] = useState('champs'); // 'champs' | 'skins' | 'materials'
+  const [lootSubTab, setLootSubTab] = useState('champs');
   const [confirmBulkDisenchant, setConfirmBulkDisenchant] = useState(false);
   const bgUserPickedRef = useRef(false);
   const disenchantBusyRef = useRef(false);
@@ -217,7 +247,6 @@ export default function ProfileAndRunesTab({
     loadAccount();
   }, [leagueConnected, loadAccount]);
 
-  // Lazy-load secondary LCU catalogs on tab switch so initial render is instantaneous
   useEffect(() => {
     if (!account?.connected) return;
     if (studioTab === 'appearance' && ownedIcons.length === 0 && !loadingIcons) {
@@ -246,28 +275,20 @@ export default function ProfileAndRunesTab({
     [bgChampId]
   );
 
-  // Fetch ALL real localized skins from LCU whenever bgChamp changes
   useEffect(() => {
     let alive = true;
     const key = Number(bgChamp?.key || 0);
     if (!rustBridge.isDesktop || !account?.connected || key <= 0) {
-      setChampSkins([
-        {
-          id: key * 1000,
-          skinNum: 0,
-          name: `${bgChamp?.name || 'Klasyczny'} (Klasyczny)`,
-          owned: true,
-          isBase: true,
-          rarity: 'NoRarity'
-        }
-      ]);
-      setSelectedSkin({
+      const fallback = {
         id: key * 1000,
         skinNum: 0,
         name: `${bgChamp?.name || 'Klasyczny'} (Klasyczny)`,
         owned: true,
-        isBase: true
-      });
+        isBase: true,
+        rarity: 'NoRarity'
+      };
+      setChampSkins([fallback]);
+      setSelectedSkin(fallback);
       return () => {
         alive = false;
       };
@@ -304,8 +325,8 @@ export default function ProfileAndRunesTab({
 
   const filteredBgChamps = useMemo(() => {
     const q = bgSearch.trim().toLowerCase();
-    if (!q) return ALL_CHAMPIONS.slice(0, 20);
-    return ALL_CHAMPIONS.filter((c) => c.name.toLowerCase().includes(q)).slice(0, 20);
+    if (!q) return ALL_CHAMPIONS.slice(0, 18);
+    return ALL_CHAMPIONS.filter((c) => c.name.toLowerCase().includes(q)).slice(0, 18);
   }, [bgSearch]);
 
   const filteredIcons = useMemo(() => {
@@ -340,8 +361,8 @@ export default function ProfileAndRunesTab({
       .slice(0, 40);
   }, [challengesCat, tokenSearch]);
 
-  const handleApplyBg = async () => {
-    const sid = Number(selectedSkin?.id || 0);
+  const handleApplyBg = async (explicitSkinId = null) => {
+    const sid = Number(explicitSkinId ?? selectedSkin?.id ?? 0);
     if (!sid) return;
     setSavingAction('bg');
     try {
@@ -448,44 +469,72 @@ export default function ProfileAndRunesTab({
   const connected = Boolean(account?.connected && prof);
   const currentHeroBg = resolveSplashFromSkinId(account?.backgroundSkinId);
   const previewSkinNum = Number(selectedSkin?.skinNum ?? 0);
-  const bgSplashUrl = `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${bgChamp?.id || 'Ahri'}_${previewSkinNum}.jpg`;
+  const selectedSplashUrl = `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${bgChamp?.id || 'Ahri'}_${previewSkinNum}.jpg`;
+
+  // Live Hero Stage splash crossfades instantly when user browses skins!
+  const liveStageSplashUrl =
+    studioTab === 'appearance' && selectedSkin
+      ? selectedSplashUrl
+      : currentHeroBg?.url || selectedSplashUrl;
+
+  const activeCrestMeta =
+    PRESTIGE_CREST_LEVELS.find((l) => l.id === Number(prestigeCrest)) || PRESTIGE_CREST_LEVELS[0];
+  const activeRingColor =
+    crestType === 'none'
+      ? 'rgba(148, 184, 255, 0.25)'
+      : crestType === 'ranked'
+      ? '#38bdf8'
+      : activeCrestMeta.color;
+
+  const displayRankTier =
+    hoverTier !== 'KEEP' ? hoverTier : account?.hovercardTier || 'CHALLENGER';
+  const availMeta =
+    AVAILABILITY_OPTIONS.find((a) => a.id === availDraft) || AVAILABILITY_OPTIONS[0];
+
+  const top3Mastery = (account?.topMastery || []).slice(0, 3);
+  const restMastery = (account?.topMastery || []).slice(3);
+  // Esports podium order: [#2 Left, #1 Center Elevated, #3 Right]
+  const podiumSlots = [
+    top3Mastery[1] ? { rank: 2, entry: top3Mastery[1], medal: 'silver' } : null,
+    top3Mastery[0] ? { rank: 1, entry: top3Mastery[0], medal: 'gold' } : null,
+    top3Mastery[2] ? { rank: 3, entry: top3Mastery[2], medal: 'bronze' } : null
+  ].filter(Boolean);
 
   return (
-    <div className="tab-view-enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      {/* CINEMATIC LCU PROFILE HERO BANNER WITH YOUR REAL EQUIPPED SPLASH ART */}
-      <div className="card-surface profile-studio-hero">
-        {currentHeroBg && (
-          <div
-            className="profile-hero-splash"
-            style={{ backgroundImage: `url(${currentHeroBg.url})` }}
-          />
-        )}
+    <div className="tab-view-enter" style={{ display: 'flex', flexDirection: 'column', gap: 15 }}>
+      {/* ===================================================================
+          LIVE 1:1 INTERACTIVE LOL CLIENT PROFILE STAGE (JUST LIKE GRA LOBBY!)
+          =================================================================== */}
+      <div className="card-surface profile-live-stage">
+        <div
+          className="profile-hero-splash"
+          style={{ backgroundImage: `url(${liveStageSplashUrl})` }}
+        />
         <div className="profile-hero-scrim" />
 
         <div className="profile-hero-body">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 14 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-              <div style={{ position: 'relative', flexShrink: 0 }}>
-                <img
-                  src={getProfileIconUrl(prof?.profileIconId || 29)}
-                  alt=""
-                  style={{
-                    width: 60,
-                    height: 60,
-                    borderRadius: 15,
-                    border: '2px solid var(--cyan)',
-                    boxShadow: '0 6px 20px rgba(0,0,0,0.55)'
-                  }}
-                />
-                {connected && (
-                  <span className="profile-lv-pill">{prof.summonerLevel}</span>
-                )}
+          <div className="profile-stage-top">
+            <div className="profile-stage-identity">
+              {/* LIVE PRESTIGE CREST RING AROUND SUMMONER ICON */}
+              <div
+                className="profile-crest-ring"
+                style={{
+                  borderColor: activeRingColor,
+                  boxShadow:
+                    crestType === 'none'
+                      ? 'none'
+                      : `0 0 24px color-mix(in srgb, ${activeRingColor} 55%, transparent)`
+                }}
+              >
+                <img src={getProfileIconUrl(prof?.profileIconId || 29)} alt="" />
+                <span className="profile-stage-dot" style={{ background: connected ? availMeta.dot : '#64748b' }} />
+                {connected && <span className="profile-lv-pill">{prof.summonerLevel}</span>}
               </div>
 
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 18, fontWeight: 800 }}>
-                    {connected ? prof.riotId : 'Oczekiwanie na klienta League of Legends'}
+                  <span className="profile-stage-name">
+                    {connected ? prof.riotId : 'Oczekiwanie na klienta LoL'}
                   </span>
                   <span className="party-region-pill">
                     {connected ? (prof.region || 'EUNE').toUpperCase() : 'OFFLINE'}
@@ -501,23 +550,35 @@ export default function ProfileAndRunesTab({
                 <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 4, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   {connected ? (
                     <>
-                      <span>Honor Poz. <strong>{account.honorLevel}</strong> ({account.honorCheckpoint}/3)</span>
-                      {account.challengeTitle && <span>· Tytuł: <strong>„{account.challengeTitle}”</strong></span>}
+                      <span>Honor <strong>Poz. {account.honorLevel}</strong> ({account.honorCheckpoint}/3)</span>
+                      {account.challengeTitle && <span>· <strong>„{account.challengeTitle}”</strong></span>}
                       {account.rankedSolo && account.rankedSolo !== 'Unranked' && (
-                        <span>· Solo: <strong style={{ color: 'var(--cyan)' }}>{account.rankedSolo}</strong></span>
-                      )}
-                      {currentHeroBg && (
-                        <span>· Tło: <strong>{currentHeroBg.champ.name}</strong></span>
+                        <span>· Solo: <strong style={{ color: '#7dd3fc' }}>{account.rankedSolo}</strong></span>
                       )}
                     </>
                   ) : (
-                    <span>Uruchom klienta LoL — ChaosHUD automatycznie połączy się z lokalnym LCU API.</span>
+                    <span>Uruchom klienta League of Legends — profil, skórki, ikony i Warsztat wczytają się automatycznie.</span>
                   )}
                 </div>
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+            {/* RIGHT STAGE: LIVE RANK SHIELD + ACTION BUTTONS */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              {connected && (
+                <div className="profile-stage-rank-pill" title="Aktualna ranga wyświetlana na karcie znajomych">
+                  <RankEmblemSvg tier={displayRankTier} size={28} />
+                  <div>
+                    <div style={{ fontSize: 10, color: 'var(--text-3)', fontWeight: 700, textTransform: 'uppercase' }}>
+                      Karta rangi
+                    </div>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-1)' }}>
+                      {HOVERCARD_TIERS.find((t) => t.id === displayRankTier)?.label || displayRankTier}
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <button
                 type="button"
                 className="btn btn-xs"
@@ -536,28 +597,29 @@ export default function ProfileAndRunesTab({
                 className="btn btn-xs"
                 disabled={!connected || savingAction === 'restart'}
                 onClick={handleRestartUx}
-                title="Przeładowuje zawieszony interfejs klienta LoL bez rozłączania z lobby lub gry"
+                title="Przeładowuje zawieszonego klienta LoL bez rozłączania gry"
               >
-                <RotateCw size={12} /> Restart UX LoL
+                <RotateCw size={12} /> Restart UX
               </button>
             </div>
           </div>
 
+          {/* GLOWING ESSENCE & COLLECTION ORBS STRIP */}
           {connected && (
             <div className="profile-wallet-grid six-cols">
-              <div className="profile-stat-tile">
+              <div className="profile-stat-tile orb-be">
                 <span className="profile-stat-lbl">Niebieska Esencja</span>
                 <strong className="profile-stat-val" style={{ color: '#38bdf8' }}>
                   {Number(account.blueEssence || 0).toLocaleString('pl-PL')} BE
                 </strong>
               </div>
-              <div className="profile-stat-tile">
+              <div className="profile-stat-tile orb-rp">
                 <span className="profile-stat-lbl">Riot Points</span>
                 <strong className="profile-stat-val" style={{ color: '#fbbf24' }}>
                   {Number(account.rp || 0).toLocaleString('pl-PL')} RP
                 </strong>
               </div>
-              <div className="profile-stat-tile">
+              <div className="profile-stat-tile orb-oe">
                 <span className="profile-stat-lbl">Pomarańczowa Es.</span>
                 <strong className="profile-stat-val" style={{ color: '#fb923c' }}>
                   {Number(account.orangeEssence || 0).toLocaleString('pl-PL')} OE
@@ -586,13 +648,13 @@ export default function ProfileAndRunesTab({
         </div>
       </div>
 
-      {/* CLEAN 4-MODULE STUDIO SEGMENT BAR */}
+      {/* STUDIO NAVIGATION PILLS */}
       <div className="profile-studio-tabs">
         {[
-          ['appearance', 'Wygląd (Tło · Ikony · Ramka)', ImageIcon],
-          ['presence', 'Karta Znajomych (Status · Ranga)', User],
-          ['challenges', 'Tytuły i 3 Odznaki', Crown],
-          ['loot', 'Warsztat i Maestria', Package]
+          ['appearance', 'Wygląd (Galeria Skórek · Ikony · Ramka)', ImageIcon],
+          ['presence', 'Karta Znajomych (Hovercard · Ranga)', User],
+          ['challenges', 'Tytuły i 3 Medaliony', Crown],
+          ['loot', 'Warsztat Hextech i Podium Maestrii', Package]
         ].map(([id, label, IconComp]) => (
           <button
             key={id}
@@ -607,83 +669,78 @@ export default function ProfileAndRunesTab({
       </div>
 
       {/* ===================================================================
-          MODULE 1: APPEARANCE (FULL SKIN GALLERY + OWNED ICONS + REGALIA)
+          MODULE 1: VISUAL SPLASH-ART SKIN GALLERY + OWNED ICONS + CREST RING
           =================================================================== */}
       {studioTab === 'appearance' && (
         <div className="settings-two-col">
-          {/* LEFT: FULL SKIN GALLERY BACKGROUND PICKER */}
-          <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <span className="section-title">
-                <ImageIcon size={14} /> Galeria Tła Profilu (wszystkie skórki)
-              </span>
-              <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
-                Działa również dla nieposiadanych skórek
-              </span>
-            </div>
-
-            <div className="profile-bg-preview">
-              <img
-                key={`${bgChamp?.id}_${previewSkinNum}`}
-                src={bgSplashUrl}
-                alt={selectedSkin?.name || bgChamp?.name}
-                onError={(e) => {
-                  if (e.currentTarget.dataset.fb) return;
-                  e.currentTarget.dataset.fb = '1';
-                  e.currentTarget.src = `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${bgChamp?.id || 'Ahri'}_0.jpg`;
-                }}
-              />
-              <div className="profile-bg-overlay">
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {selectedSkin?.name || bgChamp?.name}
-                  </div>
-                  <div style={{ fontSize: 11, color: '#d4d4d8' }}>
-                    {bgChamp?.name} · {selectedSkin?.owned ? 'Posiadana' : 'Nieposiadana (dozwolona na tło)'}
-                  </div>
+          {/* LEFT: REAL VISUAL SPLASH-ART SKIN GALLERY */}
+          <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+              <div>
+                <span className="section-title">
+                  <ImageIcon size={14} color="var(--cyan)" /> Galeria Skórek na Tło ({bgChamp?.name})
+                </span>
+                <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>
+                  Kliknij dowolną skórkę — podgląd na banerze u góry zmienia się natychmiast!
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-xs btn-cyan"
-                  disabled={!connected || !selectedSkin?.id || savingAction === 'bg'}
-                  onClick={handleApplyBg}
-                >
-                  Ustaw tło
-                </button>
               </div>
+              <button
+                type="button"
+                className="btn btn-xs btn-cyan"
+                disabled={!connected || !selectedSkin?.id || savingAction === 'bg'}
+                onClick={() => handleApplyBg()}
+              >
+                <Check size={12} /> Ustaw w kliencie LoL
+              </button>
             </div>
 
-            {/* SKIN PICKER LIST FOR CHOSEN CHAMPION */}
-            <div>
-              <div className="setting-group-label" style={{ marginBottom: 6 }}>
-                Skórki dla {bgChamp?.name} ({loadingSkins ? 'wczytywanie...' : champSkins.length})
-              </div>
-              <div className="skin-chip-scroll">
-                {champSkins.map((sk) => {
+            {/* VISUAL 16:9 SPLASH ART CARDS GRID */}
+            <div className="bg-skin-visual-grid">
+              {loadingSkins ? (
+                <div style={{ fontSize: 12, color: 'var(--text-3)', gridColumn: '1 / -1' }}>
+                  Wczytywanie skórek dla {bgChamp?.name}...
+                </div>
+              ) : (
+                champSkins.map((sk) => {
                   const isSel = Number(selectedSkin?.id) === Number(sk.id);
                   const isCurrent = Number(account?.backgroundSkinId) === Number(sk.id);
+                  const thumbUrl = `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${bgChamp?.id || 'Ahri'}_${sk.skinNum}.jpg`;
                   return (
                     <button
                       key={sk.id}
                       type="button"
-                      className={`bg-skin-pill ${isSel ? 'active' : ''}`}
+                      className={`bg-skin-visual-card ${isSel ? 'selected' : ''} ${isCurrent ? 'equipped' : ''}`}
                       onClick={() => setSelectedSkin(sk)}
+                      onDoubleClick={() => connected && handleApplyBg(sk.id)}
+                      title={`${sk.name} — kliknij, aby podejrzeć · kliknij 2×, aby ustawić`}
                     >
-                      <span>{sk.name}</span>
-                      {isCurrent && <Check size={11} color="#34d399" />}
+                      <img
+                        src={thumbUrl}
+                        alt={sk.name}
+                        loading="lazy"
+                        onError={(e) => {
+                          if (e.currentTarget.dataset.fb) return;
+                          e.currentTarget.dataset.fb = '1';
+                          e.currentTarget.src = `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${bgChamp?.id || 'Ahri'}_0.jpg`;
+                        }}
+                      />
+                      <div className="bg-skin-visual-overlay">
+                        <span className="bg-skin-visual-name">{sk.name}</span>
+                        {isCurrent && <span className="bg-skin-eq-dot">✓</span>}
+                      </div>
                     </button>
                   );
-                })}
-              </div>
+                })
+              )}
             </div>
 
-            {/* CHAMPION SEARCH + COMPACT GRID */}
+            {/* CHAMPION SEARCH + VISUAL PORTRAIT STRIP */}
             <div className="search-wrap">
               <Search size={13} className="search-icon" />
               <input
                 className="search-input"
-                style={{ height: 32, fontSize: 12 }}
-                placeholder="Zmień bohatera (np. Ahri, Morgana, Jhin)..."
+                style={{ height: 34, fontSize: 12 }}
+                placeholder="Zmień bohatera w galerii (np. Ahri, Morgana, Jhin, Aurora)..."
                 value={bgSearch}
                 onChange={(e) => setBgSearch(e.target.value)}
               />
@@ -706,12 +763,12 @@ export default function ProfileAndRunesTab({
             </div>
           </div>
 
-          {/* RIGHT: OWNED SUMMONER ICONS + REGALIA LEVEL BORDER */}
+          {/* RIGHT: OWNED ICONS WALL + COLOR-CODED PRESTIGE CREST RING PICKER */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <span className="section-title">
-                  <Sparkles size={14} /> Twoje Ikony ({ownedIcons.length})
+                  <Sparkles size={14} color="var(--cyan)" /> Twoje Ikony ({ownedIcons.length})
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <input
@@ -720,7 +777,7 @@ export default function ProfileAndRunesTab({
                     style={{ width: 78, height: 28, paddingLeft: 8, fontSize: 11.5 }}
                     value={iconIdDraft}
                     onChange={(e) => setIconIdDraft(e.target.value)}
-                    title="Wpisz własne ID ikony (np. 29 = klasyczny hełm)"
+                    title="Wpisz numer ID ikony (np. 29)"
                   />
                   <button
                     type="button"
@@ -773,11 +830,11 @@ export default function ProfileAndRunesTab({
               </div>
             </div>
 
-            {/* REGALIA: PRESTIGE LEVEL BORDER / RANKED CREST */}
-            <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {/* COLOR-CODED VISUAL PRESTIGE CREST RING PICKER */}
+            <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <span className="section-title">
-                  <Frame size={14} /> Ramka Profilu (Regalia)
+                  <Frame size={14} color="var(--cyan)" /> Ramka Profilu (Regalia)
                 </span>
                 <button
                   type="button"
@@ -807,18 +864,21 @@ export default function ProfileAndRunesTab({
               </div>
 
               {crestType === 'prestige' && (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-                  {PRESTIGE_CREST_LEVELS.map((lv) => (
-                    <button
-                      key={lv.id}
-                      type="button"
-                      className={`pill-btn ${Number(prestigeCrest) === lv.id ? 'active' : ''}`}
-                      style={{ padding: '3px 8px', fontSize: 11 }}
-                      onClick={() => setPrestigeCrest(lv.id)}
-                    >
-                      {lv.label}
-                    </button>
-                  ))}
+                <div className="prestige-crest-grid">
+                  {PRESTIGE_CREST_LEVELS.map((lv) => {
+                    const active = Number(prestigeCrest) === lv.id;
+                    return (
+                      <button
+                        key={lv.id}
+                        type="button"
+                        className={`prestige-chip ${active ? 'active' : ''}`}
+                        onClick={() => setPrestigeCrest(lv.id)}
+                      >
+                        <span className="prestige-gem" style={{ background: lv.color }} />
+                        <span>{lv.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -827,18 +887,60 @@ export default function ProfileAndRunesTab({
       )}
 
       {/* ===================================================================
-          MODULE 2: PRESENCE & CUSTOM HOVERCARD RANK STUDIO
+          MODULE 2: INTERACTIVE 1:1 HOVERCARD SIMULATOR + SVG RANK SHIELDS
           =================================================================== */}
       {studioTab === 'presence' && (
         <div className="settings-two-col">
-          {/* LEFT: STATUS + DESCRIPTION + 1-CLICK PRESETS */}
-          <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {/* LEFT: LIVE 1:1 FRIEND-LIST HOVERCARD SIMULATOR + STATUS CONTROLS */}
+          <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
             <span className="section-title">
-              <User size={14} /> Status i opis na liście znajomych
+              <User size={14} color="var(--cyan)" /> Podgląd 1:1 karty znajomych (Hovercard)
             </span>
 
+            {/* REALISTIC INTERACTIVE LOL FRIEND HOVERCARD */}
+            <div className="lol-hovercard-sim">
+              <div
+                className="lol-hc-banner"
+                style={{ backgroundImage: `url(${currentHeroBg?.url || selectedSplashUrl})` }}
+              >
+                <div className="lol-hc-banner-scrim" />
+                <div className="lol-hc-top">
+                  <div className="lol-hc-ava-wrap">
+                    <img src={getProfileIconUrl(prof?.profileIconId || 29)} alt="" />
+                    <span className="lol-hc-status-dot" style={{ background: availMeta.dot }} />
+                  </div>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div className="lol-hc-name">{prof?.riotId || 'burzyn#xdd'}</div>
+                    <div className="lol-hc-status-text" style={{ color: availMeta.dot }}>
+                      {availMeta.label} · {account?.challengeTitle || 'ARAM: Mayhem'}
+                    </div>
+                  </div>
+                  <RankEmblemSvg tier={displayRankTier} size={36} />
+                </div>
+              </div>
+              <div className="lol-hc-body">
+                <div className="lol-hc-quote">
+                  {statusDraft.trim() ? `„${statusDraft.trim()}”` : 'Brak własnego opisu statusu'}
+                </div>
+                <div className="lol-hc-meta">
+                  <span>
+                    Ranga na liście:{' '}
+                    <strong style={{ color: '#e0f2fe' }}>
+                      {hoverTier === 'KEEP'
+                        ? account?.hovercardTier || 'Domyślna'
+                        : hoverTier === 'UNRANKED'
+                        ? 'Unranked'
+                        : `${HOVERCARD_TIERS.find((t) => t.id === hoverTier)?.label || hoverTier}${
+                            ['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(hoverTier) ? '' : ` ${hoverDiv}`
+                          }`}
+                    </strong>
+                  </span>
+                </div>
+              </div>
+            </div>
+
             <div>
-              <div className="setting-group-label">Dostępność</div>
+              <div className="setting-group-label">Status dostępności</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {AVAILABILITY_OPTIONS.map((opt) => (
                   <button
@@ -860,7 +962,7 @@ export default function ProfileAndRunesTab({
               <input
                 type="text"
                 className="search-input"
-                style={{ paddingLeft: 10 }}
+                style={{ paddingLeft: 12 }}
                 placeholder="Wpisz własny opis statusu (maks. 120 znaków)..."
                 value={statusDraft}
                 maxLength={120}
@@ -868,55 +970,30 @@ export default function ProfileAndRunesTab({
               />
             </div>
 
-            <div>
-              <div className="setting-group-label">Szybkie presety (1 klik)</div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                {STATUS_PRESETS.map((pr) => (
-                  <button
-                    key={pr.label}
-                    type="button"
-                    className="btn btn-xs"
-                    disabled={!connected || savingAction === 'presence'}
-                    onClick={() => {
-                      setAvailDraft(pr.avail);
-                      setStatusDraft(pr.msg);
-                      handleSavePresence(pr.avail, pr.msg);
-                    }}
-                  >
-                    {pr.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* MINI LIVE FRIEND-LIST HOVERCARD PREVIEW */}
-            <div className="hovercard-preview-box">
-              <img src={getProfileIconUrl(prof?.profileIconId || 29)} alt="" />
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontSize: 13, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span>{prof?.riotId || 'burzyn#xdd'}</span>
-                  <span style={{ fontSize: 10.5, color: 'var(--cyan)', fontWeight: 600 }}>
-                    {hoverTier === 'KEEP'
-                      ? account?.hovercardTier || account?.rankedSolo || 'Domyślna ranga'
-                      : hoverTier === 'UNRANKED'
-                      ? 'Unranked'
-                      : `${HOVERCARD_TIERS.find((t) => t.id === hoverTier)?.label || hoverTier}${
-                          ['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(hoverTier) ? '' : ` ${hoverDiv}`
-                        }`}
-                  </span>
-                </div>
-                <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {statusDraft.trim() || AVAILABILITY_OPTIONS.find((a) => a.id === availDraft)?.label}
-                </div>
-              </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {STATUS_PRESETS.map((pr) => (
+                <button
+                  key={pr.label}
+                  type="button"
+                  className="btn btn-xs"
+                  disabled={!connected || savingAction === 'presence'}
+                  onClick={() => {
+                    setAvailDraft(pr.avail);
+                    setStatusDraft(pr.msg);
+                    handleSavePresence(pr.avail, pr.msg);
+                  }}
+                >
+                  {pr.label}
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* RIGHT: CUSTOM HOVERCARD RANK */}
+          {/* RIGHT: VISUAL SVG RANK SHIELD PICKER */}
           <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <span className="section-title">
-                <Award size={14} /> Własna ranga na karcie znajomych
+                <Award size={14} color="var(--cyan)" /> Wybierz Tarczę Rangi (Hovercard)
               </span>
               <button
                 type="button"
@@ -924,32 +1001,32 @@ export default function ProfileAndRunesTab({
                 disabled={!connected || savingAction === 'presence'}
                 onClick={() => handleSavePresence()}
               >
-                Zapisz kartę obecności
+                Zapisz w LoL
               </button>
             </div>
 
-            <div style={{ fontSize: 11.5, color: 'var(--text-3)', lineHeight: 1.45 }}>
-              Kosmetyczna ranga wyświetlana znajomym po najechaniu na Twój nick na liście (przez oficjalny czat LCU <code>/lol-chat/v1/me</code>).
-            </div>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {HOVERCARD_TIERS.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  className={`pill-btn ${hoverTier === t.id ? 'active' : ''}`}
-                  onClick={() => setHoverTier(t.id)}
-                >
-                  {t.label}
-                </button>
-              ))}
+            <div className="rank-shield-grid">
+              {HOVERCARD_TIERS.map((t) => {
+                const active = hoverTier === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={`rank-shield-card ${active ? 'active' : ''}`}
+                    onClick={() => setHoverTier(t.id)}
+                  >
+                    <RankEmblemSvg tier={t.id} size={30} />
+                    <span>{t.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
             {hoverTier !== 'KEEP' &&
               hoverTier !== 'UNRANKED' &&
               !['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(hoverTier) && (
-                <div>
-                  <div className="setting-group-label">Dywizja</div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <span className="setting-group-label" style={{ marginBottom: 0 }}>Dywizja</span>
                   <div style={{ display: 'flex', gap: 6 }}>
                     {['I', 'II', 'III', 'IV'].map((d) => (
                       <button
@@ -966,8 +1043,8 @@ export default function ProfileAndRunesTab({
               )}
 
             {hoverTier !== 'KEEP' && (
-              <div>
-                <div className="setting-group-label">Kolejka</div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                <span className="setting-group-label" style={{ marginBottom: 0 }}>Kolejka</span>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {[
                     ['RANKED_SOLO_5x5', 'Solo / Duo'],
@@ -991,7 +1068,7 @@ export default function ProfileAndRunesTab({
       )}
 
       {/* ===================================================================
-          MODULE 3: CHALLENGES STUDIO (UNLOCKED TITLES + 3 TOKENS + BANNER)
+          MODULE 3: VISUAL 3-MEDALLION CHALLENGE SHOWCASE + TITLES
           =================================================================== */}
       {studioTab === 'challenges' && (
         <div className="settings-two-col">
@@ -999,7 +1076,7 @@ export default function ProfileAndRunesTab({
           <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <span className="section-title">
-                <Crown size={14} /> Twoje Tytuły ({challengesCat?.titles?.length || 0})
+                <Crown size={14} color="#fbbf24" /> Twoje Tytuły ({challengesCat?.titles?.length || 0})
               </span>
               <button
                 type="button"
@@ -1056,11 +1133,11 @@ export default function ProfileAndRunesTab({
             </div>
           </div>
 
-          {/* RIGHT: 3 CHALLENGE TOKENS + BANNER ACCENT */}
-          <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {/* RIGHT: 3 BIG GLOWING MEDALLION SLOTS + EARNED TOKENS */}
+          <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
               <span className="section-title">
-                <Sparkles size={14} /> 3 Odznaki Wyzwań ({draftTokenIds.length}/3)
+                <Sparkles size={14} color="var(--cyan)" /> 3 Medaliony na Profilu
               </span>
               <div style={{ display: 'flex', gap: 6 }}>
                 <button
@@ -1072,7 +1149,7 @@ export default function ProfileAndRunesTab({
                     handleSaveChallenges(null, []);
                   }}
                 >
-                  Wyczyść 3 odznaki
+                  Wyczyść 3
                 </button>
                 <button
                   type="button"
@@ -1080,9 +1157,38 @@ export default function ProfileAndRunesTab({
                   disabled={!connected || savingAction === 'challenges'}
                   onClick={() => handleSaveChallenges()}
                 >
-                  Zapisz na profilu
+                  Zapisz w LoL
                 </button>
               </div>
+            </div>
+
+            {/* 3 VISUAL CIRCULAR MEDALLION SLOTS */}
+            <div className="medallion-slots-row">
+              {[0, 1, 2].map((idx) => {
+                const tid = draftTokenIds[idx];
+                const tk = tid ? (challengesCat?.tokens || []).find((x) => x.id === tid) : null;
+                const col = tk ? CHALLENGE_TIER_COLORS[tk.level] || '#38bdf8' : null;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    className={`medallion-slot ${tid ? 'filled' : ''}`}
+                    style={col ? { borderColor: col, boxShadow: `0 0 18px color-mix(in srgb, ${col} 35%, transparent)` } : undefined}
+                    onClick={() => tid && toggleDraftToken(tid)}
+                    title={tk ? `${tk.name} (${tk.level}) — kliknij, aby zdjąć` : `Wolny slot #${idx + 1}`}
+                  >
+                    {tid ? (
+                      <>
+                        <span className="medallion-tier-dot" style={{ background: col || '#38bdf8' }} />
+                        <span className="medallion-name">{tk ? tk.name : `#${tid}`}</span>
+                        <X size={11} className="medallion-rm" />
+                      </>
+                    ) : (
+                      <span className="medallion-empty">Slot {idx + 1}</span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
 
             <div className="search-wrap">
@@ -1113,23 +1219,13 @@ export default function ProfileAndRunesTab({
                       onClick={() => toggleDraftToken(tk.id)}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                        <span
-                          style={{
-                            width: 8,
-                            height: 8,
-                            borderRadius: '50%',
-                            background: tierColor,
-                            flexShrink: 0
-                          }}
-                        />
+                        <span style={{ width: 8, height: 8, borderRadius: '50%', background: tierColor, flexShrink: 0 }} />
                         <span style={{ fontSize: 12, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {tk.name}
                         </span>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
-                        <span style={{ fontSize: 10, fontWeight: 700, color: tierColor }}>
-                          {tk.level}
-                        </span>
+                        <span style={{ fontSize: 10, fontWeight: 700, color: tierColor }}>{tk.level}</span>
                         {active && <Check size={13} color="var(--cyan)" />}
                       </div>
                     </button>
@@ -1142,23 +1238,80 @@ export default function ProfileAndRunesTab({
       )}
 
       {/* ===================================================================
-          MODULE 4: HEXTECH LOOT MANAGER + TOP 15 CHAMPION MASTERY
+          MODULE 4: ESPORTS TOP-3 MASTERY PODIUM + VISUAL HEXTECH VAULT
           =================================================================== */}
       {studioTab === 'loot' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 15 }}>
+          {/* ESPORTS TOP-3 MASTERY PODIUM (SAME SPATIAL MAGIC AS GRA LOBBY!) */}
+          {connected && podiumSlots.length > 0 && (
+            <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <span className="section-title">
+                <Crown size={14} color="#fbbf24" /> Podium Maestrii Bohaterów
+              </span>
+
+              <div className="mastery-podium-stage">
+                {podiumSlots.map(({ rank, entry, medal }) => {
+                  const ch = getChampionByKey(entry.championKey);
+                  if (!ch) return null;
+                  const splash = `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${ch.id}_0.jpg`;
+                  return (
+                    <div key={entry.championKey} className={`mastery-podium-card medal-${medal}`}>
+                      <div className="podium-splash" style={{ backgroundImage: `url(${splash})` }} />
+                      <div className="podium-scrim" />
+                      <div className="podium-content">
+                        <span className={`podium-rank-badge medal-${medal}`}>#{rank}</span>
+                        <img src={ch.icon} alt={ch.name} className="podium-ava" />
+                        <div className="podium-champ-name">{ch.name}</div>
+                        <div className="podium-pts">
+                          Poz. <strong>{entry.championLevel}</strong> ·{' '}
+                          {Number(entry.championPoints || 0).toLocaleString('pl-PL')} pkt
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {restMastery.length > 0 && (
+                <div className="mastery-studio-grid">
+                  {restMastery.map((m, idx) => {
+                    const ch = getChampionByKey(m.championKey);
+                    if (!ch) return null;
+                    return (
+                      <div key={m.championKey} className="mastery-studio-tile">
+                        <span className="mastery-rank-num">#{idx + 4}</span>
+                        <img src={ch.icon} alt={ch.name} />
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{ fontSize: 12.5, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {ch.name}
+                          </div>
+                          <div style={{ fontSize: 10.5, color: 'var(--text-3)' }}>
+                            Poz. <strong style={{ color: '#fbbf24' }}>{m.championLevel}</strong> ·{' '}
+                            {Number(m.championPoints || 0).toLocaleString('pl-PL')} pkt
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* VISUAL HEXTECH VAULT */}
           <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
               <div>
                 <span className="section-title">
-                  <Package size={14} /> Warsztat Hextech
+                  <Package size={14} color="var(--cyan)" /> Warsztat Hextech
                 </span>
                 {lootData?.ok && (
                   <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 2 }}>
-                    Odłamki postaci: <strong>{lootData.championShards.length}</strong> (łącznie{' '}
+                    Odłamki postaci: <strong>{lootData.championShards.length}</strong> (
                     <strong style={{ color: '#38bdf8' }}>
                       +{Number(lootData.totalChampBe || 0).toLocaleString('pl-PL')} BE
                     </strong>
-                    ) · Odłamki skórek: <strong>{lootData.skinShards.length}</strong> (
+                    ) · Skórki: <strong>{lootData.skinShards.length}</strong> (
                     <strong style={{ color: '#fb923c' }}>
                       +{Number(lootData.totalSkinOe || 0).toLocaleString('pl-PL')} OE
                     </strong>
@@ -1270,36 +1423,6 @@ export default function ProfileAndRunesTab({
               </div>
             )}
           </div>
-
-          {/* TOP 15 CHAMPION MASTERY */}
-          {connected && account.topMastery?.length > 0 && (
-            <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <span className="section-title">
-                <Layers size={14} color="#fbbf24" /> Top Maestria Bohaterów ({account.topMastery.length})
-              </span>
-              <div className="mastery-studio-grid">
-                {account.topMastery.map((m, idx) => {
-                  const ch = getChampionByKey(m.championKey);
-                  if (!ch) return null;
-                  return (
-                    <div key={m.championKey} className="mastery-studio-tile">
-                      <span className="mastery-rank-num">#{idx + 1}</span>
-                      <img src={ch.icon} alt={ch.name} />
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontSize: 12.5, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {ch.name}
-                        </div>
-                        <div style={{ fontSize: 10.5, color: 'var(--text-3)' }}>
-                          Poz. <strong style={{ color: '#fbbf24' }}>{m.championLevel}</strong> ·{' '}
-                          {Number(m.championPoints || 0).toLocaleString('pl-PL')} pkt
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
         </div>
       )}
     </div>

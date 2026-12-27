@@ -402,11 +402,11 @@ function ItemsCatalogTab({
                 if (!list.length) return null;
                 return (
                   <div key={tier} className="item-tier-lane">
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, paddingTop: 4 }}>
-                      <span className={`tier-badge ${itemTierClass(tier)}`} style={{ minWidth: 38, height: 26, fontSize: 12 }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, paddingTop: 2 }}>
+                      <span className={`tier-badge ${itemTierClass(tier)}`} style={{ minWidth: 46, height: 30, fontSize: 13, letterSpacing: '0.03em' }}>
                         {tier}
                       </span>
-                      <span style={{ fontSize: 10, color: 'var(--text-3)', fontWeight: 700 }}>{list.length}</span>
+                      <span style={{ fontSize: 10, color: 'var(--text-3)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{list.length}</span>
                     </div>
 
                     <div className="item-tier-cells">

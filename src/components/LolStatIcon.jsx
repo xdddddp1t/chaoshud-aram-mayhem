@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 
 import apIcon from '../assets/lol-stats/ap.png';
 import adIcon from '../assets/lol-stats/ad.png';
@@ -18,10 +18,10 @@ import healIcon from '../assets/lol-stats/heal.png';
 import rangeIcon from '../assets/lol-stats/range.png';
 import goldIcon from '../assets/lol-stats/gold.png';
 import omnivampIcon from '../assets/lol-stats/omnivamp.png';
-import grievousIcon from '../assets/lol-stats/grievous.png';
 
 /**
  * Official 1:1 League of Legends in-game stat icons bundled locally (0 ms load, zero network requests).
+ * grievous renders as a flat monochrome #e6dfca silhouette matching the rest of the LoL stat icon set.
  */
 const STAT_META = {
   ap: { color: '#9b7eff', title: 'Moc Umiejętności (AP)', src: apIcon },
@@ -37,7 +37,7 @@ const STAT_META = {
   mpen: { color: '#c084fc', title: 'Przebicie Odporności na Magię', src: mpenIcon },
   lifesteal: { color: '#f43f5e', title: 'Kradzież Życia / Wszechwampiryzm', src: lifestealIcon },
   omnivamp: { color: '#fb7185', title: 'Wszechwampiryzm (Omnivamp)', src: omnivampIcon },
-  grievous: { color: '#f87171', title: 'Głębokie Rany (Anti-Heal)', src: grievousIcon },
+  grievous: { color: '#f87171', title: 'Głębokie Rany (Anti-Heal)' },
   tenacity: { color: '#94a3b8', title: 'Nieustępliwość (Tenacity)', src: tenacityIcon },
   mana: { color: '#60a5fa', title: 'Mana / Regeneracja Many', src: manaIcon },
   heal: { color: '#34d399', title: 'Siła Leczenia i Tarcz', src: healIcon },
@@ -50,8 +50,49 @@ export function getStatColor(stat) {
 }
 
 export default function LolStatIcon({ stat = 'ap', size = 14, className = '', style }) {
+  const maskId = useId();
   const key = String(stat || 'ap').toLowerCase();
   const meta = STAT_META[key] || STAT_META.ap;
+  const box = {
+    width: size,
+    height: size,
+    flexShrink: 0,
+    display: 'inline-block',
+    verticalAlign: 'middle',
+    ...style
+  };
+
+  if (key === 'grievous') {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        width={size}
+        height={size}
+        role="img"
+        aria-label={meta.title}
+        className={`lol-stat-img ${className}`}
+        style={box}
+      >
+        <title>{meta.title}</title>
+        <defs>
+          <mask id={maskId}>
+            <rect width="24" height="24" fill="#ffffff" />
+            <path
+              d="M19.5 3.2 L4.5 20.8"
+              stroke="#000000"
+              strokeWidth="3.4"
+              strokeLinecap="butt"
+            />
+          </mask>
+        </defs>
+        <path
+          fill="#e6dfca"
+          mask={`url(#${maskId})`}
+          d="M12 20.9c-.4 0-8.1-4.65-9.85-8.75C.65 8.65 1.4 5.05 4.5 3.65c2.25-1.02 4.5-.38 6.05 1.38L12 6.7l1.45-1.67c1.55-1.76 3.8-2.4 6.05-1.38 3.1 1.4 3.85 5 2.35 8.5C20.1 16.25 12.4 20.9 12 20.9z"
+        />
+      </svg>
+    );
+  }
 
   return (
     <img
@@ -63,13 +104,8 @@ export default function LolStatIcon({ stat = 'ap', size = 14, className = '', st
       draggable={false}
       className={`lol-stat-img ${className}`}
       style={{
-        width: size,
-        height: size,
-        objectFit: 'contain',
-        flexShrink: 0,
-        display: 'inline-block',
-        verticalAlign: 'middle',
-        ...style
+        ...box,
+        objectFit: 'contain'
       }}
     />
   );

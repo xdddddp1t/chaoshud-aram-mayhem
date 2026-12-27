@@ -41,80 +41,242 @@ import BrandLogo from './BrandLogo';
 
 export { DEFAULT_SETTINGS };
 
-function renderInlineMarkdown(text) {
+const MD_SAFE_HREF = /^(https?:\/\/|mailto:)/i;
+
+function findMarkdownCloser(src, from, marker) {
+  let i = from;
+  while (i < src.length) {
+    if (src[i] === '`') {
+      const end = src.indexOf('`', i + 1);
+      if (end === -1) return -1;
+      i = end + 1;
+      continue;
+    }
+    if (marker === '*' && src.startsWith('**', i)) {
+      i += 2;
+      continue;
+    }
+    if (src.startsWith(marker, i)) return i;
+    i += 1;
+  }
+  return -1;
+}
+
+function renderInlineMarkdown(text, keyPrefix = 'md') {
+  const src = String(text ?? '');
   const parts = [];
-  const tokenRe = /(\*\*[^*]+\*\*|`[^`]+`)/g;
-  let lastIdx = 0;
-  let match;
+  let i = 0;
   let k = 0;
-  while ((match = tokenRe.exec(text)) !== null) {
-    if (match.index > lastIdx) {
-      parts.push(text.slice(lastIdx, match.index));
+  const nextKey = () => `${keyPrefix}-${k++}`;
+
+  while (i < src.length) {
+    const rest = src.slice(i);
+
+    if (rest.startsWith('`')) {
+      const end = rest.indexOf('`', 1);
+      if (end > 1) {
+        parts.push(
+          <code key={nextKey()} className="updater-md-code">
+            {rest.slice(1, end)}
+          </code>
+        );
+        i += end + 1;
+        continue;
+      }
     }
-    const tok = match[0];
-    if (tok.startsWith('**') && tok.endsWith('**')) {
-      parts.push(
-        <strong key={`b-${k++}`} className="updater-md-strong">
-          {tok.slice(2, -2)}
-        </strong>
-      );
-    } else if (tok.startsWith('`') && tok.endsWith('`')) {
-      parts.push(
-        <code key={`c-${k++}`} className="updater-md-code">
-          {tok.slice(1, -1)}
-        </code>
-      );
+
+    if (rest.startsWith('**')) {
+      const end = findMarkdownCloser(src, i + 2, '**');
+      if (end !== -1) {
+        const kid = nextKey();
+        parts.push(
+          <strong key={kid} className="updater-md-strong">
+            {renderInlineMarkdown(src.slice(i + 2, end), kid)}
+          </strong>
+        );
+        i = end + 2;
+        continue;
+      }
     }
-    lastIdx = tokenRe.lastIndex;
+
+    const link = rest.match(/^\[([^\]\n]+)\]\(([^)\s]+)\)/);
+    if (link && MD_SAFE_HREF.test(link[2])) {
+      const kid = nextKey();
+      parts.push(
+        <a
+          key={kid}
+          className="updater-md-link"
+          href={link[2]}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {renderInlineMarkdown(link[1], kid)}
+        </a>
+      );
+      i += link[0].length;
+      continue;
+    }
+
+    if (rest.startsWith('*') && !rest.startsWith('**')) {
+      const end = findMarkdownCloser(src, i + 1, '*');
+      if (end !== -1) {
+        const kid = nextKey();
+        parts.push(
+          <em key={kid} className="updater-md-em">
+            {renderInlineMarkdown(src.slice(i + 1, end), kid)}
+          </em>
+        );
+        i = end + 1;
+        continue;
+      }
+    }
+
+    const nextSpec = rest.slice(1).search(/[`*\[]/);
+    if (nextSpec === -1) {
+      parts.push(rest);
+      break;
+    }
+    parts.push(rest.slice(0, nextSpec + 1));
+    i += nextSpec + 1;
   }
-  if (lastIdx < text.length) {
-    parts.push(text.slice(lastIdx));
-  }
+
   return parts;
+}
+
+function splitMdRow(line) {
+  let cells = line.trim();
+  if (cells.startsWith('|')) cells = cells.slice(1);
+  if (cells.endsWith('|')) cells = cells.slice(0, -1);
+  return cells.split('|').map((c) => c.trim());
+}
+
+function isMdSeparatorRow(line) {
+  const cells = splitMdRow(line);
+  return cells.length > 0 && cells.every((c) => /^:?-{3,}:?$/.test(c));
+}
+
+function isMdTableRow(line) {
+  const t = line.trim();
+  return t.startsWith('|') && t.includes('|', 1);
 }
 
 function ReleaseNotesView({ markdown }) {
   const raw = String(markdown || 'Nowa wersja ChaosHub dostępna do pobrania.').replace(/\r\n/g, '\n');
   const lines = raw.split('\n');
   const nodes = [];
-  lines.forEach((line, idx) => {
-    const trimmed = line.trim();
-    if (!trimmed) return;
-    if (trimmed.startsWith('### ')) {
+  let i = 0;
+
+  while (i < lines.length) {
+    const trimmed = lines[i].trim();
+
+    if (!trimmed) {
+      i += 1;
+      continue;
+    }
+
+    const heading = trimmed.match(/^(#{1,5})\s+(.+)$/);
+    if (heading) {
+      const level = heading[1].length;
       nodes.push(
-        <div key={idx} className="updater-md-h3">
-          {renderInlineMarkdown(trimmed.slice(4))}
+        <div key={`h-${i}`} className={`updater-md-h${level}`}>
+          {renderInlineMarkdown(heading[2], `h-${i}`)}
         </div>
       );
-    } else if (trimmed.startsWith('## ')) {
+      i += 1;
+      continue;
+    }
+
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+      nodes.push(<hr key={`hr-${i}`} className="updater-md-hr" />);
+      i += 1;
+      continue;
+    }
+
+    if (trimmed.startsWith('>')) {
+      const quoteLines = [];
+      const start = i;
+      while (i < lines.length && lines[i].trim().startsWith('>')) {
+        quoteLines.push(lines[i].trim().replace(/^>\s?/, ''));
+        i += 1;
+      }
       nodes.push(
-        <div key={idx} className="updater-md-h2">
-          {renderInlineMarkdown(trimmed.slice(3))}
-        </div>
+        <blockquote key={`q-${start}`} className="updater-md-quote">
+          {quoteLines.map((q, qi) => (
+            <p key={qi} className="updater-md-p">
+              {renderInlineMarkdown(q, `q-${start}-${qi}`)}
+            </p>
+          ))}
+        </blockquote>
       );
-    } else if (/^\d+\.\s+/.test(trimmed)) {
+      continue;
+    }
+
+    if (isMdTableRow(trimmed)) {
+      const rows = [];
+      const start = i;
+      while (i < lines.length && isMdTableRow(lines[i].trim())) {
+        if (!isMdSeparatorRow(lines[i].trim())) rows.push(splitMdRow(lines[i]));
+        i += 1;
+      }
+      if (rows.length > 0) {
+        const [head, ...body] = rows;
+        nodes.push(
+          <table key={`t-${start}`} className="updater-md-table">
+            <thead>
+              <tr>
+                {head.map((cell, ci) => (
+                  <th key={ci}>{renderInlineMarkdown(cell, `th-${start}-${ci}`)}</th>
+                ))}
+              </tr>
+            </thead>
+            {body.length > 0 && (
+              <tbody>
+                {body.map((row, ri) => (
+                  <tr key={ri}>
+                    {row.map((cell, ci) => (
+                      <td key={ci}>{renderInlineMarkdown(cell, `td-${start}-${ri}-${ci}`)}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            )}
+          </table>
+        );
+      }
+      continue;
+    }
+
+    if (/^\d+\.\s+/.test(trimmed)) {
       const m = trimmed.match(/^(\d+\.)\s+(.*)$/);
       nodes.push(
-        <div key={idx} className="updater-md-item numbered">
+        <div key={`n-${i}`} className="updater-md-item numbered">
           <span className="updater-md-num">{m[1]}</span>
-          <span>{renderInlineMarkdown(m[2])}</span>
+          <span>{renderInlineMarkdown(m[2], `n-${i}`)}</span>
         </div>
       );
-    } else if (/^[-*•]\s+/.test(trimmed)) {
-      nodes.push(
-        <div key={idx} className="updater-md-item bullet">
-          <span className="updater-md-dot">•</span>
-          <span>{renderInlineMarkdown(trimmed.replace(/^[-*•]\s+/, ''))}</span>
-        </div>
-      );
-    } else {
-      nodes.push(
-        <p key={idx} className="updater-md-p">
-          {renderInlineMarkdown(trimmed)}
-        </p>
-      );
+      i += 1;
+      continue;
     }
-  });
+
+    if (/^[-*•]\s+/.test(trimmed)) {
+      nodes.push(
+        <div key={`b-${i}`} className="updater-md-item bullet">
+          <span className="updater-md-dot">•</span>
+          <span>{renderInlineMarkdown(trimmed.replace(/^[-*•]\s+/, ''), `b-${i}`)}</span>
+        </div>
+      );
+      i += 1;
+      continue;
+    }
+
+    nodes.push(
+      <p key={`p-${i}`} className="updater-md-p">
+        {renderInlineMarkdown(trimmed, `p-${i}`)}
+      </p>
+    );
+    i += 1;
+  }
+
   return <div className="updater-notes-md">{nodes}</div>;
 }
 
@@ -172,6 +334,8 @@ function SettingsTab({
   const [discordStatus, setDiscordStatus] = useState(null);
   const [metaSyncing, setMetaSyncing] = useState(false);
   const [metaSummary, setMetaSummary] = useState(null);
+  const [activeCat, setActiveCat] = useState('all');
+  const showCat = (id) => activeCat === 'all' || activeCat === id;
 
   useEffect(() => {
     if (!rustBridge.isDesktop) return;
@@ -369,7 +533,31 @@ function SettingsTab({
 
   return (
     <div className="tab-view-enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {/* STICKY CATEGORY NAVIGATION (v0.21.0) */}
+      <div className="settings-cat-nav" role="tablist" aria-label="Kategorie ustawień">
+        {[
+          ['all', 'Wszystko'],
+          ['appearance', 'Wygląd i Kolory'],
+          ['hud', 'Nakładka HUD'],
+          ['automation', 'Automatyzacja'],
+          ['integrations', 'Discord i Dane'],
+          ['updates', 'Aktualizacje']
+        ].map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={activeCat === id}
+            className={`settings-cat-pill ${activeCat === id ? 'active' : ''}`}
+            onClick={() => setActiveCat(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       {/* 1. GITHUB AUTO-UPDATER WITH FORMATTED CHANGELOG */}
+      {showCat('updates') && (
       <div className="card-surface updater-card">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -453,8 +641,10 @@ function SettingsTab({
           </div>
         )}
       </div>
+      )}
 
       {/* 2. CHAOSHUB OBSIDIAN BLACK PERSONALIZATION (USER-CHOSEN COLORS + ZERO BLUR!) */}
+      {showCat('appearance') && (
       <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
         <div className="section-head" style={{ marginBottom: 0 }}>
           <span className="section-title">
@@ -676,8 +866,10 @@ function SettingsTab({
           </div>
         </div>
       </div>
+      )}
 
       {/* 3. INTERACTIVE LIVE HUD MONITOR STUDIO (CLICK CORNERS, LIVE QWER PREVIEW, REAL-TIME SCALE!) */}
+      {showCat('hud') && (
       <div className="card-surface hud-studio-card">
         <div className="section-head" style={{ marginBottom: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
@@ -887,8 +1079,10 @@ function SettingsTab({
           </div>
         </div>
       </div>
+      )}
 
       {/* 4. VISUAL SUMMONER SPELL SWAPPER + INTERACTIVE FEATURE TILES */}
+      {showCat('automation') && (
       <div className="settings-two-col">
         {/* LEFT: VISUAL F <-> D SUMMONER SPELL KEYCAP SWAPPER */}
         <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
@@ -1099,8 +1293,10 @@ function SettingsTab({
           </div>
         </div>
       </div>
+      )}
 
       {/* 4A-BIS. OPT-IN ANONYMOUS COMMUNITY META STATS (SUPABASE) */}
+      {showCat('integrations') && (
       <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
           <div>
@@ -1137,8 +1333,10 @@ function SettingsTab({
           </div>
         )}
       </div>
+      )}
 
       {/* 4B. DISCORD ACCOUNT (OAUTH2) & LIVE RICH PRESENCE PREVIEW */}
+      {showCat('integrations') && (
       <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -1261,8 +1459,10 @@ function SettingsTab({
           </div>
         </div>
       </div>
+      )}
 
       {/* 5. SHORTCUTS + COLLAPSIBLE ADVANCED PANEL */}
+      {showCat('automation') && (
       <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
@@ -1530,6 +1730,7 @@ function SettingsTab({
           </div>
         )}
       </div>
+      )}
 
       {/* 6. HIDDEN DEVELOPER SETTINGS (ONLY VISIBLE WHEN UNLOCKED VIA 5× CLICK ON VERSION PILL!) */}
       {settings.developerMode && (

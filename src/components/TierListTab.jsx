@@ -151,14 +151,31 @@ function TierListTab({
                 key={tv.id}
                 type="button"
                 className={`pill-btn ${!onlyFavorites && !search.trim() && tierView === tv.id ? 'active' : ''}`}
-                style={{ fontSize: 11.5, padding: '4px 10px', fontWeight: tv.id === 'S+' ? 800 : 600 }}
+                style={{
+                  fontSize: 11.5,
+                  padding: '5px 11px',
+                  fontWeight: tv.id === 'S+' ? 800 : 650,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6
+                }}
                 onClick={() => {
                   setOnlyFavorites(false);
                   setTierView(tv.id);
                   setVisibleLimit(48);
                 }}
               >
-                {tv.label} <span style={{ opacity: 0.65 }}>({countsByView[tv.id] || 0})</span>
+                {tv.id !== 'ALL' ? (
+                  <span
+                    className={`tier-badge ${tierClassFor(tv.id)}`}
+                    style={{ minWidth: 22, height: 16, fontSize: 9.5, padding: '0 4px' }}
+                  >
+                    {tv.label}
+                  </span>
+                ) : (
+                  tv.label
+                )}
+                <span style={{ opacity: 0.65 }}>({countsByView[tv.id] || 0})</span>
               </button>
             ))}
             <button

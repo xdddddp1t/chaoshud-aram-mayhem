@@ -2183,20 +2183,121 @@ export default function App() {
         </div>
       </header>
 
-      {/* 2. SINGLE CONTEXT SUB-BAR (FRAMELESS DRAG REGION + SUB-MODES + WINDOW CONTROLS) */}
-      <div
-        className="vodka-subbar"
-        data-tauri-drag-region
-        onDoubleClick={(e) => {
-          if (e.target === e.currentTarget && rustBridge.isDesktop) {
-            rustBridge.windowToggleMaximize();
-          }
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          {activeTab === 'gra' && (
-            <div className="vodka-subtabs">
-              {[
+      {/* 2. TWO-TIER PRO STUDIO HEADER (v0.21.0 — WINDOW CONTROLS NEVER WRAP) */}
+      <div className="ch-header-stack">
+        <header
+          className="ch-titlebar"
+          data-tauri-drag-region
+          onDoubleClick={(e) => {
+            if (e.target === e.currentTarget && rustBridge.isDesktop) {
+              rustBridge.windowToggleMaximize();
+            }
+          }}
+        >
+          <div className="ch-title-cluster">
+            <h1 className="ch-page-title">
+              {activeTab === 'gra'
+                ? 'GRA · ARAM: Mayhem'
+                : activeTab === 'cards'
+                ? 'KARTY'
+                : activeTab === 'items'
+                ? 'ITEMY'
+                : activeTab === 'history'
+                ? 'PROFIL'
+                : 'USTAWIENIA'}
+            </h1>
+            <span
+              className={`ch-status-chip ${
+                leagueStatus.phase === 'in_game' || leagueStatus.readyCheckActive
+                  ? 'live'
+                  : leagueStatus.connected
+                  ? 'online'
+                  : ''
+              }`}
+              title={
+                patchInfo.mismatch
+                  ? `Dane ${patchInfo.dataPatch} · Klient ${patchInfo.clientShort}`
+                  : statusHeadline
+              }
+            >
+              <span className="ch-status-dot" />
+              <span className="ch-status-label">{statusHeadline}</span>
+            </span>
+          </div>
+
+          <div className="ch-drag-spacer" data-tauri-drag-region />
+
+          <div className="ch-title-actions">
+            <button
+              type="button"
+              className="rail-champ-btn"
+              onClick={() => {
+                setChampSearch('');
+                setChampModalOpen(true);
+              }}
+              title="Wybierz bohatera (Ctrl+K)"
+            >
+              {showActiveChampChip ? (
+                <>
+                  <img src={champion.icon} alt={champion.name} />
+                  <span>{champion.name}</span>
+                  <ChevronDown size={12} />
+                </>
+              ) : (
+                <>
+                  <Search size={12} />
+                  <span>Postać</span>
+                  <kbd>Ctrl+K</kbd>
+                </>
+              )}
+            </button>
+
+            {rustBridge.isDesktop && (
+              <button
+                type="button"
+                className={`rail-hud-btn ${overlayStatus.previewMode ? 'preview-on' : ''}`}
+                onClick={() => rustBridge.setPreviewMode(!overlayStatus.previewMode)}
+                title="Podgląd i kalibracja nakładki HUD na ekranie"
+              >
+                {overlayStatus.previewMode ? '■ Zamknij HUD' : '▶ Podgląd HUD'}
+              </button>
+            )}
+
+            <span className="ch-vsep" aria-hidden="true" />
+
+            <div className="win-ctrl-strip">
+              <button
+                type="button"
+                className="win-ctrl-btn"
+                onClick={() => rustBridge.windowMinimize()}
+                title="Minimalizuj"
+              >
+                <Minus size={13} />
+              </button>
+              <button
+                type="button"
+                className="win-ctrl-btn"
+                onClick={() => rustBridge.windowToggleMaximize()}
+                title="Maksymalizuj / Przywróć"
+              >
+                <Square size={11} />
+              </button>
+              <button
+                type="button"
+                className="win-ctrl-btn close"
+                onClick={() => rustBridge.windowClose()}
+                title="Zamknij ChaosHub"
+              >
+                <X size={13} />
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <nav className="ch-subnav-ribbon" aria-label="Widok strony">
+          <div className="ch-underline-tabs">
+            {activeTab === 'gra' &&
+              [
                 [
                   'live',
                   leagueStatus.phase === 'in_game'
@@ -2212,18 +2313,15 @@ export default function App() {
                 <button
                   key={id}
                   type="button"
-                  className={`vodka-subtab ${graSubView === id ? 'active' : ''}`}
+                  className={`ch-underline-tab ${graSubView === id ? 'active' : ''}`}
                   onClick={() => setGraSubView(id)}
                 >
                   {label}
                 </button>
               ))}
-            </div>
-          )}
 
-          {activeTab === 'cards' && (
-            <div className="vodka-subtabs">
-              {[
+            {activeTab === 'cards' &&
+              [
                 ['tierlist', 'Tier Lista'],
                 ['combos', 'Kombosy'],
                 ['catalog', `Wszystkie (${ALL_AUGMENTS.length})`]
@@ -2231,210 +2329,113 @@ export default function App() {
                 <button
                   key={id}
                   type="button"
-                  className={`vodka-subtab ${cardsSubView === id ? 'active' : ''}`}
+                  className={`ch-underline-tab ${cardsSubView === id ? 'active' : ''}`}
                   onClick={() => setCardsSubView(id)}
                 >
                   {label}
                 </button>
               ))}
-            </div>
-          )}
 
-          {activeTab === 'history' && (
-            <div className="vodka-subtabs">
-              {[
-                ['account', 'Profil LoL'],
-                ['history', 'Historia i EOG']
-              ].map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={`vodka-subtab ${profileSubView === id ? 'active' : ''}`}
-                  onClick={() => setProfileSubView(id)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {activeTab === 'settings' && (
-            <div className="vodka-subtabs">
-              {[
-                ['general', `Ustawienia (v${APP_VERSION})`],
-                ['autopick', `Auto-Pick (${(settings.favoriteChampionKeys || []).length})`]
-              ].map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={`vodka-subtab ${settingsSubView === id ? 'active' : ''}`}
-                  onClick={() => setSettingsSubView(id)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {activeTab === 'items' && (
-            <div className="vodka-subtabs">
-              {[
+            {activeTab === 'items' &&
+              [
                 ['catalog', 'Encyklopedia Przedmiotów'],
                 ['counters', `Kontry (${enemyIds.length}/5)`]
               ].map(([id, label]) => (
                 <button
                   key={id}
                   type="button"
-                  className={`vodka-subtab ${itemsSubView === id ? 'active' : ''}`}
+                  className={`ch-underline-tab ${itemsSubView === id ? 'active' : ''}`}
                   onClick={() => setItemsSubView(id)}
                 >
                   {label}
                 </button>
               ))}
+
+            {activeTab === 'history' &&
+              [
+                ['account', 'Profil LoL'],
+                ['history', 'Historia i EOG']
+              ].map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`ch-underline-tab ${profileSubView === id ? 'active' : ''}`}
+                  onClick={() => setProfileSubView(id)}
+                >
+                  {label}
+                </button>
+              ))}
+
+            {activeTab === 'settings' &&
+              [
+                ['general', `Ustawienia (v${APP_VERSION})`],
+                ['autopick', `Auto-Pick (${(settings.favoriteChampionKeys || []).length})`]
+              ].map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`ch-underline-tab ${settingsSubView === id ? 'active' : ''}`}
+                  onClick={() => setSettingsSubView(id)}
+                >
+                  {label}
+                </button>
+              ))}
+          </div>
+
+          {(activeTab === 'cards' || leagueStatus.phase === 'in_game' || pickedAugmentIds.length > 0) && (
+            <div className="ch-run-tools">
+              {[0, 1, 2, 3].map((slotIdx) => {
+                const p = pickedAugObjects[slotIdx];
+                return (
+                  <div
+                    key={slotIdx}
+                    className={`run-slot ${p ? 'filled' : ''}`}
+                    onClick={() => p && togglePickAugment(p.id)}
+                    title={
+                      p
+                        ? `${p.namePl || p.name} (kliknij, aby usunąć)`
+                        : `Karta #${slotIdx + 1} — zapisuje się automatycznie po kliknięciu w grze`
+                    }
+                  >
+                    {p ? (
+                      <>
+                        {p.icon && <img src={p.icon} alt="" />}
+                        <span>{p.namePl || p.name}</span>
+                        <X size={10} />
+                      </>
+                    ) : (
+                      <span>#{slotIdx + 1}</span>
+                    )}
+                  </div>
+                );
+              })}
+              {rustBridge.isDesktop && (
+                <button
+                  type="button"
+                  className={`btn btn-xs ${hoverSync.active ? 'btn-cyan' : ''}`}
+                  onClick={() => {
+                    playSoftTap(settings.soundEffects, settings.soundVolume);
+                    rustBridge.setHoverSyncMode(!hoverSync.active, 15);
+                  }}
+                  title="Wczytaj posiadane karty z połowy meczu — najedź myszką na swoje ikonki w LoL-u (Alt+A)"
+                >
+                  <Target size={11} />
+                  <span>{hoverSync.active ? `Najedź (${hoverSync.remainingSec}s)` : 'Wczytaj (Alt+A)'}</span>
+                </button>
+              )}
+              {pickedAugmentIds.length > 0 && (
+                <button
+                  type="button"
+                  className="icon-btn-sm"
+                  onClick={() => setPickedAugmentIds([])}
+                  title="Wyczyść karty z tego meczu"
+                >
+                  <RotateCcw size={12} />
+                </button>
+              )}
             </div>
           )}
-        </div>
-
-        {/* AUTO-SAVED RUN AUGMENT SLOTS (SHOWN ONLY WHEN RELEVANT — NEVER CLUTTERING OPCJE/PROFIL!) */}
-        {(activeTab === 'gra' ||
-          activeTab === 'cards' ||
-          leagueStatus.phase === 'in_game' ||
-          pickedAugmentIds.length > 0) && (
-          <div className="run-slots-row">
-            {[0, 1, 2, 3].map((slotIdx) => {
-              const p = pickedAugObjects[slotIdx];
-              return (
-                <div
-                  key={slotIdx}
-                  className={`run-slot ${p ? 'filled' : ''}`}
-                  onClick={() => p && togglePickAugment(p.id)}
-                  title={
-                    p
-                      ? `${p.namePl || p.name} (kliknij, aby usunąć)`
-                      : `Karta #${slotIdx + 1} — zapisuje się automatycznie po kliknięciu w grze`
-                  }
-                >
-                  {p ? (
-                    <>
-                      {p.icon && <img src={p.icon} alt="" />}
-                      <span>{p.namePl || p.name}</span>
-                      <X size={10} />
-                    </>
-                  ) : (
-                    <span>#{slotIdx + 1}</span>
-                  )}
-                </div>
-              );
-            })}
-            {rustBridge.isDesktop && (
-              <button
-                className={`btn btn-xs ${hoverSync.active ? 'btn-cyan' : ''}`}
-                style={{ height: 24, padding: '0 8px', fontSize: 10.5 }}
-                onClick={() => {
-                  playSoftTap(settings.soundEffects, settings.soundVolume);
-                  rustBridge.setHoverSyncMode(!hoverSync.active, 15);
-                }}
-                title="Wczytaj posiadane karty z połowy meczu — najedź myszką na swoje ikonki w LoL-u (Alt+A)"
-              >
-                <Target size={11} />
-                <span>{hoverSync.active ? `Najedź (${hoverSync.remainingSec}s)` : 'Wczytaj (Alt+A)'}</span>
-              </button>
-            )}
-            {pickedAugmentIds.length > 0 && (
-              <button
-                className="icon-btn-sm"
-                onClick={() => setPickedAugmentIds([])}
-                title="Wyczyść karty z tego meczu"
-              >
-                <RotateCcw size={12} />
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* SLIM RAIL RIGHT HEADER CONTROLS (STATUS + CHAMPION PICKER + HUD PREVIEW) */}
-        <div className="rail-header-actions">
-          <span
-            className={`rail-status-pill ${
-              leagueStatus.phase === 'in_game' || leagueStatus.readyCheckActive
-                ? 'live'
-                : leagueStatus.connected
-                ? 'online'
-                : ''
-            }`}
-            title={
-              patchInfo.mismatch
-                ? `Dane ${patchInfo.dataPatch} · Klient ${patchInfo.clientShort}`
-                : statusHeadline
-            }
-          >
-            <span className="rail-status-dot" />
-            <span>{statusHeadline}</span>
-          </span>
-
-          <button
-            type="button"
-            className="rail-champ-btn"
-            onClick={() => {
-              setChampSearch('');
-              setChampModalOpen(true);
-            }}
-            title="Wybierz bohatera (Ctrl+K)"
-          >
-            {showActiveChampChip ? (
-              <>
-                <img src={champion.icon} alt={champion.name} />
-                <span>{champion.name}</span>
-                <ChevronDown size={12} />
-              </>
-            ) : (
-              <>
-                <Search size={12} />
-                <span>Postać</span>
-                <kbd>Ctrl+K</kbd>
-              </>
-            )}
-          </button>
-
-          {rustBridge.isDesktop && (
-            <button
-              type="button"
-              className={`rail-hud-btn ${overlayStatus.previewMode ? 'preview-on' : ''}`}
-              onClick={() => rustBridge.setPreviewMode(!overlayStatus.previewMode)}
-              title="Podgląd i kalibracja nakładki HUD na ekranie"
-            >
-              {overlayStatus.previewMode ? '■ Zamknij HUD' : '▶ Podgląd HUD'}
-            </button>
-          )}
-        </div>
-
-        {/* CUSTOM FRAMELESS WINDOW CONTROLS (— □ ✕) */}
-        <div className="win-ctrl-strip">
-          <button
-            type="button"
-            className="win-ctrl-btn"
-            onClick={() => rustBridge.windowMinimize()}
-            title="Minimalizuj"
-          >
-            <Minus size={13} />
-          </button>
-          <button
-            type="button"
-            className="win-ctrl-btn"
-            onClick={() => rustBridge.windowToggleMaximize()}
-            title="Maksymalizuj / Przywróć"
-          >
-            <Square size={11} />
-          </button>
-          <button
-            type="button"
-            className="win-ctrl-btn close"
-            onClick={() => rustBridge.windowClose()}
-            title="Zamknij ChaosHub"
-          >
-            <X size={13} />
-          </button>
-        </div>
+        </nav>
       </div>
 
       {/* 3. WORKSPACE */}

@@ -9860,3 +9860,523 @@ html[data-ui-skin="obsidian"] .profile-hero-scrim {
 .patch-tag.nerf { background: rgba(255, 123, 137, 0.16); color: #fda4af; border: 1px solid rgba(255, 123, 137, 0.36); }
 .patch-tag.adj  { background: rgba(250, 204, 21, 0.16); color: #fde68a; border: 1px solid rgba(250, 204, 21, 0.36); }
 .patch-tag.new  { background: color-mix(in srgb, var(--cyan) 18%, transparent); color: var(--cyan); border: 1px solid var(--cyan-border); }
+
+
+/* =========================================================
+   CHAOSHUB STUDIO v0.21.0 — PRO ESPORTS DESKTOP CLIENT
+   Linear + Blitz Pro + Riot Client. Semantic tokens only.
+   ========================================================= */
+html:not(.overlay-mode) .vodka-shell {
+  display: grid !important;
+  grid-template-columns: 64px minmax(0, 1fr) !important;
+  grid-template-rows: 44px auto minmax(0, 1fr) !important;
+  height: 100vh;
+  background:
+    radial-gradient(760px 240px at 18% -12%, color-mix(in srgb, var(--cyan) 9%, transparent), transparent 72%),
+    var(--bg-0);
+  color: var(--text-1);
+}
+html:not(.overlay-mode) .ch-header-stack { display: contents; }
+html:not(.overlay-mode) .vodka-topbar {
+  grid-column: 1 !important;
+  grid-row: 1 / -1 !important;
+  width: 64px !important;
+  height: auto !important;
+  min-height: 0;
+  padding: 10px 0 12px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--bg-1);
+  border-right: 1px solid var(--border-1);
+  border-bottom: none;
+  box-shadow: inset -1px 0 0 var(--border-1), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  z-index: 40;
+}
+html:not(.overlay-mode) .vodka-wordmark,
+html:not(.overlay-mode) .vodka-nav-label,
+html:not(.overlay-mode) .vodka-topbar::before { display: none !important; }
+html:not(.overlay-mode) .vodka-top-left {
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+}
+html:not(.overlay-mode) .vodka-main-nav {
+  position: relative;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+html:not(.overlay-mode) .vodka-nav-tab {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  transform: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--text-3);
+  box-shadow: none;
+}
+html:not(.overlay-mode) .vodka-nav-tab > span,
+html:not(.overlay-mode) .vodka-nav-inner { transform: none; display: inline-flex; }
+html:not(.overlay-mode) .vodka-nav-tab:hover {
+  background: var(--bg-2);
+  border-color: var(--border-1);
+  color: var(--text-1);
+}
+html:not(.overlay-mode) .vodka-nav-tab.active {
+  background: color-mix(in srgb, var(--cyan) 14%, var(--bg-2));
+  border-color: var(--cyan-border);
+  color: var(--text-1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+html:not(.overlay-mode) .vodka-nav-tab.active .vodka-nav-icon { color: var(--cyan); }
+html:not(.overlay-mode) .vodka-nav-slider {
+  left: 0;
+  top: 0;
+  width: 3px !important;
+  height: 22px;
+  border-radius: 0 3px 3px 0;
+  background: var(--cyan);
+  box-shadow: none;
+}
+html:not(.overlay-mode) .vodka-nav-tab::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--bg-2);
+  border: 1px solid var(--border-2);
+  color: var(--text-1);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 80;
+}
+html:not(.overlay-mode) .vodka-nav-tab:hover::after { opacity: 1; }
+html:not(.overlay-mode) .rail-bottom-dock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-1);
+}
+html:not(.overlay-mode) .rail-icon-action,
+html:not(.overlay-mode) .rail-ver-tag {
+  background: var(--bg-0);
+  border: 1px solid var(--border-1);
+  color: var(--text-3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+html:not(.overlay-mode) .rail-icon-action { width: 36px; height: 36px; border-radius: 10px; }
+html:not(.overlay-mode) .rail-icon-action.active,
+html:not(.overlay-mode) .rail-avatar-btn.active {
+  color: var(--cyan);
+  border-color: var(--cyan-border);
+  background: color-mix(in srgb, var(--cyan) 12%, var(--bg-1));
+}
+html:not(.overlay-mode) .rail-avatar-btn {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border-2);
+  background: var(--bg-0);
+}
+html:not(.overlay-mode) .rail-ava-dot { border-color: var(--bg-1); background: var(--text-3); }
+html:not(.overlay-mode) .rail-ava-dot.online { background: var(--mint); }
+html:not(.overlay-mode) .rail-ava-dot.live { background: var(--cyan); }
+
+/* ROW 1: FRAMELESS TITLEBAR — ZERO WRAPPING EVER */
+html:not(.overlay-mode) .ch-titlebar {
+  grid-column: 2;
+  grid-row: 1;
+  height: 44px;
+  min-height: 44px;
+  max-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px 0 18px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  background: var(--bg-1);
+  border-bottom: 1px solid var(--border-1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+html:not(.overlay-mode) .ch-title-cluster {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+html:not(.overlay-mode) .ch-page-title {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+html:not(.overlay-mode) .ch-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 190px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-1);
+  background: var(--bg-0);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+  overflow: hidden;
+}
+html:not(.overlay-mode) .ch-status-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html:not(.overlay-mode) .ch-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-3);
+  flex-shrink: 0;
+}
+html:not(.overlay-mode) .ch-status-chip.online .ch-status-dot { background: var(--mint); }
+html:not(.overlay-mode) .ch-status-chip.live {
+  border-color: var(--cyan-border);
+  color: var(--text-1);
+  background: color-mix(in srgb, var(--cyan) 14%, var(--bg-0));
+}
+html:not(.overlay-mode) .ch-status-chip.live .ch-status-dot { background: var(--cyan); }
+html:not(.overlay-mode) .ch-drag-spacer { flex: 1; min-width: 12px; height: 100%; }
+html:not(.overlay-mode) .ch-title-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+html:not(.overlay-mode) .ch-vsep { width: 1px; height: 16px; background: var(--border-2); flex-shrink: 0; }
+html:not(.overlay-mode) .rail-champ-btn,
+html:not(.overlay-mode) .rail-hud-btn {
+  height: 28px;
+  border-radius: 8px;
+  background: var(--bg-2);
+  border: 1px solid var(--border-1);
+  color: var(--text-1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+html:not(.overlay-mode) .rail-champ-btn:hover,
+html:not(.overlay-mode) .rail-hud-btn:hover {
+  background: var(--bg-3);
+  border-color: var(--border-2);
+  color: var(--text-1);
+}
+html:not(.overlay-mode) .rail-hud-btn.preview-on {
+  background: color-mix(in srgb, var(--danger) 18%, var(--bg-2));
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--border-2));
+  color: var(--text-1);
+}
+html:not(.overlay-mode) .win-ctrl-strip {
+  display: flex;
+  align-items: stretch;
+  flex-shrink: 0;
+  height: 44px;
+  margin-right: -8px;
+  margin-left: 0 !important;
+  padding-left: 0 !important;
+  border-left: none !important;
+  white-space: nowrap;
+}
+html:not(.overlay-mode) .win-ctrl-btn {
+  width: 42px;
+  height: 44px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+html:not(.overlay-mode) .win-ctrl-btn:hover { background: var(--bg-3); color: var(--text-1); }
+html:not(.overlay-mode) .win-ctrl-btn.close:hover {
+  background: var(--danger);
+  color: #fff;
+}
+
+/* ROW 2: CLEAN EDITORIAL UNDERLINE SUB-NAVIGATION RIBBON */
+html:not(.overlay-mode) .ch-subnav-ribbon {
+  grid-column: 2;
+  grid-row: 2;
+  height: 42px;
+  min-height: 42px;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 18px 0 8px;
+  background: color-mix(in srgb, var(--bg-1) 55%, var(--bg-0));
+  border-bottom: 1px solid var(--border-1);
+  overflow: hidden;
+}
+html:not(.overlay-mode) .ch-underline-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  padding: 0;
+  border-radius: 0;
+}
+html:not(.overlay-mode) .ch-underline-tab {
+  position: relative;
+  height: 42px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.14s ease;
+}
+html:not(.overlay-mode) .ch-underline-tab:hover { color: var(--text-1); }
+html:not(.overlay-mode) .ch-underline-tab.active { color: var(--text-1); }
+html:not(.overlay-mode) .ch-underline-tab.active::after {
+  content: '';
+  display: block;
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--cyan);
+}
+html:not(.overlay-mode) .ch-run-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+html:not(.overlay-mode) .ch-run-tools .run-slot {
+  height: 24px;
+  max-width: 132px;
+  border-radius: 6px;
+  background: var(--bg-1);
+  border: 1px solid var(--border-1);
+  color: var(--text-3);
+  box-shadow: none;
+}
+html:not(.overlay-mode) .ch-run-tools .run-slot.filled {
+  color: var(--text-1);
+  border-color: var(--cyan-border);
+}
+html:not(.overlay-mode) .ch-run-tools .btn {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  box-shadow: none;
+}
+
+/* ROW 3: WORKSPACE WITH SUBTLE AMBIENT STUDIO WASH */
+html:not(.overlay-mode) .main-scroll {
+  grid-column: 2 !important;
+  grid-row: 3 !important;
+  min-height: 0;
+  padding: 20px 26px 36px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--cyan) 5%, transparent), transparent 140px),
+    var(--bg-0);
+}
+
+/* ARCHITECTURAL SURFACES, SHARPER RADII & EDITORIAL TIER SPINES */
+html:not(.overlay-mode) .card-surface,
+html:not(.overlay-mode) .panel,
+html:not(.overlay-mode) .champ-hero-banner,
+html:not(.overlay-mode) .vodka-preset-tile,
+html:not(.overlay-mode) .mh-row-v2,
+html:not(.overlay-mode) .mh-kpi-strip,
+html:not(.overlay-mode) .scout-card,
+html:not(.overlay-mode) .item-tier-lane,
+html:not(.overlay-mode) .tier-lane {
+  border-radius: 10px;
+  background: var(--bg-1);
+  border: 1px solid var(--border-1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.055);
+}
+html:not(.overlay-mode) .vodka-preset-tile {
+  height: 58px;
+  transform: none;
+  padding: 0 14px;
+}
+html:not(.overlay-mode) .vodka-preset-tile > * { transform: none; }
+html:not(.overlay-mode) .vodka-preset-tile:hover {
+  transform: none;
+  background: var(--bg-2);
+  border-color: var(--border-2);
+}
+html:not(.overlay-mode) .vodka-preset-tile.active {
+  background: color-mix(in srgb, var(--cyan) 14%, var(--bg-1));
+  border-color: var(--cyan-border);
+  color: var(--text-1);
+  box-shadow: inset 3px 0 0 var(--cyan), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+html:not(.overlay-mode) .vodka-preset-name { font-style: normal; letter-spacing: -0.01em; }
+html:not(.overlay-mode) .champ-hero-banner { padding: 16px 18px; overflow: hidden; }
+html:not(.overlay-mode) .mh-row-v2 { min-height: 50px; border-radius: 10px; }
+html:not(.overlay-mode) .mh-row-v2:hover { background: var(--bg-2); border-color: var(--border-2); }
+html:not(.overlay-mode) .scout-card.me { border-color: var(--cyan-border); }
+html:not(.overlay-mode) .scout-card.enemy { box-shadow: inset 3px 0 0 var(--danger), inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+html:not(.overlay-mode) .scout-card.ally { box-shadow: inset 3px 0 0 var(--mint), inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+
+/* Editorial Tier Spines (S+ through D) */
+html:not(.overlay-mode) .tier-lane,
+html:not(.overlay-mode) .item-tier-lane {
+  border-left: 3px solid var(--border-2);
+  padding-left: 12px;
+}
+html:not(.overlay-mode) .tier-lane:has(.tier-splus),
+html:not(.overlay-mode) .item-tier-lane:has(.tier-splus) { border-left-color: #d946ef; }
+html:not(.overlay-mode) .tier-lane:has(.tier-s),
+html:not(.overlay-mode) .item-tier-lane:has(.tier-s) { border-left-color: #facc15; }
+html:not(.overlay-mode) .tier-lane:has(.tier-a),
+html:not(.overlay-mode) .item-tier-lane:has(.tier-a) { border-left-color: #34d399; }
+html:not(.overlay-mode) .tier-lane:has(.tier-b),
+html:not(.overlay-mode) .item-tier-lane:has(.tier-b) { border-left-color: #38bdf8; }
+html:not(.overlay-mode) .tier-lane:has(.tier-c),
+html:not(.overlay-mode) .item-tier-lane:has(.tier-c) { border-left-color: #94a3b8; }
+html:not(.overlay-mode) .tier-lane:has(.tier-d),
+html:not(.overlay-mode) .item-tier-lane:has(.tier-d) { border-left-color: #64748b; }
+
+html:not(.overlay-mode) .btn,
+html:not(.overlay-mode) .pill-btn,
+html:not(.overlay-mode) .search-input,
+html:not(.overlay-mode) input,
+html:not(.overlay-mode) select,
+html:not(.overlay-mode) textarea {
+  border-radius: 8px;
+  box-shadow: none;
+}
+html:not(.overlay-mode) .btn-cyan {
+  background: color-mix(in srgb, var(--cyan) 18%, var(--bg-2));
+  border-color: var(--cyan-border);
+  color: var(--text-1);
+}
+
+/* Settings Sticky Horizontal Category Filter Bar */
+html:not(.overlay-mode) .settings-cat-nav {
+  position: sticky;
+  top: -20px;
+  z-index: 12;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px;
+  margin-bottom: 2px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg-1) 94%, var(--bg-0));
+  border: 1px solid var(--border-1);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+html:not(.overlay-mode) .settings-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+html:not(.overlay-mode) .settings-cat-pill:hover {
+  background: var(--bg-2);
+  color: var(--text-1);
+}
+html:not(.overlay-mode) .settings-cat-pill.active {
+  background: color-mix(in srgb, var(--cyan) 15%, var(--bg-2));
+  border-color: var(--cyan-border);
+  color: var(--text-1);
+}
+
+/* Upgraded Release Notes / Changelog Markdown Styles */
+html:not(.overlay-mode) .updater-md-h1 { margin: 12px 0 6px; font-size: 16px; font-weight: 800; color: var(--text-1); }
+html:not(.overlay-mode) .updater-md-h2 { margin: 10px 0 4px; font-size: 14.5px; font-weight: 750; color: var(--text-1); }
+html:not(.overlay-mode) .updater-md-h3 { margin: 9px 0 4px; font-size: 12.5px; font-weight: 750; letter-spacing: 0.04em; text-transform: uppercase; color: var(--cyan); }
+html:not(.overlay-mode) .updater-md-h4 { margin: 8px 0 3px; font-size: 12.5px; font-weight: 750; color: var(--text-1); }
+html:not(.overlay-mode) .updater-md-h5 { margin: 6px 0 2px; font-size: 11.5px; font-weight: 700; color: var(--text-2); }
+html:not(.overlay-mode) .updater-md-hr { border: none; border-top: 1px solid var(--border-1); margin: 10px 0; }
+html:not(.overlay-mode) .updater-md-quote {
+  margin: 7px 0;
+  padding: 7px 12px;
+  border-left: 2px solid var(--cyan);
+  background: var(--bg-2);
+  color: var(--text-2);
+  border-radius: 0 8px 8px 0;
+}
+html:not(.overlay-mode) .updater-md-table {
+  width: 100%;
+  margin: 8px 0;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+html:not(.overlay-mode) .updater-md-table th,
+html:not(.overlay-mode) .updater-md-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border-1);
+  text-align: left;
+  word-break: break-all;
+}
+html:not(.overlay-mode) .updater-md-table th {
+  color: var(--text-3);
+  font-weight: 700;
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+html:not(.overlay-mode) .updater-md-em { font-style: italic; color: var(--text-1); }
+html:not(.overlay-mode) .updater-md-link { color: var(--cyan); text-decoration: none; }
+html:not(.overlay-mode) .updater-md-link:hover { text-decoration: underline; }
+@media (max-width: 899px) {
+  html:not(.overlay-mode) .ch-page-title { letter-spacing: 0.02em; }
+  html:not(.overlay-mode) .ch-status-chip { max-width: 96px; }
+}

@@ -22,9 +22,7 @@ import {
   Clock,
   Crown,
   Heart,
-  Flame,
-  TrendingUp,
-  Activity
+  Flame
 } from 'lucide-react';
 import {
   findChampionByName,
@@ -145,7 +143,6 @@ const GameTab = React.memo(function GameTab({
   const [expandedEnemyKey, setExpandedEnemyKey] = useState(null);
   const [inspectedPlayer, setInspectedPlayer] = useState(null);
   const [showAllStats, setShowAllStats] = useState(false);
-  const [showLiveFeed, setShowLiveFeed] = useState(false);
 
   const phase = leagueStatus.phase || 'offline';
   const isInGame = phase === 'in_game';
@@ -235,16 +232,6 @@ const GameTab = React.memo(function GameTab({
     }
     return out;
   }, [quickCounters]);
-  const liveEventFeed = useMemo(() => {
-    const real = leagueStatus.liveEvents || [];
-    if (isInGame) return [...real].reverse().slice(0, 14);
-    return [
-      { eventId: 4, eventName: 'Multikill', eventTime: 710, killerName: champion.name, victimName: '', killStreak: 3, turretName: '' },
-      { eventId: 3, eventName: 'TurretKilled', eventTime: 645, killerName: champion.name, victimName: '', killStreak: 0, turretName: 'Wieża zewnętrzna' },
-      { eventId: 2, eventName: 'Ace', eventTime: 530, killerName: champion.name, victimName: '', killStreak: 0, turretName: '' },
-      { eventId: 1, eventName: 'FirstBlood', eventTime: 78, killerName: champion.name, victimName: '', killStreak: 0, turretName: '' }
-    ];
-  }, [isInGame, leagueStatus.liveEvents, champion.name]);
 
   // Ultra-fast quick search results (augments + items!)
   const quickSearchResults = useMemo(() => {
@@ -1343,64 +1330,6 @@ const GameTab = React.memo(function GameTab({
           </div>
         </div>
       </div>
-
-      {/* COMPACT COLLAPSIBLE LIVE EVENT FEED */}
-      {liveEventFeed.length > 0 && (
-        <div className="card-surface" style={{ padding: '10px 14px' }}>
-          <button
-            type="button"
-            className="live-feed-toggle"
-            onClick={() => setShowLiveFeed((v) => !v)}
-          >
-            <span className="section-title">
-              <Activity size={13} color="var(--cyan)" /> Zdarzenia w meczu ({liveEventFeed.length})
-            </span>
-            <span style={{ fontSize: 11, color: 'var(--text-3)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              {showLiveFeed ? 'Zwiń' : 'Rozwiń'}
-              {showLiveFeed ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-            </span>
-          </button>
-
-          {showLiveFeed && (
-            <div className="live-feed-list" style={{ marginTop: 8 }}>
-              {liveEventFeed.map((ev, i) => {
-                let badge = 'ZABÓJSTWO';
-                let tone = 'kill';
-                let desc = `${ev.killerName || 'Gracz'} wyeliminował ${ev.victimName || 'przeciwnika'}`;
-                if (ev.eventName === 'FirstBlood') {
-                  badge = 'FIRST BLOOD';
-                  tone = 'fb';
-                  desc = `${ev.killerName || 'Gracz'} zdobył Pierwszą Krew!`;
-                } else if (ev.eventName === 'Multikill') {
-                  const ks = Number(ev.killStreak || 2);
-                  badge = ks >= 5 ? 'PENTA KILL!' : ks === 4 ? 'QUADRA KILL' : ks === 3 ? 'TRIPLE KILL' : 'DOUBLE KILL';
-                  tone = ks >= 4 ? 'penta' : 'multi';
-                  desc = `${ev.killerName || 'Gracz'} — seria ${ks} zabójstw!`;
-                } else if (ev.eventName === 'Ace') {
-                  badge = 'ACE!';
-                  tone = 'ace';
-                  desc = `As! Cała drużyna wyeliminowana (${ev.killerName || 'Zespół'})`;
-                } else if (ev.eventName === 'TurretKilled' || ev.eventName === 'FirstBrick') {
-                  badge = ev.eventName === 'FirstBrick' ? '1. WIEŻA' : 'WIEŻA';
-                  tone = 'obj';
-                  desc = `${ev.killerName || 'Drużyna'} zniszczył wieżę`;
-                } else if (ev.eventName === 'InhibKilled') {
-                  badge = 'INHIBITOR';
-                  tone = 'obj';
-                  desc = `${ev.killerName || 'Drużyna'} zniszczył inhibitor!`;
-                }
-                return (
-                  <div key={`${ev.eventId}-${i}`} className={`live-feed-row tone-${tone}`}>
-                    <span className="live-feed-time">{formatDuration(ev.eventTime)}</span>
-                    <span className={`live-feed-badge tone-${tone}`}>{badge}</span>
-                    <span className="live-feed-desc">{desc}</span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
 
       {/* CLICK-ANY-PLAYER CHAMPION BUILDS INSPECTOR MODAL */}
       {inspectedPlayer && (

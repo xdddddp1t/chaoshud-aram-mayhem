@@ -361,7 +361,7 @@ export default function SettingsTab({
         )}
       </div>
 
-      {/* 2. CLEAN APPEARANCE (ONLY 2 STYLES: ATELIER & CLASSIC + ACCENT COLOR) */}
+      {/* 2. APPEARANCE (SLIM RAIL · ATELIER · CLASSIC + ACCENT COLOR) */}
       <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div className="section-head" style={{ marginBottom: 0 }}>
           <span className="section-title">
@@ -369,7 +369,7 @@ export default function SettingsTab({
           </span>
         </div>
 
-        <div className="skin-picker-grid two-skins">
+        <div className="skin-picker-grid three-skins">
           {UI_SKINS.map((skin) => {
             const isSelected = activeSkin === skin.id;
             return (
@@ -381,6 +381,29 @@ export default function SettingsTab({
                 onClick={() => set('uiSkin', skin.id)}
               >
                 <div className={`skin-mini-stage stage-${skin.id}`} aria-hidden="true">
+                  {skin.id === 'rail' && (
+                    <>
+                      <div className="sm-slim-rail">
+                        <span className="sm-brand-dot" />
+                        <span className="sm-icon-sq active" />
+                        <span className="sm-icon-sq" />
+                        <span className="sm-icon-sq" />
+                        <span className="sm-icon-sq" />
+                        <span className="sm-avatar sm-ava-bottom" />
+                      </div>
+                      <div className="sm-body">
+                        <div className="sm-segbar">
+                          <span className="sm-seg-pill active" />
+                          <span className="sm-seg-pill" />
+                          <span className="sm-seg-pill" />
+                        </div>
+                        <div className="sm-grid-2">
+                          <div className="sm-card" />
+                          <div className="sm-card" />
+                        </div>
+                      </div>
+                    </>
+                  )}
                   {skin.id === 'atelier' && (
                     <>
                       <div className="sm-rail">

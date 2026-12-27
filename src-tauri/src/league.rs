@@ -166,6 +166,80 @@ pub struct MasteryEntry {
     pub champion_key: i64,
     pub champion_level: u32,
     pub champion_points: i64,
+    pub points_until_next_level: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChampionBgSkin {
+    pub id: i64,
+    pub skin_num: i64,
+    pub name: String,
+    pub owned: bool,
+    pub is_base: bool,
+    pub rarity: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OwnedIconItem {
+    pub id: i64,
+    pub title: String,
+    pub is_classic: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChallengeTitleEntry {
+    pub item_id: String,
+    pub name: String,
+    pub description: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChallengeTokenEntry {
+    pub id: i64,
+    pub name: String,
+    pub level: String,
+    pub value: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChallengesCatalog {
+    pub ok: bool,
+    pub titles: Vec<ChallengeTitleEntry>,
+    pub tokens: Vec<ChallengeTokenEntry>,
+    pub selected_title_id: String,
+    pub selected_challenge_ids: Vec<i64>,
+    pub banner_accent: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LootEntry {
+    pub loot_id: String,
+    pub name: String,
+    pub category: String,
+    pub count: u32,
+    pub disenchant_value: i64,
+    pub disenchant_currency: String,
+    pub is_owned_champ: bool,
+    pub champion_key: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LootInventorySummary {
+    pub ok: bool,
+    pub champion_shards: Vec<LootEntry>,
+    pub skin_shards: Vec<LootEntry>,
+    pub materials: Vec<LootEntry>,
+    pub total_champ_be: i64,
+    pub duplicate_champ_be: i64,
+    pub duplicate_champ_count: u32,
+    pub total_skin_oe: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -181,9 +255,22 @@ pub struct RiotAccountDetails {
     pub availability: String,
     pub status_message: String,
     pub background_skin_id: i64,
+    pub ranked_solo: String,
+    pub ranked_flex: String,
+    pub hovercard_tier: String,
+    pub hovercard_division: String,
+    pub hovercard_queue: String,
+    pub regalia_crest_type: String,
+    pub regalia_prestige_crest: i64,
     pub challenge_title: String,
+    pub selected_title_id: String,
+    pub selected_challenge_ids: Vec<i64>,
+    pub banner_accent: String,
     pub challenge_level: String,
     pub challenge_points: i64,
+    pub owned_champions_count: u32,
+    pub owned_skins_count: u32,
+    pub owned_icons_count: u32,
     pub chests: u32,
     pub keys: u32,
     pub capsules: u32,
@@ -3137,6 +3224,41 @@ fn norm_pen_pct(raw: f64) -> i32 {
     }
 }
 
+fn format_ranked_queue_line(q: &Value) -> String {
+    let tier = q.get("tier").and_then(|x| x.as_str()).unwrap_or("");
+    if tier.is_empty() || tier.eq_ignore_ascii_case("NONE") || tier.eq_ignore_ascii_case("NA") {
+        return "Unranked".to_string();
+    }
+    let tier_pl = match tier.to_ascii_uppercase().as_str() {
+        "IRON" => "Żelazo",
+        "BRONZE" => "Brąz",
+        "SILVER" => "Srebro",
+        "GOLD" => "Złoto",
+        "PLATINUM" => "Platyna",
+        "EMERALD" => "Szmaragd",
+        "DIAMOND" => "Diament",
+        "MASTER" => "Mistrz",
+        "GRANDMASTER" => "Arcymistrz",
+        "CHALLENGER" => "Pretendent",
+        _ => tier,
+    };
+    let div = q.get("division").and_then(|x| x.as_str()).unwrap_or("");
+    let lp = q.get("leaguePoints").and_then(|x| x.as_i64()).unwrap_or(0);
+    let wins = q.get("wins").and_then(|x| x.as_i64()).unwrap_or(0);
+    let losses = q.get("losses").and_then(|x| x.as_i64()).unwrap_or(0);
+    let div_part = if div.is_empty() || div.eq_ignore_ascii_case("NA") || matches!(tier.to_ascii_uppercase().as_str(), "MASTER" | "GRANDMASTER" | "CHALLENGER") {
+        String::new()
+    } else {
+        format!(" {}", div)
+    };
+    if wins + losses > 0 {
+        let wr = ((wins as f64 / (wins + losses) as f64) * 100.0).round() as i64;
+        format!("{}{} · {} LP ({}% WR)", tier_pl, div_part, lp, wr)
+    } else {
+        format!("{}{} · {} LP", tier_pl, div_part, lp)
+    }
+}
+
 pub async fn lcu_get_riot_account_details(client: &Client) -> RiotAccountDetails {
     let Some(lock) = read_lockfile() else {
         return RiotAccountDetails {
@@ -3150,9 +3272,22 @@ pub async fn lcu_get_riot_account_details(client: &Client) -> RiotAccountDetails
             availability: "offline".to_string(),
             status_message: String::new(),
             background_skin_id: 0,
+            ranked_solo: String::new(),
+            ranked_flex: String::new(),
+            hovercard_tier: String::new(),
+            hovercard_division: String::new(),
+            hovercard_queue: String::new(),
+            regalia_crest_type: "prestige".to_string(),
+            regalia_prestige_crest: 1,
             challenge_title: String::new(),
+            selected_title_id: String::new(),
+            selected_challenge_ids: Vec::new(),
+            banner_accent: String::new(),
             challenge_level: String::new(),
             challenge_points: 0,
+            owned_champions_count: 0,
+            owned_skins_count: 0,
+            owned_icons_count: 0,
             chests: 0,
             keys: 0,
             capsules: 0,
@@ -3202,6 +3337,9 @@ pub async fn lcu_get_riot_account_details(client: &Client) -> RiotAccountDetails
 
     let mut availability = "chat".to_string();
     let mut status_message = String::new();
+    let mut hovercard_tier = String::new();
+    let mut hovercard_division = String::new();
+    let mut hovercard_queue = String::new();
     if let Ok(r) = client
         .get(format!("{}/lol-chat/v1/me", base_url))
         .header("Authorization", &auth)
@@ -3220,6 +3358,23 @@ pub async fn lcu_get_riot_account_details(client: &Client) -> RiotAccountDetails
                     .and_then(|x| x.as_str())
                     .unwrap_or("")
                     .to_string();
+                if let Some(lol) = v.get("lol").and_then(|x| x.as_object()) {
+                    hovercard_tier = lol
+                        .get("rankedLeagueTier")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    hovercard_division = lol
+                        .get("rankedLeagueDivision")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    hovercard_queue = lol
+                        .get("rankedLeagueQueue")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                }
             }
         }
     }
@@ -3238,7 +3393,56 @@ pub async fn lcu_get_riot_account_details(client: &Client) -> RiotAccountDetails
         }
     }
 
+    let mut ranked_solo = "Unranked".to_string();
+    let mut ranked_flex = "Unranked".to_string();
+    if let Ok(r) = client
+        .get(format!("{}/lol-ranked/v1/current-ranked-stats", base_url))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        if r.status().is_success() {
+            if let Ok(v) = r.json::<Value>().await {
+                if let Some(qm) = v.get("queueMap") {
+                    if let Some(s) = qm.get("RANKED_SOLO_5x5") {
+                        ranked_solo = format_ranked_queue_line(s);
+                    }
+                    if let Some(f) = qm.get("RANKED_FLEX_SR") {
+                        ranked_flex = format_ranked_queue_line(f);
+                    }
+                }
+            }
+        }
+    }
+
+    let mut regalia_crest_type = "prestige".to_string();
+    let mut regalia_prestige_crest = 1i64;
+    if let Ok(r) = client
+        .get(format!("{}/lol-regalia/v2/current-summoner/regalia", base_url))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        if r.status().is_success() {
+            if let Ok(v) = r.json::<Value>().await {
+                if let Some(ct) = v.get("preferredCrestType").and_then(|x| x.as_str()) {
+                    if !ct.is_empty() {
+                        regalia_crest_type = ct.to_string();
+                    }
+                }
+                if let Some(pc) = v.get("selectedPrestigeCrest").and_then(|x| x.as_i64()) {
+                    if pc > 0 {
+                        regalia_prestige_crest = pc;
+                    }
+                }
+            }
+        }
+    }
+
     let mut challenge_title = String::new();
+    let mut selected_title_id = String::new();
+    let mut selected_challenge_ids = Vec::new();
+    let mut banner_accent = String::new();
     let mut challenge_level = String::new();
     let mut challenge_points = 0i64;
     if let Ok(r) = client
@@ -3255,12 +3459,71 @@ pub async fn lcu_get_riot_account_details(client: &Client) -> RiotAccountDetails
                     .and_then(|x| x.as_str())
                     .unwrap_or("")
                     .to_string();
+                selected_title_id = v
+                    .get("title")
+                    .and_then(|t| t.get("itemId"))
+                    .and_then(|x| x.as_str().map(String::from).or_else(|| x.as_i64().map(|n| n.to_string())))
+                    .unwrap_or_default();
+                if let Some(top) = v.get("topChallenges").and_then(|x| x.as_array()) {
+                    for tc in top.iter().take(3) {
+                        if let Some(cid) = tc.get("id").and_then(|x| x.as_i64()) {
+                            if cid > 0 {
+                                selected_challenge_ids.push(cid);
+                            }
+                        }
+                    }
+                }
+                banner_accent = v
+                    .get("bannerId")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string();
                 challenge_level = v
                     .get("overallChallengeLevel")
                     .and_then(|x| x.as_str())
                     .unwrap_or("")
                     .to_string();
                 challenge_points = v.get("totalChallengeScore").and_then(|x| x.as_i64()).unwrap_or(0);
+            }
+        }
+    }
+
+    let mut owned_champions_count = 0u32;
+    let mut owned_skins_count = 0u32;
+    let mut owned_icons_count = 0u32;
+    if let Ok(r) = client
+        .get(format!("{}/lol-inventory/v2/inventory/CHAMPION", base_url))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        if r.status().is_success() {
+            if let Ok(arr) = r.json::<Vec<Value>>().await {
+                owned_champions_count = arr.len() as u32;
+            }
+        }
+    }
+    if let Ok(r) = client
+        .get(format!("{}/lol-inventory/v2/inventory/CHAMPION_SKIN", base_url))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        if r.status().is_success() {
+            if let Ok(arr) = r.json::<Vec<Value>>().await {
+                owned_skins_count = arr.len() as u32;
+            }
+        }
+    }
+    if let Ok(r) = client
+        .get(format!("{}/lol-inventory/v2/inventory/SUMMONER_ICON", base_url))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        if r.status().is_success() {
+            if let Ok(arr) = r.json::<Vec<Value>>().await {
+                owned_icons_count = arr.len() as u32;
             }
         }
     }
@@ -3316,13 +3579,17 @@ pub async fn lcu_get_riot_account_details(client: &Client) -> RiotAccountDetails
                     arr.sort_by_key(|v| {
                         std::cmp::Reverse(v.get("championPoints").and_then(|x| x.as_i64()).unwrap_or(0))
                     });
-                    for m in arr.into_iter().take(6) {
+                    for m in arr.into_iter().take(15) {
                         let ckey = m.get("championId").and_then(|x| x.as_i64()).unwrap_or(0);
                         if ckey > 0 {
                             top_mastery.push(MasteryEntry {
                                 champion_key: ckey,
                                 champion_level: m.get("championLevel").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
                                 champion_points: m.get("championPoints").and_then(|x| x.as_i64()).unwrap_or(0),
+                                points_until_next_level: m
+                                    .get("championPointsUntilNextLevel")
+                                    .and_then(|x| x.as_i64())
+                                    .unwrap_or(0),
                             });
                         }
                     }
@@ -3342,15 +3609,875 @@ pub async fn lcu_get_riot_account_details(client: &Client) -> RiotAccountDetails
         availability,
         status_message,
         background_skin_id,
+        ranked_solo,
+        ranked_flex,
+        hovercard_tier,
+        hovercard_division,
+        hovercard_queue,
+        regalia_crest_type,
+        regalia_prestige_crest,
         challenge_title,
+        selected_title_id,
+        selected_challenge_ids,
+        banner_accent,
         challenge_level,
         challenge_points,
+        owned_champions_count,
+        owned_skins_count,
+        owned_icons_count,
         chests,
         keys,
         capsules,
         champ_shards,
         skin_shards,
         top_mastery,
+    }
+}
+
+pub async fn lcu_get_champion_bg_skins(client: &Client, champion_key: i64) -> Vec<ChampionBgSkin> {
+    if champion_key <= 0 {
+        return Vec::new();
+    }
+    let Some(lock) = read_lockfile() else {
+        return Vec::new();
+    };
+    let base_url = lock.base_url();
+    let auth = lock.auth_header();
+
+    let mut owned_set: HashSet<i64> = HashSet::new();
+    if let Some(prof) = fetch_summoner_profile(client, &base_url, &auth).await {
+        let ep = format!(
+            "{}/lol-champions/v1/inventories/{}/champions/{}/skins",
+            base_url, prof.summoner_id, champion_key
+        );
+        if let Ok(r) = client.get(&ep).header("Authorization", &auth).send().await {
+            if r.status().is_success() {
+                if let Ok(arr) = r.json::<Vec<Value>>().await {
+                    for s in arr {
+                        let id = s.get("id").and_then(|x| x.as_i64()).unwrap_or(0);
+                        let owned = s
+                            .get("ownership")
+                            .and_then(|o| o.get("owned"))
+                            .and_then(|x| x.as_bool())
+                            .unwrap_or(false);
+                        if id > 0 && owned {
+                            owned_set.insert(id);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let mut skins = Vec::new();
+    let data_ep = format!(
+        "{}/lol-game-data/assets/v1/champions/{}.json",
+        base_url, champion_key
+    );
+    if let Ok(r) = client.get(&data_ep).header("Authorization", &auth).send().await {
+        if r.status().is_success() {
+            if let Ok(v) = r.json::<Value>().await {
+                if let Some(arr) = v.get("skins").and_then(|x| x.as_array()) {
+                    for s in arr {
+                        let id = s.get("id").and_then(|x| x.as_i64()).unwrap_or(0);
+                        if id <= 0 {
+                            continue;
+                        }
+                        let skin_num = id % 1000;
+                        let name = s
+                            .get("name")
+                            .and_then(|x| x.as_str())
+                            .unwrap_or("")
+                            .to_string();
+                        let is_base = s.get("isBase").and_then(|x| x.as_bool()).unwrap_or(skin_num == 0);
+                        let rarity = s
+                            .get("rarity")
+                            .and_then(|x| x.as_str())
+                            .unwrap_or("kNoRarity")
+                            .trim_start_matches('k')
+                            .to_string();
+                        skins.push(ChampionBgSkin {
+                            id,
+                            skin_num,
+                            name: if name.is_empty() {
+                                format!("Skórka #{}", skin_num)
+                            } else {
+                                name
+                            },
+                            owned: is_base || owned_set.contains(&id),
+                            is_base,
+                            rarity,
+                        });
+                    }
+                }
+            }
+        }
+    }
+    skins
+}
+
+pub async fn lcu_get_owned_icons(client: &Client) -> Vec<OwnedIconItem> {
+    let Some(lock) = read_lockfile() else {
+        return Vec::new();
+    };
+    let base_url = lock.base_url();
+    let auth = lock.auth_header();
+
+    let mut owned_ids: Vec<i64> = Vec::new();
+    if let Ok(r) = client
+        .get(format!("{}/lol-inventory/v2/inventory/SUMMONER_ICON", base_url))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        if r.status().is_success() {
+            if let Ok(arr) = r.json::<Vec<Value>>().await {
+                for item in arr {
+                    if let Some(id) = item.as_i64() {
+                        if id >= 0 {
+                            owned_ids.push(id);
+                        }
+                    } else if let Some(id) = item.get("itemId").and_then(|x| x.as_i64()) {
+                        if id >= 0 {
+                            owned_ids.push(id);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let mut titles: HashMap<i64, String> = HashMap::new();
+    if let Ok(r) = client
+        .get(format!("{}/lol-game-data/assets/v1/summoner-icons.json", base_url))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        if r.status().is_success() {
+            if let Ok(arr) = r.json::<Vec<Value>>().await {
+                for ic in arr {
+                    let id = ic.get("id").and_then(|x| x.as_i64()).unwrap_or(-1);
+                    if id >= 0 {
+                        if let Some(t) = ic.get("title").and_then(|x| x.as_str()) {
+                            if !t.trim().is_empty() {
+                                titles.insert(id, t.trim().to_string());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    owned_ids.sort_unstable();
+    owned_ids.dedup();
+    owned_ids.reverse(); // Newest icons first
+
+    let mut seen: HashSet<i64> = HashSet::new();
+    let mut out: Vec<OwnedIconItem> = Vec::with_capacity(420);
+
+    for id in owned_ids.into_iter().take(400) {
+        if seen.insert(id) {
+            out.push(OwnedIconItem {
+                id,
+                title: titles
+                    .get(&id)
+                    .cloned()
+                    .unwrap_or_else(|| format!("Ikona #{}", id)),
+                is_classic: id <= 29,
+            });
+        }
+    }
+    for cid in [29i64, 0, 1, 7, 10, 23, 28] {
+        if seen.insert(cid) {
+            out.push(OwnedIconItem {
+                id: cid,
+                title: titles
+                    .get(&cid)
+                    .cloned()
+                    .unwrap_or_else(|| format!("Klasyczna #{}", cid)),
+                is_classic: true,
+            });
+        }
+    }
+    out
+}
+
+pub async fn lcu_update_presence_studio(
+    client: &Client,
+    availability: &str,
+    status_message: &str,
+    ranked_tier: &str,
+    ranked_division: &str,
+    ranked_queue: &str,
+) -> LobbyActionResult {
+    let Some(lock) = read_lockfile() else {
+        return LobbyActionResult {
+            ok: false,
+            message: "Klient LoL nie jest uruchomiony".to_string(),
+        };
+    };
+    let base_url = lock.base_url();
+    let auth = lock.auth_header();
+
+    let clean_avail = match availability {
+        "chat" | "dnd" | "away" | "mobile" | "offline" => availability,
+        _ => "chat",
+    };
+
+    let mut lol_map: Option<serde_json::Map<String, Value>> = None;
+    let tier_up = ranked_tier.trim().to_ascii_uppercase();
+    let wants_rank_change = !tier_up.is_empty() && tier_up != "KEEP";
+
+    if wants_rank_change {
+        if let Ok(r) = client
+            .get(format!("{}/lol-chat/v1/me", base_url))
+            .header("Authorization", &auth)
+            .send()
+            .await
+        {
+            if r.status().is_success() {
+                if let Ok(v) = r.json::<Value>().await {
+                    if let Some(obj) = v.get("lol").and_then(|x| x.as_object()) {
+                        lol_map = Some(obj.clone());
+                    }
+                }
+            }
+        }
+        let Some(ref mut map) = lol_map else {
+            return LobbyActionResult {
+                ok: false,
+                message: "Nie udało się odczytać obecnej karty znajomych z LCU (spróbuj ponownie)."
+                    .to_string(),
+            };
+        };
+
+        if tier_up == "NONE" || tier_up == "UNRANKED" {
+            map.insert(
+                "rankedLeagueTier".to_string(),
+                Value::String("UNRANKED".to_string()),
+            );
+            map.insert(
+                "rankedLeagueDivision".to_string(),
+                Value::String("NA".to_string()),
+            );
+        } else if matches!(
+            tier_up.as_str(),
+            "IRON"
+                | "BRONZE"
+                | "SILVER"
+                | "GOLD"
+                | "PLATINUM"
+                | "EMERALD"
+                | "DIAMOND"
+                | "MASTER"
+                | "GRANDMASTER"
+                | "CHALLENGER"
+        ) {
+            map.insert("rankedLeagueTier".to_string(), Value::String(tier_up.clone()));
+            let div_clean = if matches!(tier_up.as_str(), "MASTER" | "GRANDMASTER" | "CHALLENGER") {
+                "I"
+            } else {
+                match ranked_division.trim().to_ascii_uppercase().as_str() {
+                    "I" | "II" | "III" | "IV" => ranked_division.trim(),
+                    _ => "I",
+                }
+            };
+            map.insert(
+                "rankedLeagueDivision".to_string(),
+                Value::String(div_clean.to_ascii_uppercase()),
+            );
+            let q_clean = if ranked_queue.eq_ignore_ascii_case("RANKED_FLEX_SR") {
+                "RANKED_FLEX_SR"
+            } else if ranked_queue.eq_ignore_ascii_case("RANKED_TFT") {
+                "RANKED_TFT"
+            } else {
+                "RANKED_SOLO_5x5"
+            };
+            map.insert(
+                "rankedLeagueQueue".to_string(),
+                Value::String(q_clean.to_string()),
+            );
+        }
+    }
+
+    let mut body_obj = serde_json::Map::new();
+    body_obj.insert("availability".to_string(), Value::String(clean_avail.to_string()));
+    body_obj.insert(
+        "statusMessage".to_string(),
+        Value::String(status_message.chars().take(120).collect::<String>()),
+    );
+    if let Some(map) = lol_map {
+        body_obj.insert("lol".to_string(), Value::Object(map));
+    }
+    let body = Value::Object(body_obj);
+
+    match client
+        .put(format!("{}/lol-chat/v1/me", base_url))
+        .header("Authorization", &auth)
+        .json(&body)
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => LobbyActionResult {
+            ok: true,
+            message: "Zaktualizowano kartę obecności w kliencie LoL!".to_string(),
+        },
+        Ok(r) => LobbyActionResult {
+            ok: false,
+            message: format!("Nie udało się zaktualizować karty (HTTP {})", r.status().as_u16()),
+        },
+        Err(e) => LobbyActionResult {
+            ok: false,
+            message: format!("Błąd połączenia z LCU: {}", e),
+        },
+    }
+}
+
+pub async fn lcu_update_regalia(
+    client: &Client,
+    crest_type: &str,
+    prestige_crest: i64,
+) -> LobbyActionResult {
+    let Some(lock) = read_lockfile() else {
+        return LobbyActionResult {
+            ok: false,
+            message: "Klient LoL nie jest uruchomiony".to_string(),
+        };
+    };
+    let clean_crest = match crest_type.trim().to_ascii_lowercase().as_str() {
+        "ranked" => "ranked",
+        "none" => "none",
+        _ => "prestige",
+    };
+    let safe_prestige = prestige_crest.clamp(1, 21);
+    let body = json!({
+        "preferredCrestType": clean_crest,
+        "selectedPrestigeCrest": safe_prestige
+    });
+    match client
+        .put(format!(
+            "{}/lol-regalia/v2/current-summoner/regalia",
+            lock.base_url()
+        ))
+        .header("Authorization", lock.auth_header())
+        .json(&body)
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => LobbyActionResult {
+            ok: true,
+            message: "Zaktualizowano ramkę profilu w kliencie LoL!".to_string(),
+        },
+        Ok(r) => LobbyActionResult {
+            ok: false,
+            message: format!(
+                "Nie udało się zmienić ramki (sprawdź, czy masz odblokowany ten poziom — HTTP {})",
+                r.status().as_u16()
+            ),
+        },
+        Err(e) => LobbyActionResult {
+            ok: false,
+            message: format!("Błąd LCU: {}", e),
+        },
+    }
+}
+
+fn challenge_tier_rank(level: &str) -> u8 {
+    match level.to_ascii_uppercase().as_str() {
+        "CHALLENGER" => 9,
+        "GRANDMASTER" => 8,
+        "MASTER" => 7,
+        "DIAMOND" => 6,
+        "PLATINUM" => 5,
+        "GOLD" => 4,
+        "SILVER" => 3,
+        "BRONZE" => 2,
+        "IRON" => 1,
+        _ => 0,
+    }
+}
+
+pub async fn lcu_get_challenges_catalog(client: &Client) -> ChallengesCatalog {
+    let Some(lock) = read_lockfile() else {
+        return ChallengesCatalog {
+            ok: false,
+            titles: Vec::new(),
+            tokens: Vec::new(),
+            selected_title_id: String::new(),
+            selected_challenge_ids: Vec::new(),
+            banner_accent: String::new(),
+        };
+    };
+    let base_url = lock.base_url();
+    let auth = lock.auth_header();
+
+    let mut titles = Vec::new();
+    if let Ok(r) = client
+        .get(format!("{}/lol-challenges/v1/titles/local-player", base_url))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        if r.status().is_success() {
+            if let Ok(arr) = r.json::<Vec<Value>>().await {
+                for t in arr {
+                    let acquired = t.get("isAcquired").and_then(|x| x.as_bool()).unwrap_or(true);
+                    if !acquired {
+                        continue;
+                    }
+                    let item_id = t
+                        .get("itemId")
+                        .and_then(|x| x.as_str().map(String::from).or_else(|| x.as_i64().map(|n| n.to_string())))
+                        .unwrap_or_default();
+                    let name = t.get("name").and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
+                    let desc = t
+                        .get("titleAcquisitionName")
+                        .or_else(|| t.get("description"))
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("")
+                        .trim()
+                        .to_string();
+                    if !item_id.is_empty() && !name.is_empty() {
+                        titles.push(ChallengeTitleEntry {
+                            item_id,
+                            name,
+                            description: desc,
+                        });
+                    }
+                }
+            }
+        }
+    }
+    titles.sort_by_key(|a| a.name.to_lowercase());
+
+    let mut tokens = Vec::new();
+    if let Ok(r) = client
+        .get(format!("{}/lol-challenges/v1/challenges/local-player", base_url))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        if r.status().is_success() {
+            if let Ok(map) = r.json::<HashMap<String, Value>>().await {
+                for (_, ch) in map {
+                    let id = ch.get("id").and_then(|x| x.as_i64()).unwrap_or(0);
+                    let level = ch
+                        .get("currentLevel")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("NONE")
+                        .to_string();
+                    let name = ch.get("name").and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
+                    let value = ch
+                        .get("currentValue")
+                        .and_then(|x| x.as_f64())
+                        .unwrap_or(0.0)
+                        .round() as i64;
+                    let is_capstone = ch.get("isCapstone").and_then(|x| x.as_bool()).unwrap_or(false);
+                    if id >= 100 && !name.is_empty() && !is_capstone && challenge_tier_rank(&level) >= 1 {
+                        tokens.push(ChallengeTokenEntry {
+                            id,
+                            name,
+                            level,
+                            value,
+                        });
+                    }
+                }
+            }
+        }
+    }
+    tokens.sort_by(|a, b| {
+        challenge_tier_rank(&b.level)
+            .cmp(&challenge_tier_rank(&a.level))
+            .then_with(|| b.value.cmp(&a.value))
+    });
+    tokens.truncate(80);
+
+    let mut selected_title_id = String::new();
+    let mut selected_challenge_ids = Vec::new();
+    let mut banner_accent = String::new();
+    if let Ok(r) = client
+        .get(format!("{}/lol-challenges/v1/summary-player-data/local-player", base_url))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        if r.status().is_success() {
+            if let Ok(v) = r.json::<Value>().await {
+                selected_title_id = v
+                    .get("title")
+                    .and_then(|t| t.get("itemId"))
+                    .and_then(|x| x.as_str().map(String::from).or_else(|| x.as_i64().map(|n| n.to_string())))
+                    .unwrap_or_default();
+                if let Some(top) = v.get("topChallenges").and_then(|x| x.as_array()) {
+                    for tc in top.iter().take(3) {
+                        if let Some(cid) = tc.get("id").and_then(|x| x.as_i64()) {
+                            if cid > 0 {
+                                selected_challenge_ids.push(cid);
+                            }
+                        }
+                    }
+                }
+                banner_accent = v
+                    .get("bannerId")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string();
+            }
+        }
+    }
+
+    ChallengesCatalog {
+        ok: true,
+        titles,
+        tokens,
+        selected_title_id,
+        selected_challenge_ids,
+        banner_accent,
+    }
+}
+
+pub async fn lcu_update_challenge_preferences(
+    client: &Client,
+    title_id: &str,
+    challenge_ids: &[i64],
+    banner_accent: &str,
+) -> LobbyActionResult {
+    let Some(lock) = read_lockfile() else {
+        return LobbyActionResult {
+            ok: false,
+            message: "Klient LoL nie jest uruchomiony".to_string(),
+        };
+    };
+    let clean_ids: Vec<i64> = challenge_ids
+        .iter()
+        .copied()
+        .filter(|&id| id > 0)
+        .take(3)
+        .collect();
+    let mut body = serde_json::Map::new();
+    body.insert("challengeIds".to_string(), json!(clean_ids));
+    body.insert("title".to_string(), Value::String(title_id.trim().to_string()));
+    if !banner_accent.trim().is_empty() {
+        body.insert(
+            "bannerAccent".to_string(),
+            Value::String(banner_accent.trim().to_string()),
+        );
+    }
+    match client
+        .post(format!(
+            "{}/lol-challenges/v1/update-player-preferences",
+            lock.base_url()
+        ))
+        .header("Authorization", lock.auth_header())
+        .json(&Value::Object(body))
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => LobbyActionResult {
+            ok: true,
+            message: "Zapisano tytuł i odznaki Wyzwań na profilu!".to_string(),
+        },
+        Ok(r) => LobbyActionResult {
+            ok: false,
+            message: format!("Nie udało się zapisać preferencji Wyzwań (HTTP {})", r.status().as_u16()),
+        },
+        Err(e) => LobbyActionResult {
+            ok: false,
+            message: format!("Błąd LCU: {}", e),
+        },
+    }
+}
+
+pub async fn lcu_get_loot_inventory(client: &Client) -> LootInventorySummary {
+    let Some(lock) = read_lockfile() else {
+        return LootInventorySummary {
+            ok: false,
+            champion_shards: Vec::new(),
+            skin_shards: Vec::new(),
+            materials: Vec::new(),
+            total_champ_be: 0,
+            duplicate_champ_be: 0,
+            duplicate_champ_count: 0,
+            total_skin_oe: 0,
+        };
+    };
+    let base_url = lock.base_url();
+    let auth = lock.auth_header();
+
+    let mut owned_champs: HashSet<i64> = HashSet::new();
+    if let Ok(r) = client
+        .get(format!("{}/lol-champions/v1/owned-champions-minimal", base_url))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        if r.status().is_success() {
+            if let Ok(arr) = r.json::<Vec<Value>>().await {
+                for ch in arr {
+                    let id = ch.get("id").and_then(|x| x.as_i64()).unwrap_or(0);
+                    let owned = ch
+                        .get("ownership")
+                        .and_then(|o| o.get("owned"))
+                        .and_then(|x| x.as_bool())
+                        .unwrap_or(false);
+                    if id > 0 && owned {
+                        owned_champs.insert(id);
+                    }
+                }
+            }
+        }
+    }
+
+    let mut champion_shards = Vec::new();
+    let mut skin_shards = Vec::new();
+    let mut materials = Vec::new();
+    let mut total_champ_be = 0i64;
+    let mut duplicate_champ_be = 0i64;
+    let mut duplicate_champ_count = 0u32;
+    let mut total_skin_oe = 0i64;
+
+    if let Ok(r) = client
+        .get(format!("{}/lol-loot/v1/player-loot", base_url))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        if r.status().is_success() {
+            if let Ok(arr) = r.json::<Vec<Value>>().await {
+                for it in arr {
+                    let lid = it.get("lootId").and_then(|x| x.as_str()).unwrap_or("").to_string();
+                    let cnt = it.get("count").and_then(|x| x.as_u64()).unwrap_or(0) as u32;
+                    if lid.is_empty() || cnt == 0 || lid.starts_with("CURRENCY_") {
+                        continue;
+                    }
+                    let cat = it
+                        .get("displayCategories")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    let name = it
+                        .get("itemDesc")
+                        .or_else(|| it.get("localizedName"))
+                        .and_then(|x| x.as_str())
+                        .filter(|s| !s.trim().is_empty())
+                        .map(|s| s.trim().to_string())
+                        .unwrap_or_else(|| lid.clone());
+                    let dis_val = it.get("disenchantValue").and_then(|x| x.as_i64()).unwrap_or(0);
+                    let dis_cur = it
+                        .get("disenchantLootName")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    let champ_key = it.get("storeItemId").and_then(|x| x.as_i64()).unwrap_or(0);
+
+                    if lid.starts_with("CHAMPION_RENTAL_") {
+                        let owned = owned_champs.contains(&champ_key);
+                        let spare = if owned { cnt } else { cnt.saturating_sub(1) };
+                        total_champ_be += dis_val * cnt as i64;
+                        if spare > 0 {
+                            duplicate_champ_be += dis_val * spare as i64;
+                            duplicate_champ_count += spare;
+                        }
+                        champion_shards.push(LootEntry {
+                            loot_id: lid,
+                            name,
+                            category: "CHAMPION".to_string(),
+                            count: cnt,
+                            disenchant_value: dis_val,
+                            disenchant_currency: "BE".to_string(),
+                            is_owned_champ: owned || spare > 0,
+                            champion_key: champ_key,
+                        });
+                    } else if lid.starts_with("CHAMPION_SKIN_RENTAL_") || cat.eq_ignore_ascii_case("SKIN") {
+                        total_skin_oe += dis_val * cnt as i64;
+                        skin_shards.push(LootEntry {
+                            loot_id: lid,
+                            name,
+                            category: "SKIN".to_string(),
+                            count: cnt,
+                            disenchant_value: dis_val,
+                            disenchant_currency: "OE".to_string(),
+                            is_owned_champ: false,
+                            champion_key: champ_key,
+                        });
+                    } else if cat.eq_ignore_ascii_case("CHEST")
+                        || lid.starts_with("CHEST_")
+                        || lid.contains("MATERIAL_key")
+                        || cat.eq_ignore_ascii_case("WARDSKIN")
+                        || cat.eq_ignore_ascii_case("EMOTE")
+                    {
+                        materials.push(LootEntry {
+                            loot_id: lid,
+                            name,
+                            category: if cat.is_empty() { "MATERIAL".to_string() } else { cat },
+                            count: cnt,
+                            disenchant_value: dis_val,
+                            disenchant_currency: dis_cur,
+                            is_owned_champ: false,
+                            champion_key: 0,
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    champion_shards.sort_by(|a, b| {
+        b.is_owned_champ
+            .cmp(&a.is_owned_champ)
+            .then_with(|| (b.disenchant_value * b.count as i64).cmp(&(a.disenchant_value * a.count as i64)))
+    });
+    skin_shards.sort_by_key(|a| std::cmp::Reverse(a.disenchant_value));
+
+    LootInventorySummary {
+        ok: true,
+        champion_shards,
+        skin_shards,
+        materials,
+        total_champ_be,
+        duplicate_champ_be,
+        duplicate_champ_count,
+        total_skin_oe,
+    }
+}
+
+pub async fn lcu_disenchant_champion_shards(
+    client: &Client,
+    target_loot_id: Option<&str>,
+    only_duplicates: bool,
+) -> LobbyActionResult {
+    let Some(lock) = read_lockfile() else {
+        return LobbyActionResult {
+            ok: false,
+            message: "Klient LoL nie jest uruchomiony".to_string(),
+        };
+    };
+    let inv = lcu_get_loot_inventory(client).await;
+    if !inv.ok {
+        return LobbyActionResult {
+            ok: false,
+            message: "Nie udało się odczytać Warsztatu Hextech.".to_string(),
+        };
+    }
+
+    // Collect exact (shard, repeat_count) pairs so unowned champions with >1 shards always keep 1 copy!
+    let mut owned_champs_set: HashSet<i64> = HashSet::new();
+    if let Ok(r) = client
+        .get(format!("{}/lol-champions/v1/owned-champions-minimal", lock.base_url()))
+        .header("Authorization", lock.auth_header())
+        .send()
+        .await
+    {
+        if r.status().is_success() {
+            if let Ok(arr) = r.json::<Vec<Value>>().await {
+                for ch in arr {
+                    let id = ch.get("id").and_then(|x| x.as_i64()).unwrap_or(0);
+                    let owned = ch
+                        .get("ownership")
+                        .and_then(|o| o.get("owned"))
+                        .and_then(|x| x.as_bool())
+                        .unwrap_or(false);
+                    if id > 0 && owned {
+                        owned_champs_set.insert(id);
+                    }
+                }
+            }
+        }
+    }
+
+    let targets: Vec<(&LootEntry, u32)> = inv
+        .champion_shards
+        .iter()
+        .filter_map(|s| {
+            if !s.loot_id.starts_with("CHAMPION_RENTAL_") || s.count == 0 {
+                return None;
+            }
+            if let Some(tid) = target_loot_id {
+                return if s.loot_id == tid { Some((s, s.count)) } else { None };
+            }
+            if !only_duplicates {
+                return Some((s, s.count));
+            }
+            let owned = owned_champs_set.contains(&s.champion_key);
+            let repeat = if owned { s.count } else { s.count.saturating_sub(1) };
+            if repeat > 0 { Some((s, repeat)) } else { None }
+        })
+        .collect();
+
+    if targets.is_empty() {
+        return LobbyActionResult {
+            ok: false,
+            message: "Brak pasujących odłamków bohaterów do rozłożenia.".to_string(),
+        };
+    }
+
+    let base_url = lock.base_url();
+    let auth = lock.auth_header();
+    let mut disenchanted_count = 0u32;
+    let mut earned_be = 0i64;
+
+    for (shard, repeat) in targets {
+        let ep = format!(
+            "{}/lol-loot/v1/recipes/CHAMPION_RENTAL_disenchant/craft?repeat={}",
+            base_url, repeat
+        );
+        if let Ok(r) = client
+            .post(&ep)
+            .header("Authorization", &auth)
+            .json(&json!([shard.loot_id]))
+            .send()
+            .await
+        {
+            if r.status().is_success() {
+                disenchanted_count += repeat;
+                earned_be += shard.disenchant_value * repeat as i64;
+            }
+        }
+    }
+
+    if disenchanted_count == 0 {
+        return LobbyActionResult {
+            ok: false,
+            message: "Klient LoL nie pozwolił rozłożyć tych odłamków.".to_string(),
+        };
+    }
+
+    LobbyActionResult {
+        ok: true,
+        message: format!(
+            "Rozłożono {} odłamków bohaterów (+{} BE)!",
+            disenchanted_count, earned_be
+        ),
+    }
+}
+
+pub async fn lcu_restart_client_ux(client: &Client) -> LobbyActionResult {
+    let Some(lock) = read_lockfile() else {
+        return LobbyActionResult {
+            ok: false,
+            message: "Klient LoL nie jest uruchomiony".to_string(),
+        };
+    };
+    match client
+        .post(format!("{}/riotclient/kill-and-restart-ux", lock.base_url()))
+        .header("Authorization", lock.auth_header())
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => LobbyActionResult {
+            ok: true,
+            message: "Zrestartowano interfejs klienta LoL (bez rozłączania z lobby/gry)!".to_string(),
+        },
+        Ok(r) => LobbyActionResult {
+            ok: false,
+            message: format!("Nie udało się zrestartować UX (HTTP {})", r.status().as_u16()),
+        },
+        Err(e) => LobbyActionResult {
+            ok: false,
+            message: format!("Błąd LCU: {}", e),
+        },
     }
 }
 
@@ -4767,5 +5894,29 @@ mod tests {
             normalize_summoner_spell_label("GeneratedTip_Spell_Augment_ARAM_MarkOfTheReaper_DisplayName"),
             "Mark Of The Reaper"
         );
+    }
+
+    #[test]
+    fn test_profile_studio_rank_and_challenge_helpers() {
+        let solo = json!({
+            "tier": "PLATINUM",
+            "division": "II",
+            "leaguePoints": 44,
+            "wins": 26,
+            "losses": 24
+        });
+        assert_eq!(format_ranked_queue_line(&solo), "Platyna II · 44 LP (52% WR)");
+        let chall = json!({
+            "tier": "CHALLENGER",
+            "division": "I",
+            "leaguePoints": 920,
+            "wins": 100,
+            "losses": 60
+        });
+        assert_eq!(format_ranked_queue_line(&chall), "Pretendent · 920 LP (63% WR)");
+        assert_eq!(format_ranked_queue_line(&json!({ "tier": "NONE" })), "Unranked");
+        assert!(challenge_tier_rank("CHALLENGER") > challenge_tier_rank("MASTER"));
+        assert!(challenge_tier_rank("GOLD") > challenge_tier_rank("SILVER"));
+        assert_eq!(challenge_tier_rank("NONE"), 0);
     }
 }

@@ -142,7 +142,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('gra');
   const [graSubView, setGraSubView] = useState('live'); // 'live' | 'planner' | 'counters'
   const [cardsSubView, setCardsSubView] = useState('tierlist'); // 'tierlist' | 'combos' | 'catalog'
-  const [profileSubView, setProfileSubView] = useState('history'); // 'history' | 'account'
+  const [profileSubView, setProfileSubView] = useState('account'); // 'account' | 'history'
   const [settingsSubView, setSettingsSubView] = useState('general'); // 'general' | 'autopick'
   const [champModalOpen, setChampModalOpen] = useState(false);
   const [buildEditorOpen, setBuildEditorOpen] = useState(false);
@@ -487,10 +487,10 @@ export default function App() {
         let merged = { ...DEFAULT_SETTINGS };
         if (payload && payload.config && Object.keys(payload.config).length > 0) {
           merged = { ...DEFAULT_SETTINGS, ...payload.config };
-          if ((payload.config.themeMigrationVersion || 0) < 9) {
-            merged.themeMigrationVersion = 9;
+          if ((payload.config.themeMigrationVersion || 0) < 10) {
+            merged.themeMigrationVersion = 10;
             merged.autoCalibrateSkillHud = true;
-            if (!payload.config.uiSkin) merged.uiSkin = 'atelier';
+            merged.uiSkin = 'rail';
             if (!payload.config.perfMode) merged.perfMode = 'eco_30';
             if (!payload.config.skillOverlayStyle) {
               merged.skillOverlayStyle = 'slot_border';
@@ -1585,10 +1585,20 @@ export default function App() {
 
   return (
     <div className="vodka-shell">
-      {/* 1. CLEAN 4-TAB TOP BAR */}
+      {/* FLOATING TOAST FOR SLIM RAIL (NEVER CRAMPED INSIDE 60PX RAIL!) */}
+      {uiSkin === 'rail' && toastMsg && (
+        <div className="rail-floating-toast">{toastMsg}</div>
+      )}
+
+      {/* 1. NAVIGATION RAIL / BAR */}
       <header className="vodka-topbar">
         <div className="vodka-top-left">
-          <div className="vodka-brand" title="ChaosHUD — ARAM: Mayhem">
+          <div
+            className="vodka-brand"
+            title={`ChaosHUD v${APP_VERSION} — ARAM: Mayhem`}
+            onClick={() => setActiveTab('gra')}
+            style={{ cursor: 'pointer' }}
+          >
             <BrandLogo size={24} />
             <span className="vodka-wordmark">CHAOSHUD</span>
           </div>
@@ -1599,7 +1609,7 @@ export default function App() {
                 className="vodka-nav-slider"
                 aria-hidden="true"
                 style={
-                  uiSkin === 'atelier'
+                  uiSkin === 'atelier' || uiSkin === 'rail'
                     ? {
                         height: `${Math.max(18, navSlider.height - 14)}px`,
                         transform: `translate3d(0, ${navSlider.top + 7}px, 0)`
@@ -1629,16 +1639,63 @@ export default function App() {
                   navBtnRefs.current[id] = el;
                 }}
                 type="button"
+                data-tip={label}
+                title={uiSkin === 'rail' ? label : undefined}
                 className={`vodka-nav-tab ${activeTab === id ? 'active' : ''}`}
                 onClick={() => setActiveTab(id)}
               >
                 <span className="vodka-nav-inner">
-                  <IconComp size={15} className="vodka-nav-icon" />
-                  <span>{label}</span>
+                  <IconComp size={uiSkin === 'rail' ? 18 : 15} className="vodka-nav-icon" />
+                  <span className="vodka-nav-label">{label}</span>
                 </span>
               </button>
             ))}
           </nav>
+        </div>
+
+        {/* SLIM ICON RAIL BOTTOM DOCK (AVATAR + HUD EYE + VERSION) */}
+        <div className="rail-bottom-dock">
+          {rustBridge.isDesktop && (
+            <button
+              type="button"
+              className={`rail-icon-action ${overlayStatus.enabled ? 'active' : ''}`}
+              onClick={() => rustBridge.toggleOverlay()}
+              title={overlayStatus.enabled ? 'Wyłącz nakładkę (Alt+M)' : 'Włącz nakładkę (Alt+M)'}
+            >
+              {overlayStatus.enabled ? <Eye size={16} /> : <EyeOff size={16} />}
+            </button>
+          )}
+          <button
+            type="button"
+            className={`rail-avatar-btn ${activeTab === 'history' && profileSubView === 'account' ? 'active' : ''}`}
+            onClick={() => {
+              setActiveTab('history');
+              setProfileSubView('account');
+            }}
+            title={`${sidebarProfile?.riotId || summonerInfo.riotId || 'Profil LoL'} (${sidebarRegion})`}
+          >
+            <img src={getProfileIconUrl(sidebarIconId)} alt={sidebarRiotName} />
+            <span
+              className={`rail-ava-dot ${
+                leagueStatus.phase === 'in_game' || leagueStatus.readyCheckActive
+                  ? 'live'
+                  : leagueStatus.connected
+                  ? 'online'
+                  : ''
+              }`}
+            />
+          </button>
+          <button
+            type="button"
+            className="rail-ver-tag"
+            onClick={() => {
+              setActiveTab('settings');
+              setSettingsSubView('general');
+            }}
+            title={`ChaosHUD v${APP_VERSION} — sprawdź aktualizacje`}
+          >
+            {APP_VERSION.split('.').slice(0, 2).join('.')}
+          </button>
         </div>
 
         {/* ATELIER LEFT SIDEBAR HUB — fills empty vertical rail cleanly (hidden on other skins) */}
@@ -1709,7 +1766,7 @@ export default function App() {
         </div>
 
         <div className="vodka-top-right">
-          {toastMsg && <span className="toast-badge">{toastMsg}</span>}
+          {uiSkin !== 'rail' && toastMsg && <span className="toast-badge">{toastMsg}</span>}
 
           <button
             type="button"
@@ -1803,8 +1860,8 @@ export default function App() {
           {activeTab === 'history' && (
             <div className="vodka-subtabs">
               {[
-                ['history', 'Historia i EOG'],
-                ['account', 'Profil LoL']
+                ['account', 'Profil LoL'],
+                ['history', 'Historia i EOG']
               ].map(([id, label]) => (
                 <button
                   key={id}
@@ -1909,6 +1966,62 @@ export default function App() {
               title="Wyczyść karty z tego meczu"
             >
               <RotateCcw size={12} />
+            </button>
+          )}
+        </div>
+
+        {/* SLIM RAIL RIGHT HEADER CONTROLS (STATUS + CHAMPION PICKER + HUD PREVIEW) */}
+        <div className="rail-header-actions">
+          <span
+            className={`rail-status-pill ${
+              leagueStatus.phase === 'in_game' || leagueStatus.readyCheckActive
+                ? 'live'
+                : leagueStatus.connected
+                ? 'online'
+                : ''
+            }`}
+            title={
+              patchInfo.mismatch
+                ? `Dane ${patchInfo.dataPatch} · Klient ${patchInfo.clientShort}`
+                : statusHeadline
+            }
+          >
+            <span className="rail-status-dot" />
+            <span>{statusHeadline}</span>
+          </span>
+
+          <button
+            type="button"
+            className="rail-champ-btn"
+            onClick={() => {
+              setChampSearch('');
+              setChampModalOpen(true);
+            }}
+            title="Wybierz bohatera (Ctrl+K)"
+          >
+            {showActiveChampChip ? (
+              <>
+                <img src={champion.icon} alt={champion.name} />
+                <span>{champion.name}</span>
+                <ChevronDown size={12} />
+              </>
+            ) : (
+              <>
+                <Search size={12} />
+                <span>Postać</span>
+                <kbd>Ctrl+K</kbd>
+              </>
+            )}
+          </button>
+
+          {rustBridge.isDesktop && (
+            <button
+              type="button"
+              className={`rail-hud-btn ${overlayStatus.previewMode ? 'preview-on' : ''}`}
+              onClick={() => rustBridge.setPreviewMode(!overlayStatus.previewMode)}
+              title="Podgląd i kalibracja nakładki HUD na ekranie"
+            >
+              {overlayStatus.previewMode ? '■ Zamknij HUD' : '▶ Podgląd HUD'}
             </button>
           )}
         </div>

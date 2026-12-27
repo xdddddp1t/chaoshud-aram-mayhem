@@ -222,33 +222,77 @@ export const rustBridge = {
     isTauri
       ? invoke('clear_challenge_tokens')
       : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
-  getRsoStatus: () =>
+  getChampionBgSkins: (championKey) =>
     isTauri
-      ? invoke('get_rso_status')
-      : Promise.resolve({
-          connected: false,
-          clientId: '',
-          redirectPort: 47821,
-          riotId: '',
-          puuid: '',
-          region: 'eune',
-          scopes: [],
-          expiresAt: 0,
-          connectedAt: 0,
-          message: 'Tryb przeglądarkowy'
-        }),
-  startRsoBrowserLogin: (clientId, redirectPort = 47821, region = 'eune') =>
+      ? invoke('get_champion_bg_skins', { championKey: Number(championKey || 0) })
+      : Promise.resolve([]),
+  getOwnedIcons: () => (isTauri ? invoke('get_owned_icons') : Promise.resolve([])),
+  updatePresenceStudio: (
+    availability,
+    statusMessage,
+    rankedTier = 'KEEP',
+    rankedDivision = 'I',
+    rankedQueue = 'RANKED_SOLO_5x5'
+  ) =>
     isTauri
-      ? invoke('start_rso_browser_login', {
-          clientId: String(clientId || ''),
-          redirectPort: Number(redirectPort || 47821),
-          region: String(region || 'eune')
+      ? invoke('update_presence_studio', {
+          availability: String(availability || 'chat'),
+          statusMessage: String(statusMessage || ''),
+          rankedTier: String(rankedTier || 'KEEP'),
+          rankedDivision: String(rankedDivision || 'I'),
+          rankedQueue: String(rankedQueue || 'RANKED_SOLO_5x5')
         })
-      : Promise.resolve({ connected: false, message: 'Dostępne tylko w aplikacji desktopowej.' }),
-  disconnectRso: () =>
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  updateRegalia: (crestType = 'prestige', prestigeCrest = 1) =>
     isTauri
-      ? invoke('disconnect_rso')
-      : Promise.resolve({ connected: false, message: 'Rozłączono' }),
+      ? invoke('update_regalia', {
+          crestType: String(crestType || 'prestige'),
+          prestigeCrest: Number(prestigeCrest || 1)
+        })
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  getChallengesCatalog: () =>
+    isTauri
+      ? invoke('get_challenges_catalog')
+      : Promise.resolve({
+          ok: false,
+          titles: [],
+          tokens: [],
+          selectedTitleId: '',
+          selectedChallengeIds: [],
+          bannerAccent: ''
+        }),
+  updateChallengePreferences: (titleId = '', challengeIds = [], bannerAccent = '') =>
+    isTauri
+      ? invoke('update_challenge_preferences', {
+          titleId: String(titleId || ''),
+          challengeIds: (challengeIds || []).map(Number),
+          bannerAccent: String(bannerAccent || '')
+        })
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  getLootInventory: () =>
+    isTauri
+      ? invoke('get_loot_inventory')
+      : Promise.resolve({
+          ok: false,
+          championShards: [],
+          skinShards: [],
+          materials: [],
+          totalChampBe: 0,
+          duplicateChampBe: 0,
+          duplicateChampCount: 0,
+          totalSkinOe: 0
+        }),
+  disenchantChampionShards: (targetLootId = null, onlyDuplicates = true) =>
+    isTauri
+      ? invoke('disenchant_champion_shards', {
+          targetLootId: targetLootId ? String(targetLootId) : null,
+          onlyDuplicates: Boolean(onlyDuplicates)
+        })
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  restartClientUx: () =>
+    isTauri
+      ? invoke('restart_client_ux')
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
   openExternalUrl: (url) =>
     isTauri
       ? invoke('open_external_url', { url: String(url || '') })

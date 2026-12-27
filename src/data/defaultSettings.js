@@ -43,7 +43,7 @@ export const DEFAULT_SETTINGS = {
   autoRecordCards: true,
   tradeAlerts: true,
   // Audio, Theme, Customization, Performance & FPS Cap
-  uiSkin: 'atelier', // 'atelier' | 'classic' | 'porcelain' | 'obsidian'
+  uiSkin: 'rail', // 'rail' | 'atelier' | 'classic'
   uiDensity: 'comfortable', // 'comfortable' | 'compact'
   accentTheme: 'champion', // 'vodka' | 'champion' | 'argb' | 'prismatic' | 'mint' | 'crimson' | 'custom'
   customAccentHex: '#38bdf8',
@@ -55,5 +55,5 @@ export const DEFAULT_SETTINGS = {
   soundVolume: 65,
   languageMode: 'pl_dual',
   lolInstallPath: '',
-  themeMigrationVersion: 8
+  themeMigrationVersion: 10
 };

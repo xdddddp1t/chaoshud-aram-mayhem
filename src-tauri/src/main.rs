@@ -19,24 +19,24 @@ use itemsets::{
 };
 use league::{
     build_local_lcu_client, execute_auto_pick_plan, lcu_clear_challenge_tokens,
-    lcu_create_mayhem_lobby, lcu_fetch_match_history,
-    lcu_get_friend_preview, lcu_get_online_friends, lcu_get_riot_account_details,
-    lcu_honor_player, lcu_invite_friend,
-    lcu_pick_champion, lcu_play_again, lcu_reroll, lcu_respond_ready_check, lcu_select_skin,
+    lcu_create_mayhem_lobby, lcu_disenchant_champion_shards, lcu_fetch_match_history,
+    lcu_get_challenges_catalog, lcu_get_champion_bg_skins, lcu_get_friend_preview,
+    lcu_get_loot_inventory, lcu_get_online_friends, lcu_get_owned_icons,
+    lcu_get_riot_account_details, lcu_honor_player, lcu_invite_friend, lcu_pick_champion,
+    lcu_play_again, lcu_reroll, lcu_respond_ready_check, lcu_restart_client_ux, lcu_select_skin,
     lcu_send_lobby_chat, lcu_set_profile_background, lcu_set_profile_icon, lcu_set_spells,
     lcu_skip_honor, lcu_swap_bench, lcu_toggle_queue, lcu_trade_action,
-    lcu_update_profile_status, poll_league_once, poll_league_once_ex, read_lol_hud_config,
-    set_custom_league_install_dir, ChampSelectCache, FriendPreview, LcuMatchHistoryPayload,
-    LeagueStatus, LobbyActionResult, LolHudConfig, OnlineFriend, RiotAccountDetails,
+    lcu_update_challenge_preferences, lcu_update_presence_studio, lcu_update_profile_status,
+    lcu_update_regalia, poll_league_once, poll_league_once_ex, read_lol_hud_config,
+    set_custom_league_install_dir, ChallengesCatalog, ChampSelectCache, ChampionBgSkin,
+    FriendPreview, LcuMatchHistoryPayload, LeagueStatus, LobbyActionResult, LolHudConfig,
+    LootInventorySummary, OnlineFriend, OwnedIconItem, RiotAccountDetails,
 };
 use updater::{
     check_for_github_update, download_and_apply_update, UpdateCheckResult, UpdateInstallResult,
     UpdaterState,
 };
-use rso::{
-    disconnect_rso_session, load_rso_status, open_allowed_external_url, run_rso_browser_login,
-    RsoSessionStatus,
-};
+use rso::open_allowed_external_url;
 use scanner::{
     create_cached_ocr_engine, find_lol_game_window, get_cursor_normalized, get_primary_screen_rect,
     is_left_mouse_down, is_lol_or_overlay_foreground, is_right_mouse_down,
@@ -771,27 +771,90 @@ async fn clear_challenge_tokens(
 }
 
 #[tauri::command]
-fn get_rso_status() -> RsoSessionStatus {
-    load_rso_status()
+async fn get_champion_bg_skins(
+    state: State<'_, SharedState>,
+    champion_key: i64,
+) -> Result<Vec<ChampionBgSkin>, String> {
+    let client = state.http_client.clone();
+    Ok(lcu_get_champion_bg_skins(&client, champion_key).await)
 }
 
 #[tauri::command]
-async fn start_rso_browser_login(
-    client_id: String,
-    redirect_port: Option<u16>,
-    region: Option<String>,
-) -> Result<RsoSessionStatus, String> {
-    Ok(run_rso_browser_login(
-        client_id,
-        redirect_port.unwrap_or(47821),
-        region.unwrap_or_else(|| "eune".to_string()),
+async fn get_owned_icons(state: State<'_, SharedState>) -> Result<Vec<OwnedIconItem>, String> {
+    let client = state.http_client.clone();
+    Ok(lcu_get_owned_icons(&client).await)
+}
+
+#[tauri::command]
+async fn update_presence_studio(
+    state: State<'_, SharedState>,
+    availability: String,
+    status_message: String,
+    ranked_tier: String,
+    ranked_division: String,
+    ranked_queue: String,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    Ok(lcu_update_presence_studio(
+        &client,
+        &availability,
+        &status_message,
+        &ranked_tier,
+        &ranked_division,
+        &ranked_queue,
     )
     .await)
 }
 
 #[tauri::command]
-fn disconnect_rso() -> RsoSessionStatus {
-    disconnect_rso_session()
+async fn update_regalia(
+    state: State<'_, SharedState>,
+    crest_type: String,
+    prestige_crest: i64,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    Ok(lcu_update_regalia(&client, &crest_type, prestige_crest).await)
+}
+
+#[tauri::command]
+async fn get_challenges_catalog(state: State<'_, SharedState>) -> Result<ChallengesCatalog, String> {
+    let client = state.http_client.clone();
+    Ok(lcu_get_challenges_catalog(&client).await)
+}
+
+#[tauri::command]
+async fn update_challenge_preferences(
+    state: State<'_, SharedState>,
+    title_id: String,
+    challenge_ids: Vec<i64>,
+    banner_accent: String,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    Ok(lcu_update_challenge_preferences(&client, &title_id, &challenge_ids, &banner_accent).await)
+}
+
+#[tauri::command]
+async fn get_loot_inventory(state: State<'_, SharedState>) -> Result<LootInventorySummary, String> {
+    let client = state.http_client.clone();
+    Ok(lcu_get_loot_inventory(&client).await)
+}
+
+#[tauri::command]
+async fn disenchant_champion_shards(
+    state: State<'_, SharedState>,
+    target_loot_id: Option<String>,
+    only_duplicates: bool,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    Ok(
+        lcu_disenchant_champion_shards(&client, target_loot_id.as_deref(), only_duplicates).await,
+    )
+}
+
+#[tauri::command]
+async fn restart_client_ux(state: State<'_, SharedState>) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    Ok(lcu_restart_client_ux(&client).await)
 }
 
 #[tauri::command]
@@ -1578,9 +1641,15 @@ fn main() {
             set_profile_background,
             set_profile_icon,
             clear_challenge_tokens,
-            get_rso_status,
-            start_rso_browser_login,
-            disconnect_rso,
+            get_champion_bg_skins,
+            get_owned_icons,
+            update_presence_studio,
+            update_regalia,
+            get_challenges_catalog,
+            update_challenge_preferences,
+            get_loot_inventory,
+            disenchant_champion_shards,
+            restart_client_ux,
             open_external_url,
             check_for_update,
             install_update

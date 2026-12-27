@@ -6,11 +6,18 @@
 
 export const UI_SKINS = [
   {
+    id: 'rail',
+    name: 'Slim Rail',
+    badge: 'Nowy · v0.8',
+    tag: 'Wąski pasek ikon 60 px · Ultra czysty',
+    desc: 'Maksimum przestrzeni roboczej, 5 ikon po lewej i elegancki pasek segmentowy u góry.'
+  },
+  {
     id: 'atelier',
     name: 'Atelier',
-    badge: 'Nowy',
-    tag: 'Lewy pasek · Czysty',
-    desc: 'Przejrzysty lewy pasek nawigacji i nowoczesny ciemny kontrast.'
+    badge: 'Panel boczny',
+    tag: 'Lewy pasek · Studio',
+    desc: 'Szerszy lewy pasek z tekstem, kartą statystyk i dolną stopką.'
   },
   {
     id: 'classic',
@@ -24,11 +31,11 @@ export const UI_SKINS = [
 const VALID_SKIN_IDS = new Set(UI_SKINS.map((s) => s.id));
 
 export function normalizeUiSkin(skin) {
-  return VALID_SKIN_IDS.has(skin) ? skin : 'atelier';
+  return VALID_SKIN_IDS.has(skin) ? skin : 'rail';
 }
 
-export function applyUiSkinToDocument(uiSkin = 'atelier') {
-  if (typeof document === 'undefined') return 'atelier';
+export function applyUiSkinToDocument(uiSkin = 'rail') {
+  if (typeof document === 'undefined') return 'rail';
   const clean = normalizeUiSkin(uiSkin);
   document.documentElement.dataset.uiSkin = clean;
   return clean;

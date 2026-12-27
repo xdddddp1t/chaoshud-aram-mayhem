@@ -11,7 +11,11 @@ import {
   Download,
   Search,
   Package,
-  AlertTriangle
+  AlertTriangle,
+  Globe,
+  ExternalLink,
+  LogOut,
+  KeyRound
 } from 'lucide-react';
 import { rustBridge } from '../bridge';
 import { ALL_CHAMPIONS, getChampionByKey } from '../engine/recommender';
@@ -55,6 +59,12 @@ export default function ProfileAndRunesTab({
   const [runePages, setRunePages] = useState([]);
   const [loadingRunes, setLoadingRunes] = useState(false);
 
+  // Riot Sign-On (RSO OAuth 2.0 + PKCE in Browser)
+  const [rsoStatus, setRsoStatus] = useState(null);
+  const [rsoClientId, setRsoClientId] = useState('');
+  const [rsoPort, setRsoPort] = useState('47821');
+  const [rsoLoggingIn, setRsoLoggingIn] = useState(false);
+
   const loadAccount = useCallback(async () => {
     if (!rustBridge.isDesktop) return;
     setLoadingAcc(true);
@@ -84,10 +94,52 @@ export default function ProfileAndRunesTab({
     }
   }, []);
 
+  const loadRso = useCallback(async () => {
+    if (!rustBridge.isDesktop) return;
+    try {
+      const st = await rustBridge.getRsoStatus();
+      setRsoStatus(st);
+      if (st?.clientId) setRsoClientId(st.clientId);
+      if (st?.redirectPort) setRsoPort(String(st.redirectPort));
+    } catch (_) {}
+  }, []);
+
   useEffect(() => {
-    if (mode === 'profile') loadAccount();
-    else loadRunes();
-  }, [mode, leagueConnected, loadAccount, loadRunes]);
+    if (mode === 'profile') {
+      loadAccount();
+      loadRso();
+    } else {
+      loadRunes();
+    }
+  }, [mode, leagueConnected, loadAccount, loadRso, loadRunes]);
+
+  const handleRsoBrowserLogin = async () => {
+    const cid = rsoClientId.trim();
+    if (!cid) {
+      onToast && onToast('Wpisz swój Riot RSO Client ID z Riot Developer Portal.');
+      return;
+    }
+    const portNum = Math.max(1024, Math.min(65535, Math.floor(Number(rsoPort) || 47821)));
+    setRsoLoggingIn(true);
+    onToast && onToast('Otwieram oficjalną stronę logowania Riot w przeglądarce...');
+    try {
+      const res = await rustBridge.startRsoBrowserLogin(
+        cid,
+        portNum,
+        account?.profile?.region || 'eune'
+      );
+      setRsoStatus(res);
+      onToast && onToast(res?.message || (res?.connected ? 'Połączono konto Riot!' : 'Nie udało się zalogować.'));
+    } finally {
+      setRsoLoggingIn(false);
+    }
+  };
+
+  const handleDisconnectRso = async () => {
+    const res = await rustBridge.disconnectRso();
+    setRsoStatus(res);
+    onToast && onToast(res?.message || 'Rozłączono RSO.');
+  };
 
   const bgChamp = useMemo(
     () => ALL_CHAMPIONS.find((c) => c.id === bgChampId) || ALL_CHAMPIONS[0],
@@ -444,6 +496,104 @@ export default function ProfileAndRunesTab({
                 </div>
               );
             })}
+          </div>
+        )}
+      </div>
+
+      {/* BROWSER RIOT SIGN-ON (RSO OAUTH 2.0 + PKCE WITH PERMISSIONS SCREEN) */}
+      <div className="card-surface rso-auth-card">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+            <Globe size={16} color="var(--cyan)" />
+            <div>
+              <div style={{ fontSize: 13.5, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span>Połączenie konta Riot przez przeglądarkę (Riot Sign-On / OAuth 2.0)</span>
+                {rsoStatus?.connected ? (
+                  <span className="updater-new-pill">
+                    <ShieldCheck size={11} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 3 }} />
+                    Połączono: {rsoStatus.riotId}
+                  </span>
+                ) : (
+                  <span className="party-region-pill">OPCJONALNE · WYMAGA CLIENT ID</span>
+                )}
+              </div>
+              <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 2 }}>
+                Oficjalne logowanie w przeglądarce na <code>auth.riotgames.com</code> z ekranem zgody (PKCE + lokalny callback).
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-xs"
+              onClick={() => rustBridge.openExternalUrl('https://developer.riotgames.com/')}
+            >
+              <ExternalLink size={11} /> Riot Developer Portal
+            </button>
+            <button
+              type="button"
+              className="btn btn-xs"
+              onClick={() => rustBridge.openExternalUrl('https://account.riotgames.com/')}
+            >
+              <ExternalLink size={11} /> Konto Riot
+            </button>
+          </div>
+        </div>
+
+        <div className="setting-hint-box" style={{ lineHeight: 1.48 }}>
+          <strong>Jak działa logowanie z uprawnieniami w przeglądarce (RSO):</strong> Riot Games wymaga własnego zatwierdzonego <code>Client ID</code> z Riot Developer Portal (klucz produkcyjny) z ustawionym adresem zwrotnym <code>http://127.0.0.1:{Math.max(1024, Math.min(65535, Math.floor(Number(rsoPort) || 47821)))}/callback</code> — prywatna aplikacja nie może mieć wbudowanego cudzego klucza Riot. Jeśli masz własny <code>Client ID</code>, wpisz go poniżej i kliknij przycisk logowania. <strong>Do zmiany tła, statusu, ikony i run RSO nie jest wymagane</strong> (RSO jest tylko do odczytu — edycja profilu działa automatycznie lokalnie przez otwarty klient LoL powyżej).
+        </div>
+
+        {rsoStatus?.connected ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, padding: '8px 10px', borderRadius: 9, background: 'var(--bg-1)', border: '1px solid rgba(52, 211, 153, 0.35)' }}>
+            <div style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <div>
+                <strong>{rsoStatus.riotId}</strong> · Region: <strong>{(rsoStatus.region || 'EUNE').toUpperCase()}</strong>
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                Uprawnienia: {(rsoStatus.scopes || ['openid']).join(', ')}
+                {rsoStatus.puuid ? ` · PUUID: ${rsoStatus.puuid.slice(0, 14)}…` : ''}
+              </div>
+            </div>
+            <button type="button" className="btn btn-xs" onClick={handleDisconnectRso}>
+              <LogOut size={11} /> Rozłącz RSO
+            </button>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 220 }}>
+              <KeyRound size={13} color="var(--text-3)" style={{ flexShrink: 0 }} />
+              <input
+                type="text"
+                className="search-input"
+                style={{ paddingLeft: 10, height: 34, fontSize: 12 }}
+                placeholder="Wpisz Riot RSO Client ID (z developer.riotgames.com)..."
+                value={rsoClientId}
+                onChange={(e) => setRsoClientId(e.target.value)}
+              />
+            </div>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <span style={{ fontSize: 11, color: 'var(--text-3)' }}>Port:</span>
+              <input
+                type="number"
+                min={1024}
+                max={65535}
+                className="search-input"
+                style={{ width: 82, paddingLeft: 8, height: 34, fontSize: 12 }}
+                value={rsoPort}
+                onChange={(e) => setRsoPort(e.target.value)}
+              />
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm btn-cyan"
+              disabled={!rustBridge.isDesktop || rsoLoggingIn || !rsoClientId.trim()}
+              onClick={handleRsoBrowserLogin}
+            >
+              <Globe size={13} />
+              {rsoLoggingIn ? 'Czekam na zgodę w przeglądarce...' : 'Zaloguj przez Riot w przeglądarce'}
+            </button>
           </div>
         )}
       </div>

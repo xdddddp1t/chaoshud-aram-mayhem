@@ -1514,10 +1514,10 @@ export function scoreAugment(
       }
     }
 
-    // F. Heavy Live Shields / Healing
-    if (ep.shieldCount >= 2 && name === 'Weapon of Destiny' && (dmg === 'AD' || dmg === 'AP')) {
+    // F. Heavy Live Shields / Healing (only AD Serpent's Fang shreds shields; Shadowflame no longer counters shields!)
+    if (ep.shieldCount >= 2 && name === 'Weapon of Destiny' && dmg === 'AD') {
       enemyDelta += 8;
-      enemyReason = 'Wrogowie mają silne tarcze — szybki Kieł Węża / Płomień Cienia!';
+      enemyReason = 'Wrogowie mają silne tarcze — szybki Kieł Węża jako 1. przedmiot!';
     }
     if (ep.healDrainCount >= 2) {
       const hList = ep.healNames?.length ? ` (${ep.healNames.join(', ')})` : '';
@@ -1594,9 +1594,18 @@ export function scoreAugment(
     }
   }
 
+  // Smooth diminishing-returns compression above 78 so top cards differentiate cleanly (e.g. 95 / 91 / 88 / 85)
+  // instead of flattening the top 8 cards into an identical wall of "MUST 99"!
+  let calibratedScore = score;
+  if (calibratedScore > 78) {
+    const excess = calibratedScore - 78;
+    const headroom = activeSynergies.length > 0 ? 21 : 19;
+    calibratedScore = 78 + (headroom * excess) / (excess + 28);
+  }
+
   const finalScore = isFavorite
     ? 100
-    : Math.max(15, Math.min(maxAllowed, Math.round(score)));
+    : Math.max(15, Math.min(maxAllowed, Math.round(calibratedScore)));
   const dynamicTier = scoreToTier(finalScore, isFavorite);
   const isMustHave = dynamicTier === 'MUST HAVE';
 

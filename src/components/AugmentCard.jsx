@@ -209,20 +209,20 @@ const AugmentCard = React.memo(function AugmentCard({
         </div>
       )}
 
-      <div className="aug-footer">
-        <span
-          style={{
-            fontSize: 11,
-            color: !augment.isFavorite && augment.score < 54 ? 'var(--danger)' : 'var(--text-3)',
-            flex: 1,
-            minWidth: 0,
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis'
-          }}
-          title={augment.reasons && augment.reasons[0]}
+      {augment.reasons && augment.reasons[0] && (
+        <div
+          className={`aug-reason-line ${!augment.isFavorite && augment.score < 54 ? 'warn' : ''}`}
+          title={augment.reasons[0]}
         >
-          {augment.reasons && augment.reasons[0]}
+          {augment.reasons[0]}
+        </div>
+      )}
+
+      <div className="aug-footer">
+        <span className="aug-footer-meta">
+          {augment.aramkit
+            ? `ARAMKit ${augment.aramkit.tier} · ${augment.aramkit.winRate}% WR`
+            : augment.tier}
         </span>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>

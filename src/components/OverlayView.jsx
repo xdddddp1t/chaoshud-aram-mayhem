@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import {
   ChevronDown,
   Sparkles,
@@ -108,7 +108,9 @@ export default function OverlayView({
   const seenSpikesRef = useRef(new Set());
   const spikesSeededSigRef = useRef('');
   const spikeTimerRef = useRef(null);
-  const lastChimeSig = useRef('');
+  const lastChimeRef = useRef({ sig: '', at: 0 });
+  const hoveredAugIdRef = useRef(null);
+  const hoverLeaveTimerRef = useRef(null);
   const clearTimerRef = useRef(null);
   const watchdogRef = useRef(null);
   const lastValidRef = useRef([]);
@@ -152,10 +154,8 @@ export default function OverlayView({
         d.latestPatch = { capsuleOffsetX: nextOx, capsuleOffsetY: nextOy };
         setLocalPatch((prev) => ({ ...prev, ...d.latestPatch }));
       } else if (d.target === 'skill_slots') {
-        const nextX = Math.max(30, Math.min(70, Number((d.origX + (dx / vw) * 100).toFixed(2))));
-        const nextBottom = Math.max(1.0, Math.min(20.0, Number((d.origBottom - (dy / vh) * 100).toFixed(2))));
-        const nextNudgeX = Number((d.origNudgeX + (dx / w) * 100).toFixed(2));
-        const nextNudgeY = Number((d.origNudgeY - (dy / h) * 100).toFixed(2));
+        const nextNudgeX = Number((d.origNudgeX + (dx / vw) * 100).toFixed(2));
+        const nextNudgeY = Number((d.origNudgeY - (dy / vh) * 100).toFixed(2));
         d.latestPatch = {
           skillNudgeXPct: Math.max(-15, Math.min(15, nextNudgeX)),
           skillNudgeYPct: Math.max(-12, Math.min(12, nextNudgeY))
@@ -429,7 +429,34 @@ export default function OverlayView({
   const displayNextSkill = isPreview ? skillRec.basicPriority[0] : skillRec.nextSkill;
   const displayUnspent = isPreview ? 1 : skillRec.unspentPoints;
 
-  const clearDisplayedCards = useCallback(() => {
+  const enterCardHover = useCallback((augId) => {
+    if (hoverLeaveTimerRef.current) {
+      clearTimeout(hoverLeaveTimerRef.current);
+      hoverLeaveTimerRef.current = null;
+    }
+    if (hoveredAugIdRef.current !== augId) {
+      hoveredAugIdRef.current = augId;
+      setHoveredAugId(augId);
+      rustBridge.setCardHoverActive(true);
+    }
+  }, []);
+
+  const scheduleLeaveCardHover = useCallback((onlyAugId = null) => {
+    if (hoverLeaveTimerRef.current) {
+      clearTimeout(hoverLeaveTimerRef.current);
+    }
+    hoverLeaveTimerRef.current = setTimeout(() => {
+      hoverLeaveTimerRef.current = null;
+      if (onlyAugId && hoveredAugIdRef.current !== onlyAugId) return;
+      if (hoveredAugIdRef.current !== null) {
+        hoveredAugIdRef.current = null;
+        setHoveredAugId(null);
+        rustBridge.setCardHoverActive(false);
+      }
+    }, 115);
+  }, []);
+
+  const clearDisplayedCards = useCallback((resetChime = false) => {
     if (clearTimerRef.current) {
       clearTimeout(clearTimerRef.current);
       clearTimerRef.current = null;
@@ -438,10 +465,20 @@ export default function OverlayView({
       clearTimeout(watchdogRef.current);
       watchdogRef.current = null;
     }
+    if (hoverLeaveTimerRef.current) {
+      clearTimeout(hoverLeaveTimerRef.current);
+      hoverLeaveTimerRef.current = null;
+    }
     lastValidRef.current = [];
-    lastChimeSig.current = '';
+    if (resetChime) {
+      lastChimeRef.current = { sig: '', at: 0 };
+    }
     setScannedSlots([]);
-    setHoveredAugId(null);
+    if (hoveredAugIdRef.current !== null) {
+      hoveredAugIdRef.current = null;
+      setHoveredAugId(null);
+      rustBridge.setCardHoverActive(false);
+    }
   }, []);
 
   const processScanResult = useCallback(
@@ -496,16 +533,38 @@ export default function OverlayView({
         const cleanMatched = matched.map(({ centerXPct, augmentId }) => ({ centerXPct, augmentId }));
         const nextSlots = stabilizeSlotPositions(cleanMatched);
         lastValidRef.current = nextSlots;
-        setScannedSlots(nextSlots);
+        setScannedSlots((prev) => {
+          if (
+            prev.length === nextSlots.length &&
+            prev.every(
+              (p, i) =>
+                p.augmentId === nextSlots[i].augmentId &&
+                Math.abs(p.centerXPct - nextSlots[i].centerXPct) < 0.8
+            )
+          ) {
+            return prev;
+          }
+          return nextSlots;
+        });
 
-        if (watchdogRef.current) clearTimeout(watchdogRef.current);
-        watchdogRef.current = setTimeout(() => {
-          clearDisplayedCards();
-        }, 1850);
+        const armWatchdog = () => {
+          if (watchdogRef.current) clearTimeout(watchdogRef.current);
+          watchdogRef.current = setTimeout(() => {
+            if (hoveredAugIdRef.current !== null) {
+              armWatchdog();
+              return;
+            }
+            clearDisplayedCards(false);
+          }, 2200);
+        };
+        armWatchdog();
 
         const sig = nextSlots.map((x) => x.augmentId).sort().join('|');
-        if (sig !== lastChimeSig.current) {
-          lastChimeSig.current = sig;
+        const nowMs = Date.now();
+        const sameSigRecently =
+          sig === lastChimeRef.current.sig && nowMs - lastChimeRef.current.at < 12000;
+        if (!sameSigRecently) {
+          lastChimeRef.current = { sig, at: nowMs };
           const hasFavorite = nextSlots.some((m) => {
             const a = currentRanked.find((r) => r.id === m.augmentId);
             return a && a.isFavorite;
@@ -521,12 +580,14 @@ export default function OverlayView({
           }
         }
       } else if (isForced) {
-        clearDisplayedCards();
-      } else {
+        clearDisplayedCards(true);
+      } else if (hoveredAugIdRef.current === null) {
         if (!clearTimerRef.current) {
           clearTimerRef.current = setTimeout(() => {
-            clearDisplayedCards();
-          }, 110);
+            if (hoveredAugIdRef.current === null) {
+              clearDisplayedCards(false);
+            }
+          }, 140);
         }
       }
     },
@@ -543,10 +604,10 @@ export default function OverlayView({
     rustBridge.notifyOverlayReady();
     const offScan = rustBridge.onCardsScanned(processScanResult);
     const offPicked = rustBridge.onCardAutoPicked(() => {
-      clearDisplayedCards();
+      clearDisplayedCards(true);
     });
     const offCursorLeft = rustBridge.onCursorLeft(() => {
-      setHoveredAugId(null);
+      scheduleLeaveCardHover(null);
     });
     const offTactical = rustBridge.onHotkeyToggleTactical(() => {
       playSoftTap(soundEnabledRef.current, soundVolumeRef.current);
@@ -567,11 +628,13 @@ export default function OverlayView({
       offTactical && offTactical();
       offHoverSync && offHoverSync();
       offXpPct && offXpPct();
+      rustBridge.setCardHoverActive(false);
       if (clearTimerRef.current) clearTimeout(clearTimerRef.current);
       if (watchdogRef.current) clearTimeout(watchdogRef.current);
+      if (hoverLeaveTimerRef.current) clearTimeout(hoverLeaveTimerRef.current);
       if (hoverAddedTimerRef.current) clearTimeout(hoverAddedTimerRef.current);
     };
-  }, [processScanResult, clearDisplayedCards]);
+  }, [processScanResult, clearDisplayedCards, scheduleLeaveCardHover]);
 
   const activeSlots = useMemo(() => {
     const byId = Object.fromEntries(rankedAugments.map((a) => [a.id, a]));
@@ -622,19 +685,20 @@ export default function OverlayView({
       const r = el.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) {
         rects.push({
-          x: Math.max(0, (r.left - 4) / vw),
-          y: Math.max(0, (r.top - 4) / vh),
-          w: Math.min(1, (r.width + 8) / vw),
-          h: Math.min(1, (r.height + 8) / vh)
+          x: Math.max(0, (r.left - 8) / vw),
+          y: Math.max(0, (r.top - 8) / vh),
+          w: Math.min(1, (r.width + 16) / vw),
+          h: Math.min(1, (r.height + 16) / vh)
         });
       }
     });
     rustBridge.updateHitRects(rects);
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    syncHitRects();
     const id = requestAnimationFrame(syncHitRects);
-    const t = setTimeout(syncHitRects, 140);
+    const t = setTimeout(syncHitRects, 90);
     window.addEventListener('resize', syncHitRects);
     return () => {
       cancelAnimationFrame(id);
@@ -1750,8 +1814,8 @@ export default function OverlayView({
                 .filter(Boolean)
                 .join(' ')}
               data-hit="true"
-              onMouseEnter={() => setHoveredAugId(aug.id)}
-              onMouseLeave={() => setHoveredAugId((prev) => (prev === aug.id ? null : prev))}
+              onMouseEnter={() => enterCardHover(aug.id)}
+              onMouseLeave={() => scheduleLeaveCardHover(aug.id)}
               style={{
                 '--stagger-delay': `${slotIdx * 48}ms`,
                 '--crest-scale': scale,
@@ -1875,9 +1939,14 @@ export default function OverlayView({
                 )}
               </div>
 
-              {/* DOWNWARD-OPENING FULL HOVER PANEL — SHOWS ENTIRE DESCRIPTION, ALL REASONS, NOTES & SYNERGY ITEMS! */}
+              {/* DOWNWARD-OPENING FULL HOVER PANEL — FLUSH ATTACHED (ZERO GAP, ZERO OCR FLICKER!) */}
               {(showItemsNow || showNotesNow || isHovered) && (
-                <div className="crest-hover-panel" data-hit="true">
+                <div
+                  className="crest-hover-panel"
+                  data-hit="true"
+                  onMouseEnter={() => enterCardHover(aug.id)}
+                  onMouseLeave={() => scheduleLeaveCardHover(aug.id)}
+                >
                   <div
                     style={{
                       display: 'flex',

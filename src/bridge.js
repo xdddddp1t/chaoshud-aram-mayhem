@@ -33,6 +33,9 @@ export const rustBridge = {
   updateHitRects: (rects) => {
     if (isTauri) invoke('update_hit_rects', { rects }).catch(() => {});
   },
+  setCardHoverActive: (active) => {
+    if (isTauri) invoke('set_card_hover_active', { active: !!active }).catch(() => {});
+  },
   scanScreenCards: () =>
     isTauri ? invoke('scan_screen_cards') : Promise.resolve({ ok: false, clusters: [] }),
   setHoverSyncMode: (enabled, durationSecs = 15) =>
@@ -232,12 +235,43 @@ export const rustBridge = {
     isTauri
       ? invoke('delete_rune_page', { pageId: Number(pageId) })
       : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  getRsoStatus: () =>
+    isTauri
+      ? invoke('get_rso_status')
+      : Promise.resolve({
+          connected: false,
+          clientId: '',
+          redirectPort: 47821,
+          riotId: '',
+          puuid: '',
+          region: 'eune',
+          scopes: [],
+          expiresAt: 0,
+          connectedAt: 0,
+          message: 'Tryb przeglądarkowy'
+        }),
+  startRsoBrowserLogin: (clientId, redirectPort = 47821, region = 'eune') =>
+    isTauri
+      ? invoke('start_rso_browser_login', {
+          clientId: String(clientId || ''),
+          redirectPort: Number(redirectPort || 47821),
+          region: String(region || 'eune')
+        })
+      : Promise.resolve({ connected: false, message: 'Dostępne tylko w aplikacji desktopowej.' }),
+  disconnectRso: () =>
+    isTauri
+      ? invoke('disconnect_rso')
+      : Promise.resolve({ connected: false, message: 'Rozłączono' }),
+  openExternalUrl: (url) =>
+    isTauri
+      ? invoke('open_external_url', { url: String(url || '') })
+      : (window.open(url, '_blank', 'noopener,noreferrer'), Promise.resolve(true)),
   checkForUpdate: () =>
     isTauri
       ? invoke('check_for_update')
       : Promise.resolve({
           ok: false,
-          currentVersion: '0.6.0',
+          currentVersion: '0.6.1',
           updateAvailable: false,
           hasVerifiedChecksum: false,
           releaseNotes: '',

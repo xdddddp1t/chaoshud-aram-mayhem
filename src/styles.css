@@ -416,6 +416,49 @@ body.overlay-mode #root {
   gap: 10px;
 }
 
+.aug-grid.aug-grid-hunt {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 1020px) {
+  .aug-grid.aug-grid-hunt {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 660px) {
+  .aug-grid.aug-grid-hunt {
+    grid-template-columns: 1fr;
+  }
+}
+
+.aug-reason-line {
+  font-size: 11px;
+  line-height: 1.38;
+  color: var(--cyan);
+  background: rgba(56, 189, 248, 0.06);
+  border-left: 2px solid var(--cyan-border);
+  padding: 4px 8px;
+  border-radius: 3px 6px 6px 3px;
+  white-space: normal;
+  word-break: break-word;
+  margin-top: auto;
+}
+
+.aug-reason-line.warn {
+  color: var(--danger);
+  background: rgba(248, 113, 113, 0.08);
+  border-left-color: rgba(248, 113, 113, 0.45);
+}
+
+.aug-footer-meta {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .aug-card {
   position: relative;
   background: var(--bg-2);
@@ -1129,23 +1172,23 @@ body.overlay-mode #root {
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.88);
 }
 
-/* Opens DOWNWARD below the card crest with FULL readable description, reasons, items & notes! */
+/* Opens FLUSH directly below the card crest — zero pixel gap so hover NEVER flickers! */
 .crest-hover-panel {
   position: absolute;
-  top: calc(100% + 5px);
+  top: calc(100% - 1px);
   left: 50%;
   transform: translateX(-50%);
-  width: min(24vw, 344px);
-  max-height: 48vh;
+  width: min(23vw, 336px);
+  max-height: 32vh;
   overflow-y: auto;
   padding: 10px 12px;
-  background: rgba(18, 18, 22, 0.98);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(16, 17, 21, 0.98);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   border-radius: 10px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.94);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
   z-index: 85;
 }
 
@@ -7471,6 +7514,240 @@ html[data-ui-skin="porcelain"]:not(.overlay-mode) .enemy-build-badge.tone-supp {
   gap: 6px;
   max-height: 200px;
   overflow-y: auto;
+}
+
+.rso-auth-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-color: var(--border-2);
+}
+
+/* =========================================================
+   LIVE MATCH CHAMPION BUILDS INSPECTOR MODAL (v0.6.1)
+   ========================================================= */
+.roster-row.clickable {
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.roster-row.clickable:hover {
+  border-color: var(--cyan-border);
+  background: var(--bg-3);
+}
+
+.roster-builds-btn {
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--cyan);
+  background: var(--cyan-soft);
+  border: 1px solid var(--cyan-border);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.roster-builds-btn:hover {
+  background: var(--cyan);
+  color: #061218;
+}
+
+.cbm-modal {
+  width: min(760px, 94vw);
+  max-height: 88vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+}
+
+.cbm-roster-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-1);
+}
+
+.cbm-roster-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px 3px 4px;
+  border-radius: 7px;
+  border: 1px solid var(--border-1);
+  background: var(--bg-1);
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.cbm-roster-pill img {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+}
+.cbm-roster-pill.ally.active {
+  border-color: rgba(52, 211, 153, 0.7);
+  background: rgba(52, 211, 153, 0.14);
+  color: var(--text-1);
+}
+.cbm-roster-pill.enemy.active {
+  border-color: rgba(248, 113, 113, 0.7);
+  background: rgba(248, 113, 113, 0.14);
+  color: var(--text-1);
+}
+
+.cbm-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cbm-champ-ava {
+  width: 48px;
+  height: 48px;
+  border-radius: 11px;
+  border: 1.5px solid var(--border-2);
+  flex-shrink: 0;
+}
+
+.cbm-team-tag {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 5px;
+  letter-spacing: 0.04em;
+}
+.cbm-team-tag.ally {
+  background: rgba(52, 211, 153, 0.16);
+  color: #6ee7b7;
+  border: 1px solid rgba(52, 211, 153, 0.35);
+}
+.cbm-team-tag.enemy {
+  background: rgba(248, 113, 113, 0.16);
+  color: #fca5a5;
+  border: 1px solid rgba(248, 113, 113, 0.35);
+}
+
+.cbm-live-inv {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--bg-1);
+  border: 1px solid var(--border-1);
+}
+
+.cbm-build-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.cbm-build-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-1);
+  border: 1px solid var(--border-1);
+}
+
+.cbm-item-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cbm-group-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.cbm-item-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cbm-item-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 9px 4px 5px;
+  border-radius: 8px;
+  background: var(--bg-2);
+  border: 1px solid var(--border-1);
+}
+.cbm-item-chip.owned {
+  border-color: rgba(52, 211, 153, 0.48);
+  background: rgba(52, 211, 153, 0.1);
+}
+.cbm-item-chip img {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+.cbm-item-name {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+.cbm-item-gold {
+  font-size: 10px;
+  color: #fbbf24;
+  font-variant-numeric: tabular-nums;
+}
+
+.cbm-augs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+@media (max-width: 700px) {
+  .cbm-augs-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.cbm-aug-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--bg-1);
+  border: 1px solid var(--border-1);
+  min-width: 0;
+}
+.cbm-aug-chip img {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+.cbm-aug-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .runes-preset-grid {

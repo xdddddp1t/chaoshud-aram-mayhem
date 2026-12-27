@@ -3,6 +3,7 @@
 mod favorites;
 mod itemsets;
 mod league;
+mod rso;
 mod scanner;
 mod updater;
 
@@ -32,6 +33,10 @@ use league::{
 use updater::{
     check_for_github_update, download_and_apply_update, UpdateCheckResult, UpdateInstallResult,
     UpdaterState,
+};
+use rso::{
+    disconnect_rso_session, load_rso_status, open_allowed_external_url, run_rso_browser_login,
+    RsoSessionStatus,
 };
 use scanner::{
     create_cached_ocr_engine, find_lol_game_window, get_cursor_normalized, get_primary_screen_rect,
@@ -94,6 +99,8 @@ struct SharedState {
     visible_clusters: Mutex<Vec<ScannedTextCluster>>,
     pending_auto_pick: Mutex<Option<(String, Instant)>>,
     post_click_verify_until: Mutex<Option<Instant>>,
+    card_hover_active: AtomicBool,
+    card_hover_hold_until: Mutex<Option<Instant>>,
     hover_sync_until: Mutex<Option<Instant>>,
     force_rescan: AtomicBool,
     auto_accept_match: Mutex<bool>,
@@ -154,6 +161,18 @@ fn extract_poll_flags(state: &SharedState) -> (bool, bool, Vec<i64>) {
         && !*state.auto_pick_done_in_lobby.lock().unwrap();
     let fav_keys = state.favorite_champion_keys.lock().unwrap().clone();
     (auto_acc, auto_pick, fav_keys)
+}
+
+#[tauri::command]
+fn set_card_hover_active(state: State<SharedState>, active: bool) {
+    state.card_hover_active.store(active, Ordering::SeqCst);
+    let mut hold = state.card_hover_hold_until.lock().unwrap();
+    if active {
+        *hold = Some(Instant::now() + Duration::from_secs(30));
+    } else {
+        // 360ms grace after hover closes so WebView2 fully hides the hover panel before OCR scans the title strip!
+        *hold = Some(Instant::now() + Duration::from_millis(360));
+    }
 }
 
 #[tauri::command]
@@ -779,6 +798,35 @@ async fn delete_rune_page(
 }
 
 #[tauri::command]
+fn get_rso_status() -> RsoSessionStatus {
+    load_rso_status()
+}
+
+#[tauri::command]
+async fn start_rso_browser_login(
+    client_id: String,
+    redirect_port: Option<u16>,
+    region: Option<String>,
+) -> Result<RsoSessionStatus, String> {
+    Ok(run_rso_browser_login(
+        client_id,
+        redirect_port.unwrap_or(47821),
+        region.unwrap_or_else(|| "eune".to_string()),
+    )
+    .await)
+}
+
+#[tauri::command]
+fn disconnect_rso() -> RsoSessionStatus {
+    disconnect_rso_session()
+}
+
+#[tauri::command]
+fn open_external_url(url: String) -> Result<bool, String> {
+    open_allowed_external_url(&url)
+}
+
+#[tauri::command]
 async fn check_for_update(state: State<'_, SharedState>) -> Result<UpdateCheckResult, String> {
     Ok(check_for_github_update(&state.updater).await)
 }
@@ -845,6 +893,8 @@ fn main() {
             visible_clusters: Mutex::new(Vec::new()),
             pending_auto_pick: Mutex::new(None),
             post_click_verify_until: Mutex::new(None),
+            card_hover_active: AtomicBool::new(false),
+            card_hover_hold_until: Mutex::new(None),
             hover_sync_until: Mutex::new(None),
             force_rescan: AtomicBool::new(false),
             auto_accept_match: Mutex::new(boot_auto_accept),
@@ -1010,6 +1060,13 @@ fn main() {
 
                             let rmb_down = is_right_mouse_down();
                             let block_rc = *state.block_right_click.lock().unwrap();
+
+                            // OS-level OCR occlusion shield: while cursor is over our overlay UI with cards visible,
+                            // hold OCR steady so the downward hover description panel NEVER tricks OCR into clearing cards!
+                            if over_ui && !state.visible_clusters.lock().unwrap().is_empty() {
+                                *state.card_hover_hold_until.lock().unwrap() =
+                                    Some(Instant::now() + Duration::from_millis(360));
+                            }
 
                             // Keep cursor events captured during mouse drag in Preview Mode so fast drags NEVER drop!
                             if preview_mode && lmb_just_pressed && over_ui {
@@ -1218,6 +1275,28 @@ fn main() {
                     };
                     if post_click_verify {
                         prev_sig = 0;
+                    }
+
+                    // While user is reading an expanded hover description over the cards, NEVER run OCR on the occluded title strip!
+                    let hover_shield_active = last_had_clusters
+                        && !post_click_verify
+                        && (state.card_hover_active.load(Ordering::SeqCst)
+                            || state
+                                .card_hover_hold_until
+                                .lock()
+                                .unwrap()
+                                .map(|u| Instant::now() < u)
+                                .unwrap_or(false));
+                    if hover_shield_active {
+                        if let Some(ref cached_res) = last_valid_scan {
+                            heartbeat_ticks += 1;
+                            if heartbeat_ticks >= 3 {
+                                heartbeat_ticks = 0;
+                                let _ = app_scanner
+                                    .emit_to("overlay", "cards:scanned", cached_res.clone());
+                            }
+                        }
+                        continue;
                     }
 
                     match scan_cards_fast(
@@ -1438,6 +1517,7 @@ fn main() {
             toggle_overlay,
             set_preview_mode,
             update_hit_rects,
+            set_card_hover_active,
             scan_screen_cards,
             set_hover_sync_mode,
             lobby_trade_action,
@@ -1486,6 +1566,10 @@ fn main() {
             get_rune_pages,
             import_rune_page,
             delete_rune_page,
+            get_rso_status,
+            start_rso_browser_login,
+            disconnect_rso,
+            open_external_url,
             check_for_update,
             install_update
         ])

@@ -44,6 +44,7 @@ import LobbyControlsPanel from './LobbyControlsPanel';
 import PartyLobbyStage from './PartyLobbyStage';
 import HonorScreenStage from './HonorScreenStage';
 import PostGameEogBoard from './PostGameEogBoard';
+import ChampionBuildsModal from './ChampionBuildsModal';
 import AugmentCard from './AugmentCard';
 import { getItemIconUrl } from '../utils/ddragon';
 
@@ -143,6 +144,7 @@ const GameTab = React.memo(function GameTab({
   const [previewHonor, setPreviewHonor] = useState(false);
   const [quickSearch, setQuickSearch] = useState('');
   const [expandedEnemyKey, setExpandedEnemyKey] = useState(null);
+  const [inspectedPlayer, setInspectedPlayer] = useState(null);
 
   const phase = leagueStatus.phase || 'offline';
   const isInGame = phase === 'in_game';
@@ -250,7 +252,7 @@ const GameTab = React.memo(function GameTab({
   }, [quickSearch, rankedAugments]);
 
   const topQuickAugs = useMemo(
-    () => rankedAugments.filter((a) => !a.isPicked).slice(0, 4),
+    () => rankedAugments.filter((a) => !a.isPicked).slice(0, 6),
     [rankedAugments]
   );
 
@@ -1126,15 +1128,16 @@ const GameTab = React.memo(function GameTab({
       <div className="gra-roster-grid">
         {/* ALLY TEAM */}
         <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
             <span className="section-title">
               <Users size={14} color="#34d399" /> Twoja Drużyna ({allyRoster.length})
             </span>
-            {teamCompAnalysis && teamCompAnalysis.teamSize >= 2 && (
-              <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
-                {teamCompAnalysis.apCount} AP · {teamCompAnalysis.adCount} AD · {teamCompAnalysis.tankCount} Tank
-              </span>
-            )}
+            <span style={{ fontSize: 10.5, color: 'var(--text-3)' }}>
+              Kliknij gracza → sprawdź buildy
+              {teamCompAnalysis && teamCompAnalysis.teamSize >= 2
+                ? ` · ${teamCompAnalysis.apCount} AP · ${teamCompAnalysis.adCount} AD · ${teamCompAnalysis.tankCount} Tank`
+                : ''}
+            </span>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -1145,7 +1148,12 @@ const GameTab = React.memo(function GameTab({
                 ? Math.max(0, Math.ceil(Number(p.respawnTimer || 0) - elapsedSinceSync))
                 : 0;
               return (
-                <div key={`${p.championName}-${idx}`} className={`roster-row ${p.isMe ? 'me' : ''}`}>
+                <div
+                  key={`${p.championName}-${idx}`}
+                  className={`roster-row clickable ${p.isMe ? 'me' : ''}`}
+                  onClick={() => setInspectedPlayer(p)}
+                  title={`Kliknij, aby zobaczyć możliwe buildy dla ${ch ? ch.name : p.championName}`}
+                >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 135 }}>
                     <div style={{ position: 'relative' }}>
                       {ch && (
@@ -1186,6 +1194,7 @@ const GameTab = React.memo(function GameTab({
                             href={aramUrl}
                             target="_blank"
                             rel="noreferrer"
+                            onClick={(e) => e.stopPropagation()}
                             title={`Sprawdź profil ${p.riotId} na playaram.gg`}
                             style={{
                               color: 'var(--cyan)',
@@ -1214,6 +1223,7 @@ const GameTab = React.memo(function GameTab({
                         className="roster-item-ico"
                       />
                     ))}
+                    <span className="roster-builds-btn">Buildy</span>
                   </div>
                 </div>
               );
@@ -1343,6 +1353,17 @@ const GameTab = React.memo(function GameTab({
                           className="roster-item-ico"
                         />
                       ))}
+                      <button
+                        type="button"
+                        className="roster-builds-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setInspectedPlayer(p);
+                        }}
+                        title={`Zobacz możliwe buildy dla ${ch ? ch.name : p.championName}`}
+                      >
+                        Buildy
+                      </button>
                       {isOpen ? (
                         <ChevronUp size={13} color="var(--text-3)" />
                       ) : (
@@ -1475,7 +1496,7 @@ const GameTab = React.memo(function GameTab({
             Wszystkie karty →
           </button>
         </div>
-        <div className="aug-grid">
+        <div className="aug-grid aug-grid-hunt">
           {topQuickAugs.map((a) => (
             <AugmentCard
               key={a.id}
@@ -1489,6 +1510,19 @@ const GameTab = React.memo(function GameTab({
           ))}
         </div>
       </div>
+
+      {/* CLICK-ANY-PLAYER CHAMPION BUILDS INSPECTOR MODAL */}
+      {inspectedPlayer && (
+        <ChampionBuildsModal
+          player={inspectedPlayer}
+          allPlayers={[...allyRoster, ...enemyRoster]}
+          onSelectPlayer={setInspectedPlayer}
+          customBuilds={settings.customBuilds}
+          languageMode={settings.languageMode}
+          region={region}
+          onClose={() => setInspectedPlayer(null)}
+        />
+      )}
     </div>
   );
 });

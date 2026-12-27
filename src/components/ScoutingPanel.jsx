@@ -200,7 +200,9 @@ function ScoutCard({ player, region, onInspectChampion }) {
   const tierKey = String(player.soloTier || 'UNRANKED').toUpperCase();
   const tierMeta = TIER_META[tierKey] || TIER_META.UNRANKED;
   const soloTotal = (player.soloWins || 0) + (player.soloLosses || 0);
-  const soloWr = soloTotal > 0 ? Math.round((player.soloWins / soloTotal) * 100) : null;
+  // Riot LCU omits `losses` (returns 0) for non-local accounts — NEVER render a fake 100% WR!
+  const hasRealSoloWr = (player.soloLosses || 0) > 0 && soloTotal > 0;
+  const soloWr = hasRealSoloWr ? Math.round((player.soloWins / soloTotal) * 100) : null;
   const recentWr =
     player.recentGames > 0 ? Math.round((player.recentWins / player.recentGames) * 100) : null;
   const wrColor = (v) => (v == null ? '#71717a' : v >= 55 ? '#10b981' : v >= 48 ? '#38bdf8' : '#f43f5e');
@@ -269,7 +271,7 @@ function ScoutCard({ player, region, onInspectChampion }) {
             <div className="scout-mastery-line">
               {player.masteryLevel > 0
                 ? `M${player.masteryLevel} · ${formatMasteryPts(player.masteryPoints)}`
-                : 'Brak danych M'}
+                : 'Poziom M —'}
             </div>
           </div>
         </div>
@@ -302,10 +304,10 @@ function ScoutCard({ player, region, onInspectChampion }) {
           color={wrColor(recentWr)}
         />
         <CircularGauge
-          pct={soloWr ?? 0}
-          label={soloWr != null ? `${soloWr}%` : '—'}
-          sub={soloTotal > 0 ? `${soloTotal} gier` : 'Ranked'}
-          color={wrColor(soloWr)}
+          pct={soloWr != null ? soloWr : player.soloWins > 0 ? 55 : 0}
+          label={soloWr != null ? `${soloWr}%` : player.soloWins > 0 ? `${player.soloWins}W` : '—'}
+          sub={hasRealSoloWr ? `${soloTotal} gier` : player.soloWins > 0 ? 'Wygrane' : 'Ranked'}
+          color={soloWr != null ? wrColor(soloWr) : player.soloWins > 0 ? '#38bdf8' : '#71717a'}
         />
         <div className="scout-kda-mini">
           <div className="scout-kda-vals">
@@ -350,7 +352,7 @@ function ScoutCard({ player, region, onInspectChampion }) {
   );
 }
 
-export default function ScoutingPanel({
+function ScoutingPanel({
   leagueStatus,
   region = 'eune',
   developerMode = false,
@@ -497,3 +499,5 @@ export default function ScoutingPanel({
     </div>
   );
 }
+
+export default React.memo(ScoutingPanel);

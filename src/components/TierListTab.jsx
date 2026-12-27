@@ -2,11 +2,13 @@ import React, { useState, useMemo } from 'react';
 import { Search, Star, Check, Plus, Scale, X, Sparkles } from 'lucide-react';
 
 const TIER_VIEWS = [
-  { id: 'TOP', label: 'Najlepsze (MUST + S)', tiers: ['MUST HAVE', 'S'] },
-  { id: 'A', label: 'Tier A', tiers: ['A'] },
-  { id: 'B', label: 'Tier B', tiers: ['B'] },
-  { id: 'LOW', label: 'Niższe (C / D)', tiers: ['C', 'D'] },
-  { id: 'ALL', label: 'Wszystkie tiery', tiers: ['MUST HAVE', 'S', 'A', 'B', 'C', 'D'] }
+  { id: 'S+', label: 'S+', tiers: ['S+'] },
+  { id: 'S', label: 'S', tiers: ['S'] },
+  { id: 'A', label: 'A', tiers: ['A'] },
+  { id: 'B', label: 'B', tiers: ['B'] },
+  { id: 'C', label: 'C', tiers: ['C'] },
+  { id: 'D', label: 'D', tiers: ['D'] },
+  { id: 'ALL', label: 'Wszystkie', tiers: ['S+', 'S', 'A', 'B', 'C', 'D'] }
 ];
 
 const RARITY_COLORS = {
@@ -21,6 +23,15 @@ const RARITY_PL = {
   Silver: 'Srebrna'
 };
 
+function tierClassFor(tier) {
+  if (tier === 'S+' || tier === 'MUST HAVE') return 'tier-splus';
+  return `tier-${String(tier || 'd').toLowerCase()}`;
+}
+
+function tierLabelFor(tier) {
+  return tier === 'MUST HAVE' ? 'S+' : tier || 'D';
+}
+
 function TierListTab({
   champion,
   selectedBuild,
@@ -29,24 +40,22 @@ function TierListTab({
   onToggleFavorite,
   languageMode = 'pl_dual'
 }) {
-  const [tierView, setTierView] = useState('TOP');
+  const [tierView, setTierView] = useState('S+');
   const [rarityFilter, setRarityFilter] = useState('ALL');
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [search, setSearch] = useState('');
-  const [visibleLimit, setVisibleLimit] = useState(36);
+  const [visibleLimit, setVisibleLimit] = useState(48);
   const [inspectedId, setInspectedId] = useState(null);
   const [compareId, setCompareId] = useState(null);
 
   const countsByView = useMemo(() => {
-    const out = { TOP: 0, A: 0, B: 0, LOW: 0, ALL: 0, FAV: 0 };
+    const out = { 'S+': 0, S: 0, A: 0, B: 0, C: 0, D: 0, ALL: 0, FAV: 0 };
     for (const a of rankedAugments) {
       if (rarityFilter !== 'ALL' && a.tier !== rarityFilter) continue;
       out.ALL++;
       if (a.isFavorite) out.FAV++;
-      if (a.dynamicTier === 'MUST HAVE' || a.dynamicTier === 'S') out.TOP++;
-      else if (a.dynamicTier === 'A') out.A++;
-      else if (a.dynamicTier === 'B') out.B++;
-      else out.LOW++;
+      const t = tierLabelFor(a.dynamicTier);
+      if (out[t] !== undefined) out[t]++;
     }
     return out;
   }, [rankedAugments, rarityFilter]);
@@ -59,8 +68,8 @@ function TierListTab({
     return rankedAugments.filter((a) => {
       if (rarityFilter !== 'ALL' && a.tier !== rarityFilter) return false;
       if (onlyFavorites && !a.isFavorite) return false;
-      // When typing a search query, search across ALL tiers automatically so user never misses a card
-      if (!q && !onlyFavorites && !activeTierSet.has(a.dynamicTier)) return false;
+      const t = tierLabelFor(a.dynamicTier);
+      if (!q && !onlyFavorites && !activeTierSet.has(t)) return false;
       if (q) {
         const hay = `${a.name || ''} ${a.namePl || ''} ${a.descPl || ''} ${a.description || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -93,19 +102,19 @@ function TierListTab({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
-      {/* CLEAN FILTER HEADER */}
-      <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+      {/* CLEAN TIER HEADER */}
+      <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
           <div>
-            <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-1)', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ fontSize: 15.5, fontWeight: 800, color: 'var(--text-1)', display: 'flex', alignItems: 'center', gap: 8 }}>
               <Sparkles size={15} color="var(--cyan)" />
               Tier Lista Kart · {champion?.name || 'Bohater'}
-              <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-3)' }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-3)' }}>
                 ({selectedBuild?.name || 'Build'})
               </span>
             </div>
-            <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 2 }}>
-              Domyślnie wyświetlane są wyłącznie topowe karty (MUST + S) — kliknij kartę, aby zobaczyć pełny opis i porównać.
+            <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>
+              Poziomy S+ / S / A / B / C / D pod wybranego bohatera. Gwiazdka ★ oznacza Twoje ulubione karty (zostają widoczne na tierliście).
             </div>
           </div>
 
@@ -118,7 +127,7 @@ function TierListTab({
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
-                setVisibleLimit(36);
+                setVisibleLimit(48);
               }}
             />
             {search && (
@@ -134,19 +143,19 @@ function TierListTab({
           </div>
         </div>
 
-        {/* TIER FOCUS PILLS + RARITY FILTER */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
+        {/* S+ / S / A / B / C / D LANE PILLS + FAVORITES + RARITY */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', paddingTop: 9, borderTop: '1px solid var(--border-1)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
             {TIER_VIEWS.map((tv) => (
               <button
                 key={tv.id}
                 type="button"
                 className={`pill-btn ${!onlyFavorites && !search.trim() && tierView === tv.id ? 'active' : ''}`}
-                style={{ fontSize: 11.5, padding: '4px 10px' }}
+                style={{ fontSize: 11.5, padding: '4px 10px', fontWeight: tv.id === 'S+' ? 800 : 600 }}
                 onClick={() => {
                   setOnlyFavorites(false);
                   setTierView(tv.id);
-                  setVisibleLimit(36);
+                  setVisibleLimit(48);
                 }}
               >
                 {tv.label} <span style={{ opacity: 0.65 }}>({countsByView[tv.id] || 0})</span>
@@ -158,10 +167,10 @@ function TierListTab({
               style={{ fontSize: 11.5, padding: '4px 10px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
               onClick={() => {
                 setOnlyFavorites((v) => !v);
-                setVisibleLimit(36);
+                setVisibleLimit(48);
               }}
             >
-              <Star size={11} fill={onlyFavorites ? 'currentColor' : 'none'} /> Ulubione ({countsByView.FAV})
+              <Star size={11} color="#fbbf24" fill={onlyFavorites ? '#fbbf24' : 'none'} /> Ulubione ({countsByView.FAV})
             </button>
           </div>
 
@@ -174,22 +183,22 @@ function TierListTab({
                 style={{ fontSize: 11, padding: '3px 9px' }}
                 onClick={() => {
                   setRarityFilter(r);
-                  setVisibleLimit(36);
+                  setVisibleLimit(48);
                 }}
               >
-                {r === 'ALL' ? 'Każda rzadkość' : RARITY_PL[r]}
+                {r === 'ALL' ? 'Wszystkie rzadkości' : RARITY_PL[r]}
               </button>
             ))}
           </div>
         </div>
       </div>
 
-      {/* CLEAN 2-COLUMN WORKBENCH: SCANNABLE LIST + DEDICATED INSPECTOR & COMPARATOR */}
+      {/* CLEAN 2-COLUMN WORKBENCH: SCANNABLE TIER LIST + STICKY INSPECTOR */}
       <div className="cards-studio-split">
         <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {filtered.length === 0 ? (
             <div style={{ padding: 28, textAlign: 'center', color: 'var(--text-3)', fontSize: 13 }}>
-              Brak kart pasujących do filtra. Spróbuj wybrać inną zakładkę tieru lub wyczyścić wyszukiwanie.
+              Brak kart pasujących do wybranego filtru.
             </div>
           ) : (
             <>
@@ -197,15 +206,15 @@ function TierListTab({
                 {visibleList.map((aug) => {
                   const isSel = inspectedAug?.id === aug.id;
                   const isComp = compareId === aug.id;
-                  const tierKey = aug.dynamicTier === 'MUST HAVE' ? 'MUST' : aug.dynamicTier;
-                  const rColor = RARITY_COLORS[aug.tier] || '#94a3b8';
+                  const tLbl = tierLabelFor(aug.dynamicTier);
+                  const tCls = tierClassFor(aug.dynamicTier);
                   return (
                     <div
                       key={aug.id}
-                      className={`card-clean-row ${isSel ? 'selected' : ''} ${aug.isPicked ? 'picked' : ''} ${isComp ? 'compared' : ''}`}
-                      onClick={() => setInspectedId(aug.id)}
                       role="button"
                       tabIndex={0}
+                      className={`card-clean-row ${isSel ? 'selected' : ''} ${aug.isPicked ? 'picked' : ''} ${isComp ? 'comparing' : ''}`}
+                      onClick={() => setInspectedId(aug.id)}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
@@ -213,54 +222,89 @@ function TierListTab({
                         }
                       }}
                     >
-                      <span className="card-rarity-strip" style={{ background: rColor }} />
-                      {aug.icon && (
-                        <img src={aug.icon} alt="" className="card-clean-ico" loading="lazy" decoding="async" />
+                      <span
+                        className="card-clean-rarity"
+                        style={{ background: RARITY_COLORS[aug.tier] || '#94a3b8' }}
+                        title={RARITY_PL[aug.tier] || aug.tier}
+                      />
+                      {aug.icon ? (
+                        <img
+                          src={aug.icon}
+                          alt=""
+                          loading="lazy"
+                          className="card-clean-ico"
+                        />
+                      ) : (
+                        <span className="card-clean-ico fallback">?</span>
                       )}
-                      <div style={{ minWidth: 0, flex: 1 }}>
+
+                      <div className="card-clean-info">
                         <div className="card-clean-name">
-                          {aug.isFavorite && <Star size={11} fill="#fbbf24" color="#fbbf24" style={{ flexShrink: 0 }} />}
                           <span>{nameFor(aug)}</span>
+                          {aug.isFavorite && (
+                            <Star
+                              size={12}
+                              color="#fbbf24"
+                              fill="#fbbf24"
+                              style={{ flexShrink: 0 }}
+                              aria-label="Ulubiona karta"
+                            />
+                          )}
                         </div>
-                        <div className="card-clean-sub">
-                          <span style={{ color: rColor }}>{RARITY_PL[aug.tier] || aug.tier}</span>
-                          <span>·</span>
+                        <div className="card-clean-meta">
                           <span>{aug.score} pkt</span>
-                          {aug.aramkit?.winRate ? (
-                            <>
-                              <span>·</span>
-                              <span style={{ color: '#34d399' }}>{aug.aramkit.winRate}% WR</span>
-                            </>
-                          ) : null}
+                          {aug.aramkit?.winRate ? <span>· {aug.aramkit.winRate}% WR</span> : null}
+                          {aug.activeSynergies?.length > 0 && (
+                            <span style={{ color: 'var(--cyan)', fontWeight: 700 }}>· COMBO</span>
+                          )}
                         </div>
                       </div>
-                      <span className={`tier-badge tier-${tierKey}`} style={{ fontSize: 10, padding: '2px 7px' }}>
-                        {tierKey}
-                      </span>
-                      <button
-                        type="button"
-                        className={`icon-btn-sm ${aug.isPicked ? 'active-pick' : ''}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onTogglePick && onTogglePick(aug.id);
-                        }}
-                        title={aug.isPicked ? 'Usuń z wybranych w meczu' : 'Dodaj do wybranych w meczu'}
-                      >
-                        {aug.isPicked ? <Check size={12} /> : <Plus size={12} />}
-                      </button>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+                        <button
+                          type="button"
+                          className={`fav-star-btn ${aug.isFavorite ? 'is-fav' : ''}`}
+                          title={aug.isFavorite ? 'Usuń z ulubionych' : 'Dodaj do ulubionych ★'}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleFavorite && onToggleFavorite(aug.id);
+                          }}
+                        >
+                          <Star size={13} fill={aug.isFavorite ? 'currentColor' : 'none'} />
+                        </button>
+                        <span className={`tier-badge ${tCls}`}>{tLbl}</span>
+                        <button
+                          type="button"
+                          className={`icon-btn-sm ${aug.isPicked ? 'btn-cyan' : ''}`}
+                          title={aug.isPicked ? 'Usuń z wybranych w meczu' : 'Oznacz jako wybraną w meczu'}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onTogglePick && onTogglePick(aug.id);
+                          }}
+                        >
+                          {aug.isPicked ? <Check size={12} /> : <Plus size={12} />}
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
               </div>
 
               {filtered.length > visibleLimit && (
-                <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 4 }}>
+                <div style={{ display: 'flex', justifyContent: 'center', gap: 8, paddingTop: 4 }}>
                   <button
                     type="button"
-                    className="btn btn-xs btn-cyan"
-                    onClick={() => setVisibleLimit((prev) => prev + 36)}
+                    className="btn btn-sm"
+                    onClick={() => setVisibleLimit((v) => v + 48)}
                   >
-                    Pokaż więcej kart ({filtered.length - visibleLimit} pozostało)
+                    Pokaż więcej (+{Math.min(48, filtered.length - visibleLimit)})
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => setVisibleLimit(filtered.length)}
+                  >
+                    Wszystkie ({filtered.length})
                   </button>
                 </div>
               )}
@@ -268,186 +312,167 @@ function TierListTab({
           )}
         </div>
 
-        {/* RIGHT STICKY INSPECTOR + 2-CARD COMPARATOR */}
-        {inspectedAug && (
-          <div className="card-surface cards-studio-inspector">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-              {inspectedAug.icon && (
-                <img
-                  src={inspectedAug.icon}
-                  alt=""
-                  style={{
-                    width: 48,
-                    height: 48,
-                    borderRadius: 11,
-                    border: `1.5px solid ${RARITY_COLORS[inspectedAug.tier] || 'var(--border-2)'}`,
-                    flexShrink: 0
-                  }}
-                />
-              )}
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-1)', lineHeight: 1.25 }}>
-                  {nameFor(inspectedAug)}
-                </div>
-                {languageMode !== 'en_only' && inspectedAug.namePl && inspectedAug.namePl !== inspectedAug.name && (
-                  <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 1 }}>
-                    {inspectedAug.name}
-                  </div>
+        {/* STICKY RIGHT INSPECTOR + 2-CARD COMPARATOR */}
+        <div className="card-surface cards-inspector-sticky" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {inspectedAug ? (
+            <>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
+                {inspectedAug.icon && (
+                  <img
+                    src={inspectedAug.icon}
+                    alt={nameFor(inspectedAug)}
+                    style={{
+                      width: 48,
+                      height: 48,
+                      borderRadius: 11,
+                      border: `1.5px solid ${RARITY_COLORS[inspectedAug.tier] || 'var(--border-2)'}`,
+                      background: 'var(--bg-0)',
+                      flexShrink: 0
+                    }}
+                  />
                 )}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 5, flexWrap: 'wrap' }}>
-                  <span
-                    className={`tier-badge tier-${inspectedAug.dynamicTier === 'MUST HAVE' ? 'MUST' : inspectedAug.dynamicTier}`}
-                    style={{ fontSize: 10.5, padding: '2px 8px' }}
-                  >
-                    {inspectedAug.dynamicTier}
-                  </span>
-                  <span style={{ fontSize: 11, fontWeight: 700, color: RARITY_COLORS[inspectedAug.tier] }}>
-                    {RARITY_PL[inspectedAug.tier] || inspectedAug.tier}
-                  </span>
-                  <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--cyan)' }}>
-                    {inspectedAug.score} pkt
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* QUICK ACTIONS ROW */}
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className={`btn btn-xs ${inspectedAug.isPicked ? 'btn-cyan' : ''}`}
-                onClick={() => onTogglePick && onTogglePick(inspectedAug.id)}
-              >
-                {inspectedAug.isPicked ? <Check size={12} /> : <Plus size={12} />}
-                {inspectedAug.isPicked ? 'Wybrana' : 'Dodaj do meczu'}
-              </button>
-              <button
-                type="button"
-                className={`btn btn-xs ${inspectedAug.isFavorite ? 'btn-cyan' : ''}`}
-                onClick={() => onToggleFavorite && onToggleFavorite(inspectedAug.id)}
-              >
-                <Star size={12} fill={inspectedAug.isFavorite ? 'currentColor' : 'none'} />
-                {inspectedAug.isFavorite ? 'Ulubiona' : 'Do ulubionych'}
-              </button>
-              <button
-                type="button"
-                className={`btn btn-xs ${compareId === inspectedAug.id ? 'btn-cyan' : ''}`}
-                onClick={() =>
-                  setCompareId((prev) => (prev === inspectedAug.id ? null : inspectedAug.id))
-                }
-                title="Przypnij jako Kartę A i kliknij inną kartę, aby porównać je obok siebie"
-              >
-                <Scale size={12} />
-                {compareId === inspectedAug.id ? 'Przypięto (A)' : 'Porównaj'}
-              </button>
-            </div>
-
-            {/* FULL DESCRIPTION */}
-            <div className="card-inspector-desc">{descFor(inspectedAug)}</div>
-
-            {/* WHY IT FITS CURRENT CHAMPION */}
-            {Array.isArray(inspectedAug.reasons) && inspectedAug.reasons.length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                <div className="setting-group-label" style={{ marginBottom: 0 }}>
-                  Dlaczego pod {champion?.name}:
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-                  {inspectedAug.reasons.slice(0, 5).map((r, idx) => (
-                    <span key={idx} className="party-region-pill" style={{ fontSize: 10.5 }}>
-                      {r}
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-1)' }}>
+                      {nameFor(inspectedAug)}
                     </span>
-                  ))}
+                    <span className={`tier-badge ${tierClassFor(inspectedAug.dynamicTier)}`}>
+                      {tierLabelFor(inspectedAug.dynamicTier)}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 2 }}>
+                    {inspectedAug.name} · {RARITY_PL[inspectedAug.tier] || inspectedAug.tier} ·{' '}
+                    <strong style={{ color: 'var(--text-1)' }}>{inspectedAug.score} pkt</strong>
+                    {inspectedAug.aramkit?.winRate ? ` · ${inspectedAug.aramkit.winRate}% WR` : ''}
+                  </div>
                 </div>
               </div>
-            )}
 
-            {/* SYNERGY ITEMS */}
-            {Array.isArray(inspectedAug.resolvedSynergyItems) && inspectedAug.resolvedSynergyItems.length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
-                <div className="setting-group-label" style={{ marginBottom: 0 }}>
-                  Przedmioty synergiczne:
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  {inspectedAug.resolvedSynergyItems.slice(0, 5).map((it) => (
-                    <div
-                      key={it.key || it.id}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        padding: '3px 8px 3px 4px',
-                        borderRadius: 7,
-                        background: 'var(--bg-2)',
-                        border: '1px solid var(--border-1)',
-                        fontSize: 11,
-                        color: 'var(--text-1)'
-                      }}
-                    >
-                      {it.icon && <img src={it.icon} alt="" style={{ width: 20, height: 20, borderRadius: 4 }} />}
-                      <span>{languageMode === 'en_only' ? it.name : it.namePl || it.name}</span>
+              <div
+                style={{
+                  fontSize: 12.5,
+                  color: 'var(--text-2)',
+                  lineHeight: 1.55,
+                  padding: '10px 12px',
+                  borderRadius: 10,
+                  background: 'var(--bg-0)',
+                  border: '1px solid var(--border-1)'
+                }}
+              >
+                {descFor(inspectedAug)}
+              </div>
+
+              {inspectedAug.reasons?.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <div className="setting-group-label">Dlaczego dla {champion?.name}</div>
+                  {inspectedAug.reasons.slice(0, 3).map((r, i) => (
+                    <div key={i} style={{ fontSize: 12, color: 'var(--text-2)', display: 'flex', gap: 6 }}>
+                      <span style={{ color: 'var(--cyan)', fontWeight: 800 }}>•</span>
+                      <span>{r}</span>
                     </div>
                   ))}
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* SIDE-BY-SIDE 2-CARD COMPARATOR */}
-            {compareAug && compareAug.id !== inspectedAug.id && (
-              <div className="compare-dock-box">
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                  <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--cyan)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                    <Scale size={12} /> Porównanie Kart: A vs B
-                  </span>
-                  <button
-                    type="button"
-                    className="icon-btn-sm"
-                    onClick={() => setCompareId(null)}
-                    title="Zamknij porównanie"
-                  >
-                    <X size={11} />
-                  </button>
+              {inspectedAug.activeSynergies?.length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                  {inspectedAug.activeSynergies.map((syn, i) => (
+                    <span key={i} className="cyan-chip">
+                      Combo: {syn.name || syn}
+                    </span>
+                  ))}
                 </div>
-                <div className="compare-two-cols">
-                  {[compareAug, inspectedAug].map((ca, idx) => {
-                    const other = idx === 0 ? inspectedAug : compareAug;
-                    const scoreDiff = (ca.score || 0) - (other.score || 0);
-                    const wrDiff = Number(((ca.aramkit?.winRate || 0) - (other.aramkit?.winRate || 0)).toFixed(1));
-                    return (
-                      <div key={ca.id} className="compare-col-card">
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 6 }}>
-                          {ca.icon && <img src={ca.icon} alt="" style={{ width: 24, height: 24, borderRadius: 5 }} />}
-                          <div style={{ fontSize: 11.5, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {nameFor(ca)}
-                          </div>
-                        </div>
-                        <div className="compare-metric-row">
-                          <span>Ocena</span>
-                          <strong style={{ color: scoreDiff > 0 ? '#34d399' : scoreDiff < 0 ? '#f87171' : 'var(--text-1)' }}>
-                            {ca.score} pkt {scoreDiff !== 0 ? `(${scoreDiff > 0 ? '+' : ''}${scoreDiff})` : ''}
-                          </strong>
-                        </div>
-                        <div className="compare-metric-row">
-                          <span>Tier</span>
-                          <strong>{ca.dynamicTier}</strong>
-                        </div>
-                        <div className="compare-metric-row">
-                          <span>Rzadkość</span>
-                          <strong style={{ color: RARITY_COLORS[ca.tier] }}>{RARITY_PL[ca.tier] || ca.tier}</strong>
-                        </div>
-                        <div className="compare-metric-row">
-                          <span>Winrate</span>
-                          <strong style={{ color: wrDiff > 0 ? '#34d399' : wrDiff < 0 ? '#f87171' : 'var(--text-1)' }}>
-                            {ca.aramkit?.winRate ? `${ca.aramkit.winRate}%` : '—'}
-                          </strong>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+              )}
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, paddingTop: 6, borderTop: '1px solid var(--border-1)' }}>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${inspectedAug.isFavorite ? 'btn-cyan' : ''}`}
+                  onClick={() => onToggleFavorite && onToggleFavorite(inspectedAug.id)}
+                >
+                  <Star size={12} fill={inspectedAug.isFavorite ? 'currentColor' : 'none'} />
+                  {inspectedAug.isFavorite ? 'W ulubionych' : 'Dodaj ★'}
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${inspectedAug.isPicked ? 'btn-cyan' : ''}`}
+                  onClick={() => onTogglePick && onTogglePick(inspectedAug.id)}
+                >
+                  {inspectedAug.isPicked ? <Check size={12} /> : <Plus size={12} />}
+                  {inspectedAug.isPicked ? 'Wybrana' : 'Oznacz w meczu'}
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${compareId === inspectedAug.id ? 'btn-cyan' : ''}`}
+                  onClick={() =>
+                    setCompareId((prev) => (prev === inspectedAug.id ? null : inspectedAug.id))
+                  }
+                >
+                  <Scale size={12} />
+                  {compareId === inspectedAug.id ? 'Anuluj porównanie' : 'Porównaj (A vs B)'}
+                </button>
               </div>
-            )}
-          </div>
-        )}
+
+              {compareAug && compareAug.id !== inspectedAug.id && (
+                <div
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: 10,
+                    background: 'var(--bg-0)',
+                    border: '1px solid var(--cyan-border)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--cyan)', textTransform: 'uppercase' }}>
+                      Porównanie Kart: A vs B
+                    </span>
+                    <button type="button" className="icon-btn-sm" onClick={() => setCompareId(null)}>
+                      <X size={11} />
+                    </button>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                    {[compareAug, inspectedAug].map((item, idx) => (
+                      <div
+                        key={item.id}
+                        style={{
+                          padding: '8px 9px',
+                          borderRadius: 8,
+                          background: 'var(--bg-2)',
+                          border:
+                            item.score >= (idx === 0 ? inspectedAug.score : compareAug.score)
+                              ? '1px solid var(--cyan)'
+                              : '1px solid var(--border-1)'
+                        }}
+                      >
+                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-1)' }}>
+                          {nameFor(item)}
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
+                          <span className={`tier-badge ${tierClassFor(item.dynamicTier)}`}>
+                            {tierLabelFor(item.dynamicTier)}
+                          </span>
+                          <span style={{ fontSize: 11.5, fontWeight: 800 }}>{item.score} pkt</span>
+                        </div>
+                        {item.aramkit?.winRate ? (
+                          <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 3 }}>
+                            WR: {item.aramkit.winRate}%
+                          </div>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <div style={{ fontSize: 12.5, color: 'var(--text-3)' }}>
+              Wybierz kartę z listy po lewej, aby zobaczyć jej szczegóły.
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

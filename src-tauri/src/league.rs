@@ -604,6 +604,7 @@ pub struct ChampSelectCache {
     pub cached_profile: Option<SummonerProfile>,
     pub cached_game_id: Option<i64>,
     pub game_id_fetched_at: Option<Instant>,
+    pub champ_names: HashMap<i64, String>,
     pub last_in_champ_select: bool,
 }
 
@@ -3396,6 +3397,17 @@ pub async fn lcu_honor_player(
     }
 }
 
+async fn post_empty_lcu(client: &Client, url: &str, auth: &str) -> bool {
+    client
+        .post(url)
+        .header("Authorization", auth)
+        .header("Content-Length", "0")
+        .send()
+        .await
+        .map(|r| r.status().is_success())
+        .unwrap_or(false)
+}
+
 pub async fn lcu_skip_honor(client: &Client, game_id: i64) -> LobbyActionResult {
     let Some(lock) = read_lockfile() else {
         return LobbyActionResult {
@@ -3406,25 +3418,45 @@ pub async fn lcu_skip_honor(client: &Client, game_id: i64) -> LobbyActionResult 
     let base_url = lock.base_url();
     let auth = lock.auth_header();
 
-    // 1. Modern Multi-Honor finalize ballot + advance PreEndOfGame sequence step!
-    let _ = client
-        .post(format!("{}/lol-honor/v1/ballot", base_url))
-        .header("Authorization", &auth)
-        .header("Content-Length", "0")
-        .send()
-        .await;
+    // 1. Finalize Modern Multi-Honor ballot
+    let _ = post_empty_lcu(client, &format!("{}/lol-honor/v1/ballot", base_url), &auth).await;
 
-    let _ = client
-        .post(format!(
-            "{}/lol-pre-end-of-game/v1/complete/honor-vote",
-            base_url
-        ))
+    // 2. Query active PreEndOfGame sequence event name dynamically (Riot changes event names across patches!)
+    let mut completed = false;
+    if let Ok(r) = client
+        .get(format!("{}/lol-pre-end-of-game/v1/currentSequenceEvent", base_url))
         .header("Authorization", &auth)
-        .header("Content-Length", "0")
         .send()
-        .await;
+        .await
+    {
+        if r.status().is_success() {
+            if let Ok(v) = r.json::<Value>().await {
+                if let Some(name) = v.get("name").and_then(|x| x.as_str()).filter(|s| {
+                    !s.is_empty()
+                        && s.bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+                }) {
+                    completed = post_empty_lcu(
+                        client,
+                        &format!("{}/lol-pre-end-of-game/v1/complete/{}", base_url, name),
+                        &auth,
+                    )
+                    .await;
+                }
+            }
+        }
+    }
 
-    // 2. Legacy client fallback
+    if !completed {
+        let _ = post_empty_lcu(
+            client,
+            &format!("{}/lol-pre-end-of-game/v1/complete/honor-vote", base_url),
+            &auth,
+        )
+        .await;
+    }
+
+    // 3. Legacy client fallback
     if game_id > 0 {
         let body = json!({
             "gameId": game_id,
@@ -3444,6 +3476,146 @@ pub async fn lcu_skip_honor(client: &Client, game_id: i64) -> LobbyActionResult 
         ok: true,
         message: "Zakończono ekran honoru".to_string(),
     }
+}
+
+/// Automatic post-game Honor helper (opt-in only).
+/// Modes: "friends_then_mvp" | "friends_only" | "mvp_only".
+pub async fn lcu_auto_honor_ballot(
+    client: &Client,
+    mode: &str,
+    party: &[(i64, String)],
+    roster: &[LiveRosterPlayer],
+) -> LobbyActionResult {
+    let Some(lock) = read_lockfile() else {
+        return LobbyActionResult {
+            ok: false,
+            message: "Klient LoL nie jest uruchomiony".to_string(),
+        };
+    };
+    let base_url = lock.base_url();
+    let auth = lock.auth_header();
+
+    let Some(ballot) = fetch_honor_ballot(client, &base_url, &auth).await else {
+        return lcu_skip_honor(client, 0).await;
+    };
+
+    if ballot.votes_remaining == 0 {
+        return lcu_skip_honor(client, ballot.game_id).await;
+    }
+
+    let me_champ_low = roster
+        .iter()
+        .find(|r| r.is_me)
+        .map(|r| r.champion_name.to_ascii_lowercase())
+        .unwrap_or_default();
+
+    let mut scored_friends: Vec<(f32, i32, i32, HonorPlayerCandidate)> = Vec::new();
+    let mut scored_others: Vec<(f32, i32, i32, HonorPlayerCandidate)> = Vec::new();
+
+    for cand in ballot.allies.iter().filter(|c| !c.honored) {
+        if !me_champ_low.is_empty() && cand.champion_name.to_ascii_lowercase() == me_champ_low {
+            continue;
+        }
+        let is_friend = party.iter().any(|(sid, puuid)| {
+            (*sid > 0 && *sid == cand.summoner_id)
+                || (!puuid.is_empty() && puuid == &cand.puuid)
+        });
+        let (kda, kills, neg_deaths) = roster
+            .iter()
+            .find(|r| {
+                r.is_ally
+                    && !r.is_me
+                    && r.champion_name.eq_ignore_ascii_case(&cand.champion_name)
+            })
+            .map(|r| {
+                let score = (r.kills + r.assists) as f32 / r.deaths.max(1) as f32;
+                (score, r.kills as i32, -(r.deaths as i32))
+            })
+            .unwrap_or((0.0, 0, 0));
+
+        if is_friend {
+            scored_friends.push((kda, kills, neg_deaths, cand.clone()));
+        } else {
+            scored_others.push((kda, kills, neg_deaths, cand.clone()));
+        }
+    }
+
+    let cmp_desc = |a: &(f32, i32, i32, HonorPlayerCandidate),
+                    b: &(f32, i32, i32, HonorPlayerCandidate)| {
+        b.0.partial_cmp(&a.0)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| b.1.cmp(&a.1))
+            .then_with(|| b.2.cmp(&a.2))
+    };
+    scored_friends.sort_by(cmp_desc);
+    scored_others.sort_by(cmp_desc);
+
+    let max_votes = ballot.votes_remaining as usize;
+    let mut picks: Vec<(HonorPlayerCandidate, &str)> = Vec::new();
+    match mode {
+        "friends_only" => {
+            for (_, _, _, c) in scored_friends.into_iter().take(max_votes) {
+                picks.push((c, "Znajomy"));
+            }
+        }
+        "mvp_only" => {
+            let mut all = scored_friends;
+            all.extend(scored_others);
+            all.sort_by(cmp_desc);
+            if let Some((_, _, _, c)) = all.into_iter().next() {
+                picks.push((c, "MVP"));
+            }
+        }
+        _ => {
+            // friends_then_mvp
+            for (_, _, _, c) in scored_friends {
+                if picks.len() >= max_votes {
+                    break;
+                }
+                picks.push((c, "Znajomy"));
+            }
+            for (_, _, _, c) in scored_others {
+                if picks.len() >= max_votes {
+                    break;
+                }
+                picks.push((c, "MVP"));
+            }
+        }
+    }
+
+    let mut honored_labels: Vec<String> = Vec::new();
+    for (cand, reason) in picks {
+        let res = lcu_honor_player(
+            client,
+            ballot.game_id,
+            &cand.puuid,
+            cand.summoner_id,
+            "HEART",
+        )
+        .await;
+        if res.ok {
+            honored_labels.push(format!("{} ({})", cand.champion_name, reason));
+        }
+    }
+
+    let _ = lcu_skip_honor(client, ballot.game_id).await;
+
+    if honored_labels.is_empty() {
+        LobbyActionResult {
+            ok: true,
+            message: "Auto-Honor: brak pasujących graczy — zamknięto ekran honoru".to_string(),
+        }
+    } else {
+        LobbyActionResult {
+            ok: true,
+            message: format!("Auto-Honor: uhonorowano {}", honored_labels.join(", ")),
+        }
+    }
+}
+
+fn has_spell_token(low: &str, token: &str) -> bool {
+    low.split(|c: char| !c.is_alphanumeric())
+        .any(|w| w == token || w.ends_with(token))
 }
 
 fn normalize_summoner_spell_label(raw: &str) -> String {
@@ -3473,10 +3645,60 @@ fn normalize_summoner_spell_label(raw: &str) -> String {
     if low.contains("flee") {
         return "Ucieczka".to_string();
     }
-    // Strip Riot raw localization keys FIRST (before generic substring checks like `mark`/`dash`/`heal`)!
+    // Check standard League Summoner Spells BEFORE stripping GeneratedTip_ keys
+    // so `GeneratedTip_SummonerSpell_SummonerSnowball_DisplayName` resolves to `Śnieżka`!
+    if has_spell_token(&low, "flash") || low.contains("błysk") || low.contains("blysk") {
+        return "Błysk".to_string();
+    }
+    if has_spell_token(&low, "snowball")
+        || has_spell_token(&low, "summonersnowball")
+        || low.contains("naznaczenie")
+        || low.contains("śnież")
+        || low.contains("sniez")
+    {
+        return "Śnieżka".to_string();
+    }
+    if has_spell_token(&low, "clarity")
+        || has_spell_token(&low, "summonermana")
+        || low.contains("przejrzyst")
+    {
+        return "Mana".to_string();
+    }
+    if has_spell_token(&low, "barrier") || low.contains("barier") {
+        return "Bariera".to_string();
+    }
+    if has_spell_token(&low, "cleanse")
+        || has_spell_token(&low, "summonerboost")
+        || low.contains("oczyszcz")
+    {
+        return "Oczyszcz.".to_string();
+    }
+    if has_spell_token(&low, "ghost")
+        || has_spell_token(&low, "summonerhaste")
+        || low.contains("duch")
+    {
+        return "Duch".to_string();
+    }
+    if has_spell_token(&low, "ignite")
+        || has_spell_token(&low, "summonerdot")
+        || low.contains("podpal")
+    {
+        return "Podpal.".to_string();
+    }
+    if has_spell_token(&low, "heal")
+        || has_spell_token(&low, "summonerheal")
+        || low.contains("uzdrow")
+    {
+        return "Uzdrow.".to_string();
+    }
+    if has_spell_token(&low, "exhaust") || low.contains("wyczerp") {
+        return "Wyczerp.".to_string();
+    }
+    // Pretty-print any remaining Riot Augment / Mayhem localization keys
     if low.starts_with("generatedtip_") || low.contains("augment_") || low.ends_with("_displayname") {
         let core = trimmed
             .trim_start_matches("GeneratedTip_")
+            .trim_start_matches("SummonerSpell_")
             .trim_start_matches("Spell_")
             .trim_start_matches("Augment_")
             .trim_start_matches("ARAM_")
@@ -3495,33 +3717,6 @@ fn normalize_summoner_spell_label(raw: &str) -> String {
         if !clean.is_empty() {
             return clean.to_string();
         }
-    }
-    if low.contains("flash") || low.contains("błysk") || low.contains("blysk") {
-        return "Błysk".to_string();
-    }
-    if low.contains("snowball") || low.contains("mark") || low.contains("dash") || low.contains("naznaczenie") || low.contains("śnież") {
-        return "Śnieżka".to_string();
-    }
-    if low.contains("clarity") || low.contains("mana") || low.contains("przejrzyst") {
-        return "Mana".to_string();
-    }
-    if low.contains("barrier") || low.contains("barier") {
-        return "Bariera".to_string();
-    }
-    if low.contains("cleanse") || low.contains("boost") || low.contains("oczyszcz") {
-        return "Oczyszcz.".to_string();
-    }
-    if low.contains("ghost") || low.contains("haste") || low.contains("duch") {
-        return "Duch".to_string();
-    }
-    if low.contains("ignite") || low.contains("dot") || low.contains("podpal") {
-        return "Podpal.".to_string();
-    }
-    if low.contains("heal") || low.contains("uzdrow") {
-        return "Uzdrow.".to_string();
-    }
-    if low.contains("exhaust") || low.contains("wyczerp") {
-        return "Wyczerp.".to_string();
     }
     trimmed.to_string()
 }
@@ -4701,7 +4896,8 @@ fn build_aram_scouting_tags(inp: &ScoutTagInput<'_>) -> Vec<ScoutedTag> {
     }
 
     let solo_total = inp.solo_wins + inp.solo_losses;
-    if solo_total >= 20 {
+    // Riot's LCU ranked-stats/{puuid} often returns `losses: 0` for other players — NEVER invent fake 100% WR!
+    if inp.solo_losses > 0 && solo_total >= 20 {
         let wr = (inp.solo_wins as f32 / solo_total as f32) * 100.0;
         if wr >= 58.0 {
             tags.push(ScoutedTag {
@@ -4716,59 +4912,70 @@ fn build_aram_scouting_tags(inp: &ScoutTagInput<'_>) -> Vec<ScoutedTag> {
         }
     }
 
-    if inp.recent_games >= 3 {
+    if inp.mastery_points >= 150_000 {
+        tags.push(ScoutedTag {
+            label: "OTP / Main".to_string(),
+            tone: "good".to_string(),
+        });
+    } else if inp.mastery_points >= 50_000 {
+        tags.push(ScoutedTag {
+            label: "Doświadczony".to_string(),
+            tone: "info".to_string(),
+        });
+    }
+
+    if inp.recent_games >= 5 {
         let kda = (inp.avg_k + inp.avg_a) / inp.avg_d.max(1.0);
         let rwr = (inp.recent_wins as f32 / inp.recent_games as f32) * 100.0;
-        if kda >= 4.2 {
+        if kda >= 5.2 {
             tags.push(ScoutedTag {
-                label: "Wysokie KDA".to_string(),
+                label: "Snajper KDA".to_string(),
                 tone: "good".to_string(),
             });
         }
-        if inp.avg_k >= 10.0 {
+        if inp.avg_k >= 14.5 {
             tags.push(ScoutedTag {
-                label: "Agresywny Carry".to_string(),
+                label: "Strefa Zabójstw".to_string(),
                 tone: "good".to_string(),
             });
-        }
-        if inp.avg_a >= 16.0 {
+        } else if inp.avg_a >= 24.5 {
             tags.push(ScoutedTag {
-                label: "Teamplayer".to_string(),
+                label: "Mistrz TF".to_string(),
                 tone: "info".to_string(),
             });
         }
-        if inp.avg_d >= 9.5 {
+        if inp.avg_d >= 13.8 {
             tags.push(ScoutedTag {
-                label: "Często ginie".to_string(),
+                label: "Wysokie ryzyko".to_string(),
                 tone: "bad".to_string(),
             });
         }
-        if inp.recent_games >= 4 && rwr >= 75.0 {
+        if inp.recent_games >= 6 && rwr >= 78.0 {
             tags.push(ScoutedTag {
-                label: "Seria wygranych".to_string(),
+                label: "Hot Streak".to_string(),
                 tone: "good".to_string(),
             });
-        } else if inp.recent_games >= 4 && rwr <= 25.0 {
+        } else if inp.recent_games >= 6 && rwr <= 22.0 {
             tags.push(ScoutedTag {
-                label: "Rozgrzewka".to_string(),
+                label: "Cold Streak".to_string(),
                 tone: "warn".to_string(),
             });
         }
     }
 
-    if inp.summoner_level >= 500 && tags.len() < 4 {
+    if inp.summoner_level >= 550 && tags.len() < 3 {
         tags.push(ScoutedTag {
             label: "Weteran LoL".to_string(),
             tone: "info".to_string(),
         });
-    } else if inp.summoner_level > 0 && inp.summoner_level < 45 && tags.len() < 4 {
+    } else if inp.summoner_level > 0 && inp.summoner_level < 45 && tags.len() < 3 {
         tags.push(ScoutedTag {
-            label: "Niski poziom".to_string(),
+            label: "Nowe konto".to_string(),
             tone: "warn".to_string(),
         });
     }
 
-    tags.truncate(4);
+    tags.truncate(3);
     tags
 }
 
@@ -5045,52 +5252,61 @@ pub async fn lcu_fetch_match_scouting(client: &Client) -> MatchScoutingPayload {
             }
         }
 
-        // Fetch Champion Mastery for current champ + top 3 champs via LCU mastery endpoint
+        // Fetch Champion Mastery for current champ + top 3 champs via LCU mastery endpoints
+        // Self: /lol-champion-mastery/v1/local-player/champion-mastery
+        // Others: /lol-collections/v1/inventories/{summonerId}/champion-mastery (the puuid route 404s for non-local accounts!)
         let mut mastery_level = 0u32;
         let mut mastery_points = 0i64;
         let mut top_mastery_keys: Vec<i64> = Vec::new();
+        let mut mastery_urls: Vec<String> = Vec::new();
+        if is_me {
+            mastery_urls.push(format!("{}/lol-champion-mastery/v1/local-player/champion-mastery", base_url));
+        }
+        if summoner_id > 0 {
+            mastery_urls.push(format!(
+                "{}/lol-collections/v1/inventories/{}/champion-mastery",
+                base_url, summoner_id
+            ));
+        }
         if !puuid.is_empty() {
-            if champ_key > 0 {
-                let m_ep = format!(
-                    "{}/lol-champion-mastery/v1/{}/champion-mastery/{}",
-                    base_url, puuid, champ_key
-                );
-                if let Ok(mr) = client.get(&m_ep).header("Authorization", &auth).send().await {
-                    if mr.status().is_success() {
-                        if let Ok(mv) = mr.json::<Value>().await {
-                            mastery_level = mv
-                                .get("championLevel")
-                                .and_then(|v| v.as_u64())
-                                .unwrap_or(0) as u32;
-                            mastery_points = mv
-                                .get("championPoints")
-                                .and_then(|v| v.as_i64())
-                                .unwrap_or(0);
-                        }
-                    }
-                }
-            }
-            let top_ep = format!(
-                "{}/lol-champion-mastery/v1/{}/champion-mastery/top?count=3",
+            mastery_urls.push(format!(
+                "{}/lol-champion-mastery/v1/{}/champion-mastery",
                 base_url, puuid
-            );
-            if let Ok(tr) = client.get(&top_ep).header("Authorization", &auth).send().await {
-                if tr.status().is_success() {
-                    if let Ok(arr) = tr.json::<Vec<Value>>().await {
-                        for item in arr.into_iter().take(3) {
-                            let ck = item.get("championId").and_then(|v| v.as_i64()).unwrap_or(0);
-                            if ck > 0 {
-                                top_mastery_keys.push(ck);
-                                if ck == champ_key && mastery_points == 0 {
-                                    mastery_level = item
-                                        .get("championLevel")
-                                        .and_then(|v| v.as_u64())
-                                        .unwrap_or(0) as u32;
-                                    mastery_points = item
-                                        .get("championPoints")
-                                        .and_then(|v| v.as_i64())
-                                        .unwrap_or(0);
+            ));
+            mastery_urls.push(format!(
+                "{}/lol-champion-mastery/v1/{}/champion-mastery/top?count=12",
+                base_url, puuid
+            ));
+        }
+        for ep in mastery_urls {
+            if let Ok(mr) = client.get(&ep).header("Authorization", &auth).send().await {
+                if mr.status().is_success() {
+                    if let Ok(mv) = mr.json::<Value>().await {
+                        let maybe_arr = mv
+                            .as_array()
+                            .or_else(|| mv.get("masteries").and_then(|v| v.as_array()));
+                        if let Some(arr) = maybe_arr {
+                            if !arr.is_empty() {
+                                let mut entries: Vec<(i64, u32, i64)> = arr
+                                    .iter()
+                                    .filter_map(|item| {
+                                        let ck = item.get("championId").and_then(|v| v.as_i64())?;
+                                        let lv = item.get("championLevel").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
+                                        let pts = item.get("championPoints").and_then(|v| v.as_i64()).unwrap_or(0);
+                                        if ck > 0 { Some((ck, lv, pts)) } else { None }
+                                    })
+                                    .collect();
+                                entries.sort_by_key(|a| std::cmp::Reverse(a.2));
+                                for &(ck, lv, pts) in &entries {
+                                    if ck == champ_key && mastery_points == 0 {
+                                        mastery_level = lv;
+                                        mastery_points = pts;
+                                    }
                                 }
+                                if top_mastery_keys.is_empty() {
+                                    top_mastery_keys = entries.iter().take(3).map(|e| e.0).collect();
+                                }
+                                break;
                             }
                         }
                     }
@@ -6099,6 +6315,31 @@ pub async fn poll_league_once_ex(
                     }
                 }
 
+                if cache.champ_names.is_empty() {
+                    if let Ok(resp) = client
+                        .get(format!("{}/lol-game-data/assets/v1/champion-summary.json", base_url))
+                        .header("Authorization", &auth_header)
+                        .send()
+                        .await
+                    {
+                        if resp.status().is_success() {
+                            if let Ok(arr) = resp.json::<Vec<Value>>().await {
+                                for item in arr {
+                                    let cid = item.get("id").and_then(|v| v.as_i64()).unwrap_or(-1);
+                                    let alias = item
+                                        .get("alias")
+                                        .or_else(|| item.get("name"))
+                                        .and_then(|v| v.as_str())
+                                        .unwrap_or("");
+                                    if cid > 0 && !alias.is_empty() {
+                                        cache.champ_names.insert(cid, alias.to_string());
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 let has_offered = !offered_keys.is_empty();
                 return (
                     LeagueStatus {
@@ -6108,6 +6349,7 @@ pub async fn poll_league_once_ex(
                         queue_id,
                         client_patch: cache.cached_client_patch.clone(),
                         champion_key: champ_id,
+                        champion_name: champ_id.and_then(|id| cache.champ_names.get(&id).cloned()),
                         selected_skin_id,
                         owned_skins,
                         spell1_id,
@@ -6581,6 +6823,18 @@ mod tests {
         assert_eq!(
             normalize_summoner_spell_label("GeneratedTip_Spell_Augment_ARAM_BladeWaltz_DisplayName"),
             "Walc Ostrzy"
+        );
+        assert_eq!(
+            normalize_summoner_spell_label("GeneratedTip_SummonerSpell_SummonerSnowball_DisplayName"),
+            "Śnieżka"
+        );
+        assert_eq!(
+            normalize_summoner_spell_label("GeneratedTip_SummonerSpell_SummonerFlash_DisplayName"),
+            "Błysk"
+        );
+        assert_eq!(
+            normalize_summoner_spell_label("GeneratedTip_SummonerSpell_SummonerHaste_DisplayName"),
+            "Duch"
         );
         assert_eq!(
             normalize_summoner_spell_label("GeneratedTip_Spell_Augment_ARAM_CustomBeam_DisplayName"),

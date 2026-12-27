@@ -332,28 +332,6 @@ export default function PartyLobbyStage({
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className={`btn btn-xs ${settings.autoAcceptMatch ? 'btn-cyan' : ''}`}
-              onClick={() =>
-                onToggleRiskAutomation
-                  ? onToggleRiskAutomation('autoAcceptMatch', !settings.autoAcceptMatch)
-                  : onUpdateSettings({ ...settings, autoAcceptMatch: !settings.autoAcceptMatch })
-              }
-            >
-              <Zap size={11} /> Auto-Accept: {settings.autoAcceptMatch ? 'Wł.' : 'Wył.'}
-            </button>
-            <button
-              type="button"
-              className={`btn btn-xs ${settings.autoPickFavorites ? 'btn-cyan' : ''}`}
-              onClick={() =>
-                onToggleRiskAutomation
-                  ? onToggleRiskAutomation('autoPickFavorites', !settings.autoPickFavorites)
-                  : onUpdateSettings({ ...settings, autoPickFavorites: !settings.autoPickFavorites })
-              }
-            >
-              <Star size={11} /> Auto-Pick ({(settings.favoriteChampionKeys || []).length})
-            </button>
             {settings?.developerMode && onPreviewMatchLayout && (
               <button type="button" className="btn btn-xs" onClick={onPreviewMatchLayout}>
                 <Eye size={11} /> Podgląd meczu

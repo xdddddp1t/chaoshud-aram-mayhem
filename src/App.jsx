@@ -68,9 +68,8 @@ import {
   computeSkillHudCalibration
 } from './engine/levelEstimator';
 import {
-  applyAccentThemeToDocument,
   applyArgbStepToDocument,
-  applyUiSkinToDocument,
+  applyThemeToDocument,
   normalizeUiSkin
 } from './engine/themeAccents';
 import { normalizeAndDedupeHistory } from './engine/historyMerge';
@@ -105,6 +104,7 @@ const ItemsAndCountersTab = React.lazy(() => import('./components/ItemsAndCounte
 const ItemsCatalogTab = React.lazy(() => import('./components/ItemsCatalogTab'));
 const ProfileAndRunesTab = React.lazy(() => import('./components/ProfileAndRunesTab'));
 const ScoutingPanel = React.lazy(() => import('./components/ScoutingPanel'));
+const PatchNotesView = React.lazy(() => import('./components/PatchNotesView'));
 
 const SETTINGS_KEY = 'chaoshud_settings_v6';
 const LOCAL_FAV_FALLBACK_KEY = 'mayhem_favorites_fallback_v1';
@@ -236,6 +236,8 @@ export default function App() {
   const [toastMsg, setToastMsg] = useState(null);
   const [lolHudInfo, setLolHudInfo] = useState(null);
   const [postGameSummary, setPostGameSummary] = useState(null);
+  const [dismissedHonorGameId, setDismissedHonorGameId] = useState(null);
+  const autoHonoredGameIdRef = useRef(null);
   const [clockTick, setClockTick] = useState(0);
   const [champExplicitlySet, setChampExplicitlySet] = useState(false);
   const [summonerInfo, setSummonerInfo] = useState({ riotId: '', region: 'eune' });
@@ -551,15 +553,29 @@ export default function App() {
   const handleToggleRiskAutomation = useCallback(
     (key, nextVal) => {
       const cur = settingsRef.current || DEFAULT_SETTINGS;
-      if (!nextVal || cur.riskAutomationAccepted) {
-        updateSettings({ ...cur, [key]: Boolean(nextVal) });
+      const isOff = nextVal === false || nextVal === 'off' || !nextVal;
+      if (isOff || cur.riskAutomationAccepted) {
+        updateSettings({ ...cur, [key]: nextVal });
         return;
       }
       const featureLabel =
         key === 'autoPickFavorites'
           ? 'Auto-Wybór ulubionych postaci w Lobby'
+          : key === 'autoHonorMode'
+          ? 'Auto-Honorka po meczu (Znajomi / MVP)'
           : 'Auto-Akceptuj znaleziony mecz';
-      setRiskModal({ key, featureLabel });
+      setRiskModal({ key, value: nextVal, featureLabel });
+    },
+    [updateSettings]
+  );
+
+  const handleToggleFavoriteItem = useCallback(
+    (itemKey) => {
+      const cur = settingsRef.current || DEFAULT_SETTINGS;
+      const list = Array.isArray(cur.favoriteItemKeys) ? cur.favoriteItemKeys : [];
+      const exists = list.includes(itemKey);
+      const nextList = exists ? list.filter((k) => k !== itemKey) : [...list, itemKey];
+      updateSettings({ ...cur, favoriteItemKeys: nextList });
     },
     [updateSettings]
   );
@@ -626,12 +642,18 @@ export default function App() {
         let merged = { ...DEFAULT_SETTINGS };
         if (payload && payload.config && Object.keys(payload.config).length > 0) {
           merged = { ...DEFAULT_SETTINGS, ...payload.config };
-          if ((payload.config.themeMigrationVersion || 0) < 12) {
-            merged.themeMigrationVersion = 12;
+          if ((payload.config.themeMigrationVersion || 0) < 13) {
+            merged.themeMigrationVersion = 13;
             merged.autoCalibrateSkillHud = true;
             merged.uiSkin = 'obsidian';
             merged.autoSwitchToGameTab = false;
             merged.enableNotifications = true;
+            if (!payload.config.surfacePreset) {
+              merged.surfacePreset =
+                payload.config.surfaceStyle === 'obsidian_pure' ? 'oled_black' : 'elevated_slate';
+            }
+            if (merged.toneBrightness == null) merged.toneBrightness = 100;
+            if (merged.toneContrast == null) merged.toneContrast = 100;
             if (!payload.config.discordAppId || payload.config.discordAppId === '1366471892420739154') {
               merged.discordAppId = '1586616994428493898';
             }
@@ -1028,6 +1050,47 @@ export default function App() {
       showToast(
         `Zapisano wynik meczu: ${eog.result === 'Win' ? 'WYGRANA' : 'PORAŻKA'} (${eog.kills}/${eog.deaths}/${eog.assists})`
       );
+      // Opt-in anonymous Supabase community stats submission (ZERO PII — only patch, champ, W/L, KDA, items, augments!)
+      if (
+        rustBridge.isDesktop &&
+        settingsRef.current?.communityStatsConsent === true &&
+        (eog.result === 'Win' || eog.result === 'Lose') &&
+        summaryEntry.championId
+      ) {
+        rustBridge
+          .submitCommunityMatchStats({
+            patch: st.clientPatch || '16.24',
+            championId: summaryEntry.championId,
+            win: eog.result === 'Win',
+            kills: Number(eog.kills || 0),
+            deaths: Number(eog.deaths || 0),
+            assists: Number(eog.assists || 0),
+            items: (summaryEntry.finalItems || []).map(Number).filter((x) => x >= 1000 && x !== 2052).slice(0, 6),
+            augments: (summaryEntry.pickedAugmentIds || []).slice(0, 6)
+          })
+          .catch(() => {});
+      }
+    }
+
+    // Opt-in Auto-Honor trigger when a fresh post-game Honor Ballot arrives
+    if (
+      rustBridge.isDesktop &&
+      st.honorBallot &&
+      st.honorBallot.gameId &&
+      settingsRef.current?.autoHonorMode &&
+      settingsRef.current.autoHonorMode !== 'off' &&
+      autoHonoredGameIdRef.current !== st.honorBallot.gameId
+    ) {
+      const gid = st.honorBallot.gameId;
+      const mode = settingsRef.current.autoHonorMode;
+      autoHonoredGameIdRef.current = gid;
+      setDismissedHonorGameId(gid);
+      rustBridge
+        .autoHonorBallot(mode)
+        .then((res) => {
+          if (res?.message) showToast(res.message);
+        })
+        .catch(() => {});
     }
 
     if (
@@ -1171,16 +1234,21 @@ export default function App() {
   const uiSkin = normalizeUiSkin(settings.uiSkin);
 
   useLayoutEffect(() => {
-    applyUiSkinToDocument(uiSkin, settings.surfaceStyle || 'obsidian_glow');
-    applyAccentThemeToDocument(
-      settings.accentTheme || 'champion',
-      champion,
-      useArgbIdle,
-      uiSkin,
-      settings.customAccentHex || ''
-    );
+    applyThemeToDocument(settings, champion, useArgbIdle);
     document.documentElement.classList.toggle('ui-compact', settings.uiDensity === 'compact');
-  }, [uiSkin, settings.surfaceStyle, settings.accentTheme, settings.customAccentHex, settings.uiDensity, champion, useArgbIdle]);
+  }, [
+    settings.surfacePreset,
+    settings.surfaceStyle,
+    settings.customCanvasHex,
+    settings.customCardHex,
+    settings.toneBrightness,
+    settings.toneContrast,
+    settings.accentTheme,
+    settings.customAccentHex,
+    settings.uiDensity,
+    champion,
+    useArgbIdle
+  ]);
 
   useEffect(() => {
     const isUltraEco = perfMode === 'ultra_eco';
@@ -1688,11 +1756,158 @@ export default function App() {
     [champion.id, champion.name, selectedBuild, handleSaveCustomBuild]
   );
 
-  const lobbyAction = (fn) => async (...args) => {
-    playSoftTap(settings.soundEffects, settings.soundVolume);
-    const res = await fn(...args);
-    if (res?.message) showToast(res.message);
-  };
+  const runLobbyAction = useCallback(
+    async (fn, ...args) => {
+      const s = settingsRef.current || DEFAULT_SETTINGS;
+      playSoftTap(s.soundEffects, s.soundVolume);
+      const res = await fn(...args);
+      if (res?.message) showToast(res.message);
+      return res;
+    },
+    [showToast]
+  );
+
+  const handlePlayAgain = useCallback(() => runLobbyAction(() => rustBridge.lobbyPlayAgain()), [runLobbyAction]);
+  const handleAcceptMatch = useCallback(() => runLobbyAction(() => rustBridge.lobbyRespondReadyCheck(true)), [runLobbyAction]);
+  const handleDeclineMatch = useCallback(() => runLobbyAction(() => rustBridge.lobbyRespondReadyCheck(false)), [runLobbyAction]);
+  const handleToggleQueue = useCallback((s) => runLobbyAction((x) => rustBridge.lobbyToggleQueue(x), s), [runLobbyAction]);
+  const handleCreateLobby = useCallback(() => runLobbyAction(() => rustBridge.createMayhemLobby()), [runLobbyAction]);
+  const handleBenchSwap = useCallback((k) => runLobbyAction((x) => rustBridge.lobbySwapBench(x), k), [runLobbyAction]);
+  const handlePickOffered = useCallback((k) => runLobbyAction((x) => rustBridge.lobbyPickChampion(x, true), k), [runLobbyAction]);
+  const handleTradeAction = useCallback((tid, act) => runLobbyAction((a, b) => rustBridge.lobbyTradeAction(a, b), tid, act), [runLobbyAction]);
+  const handleReroll = useCallback(() => runLobbyAction(() => rustBridge.lobbyReroll()), [runLobbyAction]);
+  const handleSelectSkin = useCallback((sid) => runLobbyAction((x) => rustBridge.lobbySelectSkin(x), sid), [runLobbyAction]);
+  const handleHonorPlayer = useCallback(
+    async (gid, puuid, sid, htype) => runLobbyAction(() => rustBridge.honorPlayer(gid, puuid, sid, htype)),
+    [runLobbyAction]
+  );
+  const handleSkipHonor = useCallback(
+    async (gid) => {
+      // Immediately dismiss the Honor screen locally so the user NEVER gets stuck waiting on LCU PreEndOfGame!
+      if (gid) setDismissedHonorGameId(gid);
+      else setDismissedHonorGameId(-1);
+      return runLobbyAction(() => rustBridge.skipHonor(gid || 0));
+    },
+    [runLobbyAction]
+  );
+  const handleSendChat = useCallback(
+    async (txt) => {
+      const res = await rustBridge.sendLobbyChat(txt);
+      if (res?.message) showToast(res.message);
+      return res;
+    },
+    [showToast]
+  );
+  const handleSetSpells = useCallback(
+    async (s1, s2) => {
+      if (leagueStatus.championKey) {
+        autoSpelledChampRef.current = Number(leagueStatus.championKey);
+      }
+      const res = await rustBridge.lobbySetSpells(s1, s2);
+      if (res?.message) showToast(res.message);
+    },
+    [leagueStatus.championKey, showToast]
+  );
+  const handleDismissPostGame = useCallback(() => setPostGameSummary(null), []);
+  const handleOpenBuildEditor = useCallback(() => setBuildEditorOpen(true), []);
+  const handleOpenOnboarding = useCallback(() => setOnboardingOpen(true), []);
+  const handleOpenTabFromGame = useCallback((t) => {
+    if (t === 'autopick') {
+      setActiveTab('settings');
+      setSettingsSubView('autopick');
+    } else if (t === 'counters') {
+      setActiveTab('items');
+      setItemsSubView('counters');
+    } else if (t === 'planner' || t === 'scouting' || t === 'patch') {
+      setGraSubView(t);
+    } else {
+      setActiveTab(t);
+    }
+  }, []);
+  const handleInspectScoutChampion = useCallback(
+    (ch) => {
+      handleSelectChampion(ch.id);
+      setGraSubView('planner');
+    },
+    [handleSelectChampion]
+  );
+  const handleToggleLearning = useCallback(
+    (v) => {
+      const cur = settingsRef.current || DEFAULT_SETTINGS;
+      updateSettings({ ...cur, enablePersonalLearning: Boolean(v) });
+    },
+    [updateSettings]
+  );
+  const handleDeleteHistoryEntry = useCallback(
+    (id) => {
+      setMatchHistory((prev) => {
+        const next = prev.filter((x) => x.id !== id);
+        try {
+          localStorage.setItem(LOCAL_HISTORY_FALLBACK_KEY, JSON.stringify(next));
+        } catch (_) {}
+        if (rustBridge.isDesktop) rustBridge.saveMatchHistory(next);
+        return next;
+      });
+    },
+    []
+  );
+  const handleClearHistory = useCallback(() => {
+    persistHistory([]);
+    showToast('Wyczyszczono historię i wyuczone dane');
+  }, [persistHistory, showToast]);
+  const handleLoadHistoryRun = useCallback(
+    (entry) => {
+      if (entry.championId) setChampionId(entry.championId);
+      if (entry.buildId) {
+        manualBuildSelectedRef.current = true;
+        setBuildId(entry.buildId);
+      }
+      if (Array.isArray(entry.pickedAugmentIds)) {
+        setPickedAugmentIds(entry.pickedAugmentIds);
+      }
+      setActiveTab('gra');
+      setGraSubView('planner');
+      showToast(`Wczytano run: ${entry.championId}`);
+    },
+    [showToast]
+  );
+  const handleTestNotification = useCallback(() => {
+    pushNotification({
+      title: 'Podgląd powiadomienia ChaosHub',
+      body: 'Tak wyglądają powiadomienia o meczu, zaproszeniach i zmianach fazy.',
+      tone: 'accent',
+      actionLabel: 'Otwórz GRA',
+      onAction: () => {
+        setActiveTab('gra');
+        setGraSubView('live');
+      }
+    });
+  }, [pushNotification]);
+  const handleImportBackup = useCallback(
+    async (data) => {
+      if (data.settings) {
+        updateSettings({ ...DEFAULT_SETTINGS, ...data.settings });
+      }
+      if (data.favorites && typeof data.favorites === 'object') {
+        const res = await rustBridge.importFavorites(data.favorites);
+        if (res?.favorites) setFavoritesByChamp(res.favorites);
+        else setFavoritesByChamp(data.favorites);
+      }
+      showToast('Zaimportowano kopię ustawień i ulubionych kart!');
+    },
+    [updateSettings, showToast]
+  );
+
+  const effectiveLeagueStatus = useMemo(() => {
+    if (
+      leagueStatus.honorBallot &&
+      dismissedHonorGameId != null &&
+      (dismissedHonorGameId === -1 || leagueStatus.honorBallot.gameId === dismissedHonorGameId)
+    ) {
+      return { ...leagueStatus, honorBallot: null };
+    }
+    return leagueStatus;
+  }, [leagueStatus, dismissedHonorGameId]);
 
   const filteredChampions = useMemo(() => {
     const q = champSearch.trim().toLowerCase();
@@ -1991,7 +2206,8 @@ export default function App() {
                     : 'Szukanie meczu'
                 ],
                 ['scouting', 'Skauting 5v5'],
-                ['planner', 'Build i Mechaniki']
+                ['planner', 'Build i Mechaniki'],
+                ['patch', 'Patch ARAM']
               ].map(([id, label]) => (
                 <button
                   key={id}
@@ -2225,99 +2441,73 @@ export default function App() {
       <main className="main-scroll">
         <div className="page-wrap">
           <Suspense fallback={<div style={{ padding: 24, color: 'var(--text-3)', fontSize: 13 }}>Wczytywanie...</div>}>
-            {/* TAB 1: GRA */}
-            {activeTab === 'gra' && graSubView === 'live' && (
-              <GameTab
-                champion={champion}
-                selectedBuild={selectedBuild}
-                preferredBuilds={preferredBuilds}
-                learnedBuildInfo={learnedBuildInfo}
-                onSelectBuild={handleSelectBuild}
-                pickedAugmentIds={pickedAugmentIds}
-                rankedAugments={rankedAugments}
-                liveScannedAugments={liveScannedAugments}
-                enemyIds={enemyIds}
-                quickCounters={quickCounters}
-                adaptedItems={adaptedItems}
-                nextBuyInfo={nextBuyInfo}
-                augmentMilestone={augmentMilestone}
-                levelProgress={levelProgress}
-                liveMatchClockSec={liveMatchClockSec}
-                liveEnemyProfile={liveEnemyProfile}
-                postGameSummary={postGameSummary}
-                onDismissPostGame={() => setPostGameSummary(null)}
-                onPlayAgain={lobbyAction(() => rustBridge.lobbyPlayAgain())}
-                onHonorPlayer={async (gid, puuid, sid, htype) => {
-                  playSoftTap(settings.soundEffects, settings.soundVolume);
-                  const res = await rustBridge.honorPlayer(gid, puuid, sid, htype);
-                  if (res?.message) showToast(res.message);
-                  return res;
-                }}
-                onSkipHonor={lobbyAction((gid) => rustBridge.skipHonor(gid))}
-                skillRec={skillRec}
-                teamCompAnalysis={teamCompAnalysis}
-                personalProfile={personalProfile}
-                leagueStatus={leagueStatus}
-                summonerInfo={summonerInfo}
-                region={summonerInfo.region || 'eune'}
-                settings={settings}
-                onUpdateSettings={updateSettings}
-                onToggleRiskAutomation={handleToggleRiskAutomation}
-                onTogglePick={togglePickAugment}
-                onToggleFavorite={handleToggleFavorite}
-                onAcceptMatch={lobbyAction(() => rustBridge.lobbyRespondReadyCheck(true))}
-                onDeclineMatch={lobbyAction(() => rustBridge.lobbyRespondReadyCheck(false))}
-                onToggleQueue={lobbyAction((s) => rustBridge.lobbyToggleQueue(s))}
-                onCreateLobby={lobbyAction(() => rustBridge.createMayhemLobby())}
-                onSendChat={async (txt) => {
-                  const res = await rustBridge.sendLobbyChat(txt);
-                  if (res?.message) showToast(res.message);
-                  return res;
-                }}
-                onOpenBuildEditor={() => setBuildEditorOpen(true)}
-                onToast={showToast}
-                onBenchSwap={lobbyAction((k) => rustBridge.lobbySwapBench(k))}
-                onPickOffered={lobbyAction((k) => rustBridge.lobbyPickChampion(k, true))}
-                onTradeAction={lobbyAction((tid, act) => rustBridge.lobbyTradeAction(tid, act))}
-                onReroll={lobbyAction(() => rustBridge.lobbyReroll())}
-                onSelectSkin={lobbyAction((sid) => rustBridge.lobbySelectSkin(sid))}
-                onSetSpells={async (s1, s2) => {
-                  if (leagueStatus.championKey) {
-                    autoSpelledChampRef.current = Number(leagueStatus.championKey);
-                  }
-                  playSoftTap(settings.soundEffects, settings.soundVolume);
-                  const res = await rustBridge.lobbySetSpells(s1, s2);
-                  if (res?.message) showToast(res.message);
-                }}
-                onOpenTab={(t) => {
-                  if (t === 'autopick') {
-                    setActiveTab('settings');
-                    setSettingsSubView('autopick');
-                  } else if (t === 'counters') {
-                    setActiveTab('items');
-                    setItemsSubView('counters');
-                  } else if (t === 'planner' || t === 'scouting') {
-                    setGraSubView(t);
-                  } else {
-                    setActiveTab(t);
-                  }
-                }}
-              />
-            )}
+            {/* TAB 1: GRA (KEEP-MOUNTED WITH CONTENT-VISIBILITY ISOLATION -> ZERO CPU SPIKE!) */}
+            <div className={activeTab === 'gra' ? 'keep-pane-active' : 'keep-pane-hidden'}>
+              <div className={graSubView === 'live' ? 'keep-pane-active' : 'keep-pane-hidden'}>
+                <GameTab
+                  champion={champion}
+                  selectedBuild={selectedBuild}
+                  preferredBuilds={preferredBuilds}
+                  learnedBuildInfo={learnedBuildInfo}
+                  onSelectBuild={handleSelectBuild}
+                  pickedAugmentIds={pickedAugmentIds}
+                  rankedAugments={rankedAugments}
+                  liveScannedAugments={liveScannedAugments}
+                  enemyIds={enemyIds}
+                  quickCounters={quickCounters}
+                  adaptedItems={adaptedItems}
+                  nextBuyInfo={nextBuyInfo}
+                  augmentMilestone={augmentMilestone}
+                  levelProgress={levelProgress}
+                  liveMatchClockSec={liveMatchClockSec}
+                  liveEnemyProfile={liveEnemyProfile}
+                  postGameSummary={postGameSummary}
+                  onDismissPostGame={handleDismissPostGame}
+                  onPlayAgain={handlePlayAgain}
+                  onHonorPlayer={handleHonorPlayer}
+                  onSkipHonor={handleSkipHonor}
+                  skillRec={skillRec}
+                  teamCompAnalysis={teamCompAnalysis}
+                  personalProfile={personalProfile}
+                  leagueStatus={effectiveLeagueStatus}
+                  summonerInfo={summonerInfo}
+                  region={summonerInfo.region || 'eune'}
+                  settings={settings}
+                  onUpdateSettings={updateSettings}
+                  onToggleRiskAutomation={handleToggleRiskAutomation}
+                  onTogglePick={togglePickAugment}
+                  onToggleFavorite={handleToggleFavorite}
+                  onAcceptMatch={handleAcceptMatch}
+                  onDeclineMatch={handleDeclineMatch}
+                  onToggleQueue={handleToggleQueue}
+                  onCreateLobby={handleCreateLobby}
+                  onSendChat={handleSendChat}
+                  onOpenBuildEditor={handleOpenBuildEditor}
+                  onToast={showToast}
+                  onBenchSwap={handleBenchSwap}
+                  onPickOffered={handlePickOffered}
+                  onTradeAction={handleTradeAction}
+                  onReroll={handleReroll}
+                  onSelectSkin={handleSelectSkin}
+                  onSetSpells={handleSetSpells}
+                  onOpenTab={handleOpenTabFromGame}
+                />
+              </div>
 
-            {activeTab === 'gra' && graSubView === 'scouting' && (
-              <ScoutingPanel
-                leagueStatus={leagueStatus}
-                region={summonerInfo.region || 'eune'}
-                developerMode={Boolean(settings.developerMode)}
-                onInspectChampion={(ch) => {
-                  handleSelectChampion(ch.id);
-                  setGraSubView('planner');
-                }}
-              />
-            )}
+              {graSubView === 'scouting' && (
+                <ScoutingPanel
+                  leagueStatus={effectiveLeagueStatus}
+                  region={summonerInfo.region || 'eune'}
+                  developerMode={Boolean(settings.developerMode)}
+                  onInspectChampion={handleInspectScoutChampion}
+                />
+              )}
 
-            {activeTab === 'gra' && graSubView === 'planner' && (
+              {graSubView === 'patch' && (
+                <PatchNotesView clientPatch={leagueStatus.clientPatch} />
+              )}
+
+              {graSubView === 'planner' && (
               <div className="tab-view-enter" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 {/* CINEMATIC FADE-TO-CARBON CHAMPION HERO BANNER */}
                 <div className="champ-hero-banner">
@@ -2697,15 +2887,11 @@ export default function App() {
               </div>
             )}
 
-            {/* TAB 2: KARTY (KEEP-MOUNTED ONCE VISITED -> ZERO 10-12% CPU SPIKE ON TAB SWITCH!) */}
+            </div>
+
+            {/* TAB 2: KARTY (KEEP-MOUNTED + CONTENT-VISIBILITY -> ZERO CPU SPIKE ON TAB SWITCH!) */}
             {visitedTabs.cards && (
-              <div
-                style={{
-                  display: activeTab === 'cards' ? 'flex' : 'none',
-                  flexDirection: 'column',
-                  gap: 14
-                }}
-              >
+              <div className={activeTab === 'cards' ? 'keep-pane-active-flex' : 'keep-pane-hidden'}>
                 {cardsSubView === 'tierlist' && (
                   <TierListTab
                     champion={champion}
@@ -2762,7 +2948,7 @@ export default function App() {
                         onClick={() => setAugFilter(augFilter === 'MUST' ? 'ALL' : 'MUST')}
                       >
                         <Sparkles size={11} style={{ display: 'inline', verticalAlign: '-1px', marginRight: 4 }} />
-                        MUST ({mustHaveAugObjects.length})
+                        S+ ({mustHaveAugObjects.length})
                       </button>
                       <button
                         className={`pill-btn ${augFilter === 'FAV' ? 'active' : ''}`}
@@ -2800,14 +2986,16 @@ export default function App() {
               </div>
             )}
 
-            {/* TAB 3: ITEMY (KEEP-MOUNTED ONCE VISITED -> ZERO CPU SPIKE!) */}
+            {/* TAB 3: ITEMY (KEEP-MOUNTED + CONTENT-VISIBILITY -> ZERO CPU SPIKE!) */}
             {visitedTabs.items && (
-              <div style={{ display: activeTab === 'items' ? 'block' : 'none' }}>
+              <div className={activeTab === 'items' ? 'keep-pane-active' : 'keep-pane-hidden'}>
                 {itemsSubView === 'catalog' && (
                   <ItemsCatalogTab
                     champion={champion}
                     selectedBuild={selectedBuild}
                     languageMode={settings.languageMode}
+                    favoriteItemKeys={settings.favoriteItemKeys || []}
+                    onToggleFavoriteItem={handleToggleFavoriteItem}
                     onAddItemToCustomBuild={handleAddItemToCustomBuild}
                     onForceExportItemSet={doExportItemSets}
                     itemSetStatus={itemSetStatus}
@@ -2820,7 +3008,7 @@ export default function App() {
                     selectedBuild={selectedBuild}
                     onSelectBuild={handleSelectBuild}
                     customBuilds={settings.customBuilds}
-                    onOpenBuildEditor={() => setBuildEditorOpen(true)}
+                    onOpenBuildEditor={handleOpenBuildEditor}
                     enemyIds={enemyIds}
                     enemyItemIds={stableEnemyItems}
                     playerItemIds={stablePlayerItems}
@@ -2831,10 +3019,10 @@ export default function App() {
               </div>
             )}
 
-            {/* TAB 4: PROFIL (KEEP-MOUNTED ONCE VISITED -> ZERO OFFLINE FLASH!) */}
+            {/* TAB 4: PROFIL (KEEP-MOUNTED + CONTENT-VISIBILITY -> ZERO OFFLINE FLASH!) */}
             {visitedTabs.history && (
-              <div style={{ display: activeTab === 'history' ? 'block' : 'none' }}>
-                <div style={{ display: profileSubView === 'account' ? 'block' : 'none' }}>
+              <div className={activeTab === 'history' ? 'keep-pane-active' : 'keep-pane-hidden'}>
+                <div className={profileSubView === 'account' ? 'keep-pane-active' : 'keep-pane-hidden'}>
                   <ProfileAndRunesTab
                     champion={champion}
                     leagueConnected={leagueStatus.connected}
@@ -2844,61 +3032,24 @@ export default function App() {
                 {profileSubView === 'history' && (
                   <MatchHistoryTab
                     history={matchHistory}
-                    personalProfile={personalProfile}
                     learningEnabled={settings.enablePersonalLearning !== false}
                     summonerInfo={summonerInfo}
                     syncingHistory={syncingHistory}
                     onSyncLcuHistory={syncLcuMatchHistory}
-                    onToggleLearning={(v) => updateSettings({ ...settings, enablePersonalLearning: v })}
-                    champion={champion}
-                    selectedBuild={selectedBuild}
-                    pickedAugmentIds={pickedAugmentIds}
+                    onToggleLearning={handleToggleLearning}
                     languageMode={settings.languageMode}
                     onToast={showToast}
-                    onDeleteEntry={(id) => persistHistory(matchHistory.filter((x) => x.id !== id))}
-                    onClearHistory={() => {
-                      persistHistory([]);
-                      showToast('Wyczyszczono historię i wyuczone dane');
-                    }}
-                    onSaveCurrentSnapshot={() => {
-                      upsertHistoryEntry({
-                        id: `snap_${Date.now()}`,
-                        championId: champion.id,
-                        buildId: selectedBuild.id,
-                        buildName: selectedBuild.name,
-                        pickedAugmentIds: [...pickedAugmentIds],
-                        finalItems: [...stablePlayerItems].filter((id) => id > 0 && id !== 2052),
-                        enemyIds: [...enemyIds],
-                        kills: leagueStatus.liveStats?.kills ?? 0,
-                        deaths: leagueStatus.liveStats?.deaths ?? 0,
-                        assists: leagueStatus.liveStats?.assists ?? 0,
-                        duration: leagueStatus.gameTime || 0,
-                        result: leagueStatus.gameResult || null,
-                        playedAt: Date.now()
-                      });
-                      showToast(`Zapisano run: ${champion.name} (${pickedAugmentIds.length} kart)`);
-                    }}
-                    onLoadRun={(entry) => {
-                      if (entry.championId) setChampionId(entry.championId);
-                      if (entry.buildId) {
-                        manualBuildSelectedRef.current = true;
-                        setBuildId(entry.buildId);
-                      }
-                      if (Array.isArray(entry.pickedAugmentIds)) {
-                        setPickedAugmentIds(entry.pickedAugmentIds);
-                      }
-                      setActiveTab('gra');
-                      setGraSubView('planner');
-                      showToast(`Wczytano run: ${entry.championId}`);
-                    }}
+                    onDeleteEntry={handleDeleteHistoryEntry}
+                    onClearHistory={handleClearHistory}
+                    onLoadRun={handleLoadHistoryRun}
                   />
                 )}
               </div>
             )}
 
-            {/* TAB 5: OPCJE (KEEP-MOUNTED ONCE VISITED) */}
+            {/* TAB 5: OPCJE (KEEP-MOUNTED + CONTENT-VISIBILITY) */}
             {visitedTabs.settings && (
-              <div style={{ display: activeTab === 'settings' ? 'block' : 'none' }}>
+              <div className={activeTab === 'settings' ? 'keep-pane-active' : 'keep-pane-hidden'}>
                 {settingsSubView === 'general' && (
                   <SettingsTab
                     settings={settings}
@@ -2908,36 +3059,15 @@ export default function App() {
                     clientPatch={leagueStatus.clientPatch}
                     matchPhase={leagueStatus.phase}
                     onToast={showToast}
-                    onTestNotification={() =>
-                      pushNotification({
-                        title: 'Podgląd powiadomienia ChaosHub',
-                        body: 'Tak wyglądają powiadomienia o meczu, zaproszeniach i zmianach fazy.',
-                        tone: 'accent',
-                        actionLabel: 'Otwórz GRA',
-                        onAction: () => {
-                          setActiveTab('gra');
-                          setGraSubView('live');
-                        }
-                      })
-                    }
+                    onTestNotification={handleTestNotification}
                     onResizeWindow={handleResizeWindow}
                     onDiscordLogin={handleDiscordLogin}
                     onDiscordLogout={handleDiscordLogout}
                     discordLoggingIn={discordLoggingIn}
-                    onOpenOnboarding={() => setOnboardingOpen(true)}
+                    onOpenOnboarding={handleOpenOnboarding}
                     onToggleRiskAutomation={handleToggleRiskAutomation}
                     onAutoCalibrateSkillHud={handleAutoCalibrateSkillHud}
-                    onImportBackup={async (data) => {
-                      if (data.settings) {
-                        updateSettings({ ...DEFAULT_SETTINGS, ...data.settings });
-                      }
-                      if (data.favorites && typeof data.favorites === 'object') {
-                        const res = await rustBridge.importFavorites(data.favorites);
-                        if (res?.favorites) setFavoritesByChamp(res.favorites);
-                        else setFavoritesByChamp(data.favorites);
-                      }
-                      showToast('Zaimportowano kopię ustawień i ulubionych kart!');
-                    }}
+                    onImportBackup={handleImportBackup}
                     onUpdateSettings={updateSettings}
                     onResetSettings={() => updateSettings(DEFAULT_SETTINGS)}
                     onForceExportItemSet={doExportItemSets}
@@ -3085,7 +3215,7 @@ export default function App() {
             updateSettings({
               ...settings,
               riskAutomationAccepted: true,
-              [riskModal.key]: true
+              [riskModal.key]: riskModal.value !== undefined ? riskModal.value : true
             });
             showToast(`Włączono (na własną odpowiedzialność): ${riskModal.featureLabel}`);
             setRiskModal(null);

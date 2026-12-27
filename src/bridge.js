@@ -312,6 +312,26 @@ export const rustBridge = {
           user: null,
           message: 'Logowanie przez Discord działa w aplikacji desktopowej.'
         }),
+  autoHonorBallot: (mode = 'friends_then_mvp') =>
+    isTauri
+      ? invoke('auto_honor_ballot', { mode: String(mode || 'friends_then_mvp') })
+      : Promise.resolve({ ok: true, message: 'Podgląd Auto-Honor' }),
+  submitCommunityMatchStats: (submission) =>
+    isTauri
+      ? invoke('submit_community_match_stats', { submission })
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  fetchCommunityMetaStats: (patch = '16.24') =>
+    isTauri
+      ? invoke('fetch_community_meta_stats', { patch: String(patch || '16.24') })
+      : Promise.resolve({
+          ok: false,
+          patch: String(patch || '16.24'),
+          totalGames: 0,
+          augments: [],
+          champions: [],
+          items: [],
+          message: 'Tryb przeglądarkowy'
+        }),
   restartClientUx: () =>
     isTauri
       ? invoke('restart_client_ux')
@@ -356,5 +376,6 @@ export const rustBridge = {
   onHoverSyncStatus: (cb) => safeListen('hover_sync:status', cb),
   onHoverSyncLines: (cb) => safeListen('hover_sync:lines', cb),
   onLiveXpPct: (cb) => safeListen('hud:xp_pct', cb),
-  onMinimapRelics: (cb) => safeListen('hud:minimap_relics', cb)
+  onMinimapRelics: (cb) => safeListen('hud:minimap_relics', cb),
+  onUpdaterProgress: (cb) => safeListen('updater:progress', cb)
 };

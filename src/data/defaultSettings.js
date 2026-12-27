@@ -36,7 +36,11 @@ export const DEFAULT_SETTINGS = {
   riskAutomationAccepted: false,
   autoAcceptMatch: false,
   autoPickFavorites: false,
+  autoHonorMode: 'off', // 'off' | 'friends_then_mvp' | 'friends_only' | 'mvp_only'
   favoriteChampionKeys: [],
+  favoriteItemKeys: [],
+  communityStatsConsent: false, // Opt-in anonymous Supabase stats (pickrate/winrate/KDA, zero PII)
+  communityStatsAutoSync: true,
   autoSetLobbySpells: true,
   flashSlot: 'F', // 'F' | 'D'
   secondarySpellMode: 'snowball_clarity', // 'snowball_clarity' | 'snowball_only' | 'clarity_only'
@@ -56,12 +60,17 @@ export const DEFAULT_SETTINGS = {
   championNotes: {},
   // Hidden Developer Mode (unlocked via 5x click on version pill)
   developerMode: false,
-  // ChaosHub Obsidian Theme & User Color Customization
+  // ChaosHub Elevated Slate Theme & Full User Color Customization
   uiSkin: 'obsidian',
+  surfacePreset: 'elevated_slate', // 'elevated_slate' | 'graphite' | 'midnight' | 'oled_black' | 'custom'
   surfaceStyle: 'obsidian_glow', // 'obsidian_pure' | 'obsidian_glow' | 'obsidian_grid'
+  customCanvasHex: '#0e1118',
+  customCardHex: '#161a24',
+  toneBrightness: 100, // 85..115
+  toneContrast: 100, // 90..115
   uiDensity: 'comfortable', // 'comfortable' | 'compact'
   accentTheme: 'champion', // 'champion' | 'argb' | 'titanium' | 'emerald' | 'crimson' | 'hextech' | 'amethyst' | 'sky' | 'custom'
-  customAccentHex: '#10b981',
+  customAccentHex: '#8b5cf6',
   customBuilds: {}, // { [championId]: [{ id, name, starter, boots, core, situational }] }
   perfMode: 'eco_30', // 'eco_30' | 'ultra_eco' | 'smooth_60'
   enableUiAnimations: true,
@@ -69,5 +78,5 @@ export const DEFAULT_SETTINGS = {
   soundVolume: 65,
   languageMode: 'pl_dual',
   lolInstallPath: '',
-  themeMigrationVersion: 12
+  themeMigrationVersion: 13
 };

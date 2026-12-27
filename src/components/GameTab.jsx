@@ -45,7 +45,7 @@ import PostGameEogBoard from './PostGameEogBoard';
 import ChampionBuildsModal from './ChampionBuildsModal';
 import AugmentCard from './AugmentCard';
 import LolStatIcon from './LolStatIcon';
-import { getItemIconUrl } from '../utils/ddragon';
+import { getItemIconUrl, getSpellIconUrl } from '../utils/ddragon';
 import { copyMatchSummaryCardPng } from '../utils/matchSummaryPng';
 import { rustBridge } from '../bridge';
 
@@ -69,6 +69,80 @@ const MOCK_HONOR_BALLOT = {
 };
 
 const AUG_MILESTONE_LEVELS = [3, 7, 11, 15];
+
+const SPELL_LABEL_TO_DDRAGON = {
+  'Błysk': 'SummonerFlash',
+  'Śnieżka': 'SummonerSnowball',
+  'Mana': 'SummonerMana',
+  'Bariera': 'SummonerBarrier',
+  'Oczyszcz.': 'SummonerBoost',
+  'Duch': 'SummonerHaste',
+  'Podpal.': 'SummonerDot',
+  'Uzdrow.': 'SummonerHeal',
+  'Wyczerp.': 'SummonerExhaust',
+  Flash: 'SummonerFlash',
+  Mark: 'SummonerSnowball',
+  Snowball: 'SummonerSnowball',
+  Clarity: 'SummonerMana',
+  Barrier: 'SummonerBarrier',
+  Cleanse: 'SummonerBoost',
+  Ghost: 'SummonerHaste',
+  Ignite: 'SummonerDot',
+  Heal: 'SummonerHeal',
+  Exhaust: 'SummonerExhaust'
+};
+
+function renderSpellBadge(rawLabel, key) {
+  const lbl = String(rawLabel || '').trim();
+  if (!lbl) return null;
+  const ddKey = SPELL_LABEL_TO_DDRAGON[lbl];
+  if (ddKey) {
+    return (
+      <img
+        key={key}
+        src={getSpellIconUrl(ddKey)}
+        alt={lbl}
+        title={lbl}
+        className="roster-spell-ico"
+        loading="lazy"
+      />
+    );
+  }
+  const initials = lbl
+    .split(/\s+/)
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+  return (
+    <span key={key} className="roster-spell-monogram" title={lbl}>
+      {initials || '?'}
+    </span>
+  );
+}
+
+function renderSixItemSlots(itemIds, languageMode) {
+  const clean = (itemIds || []).map(Number).filter((id) => id > 0 && id !== 2052).slice(0, 6);
+  return (
+    <div className="roster-items-strip">
+      {Array.from({ length: 6 }, (_, i) => {
+        const iid = clean[i];
+        if (!iid) return <span key={`empty-${i}`} className="roster-slot-empty" />;
+        return (
+          <img
+            key={`${iid}-${i}`}
+            src={itemIconUrl(iid)}
+            alt=""
+            loading="lazy"
+            title={itemLabel(iid, languageMode)}
+            className="roster-item-ico"
+            style={{ width: 23, height: 23 }}
+          />
+        );
+      })}
+    </div>
+  );
+}
 
 function itemIconUrl(numId) {
   const known = getItemByNumericId(numId);
@@ -425,32 +499,6 @@ const GameTab = React.memo(function GameTab({
           onPreviewHonor={() => setPreviewHonor(true)}
           onToast={onToast}
         />
-
-        {/* COMPACT PERSONAL LEARNING SUMMARY CARD */}
-        {personalProfile && personalProfile.totalGames > 0 && (
-          <div className="card-surface" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <Brain size={16} color="var(--cyan)" />
-              <div>
-                <div style={{ fontSize: 13, fontWeight: 700 }}>
-                  Uczenie z Twoich meczów ({personalProfile.totalGames}{' '}
-                  {personalProfile.totalGames === 1 ? 'mecz' : 'mecze'})
-                </div>
-                <div style={{ fontSize: 11.5, color: 'var(--text-2)', marginTop: 1 }}>
-                  {personalProfile.dominantStyle
-                    ? `Dominujący styl: ${personalProfile.dominantStyle.label} (${personalProfile.dominantStyle.pct}%)`
-                    : 'Analiza preferowanych buildów i kart aktywna'}
-                  {personalProfile.overallWinrate != null
-                    ? ` · Winrate: ${personalProfile.overallWinrate}%`
-                    : ''}
-                </div>
-              </div>
-            </div>
-            <button type="button" className="btn btn-xs" onClick={() => onOpenTab('history')}>
-              Pełna analiza w Historii →
-            </button>
-          </div>
-        )}
       </div>
     );
   }
@@ -1077,22 +1125,22 @@ const GameTab = React.memo(function GameTab({
         </div>
       </div>
 
-      {/* CLEAN 5v5 ROSTER: ALLIES & ENEMIES */}
+      {/* SYMMETRIC 5v5 LIVE MATCH BOARD — ALLIES (LEFT) & ENEMIES (RIGHT) */}
       <div className="gra-roster-grid">
         {/* ALLY TEAM */}
-        <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <span className="section-title">
-              <Users size={13} color="#34d399" /> Sojusznicy ({allyRoster.length})
+        <div className="card-surface roster-panel-v2">
+          <div className="roster-panel-head">
+            <span className="section-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Users size={13} color="var(--cyan)" /> Sojusznicy ({allyRoster.length})
             </span>
-            {teamCompAnalysis && teamCompAnalysis.teamSize >= 2 && (
-              <span style={{ fontSize: 10.5, color: 'var(--text-3)' }}>
+            {teamCompAnalysis && (
+              <span style={{ fontSize: 11, color: 'var(--text-3)', fontWeight: 600 }}>
                 {teamCompAnalysis.apCount} AP · {teamCompAnalysis.adCount} AD · {teamCompAnalysis.tankCount} Tank
               </span>
             )}
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {allyRoster.map((p, idx) => {
               const ch = findChampionByName(p.championName) || getChampionById(p.championName);
               const aramUrl = buildPlayAramUrl(p.riotId, region);
@@ -1102,29 +1150,36 @@ const GameTab = React.memo(function GameTab({
               return (
                 <div
                   key={`${p.championName}-${idx}`}
-                  className={`roster-row clickable ${p.isMe ? 'me' : ''}`}
+                  className={`roster-row-v2 clickable ${p.isMe ? 'is-me' : ''} ${p.isDead ? 'is-dead' : ''}`}
                   onClick={() => setInspectedPlayer(p)}
                   title={`Kliknij, aby zobaczyć buildy dla ${ch ? ch.name : p.championName}`}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
+                  <div className="roster-left-cluster">
                     <div style={{ position: 'relative', flexShrink: 0 }}>
-                      {ch && (
+                      {ch ? (
                         <img
                           src={ch.icon}
                           alt=""
-                          style={{
-                            width: 28,
-                            height: 28,
-                            borderRadius: 7,
-                            opacity: p.isDead ? 0.45 : 1
-                          }}
+                          style={{ width: 34, height: 34, borderRadius: 8, border: '1px solid var(--border-2)', display: 'block' }}
                         />
+                      ) : (
+                        <div style={{ width: 34, height: 34, borderRadius: 8, background: 'var(--bg-0)' }} />
                       )}
                       <span className="roster-lv-badge">{p.level}</span>
                     </div>
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                        <span>{ch ? ch.name : p.championName}</span>
+
+                    {(p.summonerSpell1 || p.summonerSpell2) && (
+                      <div className="roster-spell-stack">
+                        {renderSpellBadge(p.summonerSpell1, 's1')}
+                        {renderSpellBadge(p.summonerSpell2, 's2')}
+                      </div>
+                    )}
+
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontSize: 12.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                        <span style={{ color: 'var(--text-1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {ch ? ch.name : p.championName}
+                        </span>
                         {p.isMe && <span className="roster-me-tag">TY</span>}
                         {p.isDead && (
                           <span className="roster-respawn-pill" title="Czas do odrodzenia">
@@ -1132,15 +1187,10 @@ const GameTab = React.memo(function GameTab({
                           </span>
                         )}
                       </div>
-                      <div style={{ fontSize: 10.5, color: 'var(--text-3)', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-                          {p.kills}/{p.deaths}/{p.assists}
+                      <div style={{ fontSize: 11, color: 'var(--text-3)', display: 'flex', alignItems: 'center', gap: 7, marginTop: 1 }}>
+                        <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 700, color: 'var(--text-2)' }}>
+                          {p.kills}/<span style={{ color: 'var(--danger)' }}>{p.deaths}</span>/{p.assists}
                         </span>
-                        {(p.summonerSpell1 || p.summonerSpell2) && (
-                          <span style={{ color: 'var(--text-3)' }}>
-                            {[p.summonerSpell1, p.summonerSpell2].filter(Boolean).join(' · ')}
-                          </span>
-                        )}
                         {aramUrl && (
                           <button
                             type="button"
@@ -1160,97 +1210,90 @@ const GameTab = React.memo(function GameTab({
                     </div>
                   </div>
 
-                  <div className="roster-items-strip">
-                    {(p.items || [])
-                      .filter((id) => id > 0 && id !== 2052)
-                      .slice(0, 6)
-                      .map((iid, i2) => (
-                        <img
-                          key={`${iid}-${i2}`}
-                          src={itemIconUrl(iid)}
-                          alt=""
-                          title={itemLabel(iid, settings.languageMode)}
-                          className="roster-item-ico"
-                        />
-                      ))}
-                    <span className="roster-builds-btn">Buildy</span>
-                  </div>
+                  {renderSixItemSlots(p.items, settings.languageMode)}
                 </div>
               );
             })}
           </div>
         </div>
 
-        {/* ENEMY TEAM — CLEAN 1-LINE ROWS, FULL WEAKNESSES ON CLICK */}
-        <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <span className="section-title">
-              <Swords size={13} color="#f87171" /> Przeciwnicy ({enemyRoster.length})
+        {/* ENEMY TEAM — SYMMETRIC MATCHING HEIGHT, SPELL ICONS & ACCURATE BUILD CHIP */}
+        <div className="card-surface roster-panel-v2">
+          <div className="roster-panel-head">
+            <span className="section-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Swords size={13} color="var(--danger)" /> Przeciwnicy ({enemyRoster.length})
             </span>
             <span style={{ fontSize: 10.5, color: 'var(--text-3)' }}>
-              Kliknij wiersz → słabości · nick → playaram.gg
+              Kliknij wiersz → jak pokonać · nick → playaram.gg
             </span>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {enemyRoster.map((p, idx) => {
               const ch = findChampionByName(p.championName) || getChampionById(p.championName);
               const weak = ch ? getEnemyWeaknessProfile(ch, p.items || [], selectedBuild) : null;
               const aramUrl = buildPlayAramUrl(p.riotId, region);
               const rowKey = `${p.championName}-${idx}`;
               const isOpen = expandedEnemyKey === rowKey;
-              const topWeak = weak?.weaknesses?.[0] || null;
+              const respawnLeft = p.isDead
+                ? Math.max(0, Math.ceil(Number(p.respawnTimer || 0) - elapsedSinceSync))
+                : 0;
 
               return (
-                <div key={rowKey} className={`roster-enemy-wrap ${isOpen ? 'open' : ''}`}>
+                <div key={rowKey} style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
                   <div
-                    className="roster-row enemy"
-                    style={{ cursor: 'pointer' }}
+                    className={`roster-row-v2 clickable ${p.isDead ? 'is-dead' : ''}`}
+                    style={{
+                      borderColor: isOpen ? 'var(--cyan-border)' : undefined
+                    }}
                     onClick={() => setExpandedEnemyKey(isOpen ? null : rowKey)}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
+                    <div className="roster-left-cluster">
                       <div style={{ position: 'relative', flexShrink: 0 }}>
-                        {ch && (
+                        {ch ? (
                           <img
                             src={ch.icon}
                             alt=""
-                            style={{
-                              width: 28,
-                              height: 28,
-                              borderRadius: 7,
-                              opacity: p.isDead ? 0.45 : 1
-                            }}
+                            style={{ width: 34, height: 34, borderRadius: 8, border: '1px solid var(--border-2)', display: 'block' }}
                           />
+                        ) : (
+                          <div style={{ width: 34, height: 34, borderRadius: 8, background: 'var(--bg-0)' }} />
                         )}
                         <span className="roster-lv-badge">{p.level}</span>
                       </div>
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                          <span>{ch ? ch.name : p.championName}</span>
+
+                      {(p.summonerSpell1 || p.summonerSpell2) && (
+                        <div className="roster-spell-stack">
+                          {renderSpellBadge(p.summonerSpell1, 's1')}
+                          {renderSpellBadge(p.summonerSpell2, 's2')}
+                        </div>
+                      )}
+
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontSize: 12.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                          <span style={{ color: 'var(--text-1)' }}>{ch ? ch.name : p.championName}</span>
                           {weak?.liveBuild && (
                             <span
-                              className={`enemy-build-badge tone-${weak.liveBuild.tone} ${weak.liveBuild.isOffMeta ? 'offmeta' : ''}`}
+                              className={`roster-build-chip tone-${weak.liveBuild.tone}`}
                               title={
-                                weak.liveBuild.fromLiveItems
-                                  ? `Wykryto na podstawie przedmiotów: ${weak.liveBuild.label}`
-                                  : `Styl: ${weak.liveBuild.label}`
+                                weak.liveBuild.isOffMeta
+                                  ? `Nietypowy build wykryty z przedmiotów: ${weak.liveBuild.label}`
+                                  : `Wykryty styl: ${weak.liveBuild.label}`
                               }
                             >
+                              {weak.liveBuild.isOffMeta && <span className="roster-offmeta-dot" />}
                               {weak.liveBuild.label}
                             </span>
                           )}
                           {p.isDead && (
                             <span className="roster-respawn-pill" title="Czas do odrodzenia">
-                              <Skull size={10} />{' '}
-                              {Math.max(0, Math.ceil(Number(p.respawnTimer || 0) - elapsedSinceSync)) > 0
-                                ? `${Math.max(0, Math.ceil(Number(p.respawnTimer || 0) - elapsedSinceSync))}s`
-                                : 'Martwy'}
+                              <Skull size={10} /> {respawnLeft > 0 ? `${respawnLeft}s` : 'Martwy'}
                             </span>
                           )}
                         </div>
-                        <div style={{ fontSize: 10.5, color: 'var(--text-3)', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                          <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-                            {p.kills}/{p.deaths}/{p.assists}
+                        <div style={{ fontSize: 11, color: 'var(--text-3)', display: 'flex', alignItems: 'center', gap: 7, marginTop: 1 }}>
+                          <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 700, color: 'var(--text-2)' }}>
+                            {p.kills}/<span style={{ color: 'var(--danger)' }}>{p.deaths}</span>/{p.assists}
                           </span>
                           {aramUrl && (
                             <button
@@ -1271,80 +1314,57 @@ const GameTab = React.memo(function GameTab({
                       </div>
                     </div>
 
-                    {topWeak && (
-                      <span className={`weakness-pill tone-${topWeak.tone}`}>
-                        {topWeak.tag}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                      {renderSixItemSlots(p.items, settings.languageMode)}
+                      <span style={{ color: 'var(--text-3)', display: 'inline-flex' }}>
+                        {isOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
                       </span>
-                    )}
-
-                    <div className="roster-items-strip">
-                      {(p.items || [])
-                        .filter((id) => id > 0 && id !== 2052)
-                        .slice(0, 6)
-                        .map((iid, i2) => (
-                          <img
-                            key={`${iid}-${i2}`}
-                            src={itemIconUrl(iid)}
-                            alt=""
-                            title={itemLabel(iid, settings.languageMode)}
-                            className="roster-item-ico"
-                          />
-                        ))}
-                      <button
-                        type="button"
-                        className="roster-builds-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setInspectedPlayer(p);
-                        }}
-                        title={`Zobacz buildy dla ${ch ? ch.name : p.championName}`}
-                      >
-                        Buildy
-                      </button>
-                      {isOpen ? (
-                        <ChevronUp size={13} color="var(--text-3)" />
-                      ) : (
-                        <ChevronDown size={13} color="var(--text-3)" />
-                      )}
                     </div>
                   </div>
 
-                  {/* EXPANDED ENEMY TACTICAL DRAWER */}
+                  {/* EXPANDED ENEMY TACTICAL DRAWER (ZERO DUPLICATE LABELS) */}
                   {isOpen && weak && (
                     <div className="enemy-weakness-drawer">
-                      {(p.summonerSpell1 || p.summonerSpell2) && (
-                        <div style={{ fontSize: 11, color: 'var(--text-3)', marginBottom: 5 }}>
-                          Czary przywoływacza:{' '}
-                          <strong style={{ color: 'var(--text-1)' }}>
-                            {[p.summonerSpell1, p.summonerSpell2].filter(Boolean).join(' · ')}
-                          </strong>
-                        </div>
-                      )}
                       {weak.liveBuild && (
-                        <div style={{ fontSize: 11.5, color: 'var(--text-1)', lineHeight: 1.42, marginBottom: 5, padding: '5px 8px', borderRadius: 6, background: 'var(--bg-1)', borderLeft: '2px solid var(--cyan)' }}>
-                          <strong>Jak pokonać ({weak.liveBuild.label}):</strong> {weak.liveBuild.howToBeat}
+                        <div style={{ fontSize: 11.5, color: 'var(--text-1)', lineHeight: 1.45, marginBottom: 6, padding: '6px 9px', borderRadius: 7, background: 'var(--bg-0)', borderLeft: '2px solid var(--cyan)' }}>
+                          <strong>Jak pokonać:</strong> {weak.liveBuild.howToBeat}
                         </div>
                       )}
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                        {weak.weaknesses.map((w, wi) => (
-                          <div key={wi} style={{ fontSize: 11.5, color: 'var(--text-2)', lineHeight: 1.4 }}>
-                            <strong style={{ color: 'var(--text-1)' }}>• {w.tag}:</strong> {w.detail}
-                          </div>
-                        ))}
-                      </div>
-                      {weak.counterItems.length > 0 && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 6, paddingTop: 6, borderTop: '1px solid var(--border-1)' }}>
-                          <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-3)' }}>
-                            Kontra:
-                          </span>
-                          {weak.counterItems.slice(0, 3).map((it) => (
-                            <div key={it.key} className="item-chip-compact">
-                              <img src={it.icon} alt="" />
-                              <span>{settings.languageMode === 'en_only' ? it.name : it.namePl || it.name}</span>
+                        {weak.weaknesses
+                          .filter((w) => w.tag !== weak.liveBuild?.label)
+                          .slice(0, 3)
+                          .map((w, wi) => (
+                            <div key={wi} style={{ fontSize: 11.5, color: 'var(--text-2)', lineHeight: 1.4 }}>
+                              <strong style={{ color: 'var(--text-1)' }}>• {w.tag}:</strong> {w.detail}
                             </div>
                           ))}
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginTop: 7, paddingTop: 7, borderTop: '1px solid var(--border-1)' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          {weak.counterItems.length > 0 && (
+                            <>
+                              <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-3)' }}>Kontra:</span>
+                              {weak.counterItems.slice(0, 3).map((it) => (
+                                <div key={it.key} className="item-chip-compact">
+                                  <img src={it.icon} alt="" />
+                                  <span>{settings.languageMode === 'en_only' ? it.name : it.namePl || it.name}</span>
+                                </div>
+                              ))}
+                            </>
+                          )}
                         </div>
-                      )}
+                        <button
+                          type="button"
+                          className="btn btn-xs"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setInspectedPlayer(p);
+                          }}
+                        >
+                          Sprawdź buildy ({ch ? ch.name : p.championName}) →
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>

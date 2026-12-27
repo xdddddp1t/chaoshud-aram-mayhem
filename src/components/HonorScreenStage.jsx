@@ -247,12 +247,12 @@ export default function HonorScreenStage({
           ) : (
             <button
               type="button"
-              className="btn btn-sm"
+              className={`btn btn-sm ${votesRemaining < votesTotal ? 'btn-cyan' : ''}`}
               onClick={() => onSkipHonor && onSkipHonor(ballot.gameId)}
             >
-              {votesRemaining === 0 ? (
+              {votesRemaining < votesTotal ? (
                 <>
-                  <Check size={13} /> Przejdź do podsumowania
+                  <Check size={13} /> Zakończ i przejdź dalej
                 </>
               ) : (
                 <>Pomiń i przejdź dalej</>

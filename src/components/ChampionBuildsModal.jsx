@@ -323,7 +323,7 @@ export default function ChampionBuildsModal({
             </span>
             <div className="cbm-augs-grid">
               {topAugments.map((aug) => {
-                const tierCss = aug.dynamicTier === 'MUST HAVE' ? 'MUST' : aug.dynamicTier;
+                const tierCss = aug.dynamicTier === 'S+' || aug.dynamicTier === 'MUST HAVE' ? 'splus' : aug.dynamicTier;
                 return (
                   <div
                     key={aug.id}

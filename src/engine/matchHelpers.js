@@ -905,9 +905,9 @@ const LIVE_MR_IDS = new Set([2504, 3065, 4401, 3111, 3091, 3156, 3102, 6665]);
 const LIVE_HP_TANK_IDS = new Set([3084, 3083, 6665, 2502, 3068, 3119, 3121, 3075, 3143, 3110, 4401]);
 const LIVE_AP_BURN_IDS = new Set([6653, 2503, 3118, 3116, 4633]);
 const LIVE_AP_BURST_IDS = new Set([6655, 4646, 4645, 3089, 3100, 3135, 3152, 4628, 3157, 3102, 3040, 3137]);
-const LIVE_AD_CRIT_IDS = new Set([3031, 3032, 3033, 3036, 3046, 3094, 3085, 6675, 6676, 3508, 6673]);
+const LIVE_AD_CRIT_IDS = new Set([3031, 3032, 3033, 3036, 3046, 3094, 3085, 6675, 6676, 3508, 6673, 3087]);
 const LIVE_AD_ONHIT_IDS = new Set([3153, 3124, 6672, 3302, 3091, 3115]);
-const LIVE_AD_LETHALITY_IDS = new Set([6697, 3142, 6701, 6696, 6698, 6694, 3814, 6695, 6676, 6692]);
+const LIVE_AD_LETHALITY_IDS = new Set([6697, 3142, 6701, 6696, 6698, 6694, 3814, 6695, 6692]);
 const LIVE_AD_BRUISER_IDS = new Set([6610, 3071, 6333, 3053, 3161, 3078, 3074, 3748, 3026, 3156, 6692]);
 const LIVE_ENCHANTER_IDS = new Set([6617, 6620, 6621, 3504, 6616, 3107, 3190, 3222, 4005, 2065]);
 
@@ -1004,11 +1004,15 @@ export function classifyEnemyLiveBuild(champion, liveItemIds = [], yourBuild = n
 
     if (LIVE_AP_BURN_IDS.has(id)) scores.ap_burn += 2.5;
     if (LIVE_AP_BURST_IDS.has(id)) scores.ap_burst += 2.2;
-    if (LIVE_AD_CRIT_IDS.has(id)) scores.ad_crit += 2.3;
-    if (LIVE_AD_ONHIT_IDS.has(id)) scores.ad_onhit += 2.4;
+    if (LIVE_AD_CRIT_IDS.has(id)) scores.ad_crit += 2.45;
+    if (LIVE_AD_ONHIT_IDS.has(id)) scores.ad_onhit += 2.5;
     if (LIVE_AD_LETHALITY_IDS.has(id)) scores.ad_lethality += 2.4;
     if (LIVE_AD_BRUISER_IDS.has(id)) scores.ad_bruiser += 2.2;
     if (LIVE_ENCHANTER_IDS.has(id)) scores.enchanter += 2.6;
+    if (id === 3006) {
+      scores.ad_crit += 0.5;
+      scores.ad_onhit += 0.5;
+    }
 
     // Also inspect item tags for newer/unlisted items
     const it = getItemByNumericId(id);

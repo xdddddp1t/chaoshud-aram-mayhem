@@ -26,7 +26,7 @@ const AugmentCard = React.memo(function AugmentCard({
   const synItems = (augment.resolvedSynergyItems || []).slice(0, 4);
   const hasPrevSynergy = augment.activeSynergies && augment.activeSynergies.length > 0;
   const hasHoverExtras = (synItems.length > 0 && itemSynergyMode !== 'hidden') || Boolean(augment.notes);
-  const tierCssKey = augment.dynamicTier === 'MUST HAVE' ? 'MUST' : augment.dynamicTier;
+  const tierCssKey = augment.dynamicTier === 'S+' || augment.dynamicTier === 'MUST HAVE' ? 'splus' : augment.dynamicTier;
 
   return (
     <div
@@ -81,7 +81,7 @@ const AugmentCard = React.memo(function AugmentCard({
                 </button>
               )}
               <span className={`tier-badge tier-${tierCssKey}`}>
-                {augment.dynamicTier === 'MUST HAVE' ? 'MUST' : augment.dynamicTier}
+                {augment.dynamicTier === 'MUST HAVE' ? 'S+' : augment.dynamicTier}
               </span>
               <span
                 style={{

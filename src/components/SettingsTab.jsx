@@ -31,10 +31,10 @@ import {
   LogOut
 } from 'lucide-react';
 import { DEFAULT_SETTINGS } from '../data/defaultSettings';
-import { ACCENT_PRESETS, SURFACE_STYLES } from '../engine/themeAccents';
+import { ACCENT_PRESETS, SURFACE_PRESETS, SURFACE_STYLES } from '../engine/themeAccents';
 import { rustBridge } from '../bridge';
 import { matchAugmentFromText } from '../engine/recommender';
-import { getPatchMismatchInfo, getDdragonVersion } from '../utils/ddragon';
+import { getPatchMismatchInfo, getDdragonVersion, getChampionIconUrl } from '../utils/ddragon';
 import { APP_VERSION } from '../utils/appVersion';
 import { WINDOW_SIZE_PRESETS } from './OnboardingModal';
 import BrandLogo from './BrandLogo';
@@ -136,7 +136,7 @@ function ToggleRow({ title, desc, checked, onChange }) {
   );
 }
 
-export default function SettingsTab({
+function SettingsTab({
   settings,
   favoritesByChamp = {},
   rankedAugments = [],
@@ -168,7 +168,36 @@ export default function SettingsTab({
   const [updateInfo, setUpdateInfo] = useState(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [installingUpdate, setInstallingUpdate] = useState(false);
+  const [updateProgress, setUpdateProgress] = useState(null);
   const [discordStatus, setDiscordStatus] = useState(null);
+  const [metaSyncing, setMetaSyncing] = useState(false);
+  const [metaSummary, setMetaSummary] = useState(null);
+
+  useEffect(() => {
+    if (!rustBridge.isDesktop) return;
+    const off = rustBridge.onUpdaterProgress((ev) => {
+      if (!ev) return;
+      setUpdateProgress(ev);
+      if (ev.phase === 'error') {
+        setInstallingUpdate(false);
+      }
+    });
+    return () => {
+      off && off();
+    };
+  }, []);
+
+  const handleSyncCommunityMeta = async () => {
+    if (!rustBridge.isDesktop) return;
+    setMetaSyncing(true);
+    try {
+      const res = await rustBridge.fetchCommunityMetaStats(clientPatch || '16.24');
+      setMetaSummary(res);
+      if (res?.message && onToast) onToast(res.message);
+    } finally {
+      setMetaSyncing(false);
+    }
+  };
 
   useEffect(() => {
     if (!rustBridge.isDesktop) return;
@@ -206,12 +235,23 @@ export default function SettingsTab({
   const handleInstallUpdate = async () => {
     if (!updateInfo?.updateAvailable || !updateInfo?.hasVerifiedChecksum || isMatchBusy) return;
     setInstallingUpdate(true);
+    setUpdateProgress({
+      phase: 'download',
+      received: 0,
+      total: updateInfo.assetSizeBytes || 0,
+      pct: 5,
+      message: `Inicjalizacja pobierania ChaosHub v${updateInfo.latestVersion}...`
+    });
     try {
       const res = await rustBridge.installUpdate();
       if (res?.message && onToast) onToast(res.message);
-      if (!res?.ok) setInstallingUpdate(false);
+      if (!res?.ok) {
+        setInstallingUpdate(false);
+        setUpdateProgress(null);
+      }
     } catch (_) {
       setInstallingUpdate(false);
+      setUpdateProgress(null);
     }
   };
 
@@ -418,47 +458,141 @@ export default function SettingsTab({
       <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
         <div className="section-head" style={{ marginBottom: 0 }}>
           <span className="section-title">
-            <Palette size={14} color="var(--cyan)" /> Personalizacja ChaosHub (Obsidian Black)
+            <Palette size={14} color="var(--cyan)" /> Edytor Kolorów i Wyglądu Aplikacji
           </span>
-          <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
-            Czysta czerń · Zero ciężkiego blura · Dowolny kolor akcentu
-          </span>
+          <button
+            type="button"
+            className="btn btn-xs"
+            onClick={() =>
+              onUpdateSettings({
+                ...settings,
+                surfacePreset: 'elevated_slate',
+                surfaceStyle: 'obsidian_glow',
+                customCanvasHex: '#0f131c',
+                customCardHex: '#171c28',
+                toneBrightness: 100,
+                toneContrast: 100
+              })
+            }
+          >
+            <RotateCcw size={11} /> Domyślne kolory
+          </button>
         </div>
 
-        <div className="skin-picker-grid three-skins">
-          {SURFACE_STYLES.map((surf) => {
-            const isSelected = surfaceStyle === surf.id;
+        {/* SURFACE BRIGHTNESS / PALETTE PRESETS */}
+        <div className="theme-preset-grid">
+          {SURFACE_PRESETS.map((pr) => {
+            const active = (settings.surfacePreset || 'elevated_slate') === pr.id;
+            const c0 = pr.id === 'custom' ? settings.customCanvasHex || pr.canvas : pr.canvas;
+            const c1 = pr.id === 'custom' ? settings.customCardHex || pr.card : pr.card;
             return (
               <button
-                key={surf.id}
+                key={pr.id}
                 type="button"
-                className={`skin-preview-card ${isSelected ? 'active' : ''}`}
-                onClick={() => set('surfaceStyle', surf.id)}
+                className={`theme-preset-btn ${active ? 'active' : ''}`}
+                onClick={() => set('surfacePreset', pr.id)}
               >
-                <div className={`obsidian-surface-preview surf-${surf.id}`} aria-hidden="true">
-                  <div className="osp-dot-row">
-                    <span className="osp-accent-bar" />
-                    <span className="osp-pill" />
-                  </div>
-                  <div className="osp-cards">
-                    <span className="osp-card" />
-                    <span className="osp-card" />
-                  </div>
+                <div className="theme-preset-swatch" style={{ background: c0 }}>
+                  <span style={{ flex: 1, height: 14, borderRadius: 4, background: c1, border: '1px solid rgba(255,255,255,0.12)' }} />
+                  <span style={{ width: 12, height: 12, borderRadius: '50%', background: 'var(--cyan)' }} />
                 </div>
-                <div className="skin-preview-meta">
-                  <div className="skin-preview-head">
-                    <span className="skin-preview-name">{surf.name}</span>
-                    {isSelected && (
-                      <span className="skin-preview-badge active">
-                        <Check size={10} /> Aktywny
-                      </span>
-                    )}
-                  </div>
-                  <div className="skin-preview-desc">{surf.desc}</div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
+                  <span style={{ fontSize: 12, fontWeight: 700 }}>{pr.name}</span>
+                  {active && <Check size={12} color="var(--cyan)" />}
                 </div>
               </button>
             );
           })}
+        </div>
+
+        {/* CUSTOM COLOR PICKERS + BRIGHTNESS & CONTRAST SLIDERS */}
+        <div className="theme-color-pickers">
+          <div className="theme-color-well">
+            <div>
+              <div style={{ fontSize: 11.5, fontWeight: 700 }}>Kolor tła</div>
+              <div style={{ fontSize: 10.5, color: 'var(--text-3)' }}>
+                {(settings.customCanvasHex || '#0f131c').toUpperCase()}
+              </div>
+            </div>
+            <input
+              type="color"
+              value={settings.customCanvasHex || '#0f131c'}
+              onChange={(e) =>
+                onUpdateSettings({
+                  ...settings,
+                  surfacePreset: 'custom',
+                  customCanvasHex: e.target.value
+                })
+              }
+            />
+          </div>
+
+          <div className="theme-color-well">
+            <div>
+              <div style={{ fontSize: 11.5, fontWeight: 700 }}>Kolor paneli / kart</div>
+              <div style={{ fontSize: 10.5, color: 'var(--text-3)' }}>
+                {(settings.customCardHex || '#171c28').toUpperCase()}
+              </div>
+            </div>
+            <input
+              type="color"
+              value={settings.customCardHex || '#171c28'}
+              onChange={(e) =>
+                onUpdateSettings({
+                  ...settings,
+                  surfacePreset: 'custom',
+                  customCardHex: e.target.value
+                })
+              }
+            />
+          </div>
+
+          <div className="theme-color-well" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 5 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
+              <span style={{ fontWeight: 700 }}>Jasność interfejsu</span>
+              <span style={{ color: 'var(--cyan)', fontWeight: 800 }}>{settings.toneBrightness ?? 100}%</span>
+            </div>
+            <input
+              type="range"
+              className="clean-slider"
+              min={85}
+              max={115}
+              value={settings.toneBrightness ?? 100}
+              onChange={(e) => set('toneBrightness', Number(e.target.value))}
+            />
+          </div>
+
+          <div className="theme-color-well" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 5 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
+              <span style={{ fontWeight: 700 }}>Kontrast</span>
+              <span style={{ color: 'var(--cyan)', fontWeight: 800 }}>{settings.toneContrast ?? 100}%</span>
+            </div>
+            <input
+              type="range"
+              className="clean-slider"
+              min={90}
+              max={115}
+              value={settings.toneContrast ?? 100}
+              onChange={(e) => set('toneContrast', Number(e.target.value))}
+            />
+          </div>
+        </div>
+
+        {/* BACKGROUND TEXTURE STYLE */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
+          <span className="setting-group-label" style={{ marginBottom: 0 }}>Efekt tła</span>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {SURFACE_STYLES.map((surf) => (
+              <button
+                key={surf.id}
+                type="button"
+                className={`pill-btn ${surfaceStyle === surf.id ? 'active' : ''}`}
+                onClick={() => set('surfaceStyle', surf.id)}
+              >
+                {surf.name}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
@@ -618,7 +752,7 @@ export default function SettingsTab({
               style={{ transform: `translate(-50%, -50%) scale(${(settings.hudScale || 100) / 100})` }}
             >
               {[
-                { name: 'Piekielny', tier: 'MUST', rarity: 'prismatic', best: true },
+                { name: 'Piekielny', tier: 'S+', rarity: 'prismatic', best: true },
                 { name: 'Erozja', tier: 'S', rarity: 'gold', best: false },
                 { name: 'Brylantowa', tier: 'A', rarity: 'silver', best: false }
               ].map((c) => (
@@ -924,7 +1058,84 @@ export default function SettingsTab({
               );
             })}
           </div>
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              flexWrap: 'wrap',
+              paddingTop: 10,
+              borderTop: '1px solid var(--border-1)'
+            }}
+          >
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-1)' }}>
+                Auto-Honorka po meczu
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                Automatycznie honoruje znajomych z party lub MVP drużyny (na własną odpowiedzialność)
+              </div>
+            </div>
+            <select
+              className="clean-select"
+              style={{ minWidth: 190 }}
+              value={settings.autoHonorMode || 'off'}
+              onChange={(e) => {
+                const nextMode = e.target.value;
+                if (nextMode !== 'off' && !settings.riskAutomationAccepted && onToggleRiskAutomation) {
+                  onToggleRiskAutomation('autoHonorMode', nextMode);
+                } else {
+                  set('autoHonorMode', nextMode);
+                }
+              }}
+            >
+              <option value="off">Wyłączona (ręcznie)</option>
+              <option value="friends_then_mvp">Znajomi → potem MVP</option>
+              <option value="friends_only">Tylko znajomi z lobby</option>
+              <option value="mvp_only">MVP drużyny (najlepsze KDA)</option>
+            </select>
+          </div>
         </div>
+      </div>
+
+      {/* 4A-BIS. OPT-IN ANONYMOUS COMMUNITY META STATS (SUPABASE) */}
+      <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+          <div>
+            <div style={{ fontSize: 13.5, fontWeight: 750, color: 'var(--text-1)' }}>
+              Statystyki Społeczności (Pickrate kart, Winrate, Itemy · Supabase)
+            </div>
+            <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 2 }}>
+              Dobrowolna zgoda (opt-in): po meczu wysyła wyłącznie anonimowe liczniki (patch, bohater, W/L, KDA, itemy, karty) i pobiera żywe winrate społeczności.
+            </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button
+              type="button"
+              className="btn btn-xs"
+              disabled={metaSyncing}
+              onClick={handleSyncCommunityMeta}
+            >
+              <RefreshCw size={11} className={metaSyncing ? 'spin-ico' : ''} />
+              {metaSyncing ? 'Pobieranie...' : 'Odśwież meta'}
+            </button>
+            <button
+              type="button"
+              className={`vodka-switch ${settings.communityStatsConsent ? 'on' : ''}`}
+              onClick={() => set('communityStatsConsent', !settings.communityStatsConsent)}
+              aria-label="Zgoda na anonimowe statystyki społeczności"
+            >
+              <span className="vodka-switch-knob" />
+            </button>
+          </div>
+        </div>
+        {metaSummary && (
+          <div style={{ fontSize: 11.5, color: metaSummary.ok ? 'var(--mint)' : 'var(--text-3)' }}>
+            {metaSummary.message}
+          </div>
+        )}
       </div>
 
       {/* 4B. DISCORD ACCOUNT (OAUTH2) & LIVE RICH PRESENCE PREVIEW */}
@@ -1002,19 +1213,32 @@ export default function SettingsTab({
             <div className="discord-rpc-preview-head">PODGLĄD AKTYWNOŚCI NA DISCORDZIE</div>
             <div className="discord-rpc-preview-body">
               <div className="discord-rpc-logo-tile">
-                <BrandLogo size={38} />
+                {settings.discordShowChampion !== false ? (
+                  <>
+                    <img
+                      src={getChampionIconUrl('Malphite')}
+                      alt="Malphite"
+                      style={{ width: 54, height: 54, borderRadius: 10, objectFit: 'cover', display: 'block' }}
+                    />
+                    <span className="discord-rpc-small-badge" title="ChaosHub">
+                      <BrandLogo size={14} />
+                    </span>
+                  </>
+                ) : (
+                  <BrandLogo size={38} />
+                )}
               </div>
               <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontSize: 13, fontWeight: 800, color: '#ffffff' }}>ChaosHub</div>
-                <div style={{ fontSize: 11.5, color: '#d4d4dc', marginTop: 1 }}>
+                <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-1)' }}>ChaosHub</div>
+                <div style={{ fontSize: 11.5, color: 'var(--text-2)', marginTop: 1 }}>
                   {settings.discordShowChampion !== false
                     ? 'ARAM: Mayhem · Malphite'
                     : 'ARAM: Mayhem · W meczu'}
                 </div>
-                <div style={{ fontSize: 11, color: '#a1a1b0', marginTop: 1 }}>
+                <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 1 }}>
                   {settings.discordShowKda !== false ? 'KDA 7/2/16' : 'W trakcie rozgrywki'}
                 </div>
-                <div style={{ fontSize: 10.5, color: '#34d399', marginTop: 3, fontWeight: 600 }}>
+                <div style={{ fontSize: 10.5, color: 'var(--mint)', marginTop: 3, fontWeight: 600 }}>
                   11:42 upłynęło
                 </div>
               </div>
@@ -1161,7 +1385,7 @@ export default function SettingsTab({
                 />
                 <ToggleRow
                   title="Dźwięki rzadkich wydarzeń"
-                  desc="Ulubiona postać w lobby, najlepsza karta (MUST / ★) lub znaleziony mecz"
+                  desc="Ulubiona postać w lobby, najlepsza karta (S+ / ★) lub znaleziony mecz"
                   checked={settings.soundEffects !== false}
                   onChange={(v) => set('soundEffects', v)}
                 />
@@ -1374,6 +1598,41 @@ export default function SettingsTab({
           ChaosHub isn&apos;t endorsed by Riot Games and doesn&apos;t reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
         </div>
       </div>
+
+      {/* SLEEK NATIVE IN-APP UPDATE PROGRESS MODAL (REPLACES BLACK POWERSHELL WINDOW!) */}
+      {installingUpdate && updateProgress && (
+        <div className="champ-modal-backdrop" style={{ zIndex: 9999 }}>
+          <div className="update-progress-modal" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
+              <BrandLogo size={34} />
+              <div>
+                <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-1)' }}>
+                  Aktualizacja ChaosHub {updateInfo?.latestVersion ? `v${updateInfo.latestVersion}` : ''}
+                </div>
+                <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 1 }}>
+                  Automatyczna weryfikacja SHA-256 i cichy restart w tle
+                </div>
+              </div>
+            </div>
+
+            <div className="update-progress-track">
+              <div
+                className="update-progress-fill"
+                style={{ width: `${Math.max(4, Math.min(100, Number(updateProgress.pct || 0)))}%` }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12 }}>
+              <span style={{ color: 'var(--text-2)' }}>{updateProgress.message}</span>
+              <span style={{ fontWeight: 800, color: 'var(--cyan)', fontVariantNumeric: 'tabular-nums' }}>
+                {updateProgress.pct || 0}%
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+
+export default React.memo(SettingsTab);

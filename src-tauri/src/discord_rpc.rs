@@ -34,6 +34,7 @@ pub struct DiscordActivitySnapshot {
     pub phase: String,
     pub in_queue: bool,
     pub champion_name: Option<String>,
+    pub client_patch: Option<String>,
     pub kills: u32,
     pub deaths: u32,
     pub assists: u32,
@@ -111,15 +112,21 @@ pub fn parse_oauth_callback_query(http_req: &str) -> (Option<String>, Option<Str
 }
 
 fn build_callback_html(success: bool, headline: &str, detail: &str) -> String {
-    let accent = if success { "#10b981" } else { "#f43f5e" };
+    let accent = if success { "#3ddc97" } else { "#ff8b8b" };
+    let close_script = if success {
+        "<script>(function(){var c=function(){try{window.open('','_self');window.close();}catch(e){}};c();setTimeout(c,120);setTimeout(c,400);})();</script>"
+    } else {
+        ""
+    };
+    let close_btn = "<button onclick=\"try{window.open('','_self');window.close();}catch(e){}\" style=\"margin-top:16px;padding:8px 18px;border-radius:10px;border:1px solid #3a445c;background:#1e2433;color:#f4f7fb;font-size:12.5px;font-weight:700;cursor:pointer;\">Zamknij kartę</button>";
     let body = format!(
         "<!DOCTYPE html><html lang=\"pl\"><head><meta charset=\"utf-8\"/><title>ChaosHub — Discord</title>\
          <style>body{{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;\
-         background:#050507;color:#f4f4f6;font-family:-apple-system,Segoe UI,sans-serif;}}\
-         .box{{max-width:420px;padding:28px 30px;border-radius:16px;background:#0e0e14;\
-         border:1px solid {accent};text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.7);}}\
-         h1{{margin:0 0 8px;font-size:20px;color:{accent};}}p{{margin:0;font-size:13.5px;color:#b4b4c0;line-height:1.5;}}</style>\
-         </head><body><div class=\"box\"><h1>{headline}</h1><p>{detail}</p></div></body></html>"
+         background:#0e1118;color:#f4f7fb;font-family:-apple-system,Segoe UI,sans-serif;}}\
+         .box{{max-width:420px;padding:28px 30px;border-radius:16px;background:#161a24;\
+         border:1px solid {accent};text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.55);}}\
+         h1{{margin:0 0 8px;font-size:20px;color:{accent};}}p{{margin:0;font-size:13.5px;color:#c5cedb;line-height:1.5;}}</style>\
+         </head><body><div class=\"box\"><h1>{headline}</h1><p>{detail}</p>{close_btn}</div>{close_script}</body></html>"
     );
     format!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
@@ -399,7 +406,57 @@ pub fn encode_ipc_frame(opcode: u32, payload: &Value) -> Vec<u8> {
     out
 }
 
-/// Build Rich Presence activity payload using ChaosHub's official `chaoshub_logo` art asset.
+/// Resolve a League champion display name or Data Dragon ID to the exact DDragon square-portrait ID.
+pub fn champion_to_ddragon_id(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let low = trimmed.to_ascii_lowercase();
+    let mapped = match low.as_str() {
+        "wukong" | "monkeyking" => "MonkeyKing",
+        "fiddlesticks" => "FiddleSticks",
+        "renata glasc" | "renata" => "Renata",
+        "nunu & willump" | "nunu i willump" | "nunu" => "Nunu",
+        "cho'gath" | "chogath" => "Chogath",
+        "kai'sa" | "kaisa" => "Kaisa",
+        "kha'zix" | "khazix" => "Khazix",
+        "leblanc" => "Leblanc",
+        "vel'koz" | "velkoz" => "Velkoz",
+        "rek'sai" | "reksai" => "RekSai",
+        "bel'veth" | "belveth" => "Belveth",
+        "k'sante" | "ksante" => "KSante",
+        "kog'maw" | "kogmaw" => "KogMaw",
+        "dr. mundo" | "dr mundo" | "drmundo" => "DrMundo",
+        "aurelion sol" | "aurelionsol" => "AurelionSol",
+        "jarvan iv" | "jarvaniv" => "JarvanIV",
+        "lee sin" | "leesin" => "LeeSin",
+        "master yi" | "mistrz yi" | "masteryi" => "MasterYi",
+        "miss fortune" | "missfortune" => "MissFortune",
+        "tahm kench" | "tahmkench" => "TahmKench",
+        "twisted fate" | "twistedfate" => "TwistedFate",
+        "xin zhao" | "xinzhao" => "XinZhao",
+        _ => "",
+    };
+    if !mapped.is_empty() {
+        return Some(mapped.to_string());
+    }
+    // Preserve already-clean Data Dragon IDs (e.g. "MissFortune", "Malphite") or strip punctuation/spaces.
+    let clean: String = trimmed
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect();
+    if clean.is_empty() || clean.len() > 32 {
+        None
+    } else {
+        Some(clean)
+    }
+}
+
+/// Build Rich Presence activity payload:
+/// - In game / champ select with a champion: Champion square portrait (Data Dragon HTTPS URL) as `large_image`
+///   + small `chaoshub_logo` (CH badge) in bottom-right as `small_image`!
+/// - Lobby / queue / no champion: `chaoshub_logo` as `large_image`.
 pub fn build_activity_payload(
     snap: &DiscordActivitySnapshot,
     cfg: &DiscordRpcConfig,
@@ -411,16 +468,18 @@ pub fn build_activity_payload(
         .filter(|s| !s.is_empty())
         .unwrap_or("ARAM: Mayhem");
 
+    let active_champ = if cfg.show_champion {
+        snap.champion_name
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+    } else {
+        None
+    };
+
     let (details, state, start_ts) = match snap.phase.as_str() {
         "in_game" => {
-            let champ = if cfg.show_champion {
-                snap.champion_name
-                    .as_deref()
-                    .filter(|s| !s.trim().is_empty())
-                    .unwrap_or("W meczu")
-            } else {
-                "W meczu"
-            };
+            let champ = active_champ.unwrap_or("W meczu");
             let details = format!("{} · {}", mode_label, champ);
             let state = if cfg.show_kda {
                 format!("KDA {}/{}/{}", snap.kills, snap.deaths, snap.assists)
@@ -432,15 +491,9 @@ pub fn build_activity_payload(
         }
         "champ_select" => {
             let details = format!("{} · Wybór bohatera", mode_label);
-            let state = if cfg.show_champion {
-                snap.champion_name
-                    .as_deref()
-                    .filter(|s| !s.trim().is_empty())
-                    .map(|c| format!("Wybrano: {}", c))
-                    .unwrap_or_else(|| "Przygotowanie do meczu".to_string())
-            } else {
-                "Przygotowanie do meczu".to_string()
-            };
+            let state = active_champ
+                .map(|c| format!("Wybrano: {}", c))
+                .unwrap_or_else(|| "Przygotowanie do meczu".to_string());
             (details, state, None)
         }
         "ready_check" | "matchmaking" => (
@@ -461,13 +514,49 @@ pub fn build_activity_payload(
         _ => return None,
     };
 
+    let patch = snap
+        .client_patch
+        .as_deref()
+        .map(str::trim)
+        .filter(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit() || b == b'.'))
+        .unwrap_or("16.24.1");
+
+    let assets = if matches!(snap.phase.as_str(), "in_game" | "champ_select") {
+        if let Some(champ_raw) = active_champ {
+            if let Some(dd_id) = champion_to_ddragon_id(champ_raw) {
+                let url = format!(
+                    "https://ddragon.leagueoflegends.com/cdn/{}/img/champion/{}.png",
+                    patch, dd_id
+                );
+                json!({
+                    "large_image": url,
+                    "large_text": champ_raw,
+                    "small_image": DISCORD_LARGE_IMAGE_KEY,
+                    "small_text": "ChaosHub — ARAM: Mayhem"
+                })
+            } else {
+                json!({
+                    "large_image": DISCORD_LARGE_IMAGE_KEY,
+                    "large_text": "ChaosHub — ARAM: Mayhem"
+                })
+            }
+        } else {
+            json!({
+                "large_image": DISCORD_LARGE_IMAGE_KEY,
+                "large_text": "ChaosHub — ARAM: Mayhem"
+            })
+        }
+    } else {
+        json!({
+            "large_image": DISCORD_LARGE_IMAGE_KEY,
+            "large_text": "ChaosHub — ARAM: Mayhem"
+        })
+    };
+
     let mut activity = json!({
         "details": details,
         "state": state,
-        "assets": {
-            "large_image": DISCORD_LARGE_IMAGE_KEY,
-            "large_text": "ChaosHub — ARAM: Mayhem"
-        },
+        "assets": assets,
         "instance": false
     });
     if let Some(ts) = start_ts {
@@ -475,6 +564,16 @@ pub fn build_activity_payload(
     }
     let summary = format!("{} — {}", details, state);
     Some((activity, summary))
+}
+
+/// Convert a champion-URL activity into a pure `chaoshub_logo` fallback if Discord IPC rejects the external image URL.
+pub fn with_logo_fallback_assets(activity: &Value) -> Value {
+    let mut cloned = activity.clone();
+    cloned["assets"] = json!({
+        "large_image": DISCORD_LARGE_IMAGE_KEY,
+        "large_text": "ChaosHub — ARAM: Mayhem"
+    });
+    cloned
 }
 
 pub fn now_unix_secs() -> u64 {
@@ -600,7 +699,8 @@ mod tests {
         let snap = DiscordActivitySnapshot {
             phase: "in_game".to_string(),
             in_queue: false,
-            champion_name: Some("Malphite".to_string()),
+            champion_name: Some("Wukong".to_string()),
+            client_patch: Some("16.24.1".to_string()),
             kills: 5,
             deaths: 2,
             assists: 14,
@@ -608,9 +708,13 @@ mod tests {
             queue_name: Some("ARAM: Mayhem".to_string()),
         };
         let (act, summary) = build_activity_payload(&snap, &cfg, 10_000).expect("in-game activity");
-        assert!(summary.contains("Malphite"));
+        assert!(summary.contains("Wukong"));
         assert!(summary.contains("5/2/14"));
-        assert_eq!(act["assets"]["large_image"].as_str(), Some("chaoshub_logo"));
+        assert_eq!(
+            act["assets"]["large_image"].as_str(),
+            Some("https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/MonkeyKing.png")
+        );
+        assert_eq!(act["assets"]["small_image"].as_str(), Some("chaoshub_logo"));
         assert_eq!(act["timestamps"]["start"].as_u64(), Some(9_280));
 
         let idle_snap = DiscordActivitySnapshot {

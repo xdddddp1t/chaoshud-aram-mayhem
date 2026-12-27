@@ -298,13 +298,46 @@ export function resolveSelectedBuild(champion, buildId, customBuildsMap = null) 
   );
 }
 
-export function scoreToTier(score, isFavorite = false) {
-  if (isFavorite || score >= 89) return 'MUST HAVE';
+export function scoreToTier(score) {
+  if (score >= 89) return 'S+';
   if (score >= 79) return 'S';
   if (score >= 68) return 'A';
   if (score >= 56) return 'B';
   if (score >= 44) return 'C';
   return 'D';
+}
+
+const SPLUS_FLOOR = 84;
+const SPLUS_MIN = 4;
+const SPLUS_MAX = 7;
+
+export function assignLetterTiers(list) {
+  const ranked = [...list].sort((a, b) => b.score - a.score);
+  const eligible = ranked.filter((a) => a.score >= SPLUS_FLOOR);
+  const strong = eligible.filter((a) => a.score >= 89).length;
+  const n = Math.min(
+    SPLUS_MAX,
+    Math.max(Math.min(SPLUS_MIN, eligible.length), strong || Math.min(6, eligible.length))
+  );
+  const plus = new Set(eligible.slice(0, n).map((a) => a.id));
+  return list.map((a) => {
+    const dynamicTier = plus.has(a.id)
+      ? 'S+'
+      : a.score >= 78
+      ? 'S'
+      : a.score >= 68
+      ? 'A'
+      : a.score >= 56
+      ? 'B'
+      : a.score >= 44
+      ? 'C'
+      : 'D';
+    return {
+      ...a,
+      dynamicTier,
+      isMustHave: dynamicTier === 'S+'
+    };
+  });
 }
 
 // Item-bound Upgrade / Quest augments: require specific items in your active Build Tab or Live Inventory!
@@ -1667,11 +1700,9 @@ export function scoreAugment(
     calibratedScore = 78 + (headroom * excess) / (excess + 28);
   }
 
-  const finalScore = isFavorite
-    ? 100
-    : Math.max(15, Math.min(maxAllowed, Math.round(calibratedScore)));
-  const dynamicTier = scoreToTier(finalScore, isFavorite);
-  const isMustHave = dynamicTier === 'MUST HAVE';
+  const finalScore = Math.max(15, Math.min(maxAllowed, Math.round(calibratedScore)));
+  const dynamicTier = scoreToTier(finalScore);
+  const isMustHave = dynamicTier === 'S+';
 
   const displayReasons =
     !isFavorite && finalScore < 68 && warnings.length > 0
@@ -1711,7 +1742,7 @@ export function getRankedAugments(
   const favSet = new Set(favoriteIds || []);
   const ctx = buildScoringContext(champion, buildTemplate, pickedIds, liveItemIds, enemyIds);
   ctx.liveEnemyProfile = liveEnemyProfile || null;
-  return ALL_AUGMENTS.map((a) =>
+  const rawScored = ALL_AUGMENTS.map((a) =>
     scoreAugment(
       a,
       champion,
@@ -1724,10 +1755,14 @@ export function getRankedAugments(
       personalProfile,
       ctx
     )
-  ).sort(
+  );
+  const tiered = assignLetterTiers(rawScored);
+  const TIER_ORD = { 'S+': 6, S: 5, A: 4, B: 3, C: 2, D: 1 };
+  return tiered.sort(
     (a, b) =>
-      Number(b.isFavorite) - Number(a.isFavorite) ||
+      (TIER_ORD[b.dynamicTier] || 0) - (TIER_ORD[a.dynamicTier] || 0) ||
       b.score - a.score ||
+      Number(b.isFavorite) - Number(a.isFavorite) ||
       (AUG_STATIC_BY_ID.get(a.id)?.sortOrder ?? 0) - (AUG_STATIC_BY_ID.get(b.id)?.sortOrder ?? 0)
   );
 }

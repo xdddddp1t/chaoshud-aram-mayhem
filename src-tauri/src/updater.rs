@@ -3,10 +3,37 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::fs;
+use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Emitter};
+
+const CREATE_NO_WINDOW: u32 = 0x08000000;
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateProgressEvent {
+    pub phase: String, // "download" | "verify" | "stage" | "restart" | "error"
+    pub received: u64,
+    pub total: u64,
+    pub pct: u8,
+    pub message: String,
+}
+
+fn emit_progress(app: &AppHandle, phase: &str, received: u64, total: u64, pct: u8, msg: &str) {
+    let _ = app.emit(
+        "updater:progress",
+        UpdateProgressEvent {
+            phase: phase.to_string(),
+            received,
+            total,
+            pct,
+            message: msg.to_string(),
+        },
+    );
+}
 
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 const GITHUB_REPO: &str = "xdddddp1t/chaoshud-aram-mayhem";
@@ -503,6 +530,7 @@ pub async fn check_for_github_update(state: &UpdaterState) -> UpdateCheckResult 
 }
 
 pub async fn download_and_apply_update(
+    app: &AppHandle,
     state: &UpdaterState,
     current_league_phase: &str,
 ) -> UpdateInstallResult {
@@ -561,52 +589,122 @@ pub async fn download_and_apply_update(
         };
     }
 
-    let resp = match client.get(&asset.asset_url).send().await {
+    emit_progress(app, "download", 0, 0, 4, &format!("Łączenie z GitHub Release v{}...", asset.version));
+
+    let mut resp = match client.get(&asset.asset_url).send().await {
         Ok(r) if r.status().is_success() => r,
         Ok(r) => {
+            let msg = format!("Pobieranie aktualizacji nie powiodło się (HTTP {})", r.status().as_u16());
+            emit_progress(app, "error", 0, 0, 0, &msg);
             return UpdateInstallResult {
                 ok: false,
                 restarting: false,
-                message: format!("Pobieranie aktualizacji nie powiodło się (HTTP {})", r.status().as_u16()),
+                message: msg,
             };
         }
         Err(e) => {
+            let msg = format!("Błąd pobierania aktualizacji: {}", e);
+            emit_progress(app, "error", 0, 0, 0, &msg);
             return UpdateInstallResult {
                 ok: false,
                 restarting: false,
-                message: format!("Błąd pobierania aktualizacji: {}", e),
+                message: msg,
             };
         }
     };
 
-    let bytes = match resp.bytes().await {
-        Ok(b) if b.len() >= 512_000 => b,
-        Ok(_) => {
-            return UpdateInstallResult {
-                ok: false,
-                restarting: false,
-                message: "Pobrany plik jest zbyt mały lub uszkodzony.".to_string(),
-            };
-        }
-        Err(e) => {
-            return UpdateInstallResult {
-                ok: false,
-                restarting: false,
-                message: format!("Błąd odczytu pobranego pliku: {}", e),
-            };
-        }
+    let total_size = resp.content_length().unwrap_or(0);
+    let mut bytes: Vec<u8> = if total_size > 0 && total_size < 64_000_000 {
+        Vec::with_capacity(total_size as usize)
+    } else {
+        Vec::new()
     };
+    let mut last_emit = Instant::now();
+    loop {
+        match resp.chunk().await {
+            Ok(Some(chunk)) => {
+                bytes.extend_from_slice(&chunk);
+                if last_emit.elapsed() >= Duration::from_millis(120) {
+                    let pct = if total_size > 0 {
+                        ((bytes.len() as f64 / total_size as f64) * 76.0).round().clamp(5.0, 80.0) as u8
+                    } else {
+                        40
+                    };
+                    emit_progress(
+                        app,
+                        "download",
+                        bytes.len() as u64,
+                        total_size,
+                        pct,
+                        &format!(
+                            "Pobieranie ChaosHub v{} ({:.2} MB{})...",
+                            asset.version,
+                            bytes.len() as f64 / 1_048_576.0,
+                            if total_size > 0 {
+                                format!(" / {:.2} MB", total_size as f64 / 1_048_576.0)
+                            } else {
+                                String::new()
+                            }
+                        ),
+                    );
+                    last_emit = Instant::now();
+                }
+            }
+            Ok(None) => break,
+            Err(e) => {
+                let msg = format!("Błąd odczytu pobranego pliku: {}", e);
+                emit_progress(app, "error", bytes.len() as u64, total_size, 0, &msg);
+                return UpdateInstallResult {
+                    ok: false,
+                    restarting: false,
+                    message: msg,
+                };
+            }
+        }
+    }
 
-    // Strict SHA-256 verification before touching disk or spawning swap script!
-    let digest = Sha256::digest(&bytes);
-    let actual_hash: String = digest.iter().map(|b| format!("{:02x}", b)).collect();
-    if actual_hash != expected_hash {
+    if bytes.len() < 512_000 {
+        let msg = "Pobrany plik jest zbyt mały lub uszkodzony.".to_string();
+        emit_progress(app, "error", bytes.len() as u64, total_size, 0, &msg);
         return UpdateInstallResult {
             ok: false,
             restarting: false,
-            message: "Błąd weryfikacji SHA-256 — aktualizacja przerwana ze względów bezpieczeństwa!".to_string(),
+            message: msg,
         };
     }
+
+    emit_progress(app, "verify", bytes.len() as u64, total_size.max(bytes.len() as u64), 86, "Weryfikacja integralności SHA-256...");
+
+    let hash_bytes = bytes.clone();
+    let actual_hash = match tokio::task::spawn_blocking(move || {
+        let digest = Sha256::digest(&hash_bytes);
+        digest.iter().map(|b| format!("{:02x}", b)).collect::<String>()
+    })
+    .await
+    {
+        Ok(h) => h,
+        Err(_) => {
+            let msg = "Błąd wątku weryfikacji SHA-256.".to_string();
+            emit_progress(app, "error", 0, 0, 0, &msg);
+            return UpdateInstallResult {
+                ok: false,
+                restarting: false,
+                message: msg,
+            };
+        }
+    };
+
+    if actual_hash != expected_hash {
+        let msg = "Błąd weryfikacji SHA-256 — aktualizacja przerwana ze względów bezpieczeństwa!".to_string();
+        emit_progress(app, "error", 0, 0, 0, &msg);
+        return UpdateInstallResult {
+            ok: false,
+            restarting: false,
+            message: msg,
+        };
+    }
+
+    emit_progress(app, "stage", bytes.len() as u64, total_size.max(bytes.len() as u64), 94, "Podmiana pliku i przygotowanie restartu...");
 
     let update_dir = std::env::var("LOCALAPPDATA")
         .map(PathBuf::from)
@@ -614,10 +712,12 @@ pub async fn download_and_apply_update(
         .join("ChaosHUD")
         .join("updates");
     if let Err(e) = fs::create_dir_all(&update_dir) {
+        let msg = format!("Nie można utworzyć folderu updates: {}", e);
+        emit_progress(app, "error", 0, 0, 0, &msg);
         return UpdateInstallResult {
             ok: false,
             restarting: false,
-            message: format!("Nie można utworzyć folderu updates: {}", e),
+            message: msg,
         };
     }
 
@@ -628,10 +728,12 @@ pub async fn download_and_apply_update(
         .collect();
     let staged_exe = update_dir.join(format!("mayhem-overlay-{}.exe", safe_ver));
     if let Err(e) = fs::write(&staged_exe, &bytes) {
+        let msg = format!("Nie można zapisać pliku aktualizacji: {}", e);
+        emit_progress(app, "error", 0, 0, 0, &msg);
         return UpdateInstallResult {
             ok: false,
             restarting: false,
-            message: format!("Nie można zapisać pliku aktualizacji: {}", e),
+            message: msg,
         };
     }
 
@@ -659,10 +761,12 @@ try {
 }
 "#;
     if let Err(e) = fs::write(&script_path, script_body) {
+        let msg = format!("Nie można zapisać skryptu aktualizacji: {}", e);
+        emit_progress(app, "error", 0, 0, 0, &msg);
         return UpdateInstallResult {
             ok: false,
             restarting: false,
-            message: format!("Nie można zapisać skryptu aktualizacji: {}", e),
+            message: msg,
         };
     }
 
@@ -685,19 +789,34 @@ try {
             "-ExpectedSha256",
             &actual_hash,
         ])
+        .creation_flags(CREATE_NO_WINDOW)
         .spawn();
 
     match spawn_res {
-        Ok(_) => UpdateInstallResult {
-            ok: true,
-            restarting: true,
-            message: format!("Zweryfikowano SHA-256 ({}) — restartuję do v{}!", &actual_hash[..8], asset.version),
-        },
-        Err(e) => UpdateInstallResult {
-            ok: false,
-            restarting: false,
-            message: format!("Nie udało się uruchomić instalatora podmiany: {}", e),
-        },
+        Ok(_) => {
+            emit_progress(
+                app,
+                "restart",
+                bytes.len() as u64,
+                total_size.max(bytes.len() as u64),
+                100,
+                &format!("Zweryfikowano SHA-256 — restartuję do ChaosHub v{}!", asset.version),
+            );
+            UpdateInstallResult {
+                ok: true,
+                restarting: true,
+                message: format!("Zweryfikowano SHA-256 ({}) — restartuję do v{}!", &actual_hash[..8], asset.version),
+            }
+        }
+        Err(e) => {
+            let msg = format!("Nie udało się uruchomić instalatora podmiany: {}", e);
+            emit_progress(app, "error", 0, 0, 0, &msg);
+            UpdateInstallResult {
+                ok: false,
+                restarting: false,
+                message: msg,
+            }
+        }
     }
 }
 

@@ -1776,8 +1776,8 @@ export default function OverlayView({
             ? aug.description
             : aug.descPl || aug.description || '';
         const alpha = Math.max(0.75, (cfg.crestOpacity || 94) / 100);
-        const tierCssKey = aug.dynamicTier === 'MUST HAVE' ? 'MUST' : aug.dynamicTier;
-        const isSuperTier = aug.dynamicTier === 'MUST HAVE' || aug.isFavorite || (aug.dynamicTier === 'S' && isBest);
+        const tierCssKey = aug.dynamicTier === 'S+' || aug.dynamicTier === 'MUST HAVE' ? 'splus' : aug.dynamicTier;
+        const isSuperTier = aug.dynamicTier === 'S+' || aug.dynamicTier === 'MUST HAVE' || aug.isFavorite || (aug.dynamicTier === 'S' && isBest);
         const tierVfxClass = isSuperTier
           ? 'tier-vfx-must'
           : aug.dynamicTier === 'S'
@@ -1871,7 +1871,7 @@ export default function OverlayView({
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 7 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flex: 1 }}>
                     <span className={`tier-badge tier-${tierCssKey}`} style={{ flexShrink: 0 }}>
-                      {aug.dynamicTier === 'MUST HAVE' ? 'MUST' : aug.dynamicTier}
+                      {aug.dynamicTier === 'MUST HAVE' ? 'S+' : aug.dynamicTier}
                     </span>
                     <span
                       style={{

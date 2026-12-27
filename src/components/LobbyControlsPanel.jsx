@@ -249,12 +249,6 @@ export default function LobbyControlsPanel({
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-            <button
-              className={`btn btn-xs ${autoAccept ? 'btn-cyan' : ''}`}
-              onClick={() => onToggleAutoAccept(!autoAccept)}
-            >
-              Auto-Accept: {autoAccept ? 'Wł.' : 'Wył.'}
-            </button>
             {isInQueue ? (
               <button className="btn btn-xs btn-danger" onClick={() => onToggleQueue(false)}>
                 <Square size={10} /> Anuluj

@@ -6,12 +6,17 @@ mod itemsets;
 mod league;
 mod rso;
 mod scanner;
+mod telemetry;
 mod updater;
 
 use discord_rpc::{
-    build_activity_payload, discord_oauth_pkce_login, now_unix_secs, DiscordActivitySnapshot,
-    DiscordOAuthResult, DiscordRpcConfig, DiscordRpcStatus, LocalDiscordPipe,
-    DEFAULT_DISCORD_APP_ID,
+    build_activity_payload, discord_oauth_pkce_login, now_unix_secs, with_logo_fallback_assets,
+    DiscordActivitySnapshot, DiscordOAuthResult, DiscordRpcConfig, DiscordRpcStatus,
+    LocalDiscordPipe, DEFAULT_DISCORD_APP_ID,
+};
+use telemetry::{
+    fetch_community_meta, submit_anonymous_match, CommunityMetaSnapshot, MatchStatsSubmission,
+    TelemetrySubmitResult,
 };
 
 use favorites::{
@@ -29,7 +34,8 @@ use league::{
     lcu_create_mayhem_lobby, lcu_fetch_match_history, lcu_fetch_match_scouting,
     lcu_get_challenges_catalog, lcu_get_champ_select_chat, lcu_get_champion_bg_skins,
     lcu_get_friend_preview, lcu_get_online_friends, lcu_get_owned_icons, lcu_get_pending_invites,
-    lcu_get_riot_account_details, lcu_honor_player, lcu_invite_friend, lcu_pick_champion,
+    lcu_get_riot_account_details, lcu_auto_honor_ballot, lcu_honor_player, lcu_invite_friend,
+    lcu_pick_champion,
     lcu_play_again, lcu_reroll, lcu_respond_friend_request, lcu_respond_party_invite,
     lcu_respond_ready_check, lcu_restart_client_ux, lcu_select_skin, lcu_send_lobby_chat,
     lcu_set_profile_background, lcu_set_profile_icon, lcu_set_spells, lcu_skip_honor,
@@ -64,10 +70,10 @@ use tauri::{
     WebviewWindowBuilder,
 };
 
-fn ensure_overlay_window(app: &AppHandle, target_rect: WindowRect) -> Option<tauri::WebviewWindow> {
-    if let Some(existing) = app.get_webview_window("overlay") {
-        return Some(existing);
-    }
+const OVERLAY_BROWSER_ARGS: &str =
+    "--js-flags=--max-old-space-size=256 --disable-features=msWebOOUI,msPdfOOUI";
+
+fn create_overlay_window(app: &AppHandle, target_rect: WindowRect) -> Result<tauri::WebviewWindow, String> {
     let builder = WebviewWindowBuilder::new(
         app,
         "overlay",
@@ -82,20 +88,44 @@ fn ensure_overlay_window(app: &AppHandle, target_rect: WindowRect) -> Option<tau
     .resizable(false)
     .focused(false)
     .shadow(false)
-    .additional_browser_args("--js-flags=--max-old-space-size=192 --disable-features=msWebOOUI,msPdfOOUI");
+    .additional_browser_args(OVERLAY_BROWSER_ARGS);
 
-    match builder.build() {
-        Ok(win) => {
-            let _ = win.set_background_color(Some(Color(0, 0, 0, 0)));
-            let _ = win.set_ignore_cursor_events(true);
-            let _ = win.set_position(PhysicalPosition::new(target_rect.left, target_rect.top));
-            let _ = win.set_size(PhysicalSize::new(
-                target_rect.width.max(320) as u32,
-                target_rect.height.max(200) as u32,
-            ));
-            Some(win)
+    let win = builder.build().map_err(|e| format!("{}", e))?;
+    let _ = win.set_background_color(Some(Color(0, 0, 0, 0)));
+    let _ = win.set_ignore_cursor_events(true);
+    let _ = win.set_position(PhysicalPosition::new(target_rect.left, target_rect.top));
+    let _ = win.set_size(PhysicalSize::new(
+        target_rect.width.max(320) as u32,
+        target_rect.height.max(200) as u32,
+    ));
+    Ok(win)
+}
+
+/// Safely creates or returns the dynamic transparent in-game overlay window on the main UI thread
+/// with WebView2 browser args strictly matching `tauri.conf.json` (prevents HRESULT 0x8007139F!).
+fn ensure_overlay_window(app: &AppHandle, target_rect: WindowRect) -> Option<tauri::WebviewWindow> {
+    if let Some(existing) = app.get_webview_window("overlay") {
+        return Some(existing);
+    }
+    let (tx, rx) = std::sync::mpsc::sync_channel::<Result<tauri::WebviewWindow, String>>(1);
+    let app_clone = app.clone();
+    if let Err(e) = app.run_on_main_thread(move || {
+        let res = create_overlay_window(&app_clone, target_rect);
+        let _ = tx.send(res);
+    }) {
+        eprintln!("[ChaosHub] run_on_main_thread overlay create failed: {}", e);
+        return None;
+    }
+    match rx.recv_timeout(Duration::from_secs(3)) {
+        Ok(Ok(win)) => Some(win),
+        Ok(Err(e)) => {
+            eprintln!("[ChaosHub] overlay WebView create failed: {}", e);
+            None
         }
-        Err(_) => None,
+        Err(e) => {
+            eprintln!("[ChaosHub] overlay WebView create timed out: {}", e);
+            None
+        }
     }
 }
 
@@ -949,8 +979,54 @@ fn get_discord_rpc_status(state: State<SharedState>) -> DiscordRpcStatus {
 }
 
 #[tauri::command]
-async fn discord_oauth_login() -> Result<DiscordOAuthResult, String> {
-    Ok(discord_oauth_pkce_login().await)
+async fn auto_honor_ballot(
+    app: AppHandle,
+    state: State<'_, SharedState>,
+    mode: String,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    let (party_members, roster) = {
+        let lg = state.league.lock().unwrap();
+        let party: Vec<(i64, String)> = lg
+            .party_lobby
+            .as_ref()
+            .map(|p| {
+                p.members
+                    .iter()
+                    .filter(|m| !m.is_me)
+                    .map(|m| (m.summoner_id, m.puuid.clone()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        (party, lg.live_roster.clone())
+    };
+    let res = lcu_auto_honor_ballot(&client, &mode, &party_members, &roster).await;
+    let (auto_acc, auto_pick, fav_keys) = extract_poll_flags(&state);
+    let next = poll_league_once(&client, auto_acc, auto_pick, &fav_keys).await;
+    *state.league.lock().unwrap() = next.clone();
+    let _ = app.emit("league:update", next);
+    Ok(res)
+}
+
+#[tauri::command]
+async fn submit_community_match_stats(
+    submission: MatchStatsSubmission,
+) -> Result<TelemetrySubmitResult, String> {
+    Ok(submit_anonymous_match(submission).await)
+}
+
+#[tauri::command]
+async fn fetch_community_meta_stats(patch: String) -> Result<CommunityMetaSnapshot, String> {
+    Ok(fetch_community_meta(&patch).await)
+}
+
+#[tauri::command]
+async fn discord_oauth_login(app: AppHandle) -> Result<DiscordOAuthResult, String> {
+    let res = discord_oauth_pkce_login().await;
+    if res.ok {
+        focus_main_window(app);
+    }
+    Ok(res)
 }
 
 #[tauri::command]
@@ -1054,7 +1130,7 @@ async fn install_update(
     state: State<'_, SharedState>,
 ) -> Result<UpdateInstallResult, String> {
     let phase = state.league.lock().unwrap().phase.clone();
-    let res = download_and_apply_update(&state.updater, &phase).await;
+    let res = download_and_apply_update(&app, &state.updater, &phase).await;
     if res.restarting {
         let app_clone = app.clone();
         tauri::async_runtime::spawn(async move {
@@ -1283,14 +1359,14 @@ fn main() {
 
                     if let Some(overlay) = overlay_opt {
                         if should_show {
-                            if last_rect != Some(target_rect) {
+                            if target_rect.width >= 320 && target_rect.height >= 200 && last_rect != Some(target_rect) {
                                 let _ = overlay.set_position(PhysicalPosition::new(
                                     target_rect.left,
                                     target_rect.top,
                                 ));
                                 let _ = overlay.set_size(PhysicalSize::new(
-                                    target_rect.width as u32,
-                                    target_rect.height as u32,
+                                    target_rect.width.max(320) as u32,
+                                    target_rect.height.max(200) as u32,
                                 ));
                                 last_rect = Some(target_rect);
                             }
@@ -1860,8 +1936,9 @@ fn main() {
                     }
 
                     // Reconnect if Discord App ID changed
-                    if let Some(ref p) = pipe {
+                    if let Some(ref mut p) = pipe {
                         if p.client_id() != cfg.client_id {
+                            let _ = p.set_activity(None);
                             pipe = None;
                             last_summary = None;
                         }
@@ -1888,6 +1965,7 @@ fn main() {
                             phase: lg.phase.clone(),
                             in_queue: lg.in_queue,
                             champion_name: lg.champion_name.clone(),
+                            client_patch: lg.client_patch.clone(),
                             kills: lg.live_stats.kills,
                             deaths: lg.live_stats.deaths,
                             assists: lg.live_stats.assists,
@@ -1902,7 +1980,14 @@ fn main() {
 
                     if summary_changed || last_sent_at.elapsed() >= Duration::from_secs(20) {
                         if let Some(ref mut p) = pipe {
-                            let ok = p.set_activity(built.map(|(v, _)| v));
+                            let activity_opt = built.map(|(v, _)| v);
+                            let mut ok = p.set_activity(activity_opt.clone());
+                            // If Discord IPC rejects an external Champion HTTPS URL, retry once with the local `chaoshub_logo` asset!
+                            if !ok {
+                                if let Some(ref act) = activity_opt {
+                                    ok = p.set_activity(Some(with_logo_fallback_assets(act)));
+                                }
+                            }
                             if ok {
                                 last_summary = next_summary.clone();
                                 last_sent_at = Instant::now();
@@ -1992,6 +2077,9 @@ fn main() {
             get_discord_rpc_status,
             set_discord_rpc_config,
             discord_oauth_login,
+            auto_honor_ballot,
+            submit_community_match_stats,
+            fetch_community_meta_stats,
             restart_client_ux,
             window_minimize,
             window_toggle_maximize,

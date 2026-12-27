@@ -9,7 +9,7 @@ import OverlayView from './components/OverlayView';
 import { DEFAULT_SETTINGS } from './data/defaultSettings';
 import { rustBridge } from './bridge';
 import { playSoftTap } from './engine/sfx';
-import { applyAccentThemeToDocument, applyUiSkinToDocument } from './engine/themeAccents';
+import { applyArgbStepToDocument, applyThemeToDocument } from './engine/themeAccents';
 import { setDdragonVersion } from './utils/ddragon';
 
 /**
@@ -93,15 +93,7 @@ export default function OverlayRoot() {
     const isIdle = leagueStatus.phase !== 'in_game' && leagueStatus.phase !== 'champ_select';
     const isUltraEco = settings.perfMode === 'ultra_eco';
     const isEco30 = (settings.perfMode || 'eco_30') === 'eco_30';
-    const overlaySkin = 'obsidian';
-    applyUiSkinToDocument(overlaySkin, settings.surfaceStyle || 'obsidian_glow');
-    applyAccentThemeToDocument(
-      settings.accentTheme || 'champion',
-      champion,
-      isIdle,
-      overlaySkin,
-      settings.customAccentHex || ''
-    );
+    applyThemeToDocument(settings, champion, isIdle);
     document.documentElement.classList.toggle(
       'no-ui-motion',
       isUltraEco || settings.enableUiAnimations === false
@@ -109,7 +101,12 @@ export default function OverlayRoot() {
     document.documentElement.classList.toggle('fps-cap-30', isEco30 && !isUltraEco);
     document.documentElement.classList.toggle('overlay-hidden', !overlayStatus?.visible);
   }, [
-    settings.uiSkin,
+    settings.surfacePreset,
+    settings.surfaceStyle,
+    settings.customCanvasHex,
+    settings.customCardHex,
+    settings.toneBrightness,
+    settings.toneContrast,
     settings.accentTheme,
     settings.customAccentHex,
     settings.perfMode,
@@ -118,6 +115,21 @@ export default function OverlayRoot() {
     leagueStatus.phase,
     overlayStatus?.visible
   ]);
+
+  // Smooth ARGB cycle on overlay window when ARGB accent is active
+  useEffect(() => {
+    const isIdle = leagueStatus.phase !== 'in_game' && leagueStatus.phase !== 'champ_select';
+    const useArgb =
+      (settings.accentTheme || 'champion') === 'argb' ||
+      ((settings.accentTheme || 'champion') === 'champion' && isIdle);
+    if (!useArgb || !overlayStatus?.visible || settings.perfMode === 'ultra_eco') return;
+    let step = 0;
+    const id = setInterval(() => {
+      step = (step + 1) % 5;
+      applyArgbStepToDocument(step);
+    }, 3500);
+    return () => clearInterval(id);
+  }, [settings.accentTheme, settings.perfMode, leagueStatus.phase, overlayStatus?.visible]);
   const selectedBuild = useMemo(
     () => resolveSelectedBuild(champion, buildId, settings.customBuilds),
     [champion, buildId, settings.customBuilds]

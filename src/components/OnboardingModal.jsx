@@ -20,6 +20,9 @@ export default function OnboardingModal({ settings, onApplyAndFinish, onResizeWi
   );
   const [accentTheme, setAccentTheme] = useState(settings.accentTheme || 'champion');
   const [windowSize, setWindowSize] = useState(settings.windowSize || '1320x840');
+  const [communityStatsConsent, setCommunityStatsConsent] = useState(
+    Boolean(settings.communityStatsConsent)
+  );
 
   const ver = getDdragonVersion();
   const flashImg = `https://ddragon.leagueoflegends.com/cdn/${ver}/img/spell/SummonerFlash.png`;
@@ -37,6 +40,7 @@ export default function OnboardingModal({ settings, onApplyAndFinish, onResizeWi
       secondarySpellMode,
       accentTheme,
       windowSize,
+      communityStatsConsent,
       onboardingDone: true
     });
   };
@@ -63,9 +67,9 @@ export default function OnboardingModal({ settings, onApplyAndFinish, onResizeWi
           width: '92vw',
           padding: 22,
           borderRadius: 16,
-          background: '#0d0d13',
-          border: '1px solid color-mix(in srgb, var(--cyan) 42%, rgba(255,255,255,0.14))',
-          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.85)'
+          background: 'var(--bg-1)',
+          border: '1px solid color-mix(in srgb, var(--cyan) 42%, var(--border-2))',
+          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.72)'
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -170,6 +174,28 @@ export default function OnboardingModal({ settings, onApplyAndFinish, onResizeWi
                   {p.id.replace('x', ' × ')}
                 </button>
               ))}
+            </div>
+          </div>
+
+          {/* 4. OPTIONAL ANONYMOUS COMMUNITY STATS CONSENT */}
+          <div className="onboarding-step-card">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <div>
+                <div className="onboarding-step-head" style={{ marginBottom: 3 }}>
+                  <Sparkles size={13} color="var(--cyan)" /> 4. Statystyki społeczności (opcjonalne)
+                </div>
+                <div style={{ fontSize: 11.5, color: 'var(--text-3)', lineHeight: 1.4 }}>
+                  Włącz pobieranie i anonimowe zliczanie pickrate/winrate kart i itemów przez Supabase (bez nicku i IP).
+                </div>
+              </div>
+              <button
+                type="button"
+                className={`vodka-switch ${communityStatsConsent ? 'on' : ''}`}
+                onClick={() => setCommunityStatsConsent((v) => !v)}
+                aria-label="Zgoda na anonimowe statystyki społeczności"
+              >
+                <span className="vodka-switch-knob" />
+              </button>
             </div>
           </div>
         </div>

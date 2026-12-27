@@ -27,6 +27,83 @@ import { getPatchMismatchInfo } from '../utils/ddragon';
 
 export { DEFAULT_SETTINGS };
 
+function renderInlineMarkdown(text) {
+  const parts = [];
+  const tokenRe = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+  let lastIdx = 0;
+  let match;
+  let k = 0;
+  while ((match = tokenRe.exec(text)) !== null) {
+    if (match.index > lastIdx) {
+      parts.push(text.slice(lastIdx, match.index));
+    }
+    const tok = match[0];
+    if (tok.startsWith('**') && tok.endsWith('**')) {
+      parts.push(
+        <strong key={`b-${k++}`} className="updater-md-strong">
+          {tok.slice(2, -2)}
+        </strong>
+      );
+    } else if (tok.startsWith('`') && tok.endsWith('`')) {
+      parts.push(
+        <code key={`c-${k++}`} className="updater-md-code">
+          {tok.slice(1, -1)}
+        </code>
+      );
+    }
+    lastIdx = tokenRe.lastIndex;
+  }
+  if (lastIdx < text.length) {
+    parts.push(text.slice(lastIdx));
+  }
+  return parts;
+}
+
+function ReleaseNotesView({ markdown }) {
+  const raw = String(markdown || 'Nowa wersja ChaosHUD dostępna do pobrania.').replace(/\r\n/g, '\n');
+  const lines = raw.split('\n');
+  const nodes = [];
+  lines.forEach((line, idx) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    if (trimmed.startsWith('### ')) {
+      nodes.push(
+        <div key={idx} className="updater-md-h3">
+          {renderInlineMarkdown(trimmed.slice(4))}
+        </div>
+      );
+    } else if (trimmed.startsWith('## ')) {
+      nodes.push(
+        <div key={idx} className="updater-md-h2">
+          {renderInlineMarkdown(trimmed.slice(3))}
+        </div>
+      );
+    } else if (/^\d+\.\s+/.test(trimmed)) {
+      const m = trimmed.match(/^(\d+\.)\s+(.*)$/);
+      nodes.push(
+        <div key={idx} className="updater-md-item numbered">
+          <span className="updater-md-num">{m[1]}</span>
+          <span>{renderInlineMarkdown(m[2])}</span>
+        </div>
+      );
+    } else if (/^[-*•]\s+/.test(trimmed)) {
+      nodes.push(
+        <div key={idx} className="updater-md-item bullet">
+          <span className="updater-md-dot">•</span>
+          <span>{renderInlineMarkdown(trimmed.replace(/^[-*•]\s+/, ''))}</span>
+        </div>
+      );
+    } else {
+      nodes.push(
+        <p key={idx} className="updater-md-p">
+          {renderInlineMarkdown(trimmed)}
+        </p>
+      );
+    }
+  });
+  return <div className="updater-notes-md">{nodes}</div>;
+}
+
 function ToggleRow({ title, desc, checked, onChange }) {
   return (
     <div className="setting-toggle-row">
@@ -135,19 +212,18 @@ export default function SettingsTab({
         });
       } else {
         const clusters = res.clusters || [];
-        const matched = clusters
-          .map((c) => {
-            const m = matchAugmentFromText(c.text, rankedAugments);
-            return {
-              raw: c.text,
-              matched: m ? `${m.augment.namePl || m.augment.name} (${Math.round(m.confidence * 100)}%)` : 'brak dopasowania'
-            };
-          });
+        const matched = clusters.map((c) => {
+          const m = matchAugmentFromText(c.text, rankedAugments);
+          return {
+            raw: c.text,
+            matched: m ? `${m.augment.namePl || m.augment.name} (${Math.round(m.confidence * 100)}%)` : 'brak dopasowania'
+          };
+        });
         setOcrDiag({
           ok: true,
           summary:
             clusters.length === 0
-              ? `Ekran ${res.screenWidth}×${res.screenHeight}: nie wykryto tekstu kart (otwórz karty w grze i przetestuj ponownie).`
+              ? `Ekran ${res.screenWidth}×${res.screenHeight}: nie wykryto tekstu kart.`
               : `Ekran ${res.screenWidth}×${res.screenHeight} · Wykryto ${clusters.length} tekstów:`,
           items: matched
         });
@@ -198,19 +274,102 @@ export default function SettingsTab({
   const activeSkin = normalizeUiSkin(settings.uiSkin);
 
   return (
-    <div className="tab-view-enter" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {/* VISUAL UI SKIN & APPEARANCE STUDIO */}
-      <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
+    <div className="tab-view-enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {/* 1. GITHUB AUTO-UPDATER WITH FORMATTED CHANGELOG */}
+      <div className="card-surface updater-card">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div className="updater-icon-badge">
+              {updateInfo?.updateAvailable ? (
+                <ArrowDownToLine size={16} />
+              ) : updateInfo?.ok ? (
+                <CheckCircle2 size={16} />
+              ) : (
+                <RefreshCw size={16} />
+              )}
+            </div>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 13.5, fontWeight: 700 }}>Aktualizacje ChaosHUD</span>
+                <span className="party-region-pill">v{updateInfo?.currentVersion || '0.6.2'}</span>
+                {updateInfo?.updateAvailable && (
+                  <span className="updater-new-pill">Nowa: v{updateInfo.latestVersion}</span>
+                )}
+              </div>
+              <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 2 }}>
+                {updateInfo?.message ||
+                  'Pobiera wydania bezpośrednio z GitHub z weryfikacją SHA-256.'}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-xs"
+              disabled={checkingUpdate || installingUpdate}
+              onClick={handleCheckUpdate}
+            >
+              <RefreshCw size={12} className={checkingUpdate ? 'spin-ico' : ''} />
+              {checkingUpdate ? 'Sprawdzanie...' : 'Sprawdź aktualizacje'}
+            </button>
+
+            {updateInfo?.updateAvailable && updateInfo?.hasVerifiedChecksum && (
+              <button
+                type="button"
+                className="btn btn-xs btn-cyan"
+                disabled={installingUpdate || isMatchBusy}
+                onClick={handleInstallUpdate}
+              >
+                <ArrowDownToLine size={12} />
+                {installingUpdate
+                  ? 'Pobieranie...'
+                  : isMatchBusy
+                  ? 'Dostępne po meczu'
+                  : `Zainstaluj v${updateInfo.latestVersion}`}
+              </button>
+            )}
+            {updateInfo?.updateAvailable && !updateInfo?.hasVerifiedChecksum && updateInfo?.releaseUrl && (
+              <a
+                href={updateInfo.releaseUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-xs btn-cyan"
+              >
+                Otwórz GitHub Release
+              </a>
+            )}
+          </div>
+        </div>
+
+        {updateInfo?.updateAvailable && (
+          <div className="updater-notes-box">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
+              <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-1)' }}>
+                Co nowego w v{updateInfo.latestVersion}
+                {updateInfo.assetSizeBytes
+                  ? ` (${(updateInfo.assetSizeBytes / (1024 * 1024)).toFixed(1)} MB)`
+                  : ''}
+              </span>
+              <span style={{ fontSize: 10.5, display: 'inline-flex', alignItems: 'center', gap: 4, color: updateInfo.hasVerifiedChecksum ? 'var(--mint)' : '#fbbf24' }}>
+                {updateInfo.hasVerifiedChecksum ? <CheckCircle2 size={11} /> : <AlertCircle size={11} />}
+                {updateInfo.hasVerifiedChecksum ? 'SHA-256 zweryfikowany' : 'Brak sumy SHA-256'}
+              </span>
+            </div>
+            <ReleaseNotesView markdown={updateInfo.releaseNotes} />
+          </div>
+        )}
+      </div>
+
+      {/* 2. CLEAN APPEARANCE (ONLY 2 STYLES: ATELIER & CLASSIC + ACCENT COLOR) */}
+      <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div className="section-head" style={{ marginBottom: 0 }}>
           <span className="section-title">
-            <Palette size={14} /> Styl i Wygląd Aplikacji
-          </span>
-          <span style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
-            Zmiana układu i kolorystyki na żywo · zapisywana automatycznie
+            <Palette size={14} /> Wygląd aplikacji
           </span>
         </div>
 
-        <div className="skin-picker-grid">
+        <div className="skin-picker-grid two-skins">
           {UI_SKINS.map((skin) => {
             const isSelected = activeSkin === skin.id;
             return (
@@ -259,41 +418,6 @@ export default function SettingsTab({
                       </div>
                     </>
                   )}
-                  {skin.id === 'porcelain' && (
-                    <>
-                      <div className="sm-topbar light">
-                        <span className="sm-pill active" />
-                        <span className="sm-pill" />
-                        <span className="sm-pill" />
-                      </div>
-                      <div className="sm-paper-sheet">
-                        <div className="sm-grid-2">
-                          <div className="sm-card light" />
-                          <div className="sm-card light" />
-                        </div>
-                      </div>
-                    </>
-                  )}
-                  {skin.id === 'obsidian' && (
-                    <>
-                      <div className="sm-topbar oled">
-                        <span className="sm-pill active" />
-                        <span className="sm-pill" />
-                      </div>
-                      <div className="sm-oled-split">
-                        <div className="sm-bento">
-                          <div className="sm-card oled active-edge" />
-                          <div className="sm-card oled" />
-                        </div>
-                        <div className="sm-dock">
-                          <span className="sm-dock-line active" />
-                          <span className="sm-dock-line" />
-                          <span className="sm-dock-slot" />
-                          <span className="sm-dock-slot" />
-                        </div>
-                      </div>
-                    </>
-                  )}
                 </div>
 
                 <div className="skin-preview-meta">
@@ -309,7 +433,6 @@ export default function SettingsTab({
                       )}
                     </span>
                   </div>
-                  <div className="skin-preview-tag">{skin.tag}</div>
                   <div className="skin-preview-desc">{skin.desc}</div>
                 </div>
               </button>
@@ -318,17 +441,13 @@ export default function SettingsTab({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, paddingTop: 6, borderTop: '1px solid var(--border-1)' }}>
-          <span className="setting-group-label" style={{ marginBottom: 0 }}>
-            Kolor akcentu (działa z każdym stylem)
-          </span>
+          <span className="setting-group-label" style={{ marginBottom: 0 }}>Kolor akcentu</span>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
             {ACCENT_PRESETS.map((preset) => {
               const active = (settings.accentTheme || 'champion') === preset.id;
               const swatchHex =
                 preset.id === 'custom'
                   ? settings.customAccentHex || '#38bdf8'
-                  : activeSkin === 'porcelain'
-                  ? preset.lightHex || preset.hex
                   : preset.hex;
               return (
                 <button
@@ -349,10 +468,7 @@ export default function SettingsTab({
               );
             })}
             {(settings.accentTheme || 'champion') === 'custom' && (
-              <label
-                className="custom-color-picker-chip"
-                title="Wybierz dowolny własny kolor akcentu HEX"
-              >
+              <label className="custom-color-picker-chip" title="Wybierz własny kolor HEX">
                 <input
                   type="color"
                   value={settings.customAccentHex || '#38bdf8'}
@@ -363,133 +479,12 @@ export default function SettingsTab({
             )}
           </div>
         </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, paddingTop: 6, borderTop: '1px solid var(--border-1)' }}>
-          <span className="setting-group-label" style={{ marginBottom: 0 }}>
-            Gęstość interfejsu
-          </span>
-          <div style={{ display: 'flex', gap: 6 }}>
-            {[
-              ['comfortable', 'Komfortowy (Domyślny)'],
-              ['compact', 'Kompaktowy (Więcej danych)']
-            ].map(([val, label]) => (
-              <button
-                key={val}
-                type="button"
-                className={`pill-btn ${(settings.uiDensity || 'comfortable') === val ? 'active' : ''}`}
-                onClick={() => set('uiDensity', val)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
       </div>
 
-      {/* SMART IN-APP AUTO-UPDATER (GITHUB RELEASES + SHA-256 VERIFICATION) */}
-      <div className="card-surface updater-card">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div className="updater-icon-badge">
-              {updateInfo?.updateAvailable ? (
-                <ArrowDownToLine size={16} />
-              ) : updateInfo?.ok ? (
-                <CheckCircle2 size={16} />
-              ) : (
-                <RefreshCw size={16} />
-              )}
-            </div>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 13.5, fontWeight: 700 }}>
-                  Aktualizacje ChaosHUD
-                </span>
-                <span className="party-region-pill">
-                  v{updateInfo?.currentVersion || '0.6.0'}
-                </span>
-                {updateInfo?.updateAvailable && (
-                  <span className="updater-new-pill">
-                    Dostępna: v{updateInfo.latestVersion}
-                  </span>
-                )}
-              </div>
-              <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 2 }}>
-                {updateInfo?.message ||
-                  'Sprawdza oficjalne wydania na GitHub z weryfikacją sumy kontrolnej SHA-256 (nigdy nie restartuje w trakcie meczu).'}
-              </div>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="btn btn-xs"
-              disabled={checkingUpdate || installingUpdate}
-              onClick={handleCheckUpdate}
-            >
-              <RefreshCw size={12} className={checkingUpdate ? 'spin-ico' : ''} />
-              {checkingUpdate ? 'Sprawdzanie...' : 'Sprawdź aktualizacje'}
-            </button>
-
-            {updateInfo?.updateAvailable && updateInfo?.hasVerifiedChecksum && (
-              <button
-                type="button"
-                className="btn btn-xs btn-cyan"
-                disabled={installingUpdate || isMatchBusy}
-                onClick={handleInstallUpdate}
-                title={
-                  isMatchBusy
-                    ? 'Zakończ obecny mecz, aby bezpiecznie zainstalować aktualizację'
-                    : 'Pobierz, zweryfikuj SHA-256 i uruchom nową wersję'
-                }
-              >
-                <ArrowDownToLine size={12} />
-                {installingUpdate
-                  ? 'Pobieranie i weryfikacja...'
-                  : isMatchBusy
-                  ? 'Dostępne po meczu'
-                  : `Zainstaluj v${updateInfo.latestVersion}`}
-              </button>
-            )}
-            {updateInfo?.updateAvailable && !updateInfo?.hasVerifiedChecksum && updateInfo?.releaseUrl && (
-              <a
-                href={updateInfo.releaseUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="btn btn-xs btn-cyan"
-              >
-                Otwórz GitHub Release
-              </a>
-            )}
-          </div>
-        </div>
-
-        {updateInfo?.updateAvailable && (
-          <div className="updater-notes-box">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 4 }}>
-              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-2)' }}>
-                Co nowego w v{updateInfo.latestVersion}
-                {updateInfo.assetSizeBytes
-                  ? ` (${(updateInfo.assetSizeBytes / (1024 * 1024)).toFixed(1)} MB)`
-                  : ''}
-                :
-              </span>
-              <span style={{ fontSize: 10.5, display: 'inline-flex', alignItems: 'center', gap: 4, color: updateInfo.hasVerifiedChecksum ? 'var(--mint)' : '#fbbf24' }}>
-                {updateInfo.hasVerifiedChecksum ? <CheckCircle2 size={11} /> : <AlertCircle size={11} />}
-                {updateInfo.hasVerifiedChecksum ? 'SHA-256 zweryfikowany' : 'Brak sumy kontrolnej SHA-256'}
-              </span>
-            </div>
-            <pre className="updater-notes-text">
-              {(updateInfo.releaseNotes || 'Nowa wersja ChaosHUD dostępna do pobrania.').slice(0, 480)}
-            </pre>
-          </div>
-        )}
-      </div>
-
-      {/* PRIMARY 2-COLUMN CLEAN SETTINGS */}
+      {/* 3. CORE 2-COLUMN SETTINGS (SIMPLE & ESSENTIAL) */}
       <div className="settings-two-col">
-        {/* LEFT: OVERLAY & QWER (ESSENTIALS ONLY) */}
-        <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {/* LEFT: OVERLAY HUD */}
+        <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
           <div className="section-head" style={{ marginBottom: 0 }}>
             <span className="section-title">
               <Sliders size={14} /> Nakładka w grze (HUD)
@@ -503,59 +498,30 @@ export default function SettingsTab({
                 <Monitor size={12} />
                 {previewActive ? 'Zamknij podgląd' : 'Edytuj pozycje HUD'}
               </button>
-              <button type="button" className="btn btn-xs" onClick={handleResetHudLayout}>
-                <RotateCcw size={11} /> Układ
+              <button type="button" className="btn btn-xs" onClick={handleResetHudLayout} title="Resetuj układ HUD">
+                <RotateCcw size={11} />
               </button>
             </div>
-          </div>
-
-          <div className="setting-hint-box" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-            <span>
-              Kliknij <strong>„Edytuj pozycje HUD”</strong>, aby przeciągać pasek i dostroić ramkę Q/W/E/R (±0.1%) na ekranie gry.
-            </span>
-            {((settings.skillNudgeXPct || 0) !== 0 ||
-              (settings.skillNudgeYPct || 0) !== 0 ||
-              (settings.skillNudgeScale || 0) !== 0) && (
-              <button
-                type="button"
-                className="btn btn-xs"
-                onClick={() =>
-                  onUpdateSettings({
-                    ...settings,
-                    skillNudgeXPct: 0,
-                    skillNudgeYPct: 0,
-                    skillNudgeScale: 0
-                  })
-                }
-              >
-                <RotateCcw size={10} /> Zeruj korektę QWER ({(settings.skillNudgeXPct || 0).toFixed(1)}% / {(settings.skillNudgeYPct || 0).toFixed(1)}%)
-              </button>
-            )}
           </div>
 
           <div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 7, flexWrap: 'wrap' }}>
               <span className="setting-group-label" style={{ marginBottom: 0 }}>
-                Podświetlenie levelowania Q / W / E / R
+                Podświetlenie Q / W / E / R
               </span>
               {onAutoCalibrateSkillHud && (
-                <button
-                  type="button"
-                  className="btn btn-xs"
-                  onClick={onAutoCalibrateSkillHud}
-                  title="Odczytaj GlobalScale z pliku PersistedSettings.json League of Legends i dopasuj ramkę Q/W/E/R"
-                >
+                <button type="button" className="btn btn-xs" onClick={onAutoCalibrateSkillHud}>
                   <Crosshair size={11} />
                   {lolHudInfo?.found
-                    ? `Auto-kalibruj z LoL (HUD ${lolHudInfo.globalScalePct}%)`
-                    : 'Auto-kalibruj z LoL'}
+                    ? `Dopasuj do LoL (${lolHudInfo.globalScalePct}%)`
+                    : 'Dopasuj do LoL'}
                 </button>
               )}
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {[
-                ['slot_border', 'Obramówka skilla'],
-                ['arrow_glow', 'Tylko strzałka'],
+                ['slot_border', 'Obramówka'],
+                ['arrow_glow', 'Strzałka'],
                 ['bar', 'Pasek QWER']
               ].map(([val, label]) => (
                 <button
@@ -567,114 +533,6 @@ export default function SettingsTab({
                   {label}
                 </button>
               ))}
-            </div>
-          </div>
-
-          <div>
-            <ToggleRow
-              title="Auto-kalibracja Q/W/E/R z ustawień LoL (GlobalScale)"
-              desc={
-                lolHudInfo?.found
-                  ? `Wykryto LoL GlobalScale = ${lolHudInfo.globalScalePct}% (${lolHudInfo.width}×${lolHudInfo.height}).`
-                  : 'Odczytuje rozmiar HUD z PersistedSettings.json gry.'
-              }
-              checked={settings.autoCalibrateSkillHud !== false}
-              onChange={(v) => {
-                if (v && onAutoCalibrateSkillHud) onAutoCalibrateSkillHud();
-                else set('autoCalibrateSkillHud', v);
-              }}
-            />
-            <ToggleRow
-              title="Szacowany postęp poziomu (%) do Poz. 7 / 11 / 15"
-              desc="Pokazuje w nakładce ~% paska XP, żebyś wiedział kiedy poczekać na nową kartę."
-              checked={settings.showLevelProgressHud !== false}
-              onChange={(v) => set('showLevelProgressHud', v)}
-            />
-            <ToggleRow
-              title="Timer Reliktu Leczenia (Heal) na HUD"
-              desc="Pokazuje odliczanie w nakładce do następnego Reliktu Zdrowia na Howling Abyss (3:00, potem co 90 s)."
-              checked={settings.showHealthRelicTimer !== false}
-              onChange={(v) => set('showHealthRelicTimer', v)}
-            />
-            <ToggleRow
-              title="Alerty Power-Spike wrogów i przewagi (5v2 / ACE)"
-              desc="Dyskretne powiadomienia o Stalowym Sercu, Anty-Heal, 2+ Pancerz/MR i timerze powrotu wrogów."
-              checked={settings.showPowerSpikeAlerts !== false}
-              onChange={(v) => set('showPowerSpikeAlerts', v)}
-            />
-          </div>
-
-          <div>
-            <div className="setting-group-label">Tryb Wydajności i Limit FPS animacji</div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {[
-                ['eco_30', 'Eco (30 FPS · 0% w tle)'],
-                ['ultra_eco', 'Ultra Eco (Brak animacji)'],
-                ['smooth_60', 'Płynny (60 FPS)']
-              ].map(([val, label]) => (
-                <button
-                  key={val}
-                  type="button"
-                  className={`pill-btn ${(settings.perfMode || 'eco_30') === val ? 'active' : ''}`}
-                  onClick={() => set('perfMode', val)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 5 }}>
-              Gdy grasz w LoL lub okno jest w tle, wszystkie animacje aplikacji pauzują się do 0% CPU/GPU.
-            </div>
-          </div>
-
-          <div>
-            <ToggleRow
-              title="Płynne animacje interfejsu i nakładki (80+ FPS GPU)"
-              desc="Płynny pasek zakładek, kaskadowe pojawianie kart, połysk KUP! i animacje powiadomień."
-              checked={settings.enableUiAnimations !== false}
-              onChange={(v) => set('enableUiAnimations', v)}
-            />
-            <ToggleRow
-              title="Holograficzny połysk 3D na kartach (Prismatic / MUST / ★)"
-              desc="Delikatny refleks świetlny i lekkie przechylenie 3D po najechaniu myszką w zakładce KARTY."
-              checked={settings.enableCardFoil !== false}
-              onChange={(v) => set('enableCardFoil', v)}
-            />
-          </div>
-
-          <div>
-            <div className="setting-group-label">Efekt VFX dla ★ Ulubionych kart</div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {[
-                ['gold_crown', 'Złota Korona'],
-                ['prismatic_crystal', 'Kryształ Prismatic'],
-                ['minimal_glow', 'Subtelny Blask'],
-                ['off', 'Wyłączone']
-              ].map(([val, label]) => {
-                const active =
-                  val === 'off'
-                    ? settings.showFavoriteVfx === false
-                    : settings.showFavoriteVfx !== false &&
-                      (settings.favoriteVfxStyle || 'gold_crown') === val;
-                return (
-                  <button
-                    key={val}
-                    type="button"
-                    className={`pill-btn ${active ? 'active' : ''}`}
-                    onClick={() =>
-                      val === 'off'
-                        ? set('showFavoriteVfx', false)
-                        : onUpdateSettings({
-                            ...settings,
-                            showFavoriteVfx: true,
-                            favoriteVfxStyle: val
-                          })
-                    }
-                  >
-                    {label}
-                  </button>
-                );
-              })}
             </div>
           </div>
 
@@ -715,32 +573,40 @@ export default function SettingsTab({
               className="clean-slider"
             />
           </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, paddingTop: 6, borderTop: '1px solid var(--border-1)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Volume2 size={13} color="var(--text-3)" />
+              <span style={{ fontSize: 12, color: 'var(--text-2)' }}>Język nazw:</span>
+            </div>
+            <div style={{ display: 'flex', gap: 5 }}>
+              {[
+                ['pl_dual', 'PL + EN'],
+                ['pl_only', 'Polski'],
+                ['en_only', 'English']
+              ].map(([val, label]) => (
+                <button
+                  key={val}
+                  type="button"
+                  className={`pill-btn ${settings.languageMode === val ? 'active' : ''}`}
+                  onClick={() => set('languageMode', val)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
-        {/* RIGHT: AUTOMATION, LEARNING, AUDIO & LANGUAGE */}
-        <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div className="section-head" style={{ marginBottom: 0 }}>
-            <span className="section-title">
-              <ShieldCheck size={14} /> Automatyzacja i Uczenie
-            </span>
-          </div>
+        {/* RIGHT: AUTOMATION & ESSENTIALS */}
+        <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <span className="section-title">
+            <ShieldCheck size={14} /> Automatyzacja i Podstawowe
+          </span>
 
           <div>
             <ToggleRow
-              title="Uczenie na podstawie Twoich meczów"
-              desc="Zapamiętuje realnie budowane itemy, buildy i karty z wysokim winrate."
-              checked={settings.enablePersonalLearning !== false}
-              onChange={(v) => set('enablePersonalLearning', v)}
-            />
-            <ToggleRow
-              title="Auto-przełączanie na zakładkę GRA"
-              desc="Przełącza okno na GRA, gdy zacznie się lobby lub mecz."
-              checked={settings.autoSwitchToGameTab !== false}
-              onChange={(v) => set('autoSwitchToGameTab', v)}
-            />
-            <ToggleRow
-              title="Auto-Akceptuj znaleziony mecz (Na własną odpowiedzialność)"
-              desc="Automatycznie akceptuje okno gotowości przez LCU. Wymaga potwierdzenia wyboru."
+              title="Auto-Akceptuj mecz (Na własną odpowiedzialność)"
               checked={Boolean(settings.autoAcceptMatch)}
               onChange={(v) =>
                 onToggleRiskAutomation
@@ -749,8 +615,7 @@ export default function SettingsTab({
               }
             />
             <ToggleRow
-              title="Auto-Wybór ulubionych postaci w Lobby (Na własną odpowiedzialność)"
-              desc="Automatycznie zabiera najwyższą dostępną postać ★ z kart lub ławki (tylko Mayhem 2400/2450). Wymaga potwierdzenia wyboru."
+              title="Auto-Wybór ulubionych postaci (Na własną odpowiedzialność)"
               checked={Boolean(settings.autoPickFavorites)}
               onChange={(v) =>
                 onToggleRiskAutomation
@@ -760,7 +625,6 @@ export default function SettingsTab({
             />
             <ToggleRow
               title="Auto-czary w Lobby (Błysk + Śnieżka / Mana)"
-              desc="Ustawia Błysk na wybranym klawiszu i dobiera Śnieżkę lub Przejrzystość (na manę) raz na zmianę postaci."
               checked={settings.autoSetLobbySpells !== false}
               onChange={(v) => set('autoSetLobbySpells', v)}
             />
@@ -776,18 +640,15 @@ export default function SettingsTab({
                       style={{ padding: '2px 9px', fontSize: 11 }}
                       onClick={() => set('flashSlot', slot)}
                     >
-                      Klawisz {slot}
+                      {slot}
                     </button>
                   ))}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
-                    Klawisz {(settings.flashSlot || 'F') === 'F' ? 'D' : 'F'}:
-                  </span>
                   {[
-                    ['snowball_clarity', 'Śnieżka / Mana (Auto)'],
-                    ['snowball_only', 'Zawsze Śnieżka'],
-                    ['clarity_only', 'Przejrzystość (Mana)']
+                    ['snowball_clarity', 'Śnieżka / Mana'],
+                    ['snowball_only', 'Śnieżka'],
+                    ['clarity_only', 'Mana']
                   ].map(([val, label]) => (
                     <button
                       key={val}
@@ -813,41 +674,18 @@ export default function SettingsTab({
               onChange={(v) => set('autoExportItemSet', v)}
             />
             <ToggleRow
-              title="Dźwięki i fanfara dla ★ Ulubionych kart"
+              title="Dźwięki powiadomień"
               checked={Boolean(settings.soundEffects)}
               onChange={(v) => set('soundEffects', v)}
             />
           </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Volume2 size={13} color="var(--text-3)" />
-              <span style={{ fontSize: 12, color: 'var(--text-2)' }}>Język nazw:</span>
-            </div>
-            <div style={{ display: 'flex', gap: 5 }}>
-              {[
-                ['pl_dual', 'PL + EN'],
-                ['pl_only', 'Polski'],
-                ['en_only', 'English']
-              ].map(([val, label]) => (
-                <button
-                  key={val}
-                  type="button"
-                  className={`pill-btn ${settings.languageMode === val ? 'active' : ''}`}
-                  onClick={() => set('languageMode', val)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
       </div>
 
-      {/* SHORTCUTS + BACKUP + COLLAPSIBLE ADVANCED PANEL */}
+      {/* 4. SHORTCUTS + COLLAPSIBLE ADVANCED PANEL (ALL EXTRA OPTIONS KEPT CLEANLY OUT OF THE WAY!) */}
       <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <span className="section-title">
               <Keyboard size={14} /> Skróty
             </span>
@@ -856,9 +694,8 @@ export default function SettingsTab({
               ['Alt+T', 'Taktyka'],
               ['Alt+A', 'Wczytaj karty'],
               ['Alt+S', 'Skan kart'],
-              ['Alt+B', 'Zmień build'],
-              ['Alt+H', 'QWER'],
-              ['Ctrl+K', 'Bohater']
+              ['Alt+B', 'Build'],
+              ['Ctrl+K', 'Postać']
             ].map(([k, lbl]) => (
               <span key={k} className="shortcut-inline-chip">
                 <strong>{k}</strong> {lbl}
@@ -870,23 +707,13 @@ export default function SettingsTab({
             <button type="button" className="btn btn-xs" onClick={onForceExportItemSet}>
               Eksportuj ZESTAWY LoL
             </button>
-            <button type="button" className="btn btn-xs" onClick={handleExportBackup}>
-              <Download size={12} /> Kopia (.json)
-            </button>
-            <button
-              type="button"
-              className="btn btn-xs"
-              onClick={() => importInputRef.current?.click()}
-            >
-              <Upload size={12} /> Importuj
-            </button>
             <button
               type="button"
               className="btn btn-xs"
               onClick={() => setShowAdvanced((v) => !v)}
             >
               {showAdvanced ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-              Zaawansowane i Diagnostyka OCR
+              Zaawansowane i OCR
             </button>
           </div>
         </div>
@@ -902,10 +729,10 @@ export default function SettingsTab({
         {showAdvanced && (
           <div className="advanced-settings-drawer">
             <div className="settings-two-col">
-              {/* PRECISION CALIBRATION SLIDERS */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+              {/* PRECISION CALIBRATION & HUD TOGGLES */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div className="setting-group-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Crosshair size={12} /> Precyzyjna kalibracja nakładki
+                  <Crosshair size={12} /> Kalibracja i detale HUD
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
@@ -942,14 +769,14 @@ export default function SettingsTab({
                   <div>
                     <div className="slider-label-row">
                       <span>QWER Pozycja X</span>
-                      <strong>{(settings.skillSlotCenterXPct ?? 46.35).toFixed(1)}%</strong>
+                      <strong>{(settings.skillSlotCenterXPct ?? 46.52).toFixed(1)}%</strong>
                     </div>
                     <input
                       type="range"
                       min={36}
                       max={56}
                       step={0.15}
-                      value={settings.skillSlotCenterXPct ?? 46.35}
+                      value={settings.skillSlotCenterXPct ?? 46.52}
                       onChange={(e) => set('skillSlotCenterXPct', Number(e.target.value))}
                       className="clean-slider"
                     />
@@ -957,14 +784,14 @@ export default function SettingsTab({
                   <div>
                     <div className="slider-label-row">
                       <span>QWER Pozycja Y</span>
-                      <strong>{(settings.skillSlotBottomPct ?? 4.5).toFixed(1)}%</strong>
+                      <strong>{(settings.skillSlotBottomPct ?? 5.02).toFixed(1)}%</strong>
                     </div>
                     <input
                       type="range"
                       min={1.5}
                       max={14}
                       step={0.15}
-                      value={settings.skillSlotBottomPct ?? 4.5}
+                      value={settings.skillSlotBottomPct ?? 5.02}
                       onChange={(e) => set('skillSlotBottomPct', Number(e.target.value))}
                       className="clean-slider"
                     />
@@ -972,32 +799,68 @@ export default function SettingsTab({
                 </div>
 
                 <ToggleRow
-                  title="Tryb Mini dla paska w rogu"
-                  checked={Boolean(settings.capsuleCompact)}
-                  onChange={(v) => set('capsuleCompact', v)}
+                  title="Uczenie na podstawie Twoich meczów"
+                  checked={settings.enablePersonalLearning !== false}
+                  onChange={(v) => set('enablePersonalLearning', v)}
                 />
                 <ToggleRow
-                  title="Kompaktowe 1-linijkowe plakietki kart"
-                  checked={Boolean(settings.crestCompact)}
-                  onChange={(v) => set('crestCompact', v)}
+                  title="Auto-przełączanie na zakładkę GRA"
+                  checked={settings.autoSwitchToGameTab !== false}
+                  onChange={(v) => set('autoSwitchToGameTab', v)}
                 />
                 <ToggleRow
-                  title="Wskaźnik zakupu (KUP!) w nakładce"
-                  checked={settings.showBuyInHud !== false}
-                  onChange={(v) => set('showBuyInHud', v)}
+                  title="Postęp poziomu (%) do Poz. 7 / 11 / 15"
+                  checked={settings.showLevelProgressHud !== false}
+                  onChange={(v) => set('showLevelProgressHud', v)}
                 />
                 <ToggleRow
-                  title="Przepuszczaj prawy klik przez nakładkę (Blokada PPM)"
+                  title="Timer Reliktu Leczenia i alerty Power-Spike"
+                  checked={settings.showHealthRelicTimer !== false}
+                  onChange={(v) =>
+                    onUpdateSettings({
+                      ...settings,
+                      showHealthRelicTimer: v,
+                      showPowerSpikeAlerts: v
+                    })
+                  }
+                />
+                <ToggleRow
+                  title="Przepuszczaj prawy klik przez nakładkę (PPM)"
                   checked={settings.blockRightClick !== false}
                   onChange={(v) => set('blockRightClick', v)}
                 />
+                <ToggleRow
+                  title="Animacje UI i połysk 3D kart"
+                  checked={settings.enableUiAnimations !== false}
+                  onChange={(v) =>
+                    onUpdateSettings({
+                      ...settings,
+                      enableUiAnimations: v,
+                      enableCardFoil: v
+                    })
+                  }
+                />
               </div>
 
-              {/* OCR DIAGNOSTICS & EXTRA CONTROLS */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+              {/* OCR DIAGNOSTICS, PERFORMANCE, BACKUP & RESET */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div>
-                  <div className="setting-group-label">Synergia z itemami & Szybkość skanu OCR</div>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <div className="setting-group-label">Wydajność, Itemy i OCR</div>
+                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                    {[
+                      ['eco_30', 'FPS: 30 Eco'],
+                      ['ultra_eco', 'FPS: Brak'],
+                      ['smooth_60', 'FPS: 60']
+                    ].map(([val, label]) => (
+                      <button
+                        key={val}
+                        type="button"
+                        className={`pill-btn ${(settings.perfMode || 'eco_30') === val ? 'active' : ''}`}
+                        onClick={() => set('perfMode', val)}
+                      >
+                        {label}
+                      </button>
+                    ))}
                     {[
                       ['hover', 'Itemy: Hover'],
                       ['always', 'Itemy: Zawsze'],
@@ -1030,8 +893,8 @@ export default function SettingsTab({
                 </div>
 
                 <div>
-                  <div className="setting-group-label">Kiedy pokazywać podświetlenie QWER</div>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <div className="setting-group-label">Kiedy pokazywać QWER</div>
+                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                     {[
                       ['on_levelup', 'Gdy masz punkt'],
                       ['always', 'Zawsze'],
@@ -1051,13 +914,13 @@ export default function SettingsTab({
 
                 <div className="ocr-diag-box" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    <span style={{ fontSize: 12, fontWeight: 700 }}>Ścieżka folderu League of Legends (opcjonalnie)</span>
+                    <span style={{ fontSize: 12, fontWeight: 700 }}>Ścieżka League of Legends</span>
                     <span style={{ fontSize: 10.5, color: 'var(--text-3)' }}>
                       {(() => {
                         const pi = getPatchMismatchInfo(clientPatch);
                         return pi.clientShort
-                          ? `Baza kart: ${pi.dataPatch} · Klient: ${pi.clientShort}`
-                          : `Baza kart: Patch ${pi.dataPatch}`;
+                          ? `Baza: ${pi.dataPatch} · LoL: ${pi.clientShort}`
+                          : `Patch ${pi.dataPatch}`;
                       })()}
                     </span>
                   </div>
@@ -1065,13 +928,12 @@ export default function SettingsTab({
                     type="text"
                     className="search-input"
                     style={{ paddingLeft: 10, fontSize: 11.5 }}
-                    placeholder="Auto (RiotClientInstalls.json + dyski C:–Z:) — np. F:\Riot Games\League of Legends"
+                    placeholder="Auto — np. E:\Riot\Riot Games\League of Legends"
                     value={settings.lolInstallPath || ''}
                     onChange={(e) => set('lolInstallPath', e.target.value)}
                   />
                 </div>
 
-                {/* 1-CLICK LIVE OCR DIAGNOSTIC TOOL */}
                 <div className="ocr-diag-box">
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                     <span style={{ fontSize: 12, fontWeight: 700 }}>Diagnostyka skanera OCR</span>
@@ -1081,7 +943,7 @@ export default function SettingsTab({
                       disabled={ocrTesting}
                       onClick={handleTestOcr}
                     >
-                      <ScanLine size={12} /> {ocrTesting ? 'Skanowanie...' : 'Testuj OCR teraz'}
+                      <ScanLine size={12} /> {ocrTesting ? 'Skanowanie...' : 'Testuj OCR'}
                     </button>
                   </div>
                   {ocrDiag && (
@@ -1100,14 +962,27 @@ export default function SettingsTab({
                   )}
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 6, borderTop: '1px solid var(--border-1)' }}>
-                  <span style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
-                    Ulubione karty: <strong style={{ color: 'var(--text-1)' }}>{favoritesCount}</strong>
-                    {itemSetStatus?.ok ? ` · Zestawy LoL: ✓` : ''}
-                  </span>
-                  <button type="button" className="btn btn-xs btn-danger" onClick={onResetSettings}>
-                    <RotateCcw size={11} /> Resetuj wszystko
-                  </button>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, paddingTop: 6, borderTop: '1px solid var(--border-1)' }}>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button type="button" className="btn btn-xs" onClick={handleExportBackup}>
+                      <Download size={11} /> Kopia (.json)
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-xs"
+                      onClick={() => importInputRef.current?.click()}
+                    >
+                      <Upload size={11} /> Importuj
+                    </button>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                      ★ {favoritesCount} {itemSetStatus?.ok ? '· Zestawy ✓' : ''}
+                    </span>
+                    <button type="button" className="btn btn-xs btn-danger" onClick={onResetSettings}>
+                      <RotateCcw size={11} /> Resetuj
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>

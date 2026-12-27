@@ -251,11 +251,6 @@ const GameTab = React.memo(function GameTab({
     return { augHits };
   }, [quickSearch, rankedAugments]);
 
-  const topQuickAugs = useMemo(
-    () => rankedAugments.filter((a) => !a.isPicked).slice(0, 6),
-    [rankedAugments]
-  );
-
   // =========================================================================
   // PHASE A0: 1:1 POST-GAME HONOR SCREEN (AUTOMATIC RIGHT AFTER MATCH!)
   // =========================================================================
@@ -1458,58 +1453,6 @@ const GameTab = React.memo(function GameTab({
           </div>
         </div>
       )}
-
-      {/* COMPACT TOP 4 RECOMMENDED CARDS */}
-      <div className="card-surface">
-        <div className="section-head" style={{ marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span className="section-title">
-              Najlepsze karty do polowania ({selectedBuild.name})
-            </span>
-            {(liveEnemyProfile || matchIntel.liveEnemyProfile) && (
-              <span className="live-adapt-pill">
-                <TrendingUp size={11} />
-                Dopasowane pod buildy wrogów (
-                {[
-                  (liveEnemyProfile || matchIntel.liveEnemyProfile).hpTankCount > 0
-                    ? `${(liveEnemyProfile || matchIntel.liveEnemyProfile).hpTankCount}× Tank`
-                    : null,
-                  (liveEnemyProfile || matchIntel.liveEnemyProfile).apBurstCount > 0
-                    ? `${(liveEnemyProfile || matchIntel.liveEnemyProfile).apBurstCount}× AP`
-                    : null,
-                  (liveEnemyProfile || matchIntel.liveEnemyProfile).adCritCount +
-                    (liveEnemyProfile || matchIntel.liveEnemyProfile).lethalityCount >
-                  0
-                    ? `${
-                        (liveEnemyProfile || matchIntel.liveEnemyProfile).adCritCount +
-                        (liveEnemyProfile || matchIntel.liveEnemyProfile).lethalityCount
-                      }× AD`
-                    : null
-                ]
-                  .filter(Boolean)
-                  .join(' · ') || 'Mix'}
-                )
-              </span>
-            )}
-          </div>
-          <button type="button" className="btn btn-xs" onClick={() => onOpenTab('cards')}>
-            Wszystkie karty →
-          </button>
-        </div>
-        <div className="aug-grid aug-grid-hunt">
-          {topQuickAugs.map((a) => (
-            <AugmentCard
-              key={a.id}
-              augment={a}
-              onTogglePick={onTogglePick}
-              onToggleFavorite={onToggleFavorite}
-              languageMode={settings.languageMode}
-              itemSynergyMode={settings.itemSynergyMode || 'hover'}
-              compact
-            />
-          ))}
-        </div>
-      </div>
 
       {/* CLICK-ANY-PLAYER CHAMPION BUILDS INSPECTOR MODAL */}
       {inspectedPlayer && (

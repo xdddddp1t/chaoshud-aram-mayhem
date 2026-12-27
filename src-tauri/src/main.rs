@@ -19,16 +19,15 @@ use itemsets::{
 };
 use league::{
     build_local_lcu_client, execute_auto_pick_plan, lcu_clear_challenge_tokens,
-    lcu_create_mayhem_lobby, lcu_delete_rune_page, lcu_fetch_match_history,
+    lcu_create_mayhem_lobby, lcu_fetch_match_history,
     lcu_get_friend_preview, lcu_get_online_friends, lcu_get_riot_account_details,
-    lcu_get_rune_pages, lcu_honor_player, lcu_import_rune_page, lcu_invite_friend,
+    lcu_honor_player, lcu_invite_friend,
     lcu_pick_champion, lcu_play_again, lcu_reroll, lcu_respond_ready_check, lcu_select_skin,
     lcu_send_lobby_chat, lcu_set_profile_background, lcu_set_profile_icon, lcu_set_spells,
     lcu_skip_honor, lcu_swap_bench, lcu_toggle_queue, lcu_trade_action,
     lcu_update_profile_status, poll_league_once, poll_league_once_ex, read_lol_hud_config,
     set_custom_league_install_dir, ChampSelectCache, FriendPreview, LcuMatchHistoryPayload,
     LeagueStatus, LobbyActionResult, LolHudConfig, OnlineFriend, RiotAccountDetails,
-    RunePageSummary,
 };
 use updater::{
     check_for_github_update, download_and_apply_update, UpdateCheckResult, UpdateInstallResult,
@@ -771,33 +770,6 @@ async fn clear_challenge_tokens(
 }
 
 #[tauri::command]
-async fn get_rune_pages(state: State<'_, SharedState>) -> Result<Vec<RunePageSummary>, String> {
-    let client = state.http_client.clone();
-    Ok(lcu_get_rune_pages(&client).await)
-}
-
-#[tauri::command]
-async fn import_rune_page(
-    state: State<'_, SharedState>,
-    name: String,
-    primary_style_id: i64,
-    sub_style_id: i64,
-    selected_perk_ids: Vec<i64>,
-) -> Result<LobbyActionResult, String> {
-    let client = state.http_client.clone();
-    Ok(lcu_import_rune_page(&client, &name, primary_style_id, sub_style_id, selected_perk_ids).await)
-}
-
-#[tauri::command]
-async fn delete_rune_page(
-    state: State<'_, SharedState>,
-    page_id: i64,
-) -> Result<LobbyActionResult, String> {
-    let client = state.http_client.clone();
-    Ok(lcu_delete_rune_page(&client, page_id).await)
-}
-
-#[tauri::command]
 fn get_rso_status() -> RsoSessionStatus {
     load_rso_status()
 }
@@ -1493,7 +1465,7 @@ fn main() {
 
                     let poll_ms = match next.phase.as_str() {
                         "champ_select" => 150,
-                        "ready_check" | "matchmaking" | "game_start" | "loading" => 500,
+                        "ready_check" | "matchmaking" | "game_start" | "loading" | "end_of_game" => 500,
                         "in_game" => 900,
                         _ => 1800,
                     };
@@ -1563,9 +1535,6 @@ fn main() {
             set_profile_background,
             set_profile_icon,
             clear_challenge_tokens,
-            get_rune_pages,
-            import_rune_page,
-            delete_rune_page,
             get_rso_status,
             start_rso_browser_login,
             disconnect_rso,

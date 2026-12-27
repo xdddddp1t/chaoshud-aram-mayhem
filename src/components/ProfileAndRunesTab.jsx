@@ -6,12 +6,8 @@ import {
   Sparkles,
   Image as ImageIcon,
   User,
-  Trash2,
-  Check,
-  Download,
   Search,
   Package,
-  AlertTriangle,
   Globe,
   ExternalLink,
   LogOut,
@@ -19,27 +15,20 @@ import {
 } from 'lucide-react';
 import { rustBridge } from '../bridge';
 import { ALL_CHAMPIONS, getChampionByKey } from '../engine/recommender';
-import {
-  RECOMMENDED_RUNE_PRESETS,
-  RUNE_STYLE_NAMES,
-  getRecommendedRunePreset
-} from '../engine/itemCatalog';
 import { getProfileIconUrl } from '../utils/ddragon';
 
 const AVAILABILITY_OPTIONS = [
-  { id: 'chat', label: 'Online (Zielony)', dot: '#34d399' },
-  { id: 'dnd', label: 'Zajęty / W grze (Niebieski)', dot: '#38bdf8' },
-  { id: 'away', label: 'Zaraz wracam (Żółty)', dot: '#fbbf24' },
-  { id: 'mobile', label: 'Riot Mobile', dot: '#a1a1aa' },
-  { id: 'offline', label: 'Offline (Niewidoczny)', dot: '#52525b' }
+  { id: 'chat', label: 'Online', dot: '#34d399' },
+  { id: 'dnd', label: 'Zajęty', dot: '#38bdf8' },
+  { id: 'away', label: 'Zaraz wracam', dot: '#fbbf24' },
+  { id: 'mobile', label: 'Mobile', dot: '#a1a1aa' },
+  { id: 'offline', label: 'Offline', dot: '#52525b' }
 ];
 
 const QUICK_ICON_IDS = [29, 7, 10, 23, 502, 588, 746, 1386, 3556, 4568, 4901, 5368];
 
 export default function ProfileAndRunesTab({
-  mode = 'profile', // 'profile' | 'runes'
   champion,
-  selectedBuild,
   leagueConnected,
   onToast
 }) {
@@ -55,11 +44,7 @@ export default function ProfileAndRunesTab({
   const [iconIdDraft, setIconIdDraft] = useState('29');
   const [savingAction, setSavingAction] = useState('');
 
-  // Runes manager state
-  const [runePages, setRunePages] = useState([]);
-  const [loadingRunes, setLoadingRunes] = useState(false);
-
-  // Riot Sign-On (RSO OAuth 2.0 + PKCE in Browser)
+  // Riot Sign-On (Authorized App in Riot Connected Accounts — OAuth 2.0 + PKCE)
   const [rsoStatus, setRsoStatus] = useState(null);
   const [rsoClientId, setRsoClientId] = useState('');
   const [rsoPort, setRsoPort] = useState('47821');
@@ -83,17 +68,6 @@ export default function ProfileAndRunesTab({
     }
   }, []);
 
-  const loadRunes = useCallback(async () => {
-    if (!rustBridge.isDesktop) return;
-    setLoadingRunes(true);
-    try {
-      const pages = await rustBridge.getRunePages();
-      setRunePages(Array.isArray(pages) ? pages : []);
-    } finally {
-      setLoadingRunes(false);
-    }
-  }, []);
-
   const loadRso = useCallback(async () => {
     if (!rustBridge.isDesktop) return;
     try {
@@ -105,41 +79,9 @@ export default function ProfileAndRunesTab({
   }, []);
 
   useEffect(() => {
-    if (mode === 'profile') {
-      loadAccount();
-      loadRso();
-    } else {
-      loadRunes();
-    }
-  }, [mode, leagueConnected, loadAccount, loadRso, loadRunes]);
-
-  const handleRsoBrowserLogin = async () => {
-    const cid = rsoClientId.trim();
-    if (!cid) {
-      onToast && onToast('Wpisz swój Riot RSO Client ID z Riot Developer Portal.');
-      return;
-    }
-    const portNum = Math.max(1024, Math.min(65535, Math.floor(Number(rsoPort) || 47821)));
-    setRsoLoggingIn(true);
-    onToast && onToast('Otwieram oficjalną stronę logowania Riot w przeglądarce...');
-    try {
-      const res = await rustBridge.startRsoBrowserLogin(
-        cid,
-        portNum,
-        account?.profile?.region || 'eune'
-      );
-      setRsoStatus(res);
-      onToast && onToast(res?.message || (res?.connected ? 'Połączono konto Riot!' : 'Nie udało się zalogować.'));
-    } finally {
-      setRsoLoggingIn(false);
-    }
-  };
-
-  const handleDisconnectRso = async () => {
-    const res = await rustBridge.disconnectRso();
-    setRsoStatus(res);
-    onToast && onToast(res?.message || 'Rozłączono RSO.');
-  };
+    loadAccount();
+    loadRso();
+  }, [leagueConnected, loadAccount, loadRso]);
 
   const bgChamp = useMemo(
     () => ALL_CHAMPIONS.find((c) => c.id === bgChampId) || ALL_CHAMPIONS[0],
@@ -160,11 +102,6 @@ export default function ProfileAndRunesTab({
   useEffect(() => {
     setBgSplashInvalid(false);
   }, [bgChampId, safeSkinNum]);
-
-  const recommendedRune = useMemo(
-    () => getRecommendedRunePreset(champion, selectedBuild),
-    [champion, selectedBuild]
-  );
 
   const handleSaveStatus = async () => {
     setSavingAction('status');
@@ -215,179 +152,34 @@ export default function ProfileAndRunesTab({
     }
   };
 
-  const handleImportRune = async (preset, customLabel = null) => {
-    setSavingAction(preset.id);
+  const handleRsoBrowserLogin = async () => {
+    const cid = rsoClientId.trim();
+    if (!cid) {
+      onToast && onToast('Wpisz Riot RSO Client ID zatwierdzony w Riot Developer Portal.');
+      return;
+    }
+    const portNum = Math.max(1024, Math.min(65535, Math.floor(Number(rsoPort) || 47821)));
+    setRsoLoggingIn(true);
+    onToast && onToast('Otwieram logowanie Riot Games w przeglądarce...');
     try {
-      const title = customLabel || `ChaosHUD: ${champion?.name || 'ARAM'} (${preset.label.split('—')[0].trim()})`;
-      const res = await rustBridge.importRunePage(
-        title,
-        preset.primaryStyleId,
-        preset.subStyleId,
-        preset.selectedPerkIds
+      const res = await rustBridge.startRsoBrowserLogin(
+        cid,
+        portNum,
+        account?.profile?.region || 'eune'
       );
-      onToast && onToast(res?.message || 'Zaimportowano runy');
-      if (res?.ok) loadRunes();
+      setRsoStatus(res);
+      onToast && onToast(res?.message || (res?.connected ? 'Połączono konto Riot!' : 'Błąd logowania.'));
     } finally {
-      setSavingAction('');
+      setRsoLoggingIn(false);
     }
   };
 
-  const handleDeleteRune = async (pid) => {
-    const res = await rustBridge.deleteRunePage(pid);
-    onToast && onToast(res?.message || 'Usunięto stronę run');
-    if (res?.ok) loadRunes();
+  const handleDisconnectRso = async () => {
+    const res = await rustBridge.disconnectRso();
+    setRsoStatus(res);
+    onToast && onToast(res?.message || 'Rozłączono RSO.');
   };
 
-  // =========================================================================
-  // VIEW B: RUNE PAGES MANAGER (LCU `/lol-perks/v1/pages`)
-  // =========================================================================
-  if (mode === 'runes') {
-    return (
-      <div className="tab-view-enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div className="card-surface" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-          <div>
-            <h1 className="vodka-page-title">
-              Menedżer Stron Run <span className="vodka-page-sub">· Klient LoL (LCU)</span>
-            </h1>
-            <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>
-              Importuj gotowe strony run 1 kliknięciem prosto do klienta League of Legends.
-            </div>
-          </div>
-          <button type="button" className="btn btn-xs" onClick={loadRunes} disabled={loadingRunes}>
-            <RefreshCw size={12} className={loadingRunes ? 'spin-ico' : ''} /> Odśwież strony z LoL
-          </button>
-        </div>
-
-        <div className="setting-hint-box" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <AlertTriangle size={14} color="#fbbf24" style={{ flexShrink: 0 }} />
-          <span>
-            <strong>Info:</strong> W trybie <strong>ARAM: Mayhem</strong> Riot wyłącza runy (zastępują je karty Augmentów). Ten menedżer służy do <strong>Zwykłego ARAM-a (450)</strong> oraz <strong>Summoner’s Rift</strong>!
-          </span>
-        </div>
-
-        {/* RECOMMENDED FOR CURRENT CHAMPION */}
-        {recommendedRune && (
-          <div className="card-surface" style={{ borderColor: 'var(--cyan-border)', background: 'var(--cyan-soft)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-                {champion && (
-                  <img src={champion.icon} alt="" style={{ width: 42, height: 42, borderRadius: 9 }} />
-                )}
-                <div>
-                  <div style={{ fontSize: 13.5, fontWeight: 800 }}>
-                    Polecane runy dla {champion?.name}: {recommendedRune.label}
-                  </div>
-                  <div style={{ fontSize: 11.5, color: 'var(--text-2)', marginTop: 2 }}>
-                    {recommendedRune.summary}
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="btn btn-sm btn-cyan"
-                disabled={!leagueConnected || savingAction === recommendedRune.id}
-                onClick={() => handleImportRune(recommendedRune)}
-              >
-                <Download size={13} /> Importuj do LoL
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* ALL 7 CURATED RUNE PRESETS */}
-        <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <span className="section-title">Gotowe szablony run (1-klik import do LoL)</span>
-          <div className="runes-preset-grid">
-            {RECOMMENDED_RUNE_PRESETS.map((preset) => {
-              const pStyle = RUNE_STYLE_NAMES[preset.primaryStyleId];
-              const sStyle = RUNE_STYLE_NAMES[preset.subStyleId];
-              return (
-                <div key={preset.id} className="rune-preset-card">
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-1)' }}>
-                      {preset.label}
-                    </span>
-                    <div style={{ display: 'flex', gap: 4 }}>
-                      {pStyle && (
-                        <span className="rune-tree-pill" style={{ borderColor: pStyle.color, color: pStyle.color }}>
-                          {pStyle.name}
-                        </span>
-                      )}
-                      {sStyle && (
-                        <span className="rune-tree-pill" style={{ opacity: 0.75 }}>
-                          {sStyle.name}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-3)', lineHeight: 1.4 }}>
-                    {preset.summary}
-                  </div>
-                  <div style={{ marginTop: 'auto', paddingTop: 6 }}>
-                    <button
-                      type="button"
-                      className="btn btn-xs btn-cyan"
-                      disabled={!leagueConnected || Boolean(savingAction)}
-                      onClick={() => handleImportRune(preset, `ChaosHUD: ${preset.label}`)}
-                    >
-                      <Download size={11} /> Zapisz jako aktywną stronę w LoL
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* YOUR LIVE RUNE PAGES IN LOL CLIENT */}
-        <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <span className="section-title">Twoje edytowalne strony run w kliencie LoL ({runePages.length})</span>
-          {!leagueConnected ? (
-            <div style={{ fontSize: 12, color: 'var(--text-3)' }}>
-              Uruchom klienta League of Legends, aby zarządzać swoimi stronami run.
-            </div>
-          ) : runePages.length === 0 ? (
-            <div style={{ fontSize: 12, color: 'var(--text-3)' }}>
-              Brak edytowalnych stron run lub nie załadowano jeszcze danych.
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {runePages.map((pg) => {
-                const pStyle = RUNE_STYLE_NAMES[pg.primaryStyleId];
-                const sStyle = RUNE_STYLE_NAMES[pg.subStyleId];
-                return (
-                  <div key={pg.id} className="rune-live-row">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                      {pg.current && <Check size={13} color="#34d399" />}
-                      <strong style={{ fontSize: 12.5 }}>{pg.name}</strong>
-                      {pStyle && (
-                        <span className="rune-tree-pill" style={{ borderColor: pStyle.color, color: pStyle.color }}>
-                          {pStyle.name}
-                        </span>
-                      )}
-                      {sStyle && <span className="rune-tree-pill">{sStyle.name}</span>}
-                    </div>
-                    <button
-                      type="button"
-                      className="icon-btn-sm"
-                      onClick={() => handleDeleteRune(pg.id)}
-                      title="Usuń stronę run z klienta LoL"
-                    >
-                      <Trash2 size={12} />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  // =========================================================================
-  // VIEW A: CONNECTED RIOT ACCOUNT + ADVANCED PROFILE CUSTOMIZATION
-  // =========================================================================
   const prof = account?.profile || null;
   const connected = Boolean(account?.connected && prof);
 
@@ -401,39 +193,39 @@ export default function ProfileAndRunesTab({
               src={getProfileIconUrl(prof?.profileIconId || 29)}
               alt=""
               style={{
-                width: 60,
-                height: 60,
-                borderRadius: 14,
+                width: 56,
+                height: 56,
+                borderRadius: 13,
                 border: '2px solid var(--cyan)'
               }}
             />
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 18, fontWeight: 800 }}>
-                  {connected ? prof.riotId : 'Nie połączono z klientem Riot'}
+                <span style={{ fontSize: 17, fontWeight: 800 }}>
+                  {connected ? prof.riotId : 'Nie wykryto otwartego klienta LoL'}
                 </span>
-                <span className={`party-region-pill`}>
+                <span className="party-region-pill">
                   {connected ? (prof.region || 'EUNE').toUpperCase() : 'OFFLINE'}
                 </span>
                 {connected && (
                   <span className="updater-new-pill">
                     <ShieldCheck size={11} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 3 }} />
-                    Połączono z kontem Riot (LCU)
+                    Połączono (LoL)
                   </span>
                 )}
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 3 }}>
                 {connected
-                  ? `Poziom ${prof.summonerLevel} · Honor Poz. ${account.honorLevel} (pkt ${account.honorCheckpoint}/3)${
-                      account.challengeTitle ? ` · Tytuł: ${account.challengeTitle}` : ''
+                  ? `Poziom ${prof.summonerLevel} · Honor Poz. ${account.honorLevel} (${account.honorCheckpoint}/3)${
+                      account.challengeTitle ? ` · ${account.challengeTitle}` : ''
                     }`
-                  : 'ChaosHUD łączy się automatycznie z Twoim zalogowanym klientem League of Legends lokalnie (bez podawania hasła ani tokenów).'}
+                  : 'Uruchom klienta League of Legends, aby automatycznie odczytać profil i zmieniać tło/status.'}
               </div>
             </div>
           </div>
 
           <button type="button" className="btn btn-xs" onClick={loadAccount} disabled={loadingAcc}>
-            <RefreshCw size={12} className={loadingAcc ? 'spin-ico' : ''} /> Odśwież dane konta
+            <RefreshCw size={12} className={loadingAcc ? 'spin-ico' : ''} /> Odśwież
           </button>
         </div>
 
@@ -465,7 +257,7 @@ export default function ProfileAndRunesTab({
               </strong>
             </div>
             <div className="profile-stat-tile">
-              <span className="profile-stat-lbl">Warsztat Hextech</span>
+              <span className="profile-stat-lbl">Warsztat</span>
               <strong className="profile-stat-val" style={{ fontSize: 12 }}>
                 <Package size={12} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 4 }} />
                 {account.chests} skrz. · {account.keys} kl. · {account.skinShards} sk.
@@ -500,114 +292,16 @@ export default function ProfileAndRunesTab({
         )}
       </div>
 
-      {/* BROWSER RIOT SIGN-ON (RSO OAUTH 2.0 + PKCE WITH PERMISSIONS SCREEN) */}
-      <div className="card-surface rso-auth-card">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-            <Globe size={16} color="var(--cyan)" />
-            <div>
-              <div style={{ fontSize: 13.5, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span>Połączenie konta Riot przez przeglądarkę (Riot Sign-On / OAuth 2.0)</span>
-                {rsoStatus?.connected ? (
-                  <span className="updater-new-pill">
-                    <ShieldCheck size={11} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 3 }} />
-                    Połączono: {rsoStatus.riotId}
-                  </span>
-                ) : (
-                  <span className="party-region-pill">OPCJONALNE · WYMAGA CLIENT ID</span>
-                )}
-              </div>
-              <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 2 }}>
-                Oficjalne logowanie w przeglądarce na <code>auth.riotgames.com</code> z ekranem zgody (PKCE + lokalny callback).
-              </div>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="btn btn-xs"
-              onClick={() => rustBridge.openExternalUrl('https://developer.riotgames.com/')}
-            >
-              <ExternalLink size={11} /> Riot Developer Portal
-            </button>
-            <button
-              type="button"
-              className="btn btn-xs"
-              onClick={() => rustBridge.openExternalUrl('https://account.riotgames.com/')}
-            >
-              <ExternalLink size={11} /> Konto Riot
-            </button>
-          </div>
-        </div>
-
-        <div className="setting-hint-box" style={{ lineHeight: 1.48 }}>
-          <strong>Jak działa logowanie z uprawnieniami w przeglądarce (RSO):</strong> Riot Games wymaga własnego zatwierdzonego <code>Client ID</code> z Riot Developer Portal (klucz produkcyjny) z ustawionym adresem zwrotnym <code>http://127.0.0.1:{Math.max(1024, Math.min(65535, Math.floor(Number(rsoPort) || 47821)))}/callback</code> — prywatna aplikacja nie może mieć wbudowanego cudzego klucza Riot. Jeśli masz własny <code>Client ID</code>, wpisz go poniżej i kliknij przycisk logowania. <strong>Do zmiany tła, statusu, ikony i run RSO nie jest wymagane</strong> (RSO jest tylko do odczytu — edycja profilu działa automatycznie lokalnie przez otwarty klient LoL powyżej).
-        </div>
-
-        {rsoStatus?.connected ? (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, padding: '8px 10px', borderRadius: 9, background: 'var(--bg-1)', border: '1px solid rgba(52, 211, 153, 0.35)' }}>
-            <div style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <div>
-                <strong>{rsoStatus.riotId}</strong> · Region: <strong>{(rsoStatus.region || 'EUNE').toUpperCase()}</strong>
-              </div>
-              <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
-                Uprawnienia: {(rsoStatus.scopes || ['openid']).join(', ')}
-                {rsoStatus.puuid ? ` · PUUID: ${rsoStatus.puuid.slice(0, 14)}…` : ''}
-              </div>
-            </div>
-            <button type="button" className="btn btn-xs" onClick={handleDisconnectRso}>
-              <LogOut size={11} /> Rozłącz RSO
-            </button>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 220 }}>
-              <KeyRound size={13} color="var(--text-3)" style={{ flexShrink: 0 }} />
-              <input
-                type="text"
-                className="search-input"
-                style={{ paddingLeft: 10, height: 34, fontSize: 12 }}
-                placeholder="Wpisz Riot RSO Client ID (z developer.riotgames.com)..."
-                value={rsoClientId}
-                onChange={(e) => setRsoClientId(e.target.value)}
-              />
-            </div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <span style={{ fontSize: 11, color: 'var(--text-3)' }}>Port:</span>
-              <input
-                type="number"
-                min={1024}
-                max={65535}
-                className="search-input"
-                style={{ width: 82, paddingLeft: 8, height: 34, fontSize: 12 }}
-                value={rsoPort}
-                onChange={(e) => setRsoPort(e.target.value)}
-              />
-            </div>
-            <button
-              type="button"
-              className="btn btn-sm btn-cyan"
-              disabled={!rustBridge.isDesktop || rsoLoggingIn || !rsoClientId.trim()}
-              onClick={handleRsoBrowserLogin}
-            >
-              <Globe size={13} />
-              {rsoLoggingIn ? 'Czekam na zgodę w przeglądarce...' : 'Zaloguj przez Riot w przeglądarce'}
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* ADVANCED PROFILE CUSTOMIZATION (2 COLUMNS) */}
+      {/* PROFILE CUSTOMIZATION (2 COLUMNS) */}
       <div className="settings-two-col">
         {/* LEFT: PRESENCE STATUS + CUSTOM STATUS MESSAGE + ICON + TOKENS */}
-        <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
+        <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <span className="section-title">
-            <User size={14} /> Status, Opis, Ikona i Odznaki
+            <User size={14} /> Status, Ikona i Odznaki
           </span>
 
           <div>
-            <div className="setting-group-label">Status widoczności dla znajomych</div>
+            <div className="setting-group-label">Status</div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {AVAILABILITY_OPTIONS.map((opt) => (
                 <button
@@ -625,13 +319,13 @@ export default function ProfileAndRunesTab({
           </div>
 
           <div>
-            <div className="setting-group-label">Opis pod nickiem (Status Message)</div>
+            <div className="setting-group-label">Opis pod nickiem</div>
             <div style={{ display: 'flex', gap: 8 }}>
               <input
                 type="text"
                 className="search-input"
                 style={{ paddingLeft: 10 }}
-                placeholder="Wpisz własny opis statusu (lub zostaw pusty)..."
+                placeholder="Wpisz własny opis statusu..."
                 value={statusDraft}
                 maxLength={120}
                 onChange={(e) => setStatusDraft(e.target.value)}
@@ -648,7 +342,7 @@ export default function ProfileAndRunesTab({
           </div>
 
           <div style={{ paddingTop: 10, borderTop: '1px solid var(--border-1)' }}>
-            <div className="setting-group-label">Ikona przywoływacza (ID posiadanej ikony)</div>
+            <div className="setting-group-label">Ikona przywoływacza</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
               <img
                 src={getProfileIconUrl(Number(iconIdDraft) || 29)}
@@ -658,7 +352,7 @@ export default function ProfileAndRunesTab({
               <input
                 type="number"
                 className="search-input"
-                style={{ paddingLeft: 10, maxWidth: 130 }}
+                style={{ paddingLeft: 10, maxWidth: 120 }}
                 value={iconIdDraft}
                 onChange={(e) => setIconIdDraft(e.target.value)}
               />
@@ -668,7 +362,7 @@ export default function ProfileAndRunesTab({
                 disabled={!connected || savingAction === 'icon'}
                 onClick={() => handleApplyIcon()}
               >
-                Zmień ikonę
+                Zmień
               </button>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
@@ -689,7 +383,7 @@ export default function ProfileAndRunesTab({
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, borderTop: '1px solid var(--border-1)' }}>
             <span style={{ fontSize: 12, color: 'var(--text-2)' }}>
-              Czysty profil (usuń 3 kółka odznak Wyzwań)
+              Usuń 3 kółka odznak Wyzwań
             </span>
             <button
               type="button"
@@ -702,10 +396,10 @@ export default function ProfileAndRunesTab({
           </div>
         </div>
 
-        {/* RIGHT: PROFILE BACKGROUND SPLASH ART PICKER (ANY CHAMPION + SKIN!) */}
+        {/* RIGHT: PROFILE BACKGROUND SPLASH ART PICKER */}
         <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
           <span className="section-title">
-            <ImageIcon size={14} /> Tło Profilu (Dowolny Splash Art w kliencie LoL)
+            <ImageIcon size={14} /> Tło Profilu w kliencie LoL
           </span>
 
           <div className="profile-bg-preview">
@@ -728,7 +422,7 @@ export default function ProfileAndRunesTab({
                 </div>
                 <div style={{ fontSize: 11, color: bgSplashInvalid ? '#fca5a5' : '#d4d4d8' }}>
                   {bgSplashInvalid
-                    ? `Uwaga: brak podglądu skórki #${safeSkinNum} — wybierz inny numer`
+                    ? `Brak podglądu skórki #${safeSkinNum} — wybierz inny numer`
                     : `Skin ID: ${computedBgSkinId}`}
                 </div>
               </div>
@@ -738,7 +432,7 @@ export default function ProfileAndRunesTab({
                 disabled={!connected || !computedBgSkinId || bgSplashInvalid || savingAction === 'bg'}
                 onClick={handleApplyBg}
               >
-                Ustaw to tło w LoL
+                Ustaw tło
               </button>
             </div>
           </div>
@@ -749,20 +443,20 @@ export default function ProfileAndRunesTab({
               <input
                 className="search-input"
                 style={{ height: 32, fontSize: 12 }}
-                placeholder="Szukaj bohatera na tło..."
+                placeholder="Szukaj bohatera..."
                 value={bgSearch}
                 onChange={(e) => setBgSearch(e.target.value)}
               />
             </div>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <span style={{ fontSize: 11.5, color: 'var(--text-3)' }}>Nr skórki:</span>
+              <span style={{ fontSize: 11.5, color: 'var(--text-3)' }}>Skórka:</span>
               <input
                 type="number"
                 min={0}
                 max={80}
                 step={1}
                 className="search-input"
-                style={{ width: 66, height: 32, paddingLeft: 8, fontSize: 12 }}
+                style={{ width: 64, height: 32, paddingLeft: 8, fontSize: 12 }}
                 value={safeSkinNum}
                 onChange={(e) =>
                   setBgSkinNum(Math.max(0, Math.min(80, Math.floor(Number(e.target.value) || 0))))
@@ -788,6 +482,85 @@ export default function ProfileAndRunesTab({
             ))}
           </div>
         </div>
+      </div>
+
+      {/* COMPACT RIOT SIGN-ON (AUTHORIZED APP IN CONNECTED ACCOUNTS) */}
+      <div className="card-surface rso-auth-card">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Globe size={15} color="var(--cyan)" />
+            <span style={{ fontSize: 13, fontWeight: 700 }}>
+              Riot Connected Accounts (Authorized App · OAuth 2.0)
+            </span>
+            {rsoStatus?.connected && (
+              <span className="updater-new-pill">{rsoStatus.riotId}</span>
+            )}
+          </div>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button
+              type="button"
+              className="btn btn-xs"
+              onClick={() => rustBridge.openExternalUrl('https://developer.riotgames.com/')}
+            >
+              <ExternalLink size={11} /> Riot Developer Portal
+            </button>
+            <button
+              type="button"
+              className="btn btn-xs"
+              onClick={() => rustBridge.openExternalUrl('https://account.riotgames.com/')}
+            >
+              <ExternalLink size={11} /> Connected Accounts
+            </button>
+          </div>
+        </div>
+
+        <div style={{ fontSize: 11.5, color: 'var(--text-3)', lineHeight: 1.45 }}>
+          Żeby aplikacja pojawiła się w <strong>Riot Connected Accounts → Authorized Apps</strong> (obok OP.GG / Medal.tv), Riot wymaga zatwierdzonego <code>Client ID</code> z Riot Developer Portal (redirect: <code>http://127.0.0.1:{Math.max(1024, Math.min(65535, Math.floor(Number(rsoPort) || 47821)))}/callback</code>). Gdy go uzyskasz, wklej poniżej i zaloguj się w przeglądarce:
+        </div>
+
+        {rsoStatus?.connected ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+            <span style={{ fontSize: 12, color: '#34d399', fontWeight: 600 }}>
+              ✓ Połączono: {rsoStatus.riotId} ({(rsoStatus.region || 'EUNE').toUpperCase()}) · tokeny zaszyfrowane DPAPI
+            </span>
+            <button type="button" className="btn btn-xs" onClick={handleDisconnectRso}>
+              <LogOut size={11} /> Rozłącz
+            </button>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 210 }}>
+              <KeyRound size={13} color="var(--text-3)" style={{ flexShrink: 0 }} />
+              <input
+                type="text"
+                className="search-input"
+                style={{ paddingLeft: 10, height: 32, fontSize: 12 }}
+                placeholder="Riot RSO Client ID (z developer.riotgames.com)..."
+                value={rsoClientId}
+                onChange={(e) => setRsoClientId(e.target.value)}
+              />
+            </div>
+            <input
+              type="number"
+              min={1024}
+              max={65535}
+              className="search-input"
+              style={{ width: 76, paddingLeft: 8, height: 32, fontSize: 12 }}
+              value={rsoPort}
+              onChange={(e) => setRsoPort(e.target.value)}
+              title="Port lokalnego callbacku OAuth"
+            />
+            <button
+              type="button"
+              className="btn btn-xs btn-cyan"
+              disabled={!rustBridge.isDesktop || rsoLoggingIn || !rsoClientId.trim()}
+              onClick={handleRsoBrowserLogin}
+            >
+              <Globe size={12} />
+              {rsoLoggingIn ? 'Czekam na zgodę...' : 'Zaloguj przez Riot'}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

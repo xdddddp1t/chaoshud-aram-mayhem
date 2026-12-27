@@ -9,29 +9,15 @@ export const UI_SKINS = [
     id: 'atelier',
     name: 'Atelier',
     badge: 'Nowy',
-    tag: 'Sidebar · Linear Pro',
-    desc: 'Lewy panel nawigacji, 1px światło krawędzi i dużo oddechu.'
+    tag: 'Lewy pasek · Czysty',
+    desc: 'Przejrzysty lewy pasek nawigacji i nowoczesny ciemny kontrast.'
   },
   {
     id: 'classic',
     name: 'Klasyczny',
-    badge: 'v3.8',
-    tag: 'VODKA · Skośny Carbon',
-    desc: 'Poprzedni styl z górnym paskiem, kursywą i skośnymi kartami.'
-  },
-  {
-    id: 'porcelain',
-    name: 'Porcelana',
-    badge: 'Jasny',
-    tag: 'Ciepły Papier · Studio',
-    desc: 'Jasne kartki na ciepłym tle z automatycznym kontrastem tuszu.'
-  },
-  {
-    id: 'obsidian',
-    name: 'Obsidian',
-    badge: 'AMOLED',
-    tag: 'Prawy Dock · Bento #000',
-    desc: 'Czysta czerń OLED, bezramkowe kafelki i prawy panel taktyczny.'
+    badge: 'Górny pasek',
+    tag: 'Górna belka · Carbon',
+    desc: 'Prosty układ z górną belką zakładek i wyraźnymi kartami.'
   }
 ];
 

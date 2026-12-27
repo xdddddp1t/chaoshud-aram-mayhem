@@ -1803,8 +1803,7 @@ export default function App() {
             <div className="vodka-subtabs">
               {[
                 ['history', 'Historia i EOG'],
-                ['account', 'Konto Riot i Personalizacja'],
-                ['runes', 'Strony Run']
+                ['account', 'Profil LoL']
               ].map(([id, label]) => (
                 <button
                   key={id}
@@ -1838,7 +1837,7 @@ export default function App() {
                 <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-2)' }}>
                   {activeTab === 'items'
                     ? 'Encyklopedia wszystkich przedmiotów ARAM'
-                    : 'Konfiguracja ChaosHUD v0.6.0'}
+                    : 'Konfiguracja ChaosHUD v0.6.2'}
                 </span>
               )}
             </div>
@@ -2499,19 +2498,7 @@ export default function App() {
 
             {activeTab === 'history' && profileSubView === 'account' && (
               <ProfileAndRunesTab
-                mode="profile"
                 champion={champion}
-                selectedBuild={selectedBuild}
-                leagueConnected={leagueStatus.connected}
-                onToast={showToast}
-              />
-            )}
-
-            {activeTab === 'history' && profileSubView === 'runes' && (
-              <ProfileAndRunesTab
-                mode="runes"
-                champion={champion}
-                selectedBuild={selectedBuild}
                 leagueConnected={leagueStatus.connected}
                 onToast={showToast}
               />

@@ -221,20 +221,6 @@ export const rustBridge = {
     isTauri
       ? invoke('clear_challenge_tokens')
       : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
-  getRunePages: () => (isTauri ? invoke('get_rune_pages') : Promise.resolve([])),
-  importRunePage: (name, primaryStyleId, subStyleId, selectedPerkIds) =>
-    isTauri
-      ? invoke('import_rune_page', {
-          name: String(name || 'ChaosHUD'),
-          primaryStyleId: Number(primaryStyleId),
-          subStyleId: Number(subStyleId),
-          selectedPerkIds: (selectedPerkIds || []).map(Number)
-        })
-      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
-  deleteRunePage: (pageId) =>
-    isTauri
-      ? invoke('delete_rune_page', { pageId: Number(pageId) })
-      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
   getRsoStatus: () =>
     isTauri
       ? invoke('get_rso_status')
@@ -271,7 +257,7 @@ export const rustBridge = {
       ? invoke('check_for_update')
       : Promise.resolve({
           ok: false,
-          currentVersion: '0.6.1',
+          currentVersion: '0.6.2',
           updateAvailable: false,
           hasVerifiedChecksum: false,
           releaseNotes: '',

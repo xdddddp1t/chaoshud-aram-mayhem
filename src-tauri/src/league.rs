@@ -194,18 +194,6 @@ pub struct RiotAccountDetails {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct RunePageSummary {
-    pub id: i64,
-    pub name: String,
-    pub primary_style_id: i64,
-    pub sub_style_id: i64,
-    pub selected_perk_ids: Vec<i64>,
-    pub current: bool,
-    pub is_editable: bool,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct LolHudConfig {
     pub found: bool,
     pub global_scale: f64,
@@ -2652,7 +2640,12 @@ pub fn parse_honor_ballot_json(val: &Value) -> Option<HonorBallot> {
                         honored_keys.insert(n.to_string());
                     }
                 } else if let Some(obj) = item.as_object() {
-                    if let Some(p) = obj.get("puuid").and_then(|v| v.as_str()) {
+                    if let Some(p) = obj
+                        .get("recipientPuuid")
+                        .or_else(|| obj.get("puuid"))
+                        .or_else(|| obj.get("honoredPlayerPuuid"))
+                        .and_then(|v| v.as_str())
+                    {
                         if !p.is_empty() {
                             honored_keys.insert(p.to_string());
                         }
@@ -2738,33 +2731,45 @@ pub fn parse_honor_ballot_json(val: &Value) -> Option<HonorBallot> {
     let honored_count = allies.iter().filter(|p| p.honored).count() as u32
         + opponents.iter().filter(|p| p.honored).count() as u32;
 
-    let votes_remaining = val
+    // In Riot's modern Multi-Honor API, `votePool.votes` is the TOTAL votes granted for this match
+    // (e.g. 1..4), and `honoredPlayers` lists everyone already voted for (`recipientPuuid`).
+    let pool_votes = val
         .get("votePool")
-        .and_then(|vp| {
-            vp.get("votes")
-                .or_else(|| vp.get("remainingVotes"))
-                .and_then(|v| v.as_u64())
-        })
-        .or_else(|| {
-            val.get("votesRemaining")
-                .or_else(|| val.get("numHonorsLeft"))
-                .or_else(|| val.get("remainingVotes"))
-                .and_then(|v| v.as_u64())
-        })
-        .map(|v| v as u32)
-        .unwrap_or_else(|| 1u32.saturating_sub(honored_count));
+        .and_then(|vp| vp.get("votes").and_then(|v| v.as_u64()))
+        .map(|v| v as u32);
 
-    let pool_total = val
+    let pool_sum = val
         .get("votePool")
         .map(|vp| {
             let from_game = vp.get("fromGamePlayed").and_then(|v| v.as_u64()).unwrap_or(0);
             let from_roll = vp.get("fromRollover").and_then(|v| v.as_u64()).unwrap_or(0);
-            let from_level = vp.get("fromHonorLevel").and_then(|v| v.as_u64()).unwrap_or(0);
-            (from_game + from_roll + from_level) as u32
+            let from_level = vp
+                .get("fromHighHonor")
+                .or_else(|| vp.get("fromHonorLevel"))
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0);
+            let from_recent = vp.get("fromRecentHonors").and_then(|v| v.as_u64()).unwrap_or(0);
+            (from_game + from_roll + from_level + from_recent) as u32
         })
         .unwrap_or(0);
 
-    let votes_total = pool_total.max(votes_remaining + honored_count).clamp(1, 4);
+    let explicit_remaining = val
+        .get("votesRemaining")
+        .or_else(|| val.get("numHonorsLeft"))
+        .or_else(|| val.get("remainingVotes"))
+        .and_then(|v| v.as_u64())
+        .map(|v| v as u32);
+
+    let votes_total = pool_votes
+        .unwrap_or(pool_sum)
+        .max(explicit_remaining.map(|r| r + honored_count).unwrap_or(0))
+        .max(honored_count)
+        .clamp(1, 4);
+
+    let votes_remaining = match explicit_remaining {
+        Some(rem) => rem.min(votes_total),
+        None => votes_total.saturating_sub(honored_count),
+    };
 
     Some(HonorBallot {
         game_id,
@@ -2773,6 +2778,43 @@ pub fn parse_honor_ballot_json(val: &Value) -> Option<HonorBallot> {
         allies,
         opponents,
     })
+}
+
+async fn resolve_missing_honor_names(
+    client: &Client,
+    base_url: &str,
+    auth_header: &str,
+    list: &mut [HonorPlayerCandidate],
+) {
+    for p in list.iter_mut() {
+        let missing = p.summoner_name.trim().is_empty() || p.summoner_name == "Gracz";
+        if !missing || p.puuid.is_empty() {
+            continue;
+        }
+        if let Ok(r) = client
+            .get(format!(
+                "{}/lol-summoner/v2/summoners/puuid/{}",
+                base_url, p.puuid
+            ))
+            .header("Authorization", auth_header)
+            .send()
+            .await
+        {
+            if r.status().is_success() {
+                if let Ok(v) = r.json::<Value>().await {
+                    if let Some(name) = v
+                        .get("gameName")
+                        .or_else(|| v.get("displayName"))
+                        .or_else(|| v.get("internalName"))
+                        .and_then(|x| x.as_str())
+                        .filter(|s| !s.trim().is_empty())
+                    {
+                        p.summoner_name = name.to_string();
+                    }
+                }
+            }
+        }
+    }
 }
 
 async fn fetch_honor_ballot(
@@ -2790,7 +2832,10 @@ async fn fetch_honor_ballot(
         return None;
     }
     let val: Value = resp.json().await.ok()?;
-    parse_honor_ballot_json(&val)
+    let mut ballot = parse_honor_ballot_json(&val)?;
+    resolve_missing_honor_names(client, base_url, auth_header, &mut ballot.allies).await;
+    resolve_missing_honor_names(client, base_url, auth_header, &mut ballot.opponents).await;
+    Some(ballot)
 }
 
 pub async fn lcu_honor_player(
@@ -2814,11 +2859,42 @@ pub async fn lcu_honor_player(
         honor_type.trim()
     };
 
-    let payloads = [
+    let mut last_status = 0u16;
+    let mut last_err_detail = String::new();
+
+    // 1. Modern Riot Multi-Honor API (Patch 14.19+ / Season 16): POST /lol-honor/v1/honor
+    if !puuid.trim().is_empty() {
+        let modern_body = json!({
+            "recipientPuuid": puuid.trim(),
+            "honorType": cat
+        });
+        if let Ok(r) = client
+            .post(format!("{}/lol-honor/v1/honor", base_url))
+            .header("Authorization", &auth)
+            .json(&modern_body)
+            .send()
+            .await
+        {
+            last_status = r.status().as_u16();
+            if r.status().is_success() {
+                return LobbyActionResult {
+                    ok: true,
+                    message: "Przyznano honor graczowi!".to_string(),
+                };
+            }
+            if let Ok(txt) = r.text().await {
+                if !txt.trim().is_empty() {
+                    last_err_detail = txt.chars().take(120).collect();
+                }
+            }
+        }
+    }
+
+    // 2. Fallback for legacy clients: POST /lol-honor-v2/v1/honor-player
+    let legacy_payloads = [
         json!({
             "gameId": game_id,
             "honorCategory": cat,
-            "honorType": cat,
             "summonerId": summoner_id,
             "puuid": puuid
         }),
@@ -2828,16 +2904,9 @@ pub async fn lcu_honor_player(
             "summonerId": summoner_id,
             "puuid": puuid
         }),
-        json!({
-            "gameId": game_id,
-            "honorType": "VOTED",
-            "summonerId": summoner_id,
-            "puuid": puuid
-        }),
     ];
 
-    let mut last_status = 0u16;
-    for body in &payloads {
+    for body in &legacy_payloads {
         if let Ok(r) = client
             .post(format!("{}/lol-honor-v2/v1/honor-player", base_url))
             .header("Authorization", &auth)
@@ -2857,7 +2926,11 @@ pub async fn lcu_honor_player(
 
     LobbyActionResult {
         ok: false,
-        message: format!("Nie udało się przyznać honoru (HTTP {})", last_status),
+        message: if last_err_detail.is_empty() {
+            format!("Nie udało się przyznać honoru (HTTP {})", last_status)
+        } else {
+            format!("Nie udało się przyznać honoru (HTTP {}): {}", last_status, last_err_detail)
+        },
     }
 }
 
@@ -2871,39 +2944,43 @@ pub async fn lcu_skip_honor(client: &Client, game_id: i64) -> LobbyActionResult 
     let base_url = lock.base_url();
     let auth = lock.auth_header();
 
-    let body = json!({
-        "gameId": game_id,
-        "honorCategory": "OPT_OUT",
-        "honorType": "OPT_OUT",
-        "summonerId": 0,
-        "puuid": ""
-    });
-
-    if let Ok(r) = client
-        .post(format!("{}/lol-honor-v2/v1/honor-player", base_url))
-        .header("Authorization", &auth)
-        .json(&body)
-        .send()
-        .await
-    {
-        if r.status().is_success() {
-            return LobbyActionResult {
-                ok: true,
-                message: "Przeszło do ekranu po meczu".to_string(),
-            };
-        }
-    }
-
+    // 1. Modern Multi-Honor finalize ballot + advance PreEndOfGame sequence step!
     let _ = client
-        .post(format!("{}/lol-honor-v2/v1/vote-completion", base_url))
+        .post(format!("{}/lol-honor/v1/ballot", base_url))
         .header("Authorization", &auth)
         .header("Content-Length", "0")
         .send()
         .await;
 
+    let _ = client
+        .post(format!(
+            "{}/lol-pre-end-of-game/v1/complete/honor-vote",
+            base_url
+        ))
+        .header("Authorization", &auth)
+        .header("Content-Length", "0")
+        .send()
+        .await;
+
+    // 2. Legacy client fallback
+    if game_id > 0 {
+        let body = json!({
+            "gameId": game_id,
+            "honorCategory": "OPT_OUT",
+            "summonerId": 0,
+            "puuid": ""
+        });
+        let _ = client
+            .post(format!("{}/lol-honor-v2/v1/honor-player", base_url))
+            .header("Authorization", &auth)
+            .json(&body)
+            .send()
+            .await;
+    }
+
     LobbyActionResult {
         ok: true,
-        message: "Zamknięto ekran honoru".to_string(),
+        message: "Zakończono ekran honoru".to_string(),
     }
 }
 
@@ -3307,147 +3384,6 @@ pub async fn lcu_clear_challenge_tokens(client: &Client) -> LobbyActionResult {
         Ok(r) => LobbyActionResult {
             ok: false,
             message: format!("Nie udało się zaktualizować odznak (HTTP {})", r.status().as_u16()),
-        },
-        Err(e) => LobbyActionResult {
-            ok: false,
-            message: format!("Błąd LCU: {}", e),
-        },
-    }
-}
-
-pub async fn lcu_get_rune_pages(client: &Client) -> Vec<RunePageSummary> {
-    let Some(lock) = read_lockfile() else {
-        return Vec::new();
-    };
-    let Ok(r) = client
-        .get(format!("{}/lol-perks/v1/pages", lock.base_url()))
-        .header("Authorization", lock.auth_header())
-        .send()
-        .await
-    else {
-        return Vec::new();
-    };
-    if !r.status().is_success() {
-        return Vec::new();
-    }
-    let Ok(arr) = r.json::<Vec<Value>>().await else {
-        return Vec::new();
-    };
-    arr.into_iter()
-        .filter_map(|p| {
-            let id = p.get("id").and_then(|v| v.as_i64())?;
-            let is_editable = p.get("isEditable").and_then(|v| v.as_bool()).unwrap_or(false);
-            if !is_editable {
-                return None;
-            }
-            Some(RunePageSummary {
-                id,
-                name: p.get("name").and_then(|v| v.as_str()).unwrap_or("Strona run").to_string(),
-                primary_style_id: p.get("primaryStyleId").and_then(|v| v.as_i64()).unwrap_or(0),
-                sub_style_id: p.get("subStyleId").and_then(|v| v.as_i64()).unwrap_or(0),
-                selected_perk_ids: p
-                    .get("selectedPerkIds")
-                    .and_then(|v| v.as_array())
-                    .map(|a| a.iter().filter_map(|x| x.as_i64()).collect())
-                    .unwrap_or_default(),
-                current: p.get("current").and_then(|v| v.as_bool()).unwrap_or(false),
-                is_editable,
-            })
-        })
-        .collect()
-}
-
-pub async fn lcu_import_rune_page(
-    client: &Client,
-    name: &str,
-    primary_style_id: i64,
-    sub_style_id: i64,
-    selected_perk_ids: Vec<i64>,
-) -> LobbyActionResult {
-    let Some(lock) = read_lockfile() else {
-        return LobbyActionResult {
-            ok: false,
-            message: "Klient LoL nie jest uruchomiony".to_string(),
-        };
-    };
-    let base_url = lock.base_url();
-    let auth = lock.auth_header();
-
-    let pages = lcu_get_rune_pages(client).await;
-    if let Some(existing) = pages
-        .iter()
-        .find(|p| p.name.starts_with("ChaosHUD:") && p.is_editable)
-        .or_else(|| pages.iter().find(|p| p.current && p.is_editable))
-    {
-        let _ = client
-            .delete(format!("{}/lol-perks/v1/pages/{}", base_url, existing.id))
-            .header("Authorization", &auth)
-            .send()
-            .await;
-    }
-
-    let body = json!({
-        "name": name,
-        "primaryStyleId": primary_style_id,
-        "subStyleId": sub_style_id,
-        "selectedPerkIds": selected_perk_ids,
-        "current": true
-    });
-
-    match client
-        .post(format!("{}/lol-perks/v1/pages", base_url))
-        .header("Authorization", &auth)
-        .json(&body)
-        .send()
-        .await
-    {
-        Ok(r) if r.status().is_success() => {
-            if let Ok(created) = r.json::<Value>().await {
-                if let Some(pid) = created.get("id").and_then(|v| v.as_i64()) {
-                    let _ = client
-                        .put(format!("{}/lol-perks/v1/currentpage", base_url))
-                        .header("Authorization", &auth)
-                        .json(&pid)
-                        .send()
-                        .await;
-                }
-            }
-            LobbyActionResult {
-                ok: true,
-                message: format!("Zaimportowano stronę run: {}", name),
-            }
-        }
-        Ok(r) => LobbyActionResult {
-            ok: false,
-            message: format!("Nie udało się zapisać strony run (HTTP {})", r.status().as_u16()),
-        },
-        Err(e) => LobbyActionResult {
-            ok: false,
-            message: format!("Błąd LCU: {}", e),
-        },
-    }
-}
-
-pub async fn lcu_delete_rune_page(client: &Client, page_id: i64) -> LobbyActionResult {
-    let Some(lock) = read_lockfile() else {
-        return LobbyActionResult {
-            ok: false,
-            message: "Klient LoL nie jest uruchomiony".to_string(),
-        };
-    };
-    match client
-        .delete(format!("{}/lol-perks/v1/pages/{}", lock.base_url(), page_id))
-        .header("Authorization", lock.auth_header())
-        .send()
-        .await
-    {
-        Ok(r) if r.status().is_success() => LobbyActionResult {
-            ok: true,
-            message: "Usunięto stronę run".to_string(),
-        },
-        Ok(r) => LobbyActionResult {
-            ok: false,
-            message: format!("Nie można usunąć strony run (HTTP {})", r.status().as_u16()),
         },
         Err(e) => LobbyActionResult {
             ok: false,
@@ -4395,7 +4331,11 @@ pub async fn poll_league_once_ex(
                     clean_raw.as_str(),
                     "PreEndOfGame" | "EndOfGame" | "WaitingForStats"
                 ) {
-                    honor_ballot = fetch_honor_ballot(client, &base_url, &auth_header).await;
+                    if let Some(b) = fetch_honor_ballot(client, &base_url, &auth_header).await {
+                        if clean_raw == "PreEndOfGame" || b.votes_remaining > 0 {
+                            honor_ballot = Some(b);
+                        }
+                    }
                     if let Ok(eog_resp) = client
                         .get(format!(
                             "{}/lol-end-of-game/v1/eog-stats-block",
@@ -4663,8 +4603,8 @@ mod tests {
     fn test_parse_honor_ballot_multi_honor() {
         let sample = json!({
             "gameId": 99887766,
-            "votePool": { "votes": 3, "fromGamePlayed": 1, "fromRollover": 2, "fromHonorLevel": 1 },
-            "honoredPlayers": ["puuid-ori"],
+            "votePool": { "votes": 4, "fromGamePlayed": 1, "fromRollover": 2, "fromHighHonor": 1 },
+            "honoredPlayers": [{ "recipientPuuid": "puuid-ori", "honorType": "HEART" }],
             "eligibleAllies": [
                 {
                     "summonerId": 101,

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Award, Check, X, Sparkles } from 'lucide-react';
 import { getChampionByKey, getChampionById, findChampionByName } from '../engine/recommender';
 
@@ -33,6 +33,13 @@ export default function HonorScreenStage({
 }) {
   const [busyKey, setBusyKey] = useState(null);
   const [localHonored, setLocalHonored] = useState({});
+  const autoSubmitSentRef = useRef(false);
+
+  // Reset local tracking whenever a new match ballot arrives
+  useEffect(() => {
+    setLocalHonored({});
+    autoSubmitSentRef.current = false;
+  }, [ballot?.gameId]);
 
   if (!ballot) return null;
 
@@ -75,6 +82,13 @@ export default function HonorScreenStage({
       );
       if (res?.ok) {
         setLocalHonored((prev) => ({ ...prev, [key]: true }));
+        // If this was the final vote, auto-submit ballot & advance PreEndOfGame just like Riot's real client!
+        if (votesRemaining <= 1 && !autoSubmitSentRef.current && onSkipHonor) {
+          autoSubmitSentRef.current = true;
+          setTimeout(() => {
+            onSkipHonor(ballot.gameId);
+          }, 800);
+        }
       }
     } finally {
       setBusyKey(null);

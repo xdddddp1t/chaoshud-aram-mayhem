@@ -48,8 +48,27 @@ export function getItemIconUrl(numId, knownIcon = null) {
   return `https://ddragon.leagueoflegends.com/cdn/${activeDdragonVer}/img/item/${numId}.png`;
 }
 
+const SPELL_ID_TO_KEY = {
+  1: 'SummonerBoost',
+  3: 'SummonerExhaust',
+  4: 'SummonerFlash',
+  6: 'SummonerHaste',
+  7: 'SummonerHeal',
+  11: 'SummonerSmite',
+  12: 'SummonerTeleport',
+  13: 'SummonerMana',
+  14: 'SummonerDot',
+  21: 'SummonerBarrier',
+  32: 'SummonerSnowball'
+};
+
 export function getSpellIconUrl(spellIconKey) {
-  return `https://ddragon.leagueoflegends.com/cdn/${activeDdragonVer}/img/spell/${spellIconKey}.png`;
+  const num = Number(spellIconKey);
+  const resolved =
+    Number.isFinite(num) && SPELL_ID_TO_KEY[num]
+      ? SPELL_ID_TO_KEY[num]
+      : String(spellIconKey || 'SummonerFlash').replace(/\.png$/i, '');
+  return `https://ddragon.leagueoflegends.com/cdn/${activeDdragonVer}/img/spell/${resolved}.png`;
 }
 
 export function getProfileIconUrl(iconId = 29) {

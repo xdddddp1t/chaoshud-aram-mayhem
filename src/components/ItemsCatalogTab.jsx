@@ -11,6 +11,26 @@ import {
 } from 'lucide-react';
 import { ALL_ITEMS, ALL_AUGMENTS } from '../engine/recommender';
 import { ITEM_CATEGORIES, getItemCategories } from '../engine/itemCatalog';
+import LolStatIcon from './LolStatIcon';
+
+const CAT_TO_STAT_ICON = {
+  ap: 'ap',
+  ad: 'ad',
+  as: 'as',
+  crit: 'crit',
+  lethality: 'lethality',
+  mpen: 'mpen',
+  hp: 'hp',
+  armor: 'armor',
+  mr: 'mr',
+  ah: 'ah',
+  mana: 'mana',
+  lifesteal: 'lifesteal',
+  shield_supp: 'heal',
+  boots: 'ms',
+  antiheal: 'lifesteal',
+  burn: 'ap'
+};
 
 const TIER_RANK = { S: 5, A: 4, B: 3, C: 2, D: 1 };
 
@@ -280,14 +300,16 @@ export default function ItemsCatalogTab({
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
             {ITEM_CATEGORIES.map((c) => {
               const active = selectedCats.includes(c.id);
+              const statKey = CAT_TO_STAT_ICON[c.id];
               return (
                 <button
                   key={c.id}
                   type="button"
                   className={`pill-btn ${active ? 'active' : ''}`}
-                  style={{ fontSize: 11, padding: '3px 9px' }}
+                  style={{ fontSize: 11, padding: '3px 9px', display: 'inline-flex', alignItems: 'center', gap: 5 }}
                   onClick={() => toggleCat(c.id)}
                 >
+                  {statKey && <LolStatIcon stat={statKey} size={12} />}
                   {c.label} <span style={{ opacity: 0.65 }}>({catCounts[c.id] || 0})</span>
                 </button>
               );

@@ -139,10 +139,9 @@ export default function OverlayRoot() {
     [enemyItemsKey]
   );
 
+  // Zero-CPU idle optimization: ONLY mount OverlayView when overlay is actually visible or in preview mode!
   const overlayShouldMount = Boolean(
-    overlayStatus?.visible ||
-      overlayStatus?.previewMode ||
-      leagueStatus.phase === 'in_game'
+    overlayStatus?.visible || overlayStatus?.previewMode
   );
 
   const liveEnemyProfile = useMemo(() => {

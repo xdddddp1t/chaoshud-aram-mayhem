@@ -354,12 +354,12 @@ export default function PartyLobbyStage({
             >
               <Star size={11} /> Auto-Pick ({(settings.favoriteChampionKeys || []).length})
             </button>
-            {onPreviewMatchLayout && (
+            {settings?.developerMode && onPreviewMatchLayout && (
               <button type="button" className="btn btn-xs" onClick={onPreviewMatchLayout}>
                 <Eye size={11} /> Podgląd meczu
               </button>
             )}
-            {onPreviewHonor && (
+            {settings?.developerMode && onPreviewHonor && (
               <button type="button" className="btn btn-xs" onClick={onPreviewHonor}>
                 <Award size={11} /> Podgląd Honoru
               </button>

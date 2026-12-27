@@ -651,8 +651,8 @@ export default function ProfileAndRunesTab({
       {/* STUDIO NAVIGATION PILLS */}
       <div className="profile-studio-tabs">
         {[
-          ['appearance', 'Wygląd (Galeria Skórek · Ikony · Ramka)', ImageIcon],
-          ['presence', 'Karta Znajomych (Hovercard · Ranga)', User],
+          ['appearance', 'Wygląd (Posiadane Skórki · Ikony · Ramka)', ImageIcon],
+          ['presence', 'Status i Obecność (LCU)', User],
           ['challenges', 'Tytuły i 3 Medaliony', Crown],
           ['loot', 'Warsztat Hextech i Podium Maestrii', Package]
         ].map(([id, label, IconComp]) => (
@@ -678,41 +678,49 @@ export default function ProfileAndRunesTab({
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
               <div>
                 <span className="section-title">
-                  <ImageIcon size={14} color="var(--cyan)" /> Galeria Skórek na Tło ({bgChamp?.name})
+                  <ImageIcon size={14} color="var(--cyan)" /> Posiadane Skórki na Tło ({bgChamp?.name})
                 </span>
                 <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>
-                  Kliknij dowolną skórkę — podgląd na banerze u góry zmienia się natychmiast!
+                  Zgodnie z Riot ToS jako tło profilu możesz ustawić wyłącznie posiadane skórki.
                 </div>
               </div>
               <button
                 type="button"
                 className="btn btn-xs btn-cyan"
-                disabled={!connected || !selectedSkin?.id || savingAction === 'bg'}
+                disabled={!connected || !selectedSkin?.id || !selectedSkin?.owned || savingAction === 'bg'}
                 onClick={() => handleApplyBg()}
               >
                 <Check size={12} /> Ustaw w kliencie LoL
               </button>
             </div>
 
-            {/* VISUAL 16:9 SPLASH ART CARDS GRID */}
+            {/* VISUAL 16:9 SPLASH ART CARDS GRID (OWNED-ONLY APPLY PER RIOT TOS) */}
             <div className="bg-skin-visual-grid">
               {loadingSkins ? (
                 <div style={{ fontSize: 12, color: 'var(--text-3)', gridColumn: '1 / -1' }}>
                   Wczytywanie skórek dla {bgChamp?.name}...
                 </div>
               ) : (
-                champSkins.map((sk) => {
+                [...champSkins]
+                  .sort((a, b) => Number(Boolean(b.owned)) - Number(Boolean(a.owned)))
+                  .map((sk) => {
                   const isSel = Number(selectedSkin?.id) === Number(sk.id);
                   const isCurrent = Number(account?.backgroundSkinId) === Number(sk.id);
+                  const isOwned = Boolean(sk.owned);
                   const thumbUrl = `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${bgChamp?.id || 'Ahri'}_${sk.skinNum}.jpg`;
                   return (
                     <button
                       key={sk.id}
                       type="button"
-                      className={`bg-skin-visual-card ${isSel ? 'selected' : ''} ${isCurrent ? 'equipped' : ''}`}
-                      onClick={() => setSelectedSkin(sk)}
-                      onDoubleClick={() => connected && handleApplyBg(sk.id)}
-                      title={`${sk.name} — kliknij, aby podejrzeć · kliknij 2×, aby ustawić`}
+                      disabled={!isOwned}
+                      className={`bg-skin-visual-card ${isSel ? 'selected' : ''} ${isCurrent ? 'equipped' : ''} ${!isOwned ? 'locked-skin' : ''}`}
+                      onClick={() => isOwned && setSelectedSkin(sk)}
+                      onDoubleClick={() => connected && isOwned && handleApplyBg(sk.id)}
+                      title={
+                        isOwned
+                          ? `${sk.name} — kliknij, aby podejrzeć · kliknij 2×, aby ustawić`
+                          : `${sk.name} — nieposiadana (zablokowane zgodnie z Riot ToS)`
+                      }
                     >
                       <img
                         src={thumbUrl}
@@ -727,6 +735,7 @@ export default function ProfileAndRunesTab({
                       <div className="bg-skin-visual-overlay">
                         <span className="bg-skin-visual-name">{sk.name}</span>
                         {isCurrent && <span className="bg-skin-eq-dot">✓</span>}
+                        {!isOwned && <span className="bg-skin-lock-tag">Zablokowana</span>}
                       </div>
                     </button>
                   );
@@ -768,26 +777,9 @@ export default function ProfileAndRunesTab({
             <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <span className="section-title">
-                  <Sparkles size={14} color="var(--cyan)" /> Twoje Ikony ({ownedIcons.length})
+                  <Sparkles size={14} color="var(--cyan)" /> Twoje Posiadane Ikony ({ownedIcons.length})
                 </span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <input
-                    type="number"
-                    className="search-input"
-                    style={{ width: 78, height: 28, paddingLeft: 8, fontSize: 11.5 }}
-                    value={iconIdDraft}
-                    onChange={(e) => setIconIdDraft(e.target.value)}
-                    title="Wpisz numer ID ikony (np. 29)"
-                  />
-                  <button
-                    type="button"
-                    className="btn btn-xs btn-cyan"
-                    disabled={!connected || savingAction === 'icon'}
-                    onClick={() => handleApplyIcon()}
-                  >
-                    Ustaw ID
-                  </button>
-                </div>
+                <span style={{ fontSize: 11, color: 'var(--text-3)' }}>Kliknij ikonę, aby ustawić</span>
               </div>
 
               <div className="search-wrap">
@@ -867,12 +859,26 @@ export default function ProfileAndRunesTab({
                 <div className="prestige-crest-grid">
                   {PRESTIGE_CREST_LEVELS.map((lv) => {
                     const active = Number(prestigeCrest) === lv.id;
+                    const summLv = Number(prof?.summonerLevel || 1);
+                    const maxUnlocked =
+                      summLv >= 500
+                        ? 21
+                        : summLv >= 30
+                        ? Math.min(20, 2 + Math.floor((summLv - 25) / 25))
+                        : 1;
+                    const unlocked = !connected || lv.id <= maxUnlocked;
                     return (
                       <button
                         key={lv.id}
                         type="button"
-                        className={`prestige-chip ${active ? 'active' : ''}`}
-                        onClick={() => setPrestigeCrest(lv.id)}
+                        disabled={!unlocked}
+                        className={`prestige-chip ${active ? 'active' : ''} ${!unlocked ? 'locked' : ''}`}
+                        onClick={() => unlocked && setPrestigeCrest(lv.id)}
+                        title={
+                          unlocked
+                            ? `Ramka poziomu: ${lv.label}`
+                            : `Wymaga wyższego poziomu konta (Twój poziom: ${summLv})`
+                        }
                       >
                         <span className="prestige-gem" style={{ background: lv.color }} />
                         <span>{lv.label}</span>
@@ -989,11 +995,11 @@ export default function ProfileAndRunesTab({
             </div>
           </div>
 
-          {/* RIGHT: VISUAL SVG RANK SHIELD PICKER */}
-          <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {/* RIGHT: RIOT-TOS-COMPLIANT REAL RANKED & PRESENCE SUMMARY (ZERO FAKE RANK SPOOFING!) */}
+          <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <span className="section-title">
-                <Award size={14} color="var(--cyan)" /> Wybierz Tarczę Rangi (Hovercard)
+                <Award size={14} color="var(--cyan)" /> Zapisz Status w Kliencie LoL
               </span>
               <button
                 type="button"
@@ -1001,68 +1007,51 @@ export default function ProfileAndRunesTab({
                 disabled={!connected || savingAction === 'presence'}
                 onClick={() => handleSavePresence()}
               >
-                Zapisz w LoL
+                <Check size={12} /> Zapisz status
               </button>
             </div>
 
-            <div className="rank-shield-grid">
-              {HOVERCARD_TIERS.map((t) => {
-                const active = hoverTier === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    className={`rank-shield-card ${active ? 'active' : ''}`}
-                    onClick={() => setHoverTier(t.id)}
-                  >
-                    <RankEmblemSvg tier={t.id} size={30} />
-                    <span>{t.label}</span>
-                  </button>
-                );
-              })}
+            <div className="profile-wallet-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
+              <div className="profile-stat-tile">
+                <span className="profile-stat-lbl">Ranga Solo / Duo</span>
+                <strong className="profile-stat-val" style={{ fontSize: 13 }}>
+                  {account?.rankedSolo || 'Unranked'}
+                </strong>
+              </div>
+              <div className="profile-stat-tile">
+                <span className="profile-stat-lbl">Ranga Flex 5v5</span>
+                <strong className="profile-stat-val" style={{ fontSize: 13 }}>
+                  {account?.rankedFlex || 'Unranked'}
+                </strong>
+              </div>
+              <div className="profile-stat-tile">
+                <span className="profile-stat-lbl">Poziom Honoru</span>
+                <strong className="profile-stat-val" style={{ fontSize: 13 }}>
+                  Poziom {account?.honorLevel ?? 0} ({account?.honorCheckpoint ?? 0}/3)
+                </strong>
+              </div>
+              <div className="profile-stat-tile">
+                <span className="profile-stat-lbl">Punkty Wyzwań</span>
+                <strong className="profile-stat-val" style={{ fontSize: 13 }}>
+                  {Number(account?.challengePoints || 0).toLocaleString('pl-PL')} pkt
+                </strong>
+              </div>
             </div>
 
-            {hoverTier !== 'KEEP' &&
-              hoverTier !== 'UNRANKED' &&
-              !['MASTER', 'GRANDMASTER', 'CHALLENGER'].includes(hoverTier) && (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                  <span className="setting-group-label" style={{ marginBottom: 0 }}>Dywizja</span>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    {['I', 'II', 'III', 'IV'].map((d) => (
-                      <button
-                        key={d}
-                        type="button"
-                        className={`pill-btn ${hoverDiv === d ? 'active' : ''}`}
-                        onClick={() => setHoverDiv(d)}
-                      >
-                        {d}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-            {hoverTier !== 'KEEP' && (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-                <span className="setting-group-label" style={{ marginBottom: 0 }}>Kolejka</span>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {[
-                    ['RANKED_SOLO_5x5', 'Solo / Duo'],
-                    ['RANKED_FLEX_SR', 'Flex 5v5'],
-                    ['RANKED_TFT', 'TFT']
-                  ].map(([q, lbl]) => (
-                    <button
-                      key={q}
-                      type="button"
-                      className={`pill-btn ${hoverQueue === q ? 'active' : ''}`}
-                      onClick={() => setHoverQueue(q)}
-                    >
-                      {lbl}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+            <div
+              style={{
+                padding: '10px 12px',
+                borderRadius: 10,
+                background: 'rgba(16, 185, 129, 0.08)',
+                border: '1px solid rgba(16, 185, 129, 0.24)',
+                fontSize: 11.5,
+                color: 'var(--text-2)',
+                lineHeight: 1.5
+              }}
+            >
+              <strong style={{ color: '#34d399' }}>Zgodność z Riot Games ToS:</strong>{' '}
+              ChaosHub pozwala edytować wyłącznie Twój realny status dostępności i opis pod nickiem. Podszywanie się pod nieposiadaną rangę zostało usunięte, aby aplikacja była gotowa do rejestracji w Riot Developer Portal.
+            </div>
           </div>
         </div>
       )}

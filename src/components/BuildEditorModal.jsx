@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Plus, Trash2, ArrowUp, ArrowDown, Search, Save, RotateCcw } from 'lucide-react';
 import { ALL_ITEMS, getItem } from '../engine/recommender';
 import { getItemCategories } from '../engine/itemCatalog';
@@ -113,7 +114,7 @@ export default function BuildEditorModal({
     });
   };
 
-  return (
+  return createPortal(
     <div
       className="champ-modal-backdrop"
       onMouseDown={(e) => {
@@ -335,6 +336,7 @@ export default function BuildEditorModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

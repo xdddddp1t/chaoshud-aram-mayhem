@@ -43,6 +43,7 @@ import HonorScreenStage from './HonorScreenStage';
 import PostGameEogBoard from './PostGameEogBoard';
 import ChampionBuildsModal from './ChampionBuildsModal';
 import AugmentCard from './AugmentCard';
+import LolStatIcon from './LolStatIcon';
 import { getItemIconUrl } from '../utils/ddragon';
 import { rustBridge } from '../bridge';
 
@@ -819,18 +820,18 @@ const GameTab = React.memo(function GameTab({
             )}
           </div>
 
-          {/* COMPACT KEY STATS + COLLAPSIBLE FULL COMBAT STATS */}
+          {/* COMPACT KEY STATS + COLLAPSIBLE FULL COMBAT STATS WITH OFFICIAL LOL STAT ICONS */}
           <div className="gra-stat-pills">
             <span>
               KDA <strong>{st.kills ?? 0}/{st.deaths ?? 0}/{st.assists ?? 0}</strong>
             </span>
             {(st.abilityPower ?? 0) >= (st.attackDamage ?? 0) ? (
-              <span>AP <strong>{st.abilityPower ?? 0}</strong></span>
+              <span><LolStatIcon stat="ap" size={13} /> AP <strong>{st.abilityPower ?? 0}</strong></span>
             ) : (
-              <span>AD <strong>{st.attackDamage ?? 0}</strong></span>
+              <span><LolStatIcon stat="ad" size={13} /> AD <strong>{st.attackDamage ?? 0}</strong></span>
             )}
-            <span>Haste <strong>{st.abilityHaste ?? 0}</strong></span>
-            <span>HP <strong>{st.maxHealth ?? 0}</strong></span>
+            <span><LolStatIcon stat="ah" size={13} /> AH <strong>{st.abilityHaste ?? 0}</strong></span>
+            <span><LolStatIcon stat="hp" size={13} /> HP <strong>{st.maxHealth ?? 0}</strong></span>
             <button
               type="button"
               className="stat-toggle-btn"
@@ -842,26 +843,28 @@ const GameTab = React.memo(function GameTab({
             {showAllStats && (
               <>
                 {(st.abilityPower ?? 0) >= (st.attackDamage ?? 0) ? (
-                  <span>AD <strong>{st.attackDamage ?? 0}</strong></span>
+                  <span><LolStatIcon stat="ad" size={13} /> AD <strong>{st.attackDamage ?? 0}</strong></span>
                 ) : (
-                  <span>AP <strong>{st.abilityPower ?? 0}</strong></span>
+                  <span><LolStatIcon stat="ap" size={13} /> AP <strong>{st.abilityPower ?? 0}</strong></span>
                 )}
-                <span>AS <strong>{((st.attackSpeedX100 ?? 0) / 100).toFixed(2)}</strong></span>
-                <span>Crit <strong>{st.critChance ?? 0}%</strong></span>
-                <span>Arm <strong>{st.armor ?? 0}</strong></span>
-                <span>MR <strong>{st.magicResist ?? 0}</strong></span>
+                <span><LolStatIcon stat="as" size={13} /> AS <strong>{((st.attackSpeedX100 ?? 0) / 100).toFixed(2)}</strong></span>
+                <span><LolStatIcon stat="crit" size={13} /> Crit <strong>{st.critChance ?? 0}%</strong></span>
+                <span><LolStatIcon stat="armor" size={13} /> Arm <strong>{st.armor ?? 0}</strong></span>
+                <span><LolStatIcon stat="mr" size={13} /> MR <strong>{st.magicResist ?? 0}</strong></span>
                 {((st.magicPenFlat ?? 0) > 0 || (st.magicPenPct ?? 0) > 0) && (
-                  <span>MPen <strong>{st.magicPenFlat ?? 0} / {st.magicPenPct ?? 0}%</strong></span>
+                  <span><LolStatIcon stat="mpen" size={13} /> MPen <strong>{st.magicPenFlat ?? 0} / {st.magicPenPct ?? 0}%</strong></span>
                 )}
                 {((st.armorPenFlat ?? 0) > 0 || (st.armorPenPct ?? 0) > 0) && (
-                  <span>Leth/Pen <strong>{st.armorPenFlat ?? 0} / {st.armorPenPct ?? 0}%</strong></span>
+                  <span><LolStatIcon stat="lethality" size={13} /> Leth/Pen <strong>{st.armorPenFlat ?? 0} / {st.armorPenPct ?? 0}%</strong></span>
                 )}
                 {((st.omnivamp ?? 0) > 0 || (st.lifesteal ?? 0) > 0) && (
-                  <span>Vamp/LS <strong>{st.omnivamp ?? 0}% / {st.lifesteal ?? 0}%</strong></span>
+                  <span><LolStatIcon stat="lifesteal" size={13} /> Vamp/LS <strong>{st.omnivamp ?? 0}% / {st.lifesteal ?? 0}%</strong></span>
                 )}
-                <span>Tenacity <strong>{st.tenacity ?? 0}%</strong></span>
-                <span>MS <strong>{st.moveSpeed ?? 0}</strong></span>
-                {(st.attackRange ?? 0) > 0 && <span>Zasięg <strong>{st.attackRange}</strong></span>}
+                <span><LolStatIcon stat="tenacity" size={13} /> Ten <strong>{st.tenacity ?? 0}%</strong></span>
+                <span><LolStatIcon stat="ms" size={13} /> MS <strong>{st.moveSpeed ?? 0}</strong></span>
+                {(st.attackRange ?? 0) > 0 && (
+                  <span><LolStatIcon stat="range" size={13} /> Zasięg <strong>{st.attackRange}</strong></span>
+                )}
               </>
             )}
           </div>

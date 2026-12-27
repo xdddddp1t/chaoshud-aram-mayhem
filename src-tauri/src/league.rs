@@ -438,12 +438,63 @@ pub struct HonorBallot {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
+pub struct ScoutedTag {
+    pub label: String,
+    pub tone: String, // "good" | "warn" | "bad" | "info"
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ScoutedPlayer {
+    pub puuid: String,
+    pub summoner_id: i64,
+    pub riot_id: String,
+    pub summoner_name: String,
+    pub profile_icon_id: i64,
+    pub summoner_level: u32,
+    pub team_id: i64, // 100 = blue/ally-side, 200 = red/enemy-side
+    pub is_ally: bool,
+    pub is_me: bool,
+    pub champion_key: i64,
+    pub spell1_id: i64,
+    pub spell2_id: i64,
+    pub solo_tier: String,
+    pub solo_division: String,
+    pub solo_lp: i64,
+    pub solo_wins: u32,
+    pub solo_losses: u32,
+    pub flex_tier: String,
+    pub flex_division: String,
+    pub mastery_level: u32,
+    pub mastery_points: i64,
+    pub top_mastery_keys: Vec<i64>,
+    pub recent_games: u32,
+    pub recent_wins: u32,
+    pub recent_avg_kills: f32,
+    pub recent_avg_deaths: f32,
+    pub recent_avg_assists: f32,
+    pub tags: Vec<ScoutedTag>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MatchScoutingPayload {
+    pub ok: bool,
+    pub game_id: i64,
+    pub queue_id: Option<i64>,
+    pub players: Vec<ScoutedPlayer>,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct LeagueStatus {
     pub connected: bool,
     /// Normalized UI phase: "offline" | "menu" | "lobby" | "matchmaking" | "ready_check" | "champ_select" | "game_start" | "loading" | "in_game" | "reconnect" | "end_of_game" | "error"
     pub phase: String,
     /// Exact raw string returned by LCU `/lol-gameflow/v1/gameflow-phase` (e.g. "None", "Lobby", "ChampSelect", "EndOfGame")
     pub raw_gameflow_phase: String,
+    pub game_id: Option<i64>,
     pub queue_id: Option<i64>,
     pub client_patch: Option<String>,
     pub ready_check_active: bool,
@@ -489,6 +540,7 @@ impl LeagueStatus {
         self.connected == other.connected
             && self.phase == other.phase
             && self.raw_gameflow_phase == other.raw_gameflow_phase
+            && self.game_id == other.game_id
             && self.queue_id == other.queue_id
             && self.client_patch == other.client_patch
             && self.ready_check_active == other.ready_check_active
@@ -534,6 +586,7 @@ impl Default for LeagueStatus {
             connected: false,
             phase: "offline".to_string(),
             raw_gameflow_phase: "Offline".to_string(),
+            game_id: None,
             queue_id: None,
             client_patch: None,
             ready_check_active: false,
@@ -608,6 +661,8 @@ pub struct ChampSelectCache {
     pub cached_client_patch: Option<String>,
     pub profile_fetched_at: Option<Instant>,
     pub cached_profile: Option<SummonerProfile>,
+    pub cached_game_id: Option<i64>,
+    pub game_id_fetched_at: Option<Instant>,
     pub last_in_champ_select: bool,
 }
 
@@ -3804,13 +3859,27 @@ pub async fn lcu_get_owned_icons(client: &Client) -> Vec<OwnedIconItem> {
     out
 }
 
+pub fn max_unlocked_prestige_crest(summoner_level: u32) -> i64 {
+    if summoner_level >= 500 {
+        21
+    } else if summoner_level >= 30 {
+        // Level 30 -> 2, 50 -> 3, 75 -> 4, ..., 475 -> 20
+        let extra = ((summoner_level.saturating_sub(25)) / 25) as i64;
+        (2 + extra).clamp(2, 20)
+    } else {
+        1
+    }
+}
+
+/// Riot ToS-compliant Presence update: updates ONLY real availability & status message
+/// (NEVER spoofs ranked tier/division on the hovercard!).
 pub async fn lcu_update_presence_studio(
     client: &Client,
     availability: &str,
     status_message: &str,
-    ranked_tier: &str,
-    ranked_division: &str,
-    ranked_queue: &str,
+    _ranked_tier: &str,
+    _ranked_division: &str,
+    _ranked_queue: &str,
 ) -> LobbyActionResult {
     let Some(lock) = read_lockfile() else {
         return LobbyActionResult {
@@ -3826,92 +3895,10 @@ pub async fn lcu_update_presence_studio(
         _ => "chat",
     };
 
-    let mut lol_map: Option<serde_json::Map<String, Value>> = None;
-    let tier_up = ranked_tier.trim().to_ascii_uppercase();
-    let wants_rank_change = !tier_up.is_empty() && tier_up != "KEEP";
-
-    if wants_rank_change {
-        if let Ok(r) = client
-            .get(format!("{}/lol-chat/v1/me", base_url))
-            .header("Authorization", &auth)
-            .send()
-            .await
-        {
-            if r.status().is_success() {
-                if let Ok(v) = r.json::<Value>().await {
-                    if let Some(obj) = v.get("lol").and_then(|x| x.as_object()) {
-                        lol_map = Some(obj.clone());
-                    }
-                }
-            }
-        }
-        let Some(ref mut map) = lol_map else {
-            return LobbyActionResult {
-                ok: false,
-                message: "Nie udało się odczytać obecnej karty znajomych z LCU (spróbuj ponownie)."
-                    .to_string(),
-            };
-        };
-
-        if tier_up == "NONE" || tier_up == "UNRANKED" {
-            map.insert(
-                "rankedLeagueTier".to_string(),
-                Value::String("UNRANKED".to_string()),
-            );
-            map.insert(
-                "rankedLeagueDivision".to_string(),
-                Value::String("NA".to_string()),
-            );
-        } else if matches!(
-            tier_up.as_str(),
-            "IRON"
-                | "BRONZE"
-                | "SILVER"
-                | "GOLD"
-                | "PLATINUM"
-                | "EMERALD"
-                | "DIAMOND"
-                | "MASTER"
-                | "GRANDMASTER"
-                | "CHALLENGER"
-        ) {
-            map.insert("rankedLeagueTier".to_string(), Value::String(tier_up.clone()));
-            let div_clean = if matches!(tier_up.as_str(), "MASTER" | "GRANDMASTER" | "CHALLENGER") {
-                "I"
-            } else {
-                match ranked_division.trim().to_ascii_uppercase().as_str() {
-                    "I" | "II" | "III" | "IV" => ranked_division.trim(),
-                    _ => "I",
-                }
-            };
-            map.insert(
-                "rankedLeagueDivision".to_string(),
-                Value::String(div_clean.to_ascii_uppercase()),
-            );
-            let q_clean = if ranked_queue.eq_ignore_ascii_case("RANKED_FLEX_SR") {
-                "RANKED_FLEX_SR"
-            } else if ranked_queue.eq_ignore_ascii_case("RANKED_TFT") {
-                "RANKED_TFT"
-            } else {
-                "RANKED_SOLO_5x5"
-            };
-            map.insert(
-                "rankedLeagueQueue".to_string(),
-                Value::String(q_clean.to_string()),
-            );
-        }
-    }
-
-    let mut body_obj = serde_json::Map::new();
-    body_obj.insert("availability".to_string(), Value::String(clean_avail.to_string()));
-    body_obj.insert(
-        "statusMessage".to_string(),
-        Value::String(status_message.chars().take(120).collect::<String>()),
-    );
-    if let Some(map) = lol_map {
-        body_obj.insert("lol".to_string(), Value::Object(map));
-    }
-    let body = Value::Object(body_obj);
+    let body = json!({
+        "availability": clean_avail,
+        "statusMessage": status_message.chars().take(120).collect::<String>()
+    });
 
     match client
         .put(format!("{}/lol-chat/v1/me", base_url))
@@ -3922,11 +3909,11 @@ pub async fn lcu_update_presence_studio(
     {
         Ok(r) if r.status().is_success() => LobbyActionResult {
             ok: true,
-            message: "Zaktualizowano kartę obecności w kliencie LoL!".to_string(),
+            message: "Zaktualizowano status i opis obecności w kliencie LoL!".to_string(),
         },
         Ok(r) => LobbyActionResult {
             ok: false,
-            message: format!("Nie udało się zaktualizować karty (HTTP {})", r.status().as_u16()),
+            message: format!("Nie udało się zaktualizować statusu (HTTP {})", r.status().as_u16()),
         },
         Err(e) => LobbyActionResult {
             ok: false,
@@ -3946,22 +3933,78 @@ pub async fn lcu_update_regalia(
             message: "Klient LoL nie jest uruchomiony".to_string(),
         };
     };
+    let base_url = lock.base_url();
+    let auth = lock.auth_header();
+
     let clean_crest = match crest_type.trim().to_ascii_lowercase().as_str() {
         "ranked" => "ranked",
         "none" => "none",
         _ => "prestige",
     };
-    let safe_prestige = prestige_crest.clamp(1, 21);
+
+    // Ownership/entitlement check: clamp prestige crest strictly to the summoner's unlocked level!
+    let mut max_prestige = 1i64;
+    if let Some(prof) = fetch_summoner_profile(client, &base_url, &auth).await {
+        max_prestige = max_unlocked_prestige_crest(prof.summoner_level);
+        if clean_crest == "prestige" && prestige_crest > max_prestige {
+            return LobbyActionResult {
+                ok: false,
+                message: format!(
+                    "Ta ramka wymaga wyższego poziomu konta (Twój poziom {} odblokowuje ramki 1–{}).",
+                    prof.summoner_level, max_prestige
+                ),
+            };
+        }
+    } else if clean_crest == "prestige" {
+        return LobbyActionResult {
+            ok: false,
+            message: "Nie udało się zweryfikować poziomu konta w kliencie LoL — spróbuj ponownie."
+                .to_string(),
+        };
+    }
+
+    // Preserve existing `preferredBannerType` (omitting it causes HTTP 400 on modern LCU!).
+    let mut existing_banner = "lastSeasonHighestRank".to_string();
+    let mut existing_prestige = 1i64;
+    if let Ok(r) = client
+        .get(format!("{}/lol-regalia/v2/current-summoner/regalia", base_url))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        if r.status().is_success() {
+            if let Ok(v) = r.json::<Value>().await {
+                if let Some(bt) = v.get("preferredBannerType").and_then(|x| x.as_str()) {
+                    if !bt.trim().is_empty() {
+                        existing_banner = bt.trim().to_string();
+                    }
+                }
+                if let Some(pc) = v.get("selectedPrestigeCrest").and_then(|x| x.as_i64()) {
+                    if pc >= 1 {
+                        existing_prestige = pc;
+                    }
+                }
+            }
+        }
+    }
+
+    let safe_prestige = if clean_crest == "prestige" {
+        prestige_crest.clamp(1, max_prestige)
+    } else {
+        existing_prestige.clamp(1, max_prestige)
+    };
+
     let body = json!({
+        "preferredBannerType": existing_banner,
         "preferredCrestType": clean_crest,
         "selectedPrestigeCrest": safe_prestige
     });
     match client
         .put(format!(
             "{}/lol-regalia/v2/current-summoner/regalia",
-            lock.base_url()
+            base_url
         ))
-        .header("Authorization", lock.auth_header())
+        .header("Authorization", &auth)
         .json(&body)
         .send()
         .await
@@ -3970,13 +4013,24 @@ pub async fn lcu_update_regalia(
             ok: true,
             message: "Zaktualizowano ramkę profilu w kliencie LoL!".to_string(),
         },
-        Ok(r) => LobbyActionResult {
-            ok: false,
-            message: format!(
-                "Nie udało się zmienić ramki (sprawdź, czy masz odblokowany ten poziom — HTTP {})",
-                r.status().as_u16()
-            ),
-        },
+        Ok(r) => {
+            let status = r.status().as_u16();
+            let detail = r.text().await.unwrap_or_default();
+            LobbyActionResult {
+                ok: false,
+                message: if detail.contains("RANKED") || clean_crest == "ranked" {
+                    format!(
+                        "Brak aktywnej rangi do wyświetlenia ramki rankingowej (HTTP {}).",
+                        status
+                    )
+                } else {
+                    format!(
+                        "Nie udało się zmienić ramki (HTTP {} — sprawdź czy poziom jest odblokowany).",
+                        status
+                    )
+                },
+            }
+        }
         Err(e) => LobbyActionResult {
             ok: false,
             message: format!("Błąd LCU: {}", e),
@@ -4522,6 +4576,7 @@ pub async fn lcu_update_profile_status(
     }
 }
 
+/// Riot ToS-compliant profile background setter: allows ONLY owned skins (or owned base champions)!
 pub async fn lcu_set_profile_background(client: &Client, skin_id: i64) -> LobbyActionResult {
     let Some(lock) = read_lockfile() else {
         return LobbyActionResult {
@@ -4529,6 +4584,50 @@ pub async fn lcu_set_profile_background(client: &Client, skin_id: i64) -> LobbyA
             message: "Klient LoL nie jest uruchomiony".to_string(),
         };
     };
+    let base_url = lock.base_url();
+    let auth = lock.auth_header();
+    let champ_key = skin_id / 1000;
+    if champ_key <= 0 {
+        return LobbyActionResult {
+            ok: false,
+            message: "Nieprawidłowy identyfikator skórki".to_string(),
+        };
+    }
+
+    // Verify ownership via LCU inventory so unowned cosmetics can NEVER be applied!
+    let mut is_owned = false;
+    if let Some(prof) = fetch_summoner_profile(client, &base_url, &auth).await {
+        let ep = format!(
+            "{}/lol-champions/v1/inventories/{}/champions/{}/skins",
+            base_url, prof.summoner_id, champ_key
+        );
+        if let Ok(r) = client.get(&ep).header("Authorization", &auth).send().await {
+            if r.status().is_success() {
+                if let Ok(arr) = r.json::<Vec<Value>>().await {
+                    for s in arr {
+                        let id = s.get("id").and_then(|x| x.as_i64()).unwrap_or(0);
+                        let owned = s
+                            .get("ownership")
+                            .and_then(|o| o.get("owned"))
+                            .and_then(|x| x.as_bool())
+                            .unwrap_or(false);
+                        if id == skin_id && owned {
+                            is_owned = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if !is_owned {
+        return LobbyActionResult {
+            ok: false,
+            message: "Możesz ustawić jako tło profilu wyłącznie posiadane skórki (zgodnie z Riot ToS)."
+                .to_string(),
+        };
+    }
+
     let body = json!({
         "key": "backgroundSkinId",
         "value": skin_id
@@ -4536,9 +4635,9 @@ pub async fn lcu_set_profile_background(client: &Client, skin_id: i64) -> LobbyA
     match client
         .post(format!(
             "{}/lol-summoner/v1/current-summoner/summoner-profile",
-            lock.base_url()
+            base_url
         ))
-        .header("Authorization", lock.auth_header())
+        .header("Authorization", &auth)
         .json(&body)
         .send()
         .await
@@ -4558,6 +4657,7 @@ pub async fn lcu_set_profile_background(client: &Client, skin_id: i64) -> LobbyA
     }
 }
 
+/// Riot ToS-compliant summoner icon setter: allows ONLY classic icons (0..=29) or owned icons!
 pub async fn lcu_set_profile_icon(client: &Client, icon_id: i64) -> LobbyActionResult {
     let Some(lock) = read_lockfile() else {
         return LobbyActionResult {
@@ -4565,13 +4665,48 @@ pub async fn lcu_set_profile_icon(client: &Client, icon_id: i64) -> LobbyActionR
             message: "Klient LoL nie jest uruchomiony".to_string(),
         };
     };
+    let base_url = lock.base_url();
+    let auth = lock.auth_header();
+
+    let mut is_owned = (0..=29).contains(&icon_id);
+    if !is_owned {
+        if let Ok(r) = client
+            .get(format!("{}/lol-inventory/v2/inventory/SUMMONER_ICON", base_url))
+            .header("Authorization", &auth)
+            .send()
+            .await
+        {
+            if r.status().is_success() {
+                if let Ok(arr) = r.json::<Vec<Value>>().await {
+                    for item in arr {
+                        let id = item
+                            .as_i64()
+                            .or_else(|| item.get("itemId").and_then(|x| x.as_i64()))
+                            .unwrap_or(-1);
+                        if id == icon_id {
+                            is_owned = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if !is_owned {
+        return LobbyActionResult {
+            ok: false,
+            message: "Możesz wybrać wyłącznie posiadaną ikonę przywoływacza (zgodnie z Riot ToS)."
+                .to_string(),
+        };
+    }
+
     let body = json!({ "profileIconId": icon_id });
     match client
         .put(format!(
             "{}/lol-summoner/v1/current-summoner/icon",
-            lock.base_url()
+            base_url
         ))
-        .header("Authorization", lock.auth_header())
+        .header("Authorization", &auth)
         .json(&body)
         .send()
         .await
@@ -4591,6 +4726,573 @@ pub async fn lcu_set_profile_icon(client: &Client, icon_id: i64) -> LobbyActionR
             ok: false,
             message: format!("Błąd LCU: {}", e),
         },
+    }
+}
+
+struct ScoutTagInput<'a> {
+    solo_tier: &'a str,
+    solo_wins: u32,
+    solo_losses: u32,
+    mastery_level: u32,
+    mastery_points: i64,
+    recent_games: u32,
+    recent_wins: u32,
+    avg_k: f32,
+    avg_d: f32,
+    avg_a: f32,
+    summoner_level: u32,
+}
+
+fn build_aram_scouting_tags(inp: &ScoutTagInput<'_>) -> Vec<ScoutedTag> {
+    let mut tags: Vec<ScoutedTag> = Vec::new();
+
+    if inp.mastery_points >= 250_000 || inp.mastery_level >= 25 {
+        tags.push(ScoutedTag {
+            label: "OTP / Main".to_string(),
+            tone: "good".to_string(),
+        });
+    } else if inp.mastery_points >= 80_000 || inp.mastery_level >= 10 {
+        tags.push(ScoutedTag {
+            label: "Weteran postaci".to_string(),
+            tone: "good".to_string(),
+        });
+    } else if inp.mastery_points > 0 && inp.mastery_points < 2_500 && inp.mastery_level <= 2 {
+        tags.push(ScoutedTag {
+            label: "Nowy na postaci".to_string(),
+            tone: "warn".to_string(),
+        });
+    }
+
+    if matches!(
+        inp.solo_tier,
+        "CHALLENGER" | "GRANDMASTER" | "MASTER" | "DIAMOND"
+    ) {
+        tags.push(ScoutedTag {
+            label: "Wysoka ranga".to_string(),
+            tone: "info".to_string(),
+        });
+    }
+
+    let solo_total = inp.solo_wins + inp.solo_losses;
+    if solo_total >= 20 {
+        let wr = (inp.solo_wins as f32 / solo_total as f32) * 100.0;
+        if wr >= 58.0 {
+            tags.push(ScoutedTag {
+                label: "Mocny Winrate".to_string(),
+                tone: "good".to_string(),
+            });
+        } else if wr <= 43.0 {
+            tags.push(ScoutedTag {
+                label: "Słabsza forma".to_string(),
+                tone: "bad".to_string(),
+            });
+        }
+    }
+
+    if inp.recent_games >= 3 {
+        let kda = (inp.avg_k + inp.avg_a) / inp.avg_d.max(1.0);
+        let rwr = (inp.recent_wins as f32 / inp.recent_games as f32) * 100.0;
+        if kda >= 4.2 {
+            tags.push(ScoutedTag {
+                label: "Wysokie KDA".to_string(),
+                tone: "good".to_string(),
+            });
+        }
+        if inp.avg_k >= 10.0 {
+            tags.push(ScoutedTag {
+                label: "Agresywny Carry".to_string(),
+                tone: "good".to_string(),
+            });
+        }
+        if inp.avg_a >= 16.0 {
+            tags.push(ScoutedTag {
+                label: "Teamplayer".to_string(),
+                tone: "info".to_string(),
+            });
+        }
+        if inp.avg_d >= 9.5 {
+            tags.push(ScoutedTag {
+                label: "Często ginie".to_string(),
+                tone: "bad".to_string(),
+            });
+        }
+        if inp.recent_games >= 4 && rwr >= 75.0 {
+            tags.push(ScoutedTag {
+                label: "Seria wygranych".to_string(),
+                tone: "good".to_string(),
+            });
+        } else if inp.recent_games >= 4 && rwr <= 25.0 {
+            tags.push(ScoutedTag {
+                label: "Rozgrzewka".to_string(),
+                tone: "warn".to_string(),
+            });
+        }
+    }
+
+    if inp.summoner_level >= 500 && tags.len() < 4 {
+        tags.push(ScoutedTag {
+            label: "Weteran LoL".to_string(),
+            tone: "info".to_string(),
+        });
+    } else if inp.summoner_level > 0 && inp.summoner_level < 45 && tags.len() < 4 {
+        tags.push(ScoutedTag {
+            label: "Niski poziom".to_string(),
+            tone: "warn".to_string(),
+        });
+    }
+
+    tags.truncate(4);
+    tags
+}
+
+/// Porofessor-style local 5v5 ARAM Scouting using strictly local LCU endpoints (ZERO external servers, ZERO telemetry!).
+/// Called on-demand once per match/roster (never inside the 150ms poll loop).
+pub async fn lcu_fetch_match_scouting(client: &Client) -> MatchScoutingPayload {
+    let Some(lock) = read_lockfile() else {
+        return MatchScoutingPayload {
+            ok: false,
+            game_id: 0,
+            queue_id: None,
+            players: Vec::new(),
+            message: "Klient LoL nie jest uruchomiony".to_string(),
+        };
+    };
+    let base_url = lock.base_url();
+    let auth = lock.auth_header();
+
+    let local_profile = fetch_summoner_profile(client, &base_url, &auth).await;
+    let local_puuid = local_profile
+        .as_ref()
+        .map(|p| p.puuid.clone())
+        .unwrap_or_default();
+    let local_sid = local_profile.as_ref().map(|p| p.summoner_id).unwrap_or(0);
+
+    let mut game_id = 0i64;
+    let mut queue_id: Option<i64> = None;
+    let mut raw_entries: Vec<(i64, Value)> = Vec::new(); // (team_id, player_json)
+
+    // 1. Primary source: `/lol-gameflow/v1/session` (works in Loading & InProgress for BOTH teams!)
+    if let Ok(resp) = client
+        .get(format!("{}/lol-gameflow/v1/session", base_url))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        if resp.status().is_success() {
+            if let Ok(sess) = resp.json::<Value>().await {
+                if let Some(gd) = sess.get("gameData") {
+                    game_id = gd.get("gameId").and_then(|v| v.as_i64()).unwrap_or(0);
+                    queue_id = gd
+                        .get("queue")
+                        .and_then(|q| q.get("id"))
+                        .and_then(|v| v.as_i64());
+                    if let Some(t1) = gd.get("teamOne").and_then(|v| v.as_array()) {
+                        for p in t1 {
+                            raw_entries.push((100, p.clone()));
+                        }
+                    }
+                    if let Some(t2) = gd.get("teamTwo").and_then(|v| v.as_array()) {
+                        for p in t2 {
+                            raw_entries.push((200, p.clone()));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 2. Fallback in Champ Select: `/lol-champ-select/v1/session`
+    if raw_entries.is_empty() {
+        if let Some(cs) = fetch_champ_select_session_json(client, &base_url, &auth).await {
+            if let Some(my_team) = cs.get("myTeam").and_then(|v| v.as_array()) {
+                for p in my_team {
+                    raw_entries.push((100, p.clone()));
+                }
+            }
+            if let Some(their_team) = cs.get("theirTeam").and_then(|v| v.as_array()) {
+                for p in their_team {
+                    raw_entries.push((200, p.clone()));
+                }
+            }
+        }
+    }
+
+    if raw_entries.is_empty() {
+        return MatchScoutingPayload {
+            ok: false,
+            game_id,
+            queue_id,
+            players: Vec::new(),
+            message: "Brak aktywnej drużyny do skautingu (wejdź do Wyboru Bohatera lub Meczu)."
+                .to_string(),
+        };
+    }
+
+    // Determine which teamId (100 or 200) is the local player's team
+    let mut local_team_id = 100i64;
+    for (tid, p) in &raw_entries {
+        let puuid = p.get("puuid").and_then(|v| v.as_str()).unwrap_or("");
+        let sid = p.get("summonerId").and_then(|v| v.as_i64()).unwrap_or(0);
+        if (!local_puuid.is_empty() && puuid == local_puuid) || (local_sid > 0 && sid == local_sid) {
+            local_team_id = *tid;
+            break;
+        }
+    }
+
+    let mut players: Vec<ScoutedPlayer> = Vec::with_capacity(raw_entries.len());
+
+    for (idx, (team_id, p)) in raw_entries.into_iter().take(10).enumerate() {
+        if idx > 0 {
+            tokio::time::sleep(Duration::from_millis(55)).await;
+        }
+        let mut puuid = p
+            .get("puuid")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let mut summoner_id = p.get("summonerId").and_then(|v| v.as_i64()).unwrap_or(0);
+        let champ_key = p.get("championId").and_then(|v| v.as_i64()).unwrap_or(0);
+        let spell1_id = p
+            .get("spell1Id")
+            .or_else(|| p.get("selectedSpell1Id"))
+            .and_then(|v| v.as_i64())
+            .unwrap_or(0);
+        let spell2_id = p
+            .get("spell2Id")
+            .or_else(|| p.get("selectedSpell2Id"))
+            .and_then(|v| v.as_i64())
+            .unwrap_or(0);
+        let mut profile_icon_id = p
+            .get("profileIconId")
+            .or_else(|| p.get("profileIcon"))
+            .and_then(|v| v.as_i64())
+            .unwrap_or(29);
+        let mut summoner_level = p
+            .get("summonerLevel")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(0) as u32;
+        let mut summoner_name = p
+            .get("gameName")
+            .or_else(|| p.get("riotIdGameName"))
+            .or_else(|| p.get("summonerName"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let mut tag_line = p
+            .get("tagLine")
+            .or_else(|| p.get("riotIdTagLine"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+
+        // Fill missing summoner metadata (level, icon, Riot ID, puuid) from local LCU summoner endpoint
+        let summ_ep = if !puuid.is_empty() {
+            Some(format!("{}/lol-summoner/v2/summoners/puuid/{}", base_url, puuid))
+        } else if summoner_id > 0 {
+            Some(format!("{}/lol-summoner/v1/summoners/{}", base_url, summoner_id))
+        } else {
+            None
+        };
+        if let Some(ep) = summ_ep {
+            if let Ok(sr) = client.get(&ep).header("Authorization", &auth).send().await {
+                if sr.status().is_success() {
+                    if let Ok(sj) = sr.json::<Value>().await {
+                        if puuid.is_empty() {
+                            puuid = sj
+                                .get("puuid")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("")
+                                .to_string();
+                        }
+                        if summoner_id == 0 {
+                            summoner_id =
+                                sj.get("summonerId").and_then(|v| v.as_i64()).unwrap_or(0);
+                        }
+                        if let Some(ic) = sj.get("profileIconId").and_then(|v| v.as_i64()) {
+                            if ic >= 0 {
+                                profile_icon_id = ic;
+                            }
+                        }
+                        if let Some(lv) = sj.get("summonerLevel").and_then(|v| v.as_u64()) {
+                            if lv > 0 {
+                                summoner_level = lv as u32;
+                            }
+                        }
+                        let gn = sj.get("gameName").and_then(|v| v.as_str()).unwrap_or("");
+                        let tl = sj.get("tagLine").and_then(|v| v.as_str()).unwrap_or("");
+                        if !gn.is_empty() {
+                            summoner_name = gn.to_string();
+                            if !tl.is_empty() {
+                                tag_line = tl.to_string();
+                            }
+                        } else if summoner_name.is_empty() {
+                            summoner_name = sj
+                                .get("displayName")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("Gracz")
+                                .to_string();
+                        }
+                    }
+                }
+            }
+        }
+
+        if summoner_name.trim().is_empty() {
+            summoner_name = format!("Gracz #{}", idx + 1);
+        }
+        let riot_id = if !tag_line.is_empty() {
+            format!("{}#{}", summoner_name, tag_line)
+        } else {
+            summoner_name.clone()
+        };
+        let is_me = (!local_puuid.is_empty() && puuid == local_puuid)
+            || (local_sid > 0 && summoner_id == local_sid);
+        let is_ally = team_id == local_team_id;
+
+        // Fetch Ranked Solo/Flex stats via LCU `/lol-ranked/v1/ranked-stats/{puuid}`
+        let mut solo_tier = "UNRANKED".to_string();
+        let mut solo_division = String::new();
+        let mut solo_lp = 0i64;
+        let mut solo_wins = 0u32;
+        let mut solo_losses = 0u32;
+        let mut flex_tier = "UNRANKED".to_string();
+        let mut flex_division = String::new();
+
+        if !puuid.is_empty() {
+            let rk_ep = if is_me {
+                format!("{}/lol-ranked/v1/current-ranked-stats", base_url)
+            } else {
+                format!("{}/lol-ranked/v1/ranked-stats/{}", base_url, puuid)
+            };
+            if let Ok(rr) = client.get(&rk_ep).header("Authorization", &auth).send().await {
+                if rr.status().is_success() {
+                    if let Ok(rv) = rr.json::<Value>().await {
+                        if let Some(qmap) = rv.get("queueMap") {
+                            if let Some(solo) = qmap.get("RANKED_SOLO_5x5") {
+                                let t = solo
+                                    .get("tier")
+                                    .and_then(|v| v.as_str())
+                                    .unwrap_or("NONE")
+                                    .to_ascii_uppercase();
+                                if !t.is_empty() && t != "NONE" && t != "NA" {
+                                    solo_tier = t;
+                                    solo_division = solo
+                                        .get("division")
+                                        .and_then(|v| v.as_str())
+                                        .filter(|d| *d != "NA")
+                                        .unwrap_or("")
+                                        .to_string();
+                                    solo_lp = solo
+                                        .get("leaguePoints")
+                                        .and_then(|v| v.as_i64())
+                                        .unwrap_or(0);
+                                    solo_wins = solo
+                                        .get("wins")
+                                        .and_then(|v| v.as_u64())
+                                        .unwrap_or(0) as u32;
+                                    solo_losses = solo
+                                        .get("losses")
+                                        .and_then(|v| v.as_u64())
+                                        .unwrap_or(0) as u32;
+                                }
+                            }
+                            if let Some(flex) = qmap.get("RANKED_FLEX_SR") {
+                                let t = flex
+                                    .get("tier")
+                                    .and_then(|v| v.as_str())
+                                    .unwrap_or("NONE")
+                                    .to_ascii_uppercase();
+                                if !t.is_empty() && t != "NONE" && t != "NA" {
+                                    flex_tier = t;
+                                    flex_division = flex
+                                        .get("division")
+                                        .and_then(|v| v.as_str())
+                                        .filter(|d| *d != "NA")
+                                        .unwrap_or("")
+                                        .to_string();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Fetch Champion Mastery for current champ + top 3 champs via LCU mastery endpoint
+        let mut mastery_level = 0u32;
+        let mut mastery_points = 0i64;
+        let mut top_mastery_keys: Vec<i64> = Vec::new();
+        if !puuid.is_empty() {
+            if champ_key > 0 {
+                let m_ep = format!(
+                    "{}/lol-champion-mastery/v1/{}/champion-mastery/{}",
+                    base_url, puuid, champ_key
+                );
+                if let Ok(mr) = client.get(&m_ep).header("Authorization", &auth).send().await {
+                    if mr.status().is_success() {
+                        if let Ok(mv) = mr.json::<Value>().await {
+                            mastery_level = mv
+                                .get("championLevel")
+                                .and_then(|v| v.as_u64())
+                                .unwrap_or(0) as u32;
+                            mastery_points = mv
+                                .get("championPoints")
+                                .and_then(|v| v.as_i64())
+                                .unwrap_or(0);
+                        }
+                    }
+                }
+            }
+            let top_ep = format!(
+                "{}/lol-champion-mastery/v1/{}/champion-mastery/top?count=3",
+                base_url, puuid
+            );
+            if let Ok(tr) = client.get(&top_ep).header("Authorization", &auth).send().await {
+                if tr.status().is_success() {
+                    if let Ok(arr) = tr.json::<Vec<Value>>().await {
+                        for item in arr.into_iter().take(3) {
+                            let ck = item.get("championId").and_then(|v| v.as_i64()).unwrap_or(0);
+                            if ck > 0 {
+                                top_mastery_keys.push(ck);
+                                if ck == champ_key && mastery_points == 0 {
+                                    mastery_level = item
+                                        .get("championLevel")
+                                        .and_then(|v| v.as_u64())
+                                        .unwrap_or(0) as u32;
+                                    mastery_points = item
+                                        .get("championPoints")
+                                        .and_then(|v| v.as_i64())
+                                        .unwrap_or(0);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Best-effort recent ARAM/Mayhem games (gracefully skipped on 403/404!)
+        let mut recent_games = 0u32;
+        let mut recent_wins = 0u32;
+        let mut sum_k = 0u32;
+        let mut sum_d = 0u32;
+        let mut sum_a = 0u32;
+        if !puuid.is_empty() {
+            let mh_ep = if is_me {
+                format!(
+                    "{}/lol-match-history/v1/products/lol/current-summoner/matches?begIndex=0&endIndex=9",
+                    base_url
+                )
+            } else {
+                format!(
+                    "{}/lol-match-history/v1/products/lol/{}/matches?begIndex=0&endIndex=9",
+                    base_url, puuid
+                )
+            };
+            if let Ok(mhr) = client.get(&mh_ep).header("Authorization", &auth).send().await {
+                if mhr.status().is_success() {
+                    if let Ok(mhv) = mhr.json::<Value>().await {
+                        if let Some(games) = mhv
+                            .get("games")
+                            .and_then(|g| g.get("games"))
+                            .and_then(|v| v.as_array())
+                        {
+                            for g in games {
+                                let qid = g.get("queueId").and_then(|v| v.as_i64()).unwrap_or(0);
+                                let mode = g.get("gameMode").and_then(|v| v.as_str()).unwrap_or("");
+                                if qid != 450 && qid != 2400 && qid != 2450 && !mode.contains("ARAM") {
+                                    continue;
+                                }
+                                if let Some(part) = g
+                                    .get("participants")
+                                    .and_then(|v| v.as_array())
+                                    .and_then(|arr| arr.first())
+                                {
+                                    if let Some(st) = part.get("stats") {
+                                        recent_games += 1;
+                                        if st.get("win").and_then(|v| v.as_bool()).unwrap_or(false) {
+                                            recent_wins += 1;
+                                        }
+                                        sum_k += st.get("kills").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
+                                        sum_d += st.get("deaths").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
+                                        sum_a += st.get("assists").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        let recent_avg_kills = if recent_games > 0 {
+            (sum_k as f32 / recent_games as f32 * 10.0).round() / 10.0
+        } else {
+            0.0
+        };
+        let recent_avg_deaths = if recent_games > 0 {
+            (sum_d as f32 / recent_games as f32 * 10.0).round() / 10.0
+        } else {
+            0.0
+        };
+        let recent_avg_assists = if recent_games > 0 {
+            (sum_a as f32 / recent_games as f32 * 10.0).round() / 10.0
+        } else {
+            0.0
+        };
+
+        let tags = build_aram_scouting_tags(&ScoutTagInput {
+            solo_tier: &solo_tier,
+            solo_wins,
+            solo_losses,
+            mastery_level,
+            mastery_points,
+            recent_games,
+            recent_wins,
+            avg_k: recent_avg_kills,
+            avg_d: recent_avg_deaths,
+            avg_a: recent_avg_assists,
+            summoner_level,
+        });
+
+        players.push(ScoutedPlayer {
+            puuid,
+            summoner_id,
+            riot_id,
+            summoner_name,
+            profile_icon_id,
+            summoner_level,
+            team_id,
+            is_ally,
+            is_me,
+            champion_key: champ_key,
+            spell1_id,
+            spell2_id,
+            solo_tier,
+            solo_division,
+            solo_lp,
+            solo_wins,
+            solo_losses,
+            flex_tier,
+            flex_division,
+            mastery_level,
+            mastery_points,
+            top_mastery_keys,
+            recent_games,
+            recent_wins,
+            recent_avg_kills,
+            recent_avg_deaths,
+            recent_avg_assists,
+            tags,
+        });
+    }
+
+    MatchScoutingPayload {
+        ok: true,
+        game_id,
+        queue_id,
+        players,
+        message: "Załadowano dane skautingu lokalnego LCU".to_string(),
     }
 }
 
@@ -4655,21 +5357,85 @@ pub async fn poll_league_once_ex(
     skip_bench_keys: &HashSet<i64>,
     cache: &mut ChampSelectCache,
 ) -> (LeagueStatus, Option<AutoPickPlan>) {
-    // 1. Check Live Client Data API (in-game on 127.0.0.1:2999)
-    if let Ok(resp) = client
-        .get("https://127.0.0.1:2999/liveclientdata/allgamedata")
-        .send()
-        .await
-    {
-        if resp.status().is_success() {
-            if let Ok(live) = resp.json::<Value>().await {
-                if let (Some(active), Some(players)) = (
-                    live.get("activePlayer"),
-                    live.get("allPlayers").and_then(|v| v.as_array()),
-                ) {
-                    if cache.last_in_champ_select {
-                        cache.reset_lobby_caches();
-                    }
+    // Fast-path: read LCU gameflow-phase FIRST so Menu/Lobby/ChampSelect NEVER waste 800ms probing dead :2999!
+    let lock_opt = read_lockfile();
+    let mut prechecked_raw_phase: Option<String> = None;
+    if let Some(ref lock) = lock_opt {
+        if let Ok(resp) = client
+            .get(format!("{}/lol-gameflow/v1/gameflow-phase", lock.base_url()))
+            .header("Authorization", lock.auth_header())
+            .send()
+            .await
+        {
+            if resp.status().is_success() {
+                if let Ok(raw_text) = resp.text().await {
+                    let (_, clean_raw) = map_gameflow_phase(&raw_text);
+                    prechecked_raw_phase = Some(clean_raw);
+                }
+            }
+        }
+    }
+
+    let should_probe_live_2999 = match prechecked_raw_phase.as_deref() {
+        Some("InProgress") | Some("GameStart") | Some("Reconnect") => true,
+        Some(_) => false, // Menu, Lobby, Matchmaking, ReadyCheck, ChampSelect, EndOfGame -> skip :2999 completely!
+        None => true,     // No lockfile or LCU restarting -> fallback probe :2999
+    };
+
+    // 1. Check Live Client Data API (in-game on 127.0.0.1:2999) ONLY when game is actually live!
+    if should_probe_live_2999 {
+        if let Ok(resp) = client
+            .get("https://127.0.0.1:2999/liveclientdata/allgamedata")
+            .send()
+            .await
+        {
+            if resp.status().is_success() {
+                if let Ok(live) = resp.json::<Value>().await {
+                    if let (Some(active), Some(players)) = (
+                        live.get("activePlayer"),
+                        live.get("allPlayers").and_then(|v| v.as_array()),
+                    ) {
+                        if cache.last_in_champ_select {
+                            cache.reset_lobby_caches();
+                        }
+                        // Lazily fetch canonical gameId once per match from LCU so Match History NEVER duplicates!
+                        let need_game_id = cache.cached_game_id.is_none()
+                            || cache
+                                .game_id_fetched_at
+                                .map(|t| t.elapsed() >= Duration::from_secs(45))
+                                .unwrap_or(true);
+                        if need_game_id {
+                            if let Some(ref lock) = lock_opt {
+                                if let Ok(sr) = client
+                                    .get(format!("{}/lol-gameflow/v1/session", lock.base_url()))
+                                    .header("Authorization", lock.auth_header())
+                                    .send()
+                                    .await
+                                {
+                                    if sr.status().is_success() {
+                                        if let Ok(sv) = sr.json::<Value>().await {
+                                            if let Some(gid) = sv
+                                                .get("gameData")
+                                                .and_then(|g| g.get("gameId"))
+                                                .and_then(|v| v.as_i64())
+                                                .filter(|&x| x > 0)
+                                            {
+                                                cache.cached_game_id = Some(gid);
+                                            }
+                                            if let Some(qid) = sv
+                                                .get("gameData")
+                                                .and_then(|g| g.get("queue"))
+                                                .and_then(|q| q.get("id"))
+                                                .and_then(|v| v.as_i64())
+                                            {
+                                                cache.cached_queue_id = Some(qid);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            cache.game_id_fetched_at = Some(Instant::now());
+                        }
                     let active_name = active
                         .get("summonerName")
                         .or_else(|| active.get("riotIdGameName"))
@@ -4966,41 +5732,51 @@ pub async fn poll_league_once_ex(
                         .and_then(|v| v.as_f64())
                         .unwrap_or(0.0) as u64;
 
-                    return (
-                        LeagueStatus {
-                            connected: true,
-                            phase: "in_game".to_string(),
-                            raw_gameflow_phase: "InProgress".to_string(),
-                            queue_id: cache.cached_queue_id,
-                            client_patch: cache.cached_client_patch.clone(),
-                            champion_name: me
-                                .and_then(|p| p.get("championName"))
-                                .and_then(|v| v.as_str())
-                                .map(|s| s.to_string()),
-                            enemy_champions: enemies,
-                            enemy_items,
-                            ally_champions: allies,
-                            live_roster,
-                            game_mode,
-                            game_time,
-                            game_result,
-                            player_items,
-                            live_abilities,
-                            live_stats,
-                            live_events,
-                            live_augment_names,
-                            summoner_profile: cache.cached_profile.clone(),
-                            ..Default::default()
-                        },
-                        None,
-                    );
+                        return (
+                            LeagueStatus {
+                                connected: true,
+                                phase: "in_game".to_string(),
+                                raw_gameflow_phase: "InProgress".to_string(),
+                                game_id: cache.cached_game_id,
+                                queue_id: cache.cached_queue_id,
+                                client_patch: cache.cached_client_patch.clone(),
+                                champion_name: me
+                                    .and_then(|p| p.get("championName"))
+                                    .and_then(|v| v.as_str())
+                                    .map(|s| s.to_string()),
+                                enemy_champions: enemies,
+                                enemy_items,
+                                ally_champions: allies,
+                                live_roster,
+                                game_mode,
+                                game_time,
+                                game_result,
+                                player_items,
+                                live_abilities,
+                                live_stats,
+                                live_events,
+                                live_augment_names,
+                                summoner_profile: cache.cached_profile.clone(),
+                                ..Default::default()
+                            },
+                            None,
+                        );
+                    }
                 }
             }
         }
     }
 
+    // Clear cached game_id once out of active game
+    if !matches!(
+        prechecked_raw_phase.as_deref(),
+        Some("InProgress") | Some("GameStart") | Some("Reconnect")
+    ) {
+        cache.cached_game_id = None;
+    }
+
     // 2. Check LCU API via lockfile
-    if let Some(lock) = read_lockfile() {
+    if let Some(lock) = lock_opt {
         let auth_header = lock.auth_header();
         let base_url = lock.base_url();
 
@@ -5027,6 +5803,51 @@ pub async fn poll_league_once_ex(
                 cache.cached_profile = Some(prof);
             }
             cache.profile_fetched_at = Some(Instant::now());
+        }
+
+        // Ultra-low-CPU short-circuit for idle Menu ("None") -> 1 single GET, ZERO fan-out!
+        if prechecked_raw_phase.as_deref() == Some("None") {
+            if cache.last_in_champ_select {
+                cache.reset_lobby_caches();
+            }
+            return (
+                LeagueStatus {
+                    connected: true,
+                    phase: "menu".to_string(),
+                    raw_gameflow_phase: "None".to_string(),
+                    client_patch: cache.cached_client_patch.clone(),
+                    summoner_profile: cache.cached_profile.clone(),
+                    ..Default::default()
+                },
+                None,
+            );
+        }
+
+        // Ultra-low-CPU short-circuit for Party Lobby ("Lobby") -> ONLY fetch party lobby, skip champ-select/ready-check/search!
+        if prechecked_raw_phase.as_deref() == Some("Lobby") {
+            if cache.last_in_champ_select {
+                cache.reset_lobby_caches();
+            }
+            let local_sid = cache
+                .cached_profile
+                .as_ref()
+                .map(|p| p.summoner_id)
+                .unwrap_or(0);
+            let party_lobby =
+                fetch_party_lobby_state(client, &base_url, &auth_header, local_sid).await;
+            return (
+                LeagueStatus {
+                    connected: true,
+                    phase: "lobby".to_string(),
+                    raw_gameflow_phase: "Lobby".to_string(),
+                    queue_id: party_lobby.as_ref().map(|p| p.queue_id),
+                    client_patch: cache.cached_client_patch.clone(),
+                    summoner_profile: cache.cached_profile.clone(),
+                    party_lobby,
+                    ..Default::default()
+                },
+                None,
+            );
         }
 
         // 2a. Check Champ Select Session (supports BOTH `/lol-champ-select/v1` and `/lol-lobby-team-builder/champ-select/v1`)

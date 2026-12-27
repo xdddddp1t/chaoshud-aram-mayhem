@@ -1,39 +1,50 @@
 import React from 'react';
 
+/**
+ * Bespoke ChaosHub Brand Emblem.
+ * Angular obsidian hex-cut housing with a precision split C+H forged blade glyph
+ * driven dynamically by the user's chosen accent color (`var(--cyan)`).
+ */
 export default function BrandLogo({ size = 28 }) {
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 36 36"
+      viewBox="0 0 40 40"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      aria-label="ChaosHUD Logo"
+      aria-label="ChaosHub Logo"
     >
-      <defs>
-        <linearGradient id="chGlassBg" x1="2" y1="2" x2="34" y2="34" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#38bdf8" />
-          <stop offset="52%" stopColor="#6366f1" />
-          <stop offset="100%" stopColor="#312e81" />
-        </linearGradient>
-        <linearGradient id="chGlassSheen" x1="4" y1="2" x2="26" y2="24" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.42" />
-          <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
-        </linearGradient>
-        <linearGradient id="chPrism" x1="11" y1="8" x2="26" y2="28" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="100%" stopColor="#bae6fd" />
-        </linearGradient>
-      </defs>
-      <rect width="36" height="36" rx="10" fill="url(#chGlassBg)" />
-      <rect x="0.75" y="0.75" width="34.5" height="34.5" rx="9.25" stroke="#e0f2fe" strokeOpacity="0.35" strokeWidth="1.5" />
-      <path d="M2 10C2 5.58172 5.58172 2 10 2H26C30.4183 2 34 5.58172 34 10V13.5C25.5 16.5 11.5 16.5 2 13.5V10Z" fill="url(#chGlassSheen)" />
-      {/* Geometric ChaosHUD Diamond-C Prism */}
+      {/* Chamfered Obsidian Octagon Frame */}
       <path
-        d="M18 7.5L26.5 13.8L22.6 16.7L18 13.3L12.6 18L18 22.7L22.6 19.3L26.5 22.2L18 28.5L7.8 18L18 7.5Z"
-        fill="url(#chPrism)"
+        d="M11 2.5H29L37.5 11V29L29 37.5H11L2.5 29V11L11 2.5Z"
+        fill="#0b0b0f"
+        stroke="var(--cyan, #38bdf8)"
+        strokeOpacity="0.55"
+        strokeWidth="1.6"
       />
-      <circle cx="23.5" cy="18" r="2.2" fill="#e0f2fe" />
+      <path
+        d="M12.2 5.2H27.8L34.8 12.2V27.8L27.8 34.8H12.2L5.2 27.8V12.2L12.2 5.2Z"
+        fill="#111118"
+        stroke="#ffffff"
+        strokeOpacity="0.08"
+        strokeWidth="1"
+      />
+      {/* Left Precision 'C' Blade */}
+      <path
+        d="M18.2 10.5L10.4 15.6V24.4L18.2 29.5V25.2L13.8 22.3V17.7L18.2 14.8V10.5Z"
+        fill="#f8fafc"
+      />
+      {/* Right Precision 'H' Pillar + Bridge */}
+      <path
+        d="M21.4 10.5H25V18.1H28.2V10.5H31.2V29.5H28.2V21.5H25V29.5H21.4V10.5Z"
+        fill="var(--cyan, #38bdf8)"
+      />
+      {/* Central Chaos Core Diamond */}
+      <polygon
+        points="19.8,17.2 22.1,20 19.8,22.8 17.5,20"
+        fill="#ffffff"
+      />
     </svg>
   );
 }

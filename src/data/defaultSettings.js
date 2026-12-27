@@ -29,31 +29,40 @@ export const DEFAULT_SETTINGS = {
   showNotesInHud: true,
   blockRightClick: true,
   scanSpeed: 'balanced',
-  // Automation & Personal Learning
+  // Notifications & Automation
   enablePersonalLearning: true,
-  autoSwitchToGameTab: true,
+  enableNotifications: true, // Non-intrusive clickable notifications instead of forced tab switching!
+  autoSwitchToGameTab: false,
   riskAutomationAccepted: false,
   autoAcceptMatch: false,
   autoPickFavorites: false,
   favoriteChampionKeys: [],
   autoSetLobbySpells: true,
-  flashSlot: 'F', // 'F' | 'D' (user default: Flash on F, Snowball/Clarity on D)
+  flashSlot: 'F', // 'F' | 'D'
   secondarySpellMode: 'snowball_clarity', // 'snowball_clarity' | 'snowball_only' | 'clarity_only'
   autoExportItemSet: true,
   autoRecordCards: true,
   tradeAlerts: true,
-  // Audio, Theme, Customization, Performance & FPS Cap
-  uiSkin: 'rail', // 'rail' | 'atelier' | 'classic'
+  // Discord Rich Presence (100% local IPC, disabled by default, zero telemetry!)
+  discordRpcEnabled: false,
+  discordAppId: '',
+  discordShowChampion: true,
+  discordShowKda: true,
+  // Hidden Developer Mode (unlocked via 5x click on version pill)
+  developerMode: false,
+  // ChaosHub Obsidian Theme & User Color Customization (ONE cohesive bespoke look!)
+  uiSkin: 'obsidian',
+  surfaceStyle: 'obsidian_glow', // 'obsidian_pure' | 'obsidian_glow' | 'obsidian_grid'
   uiDensity: 'comfortable', // 'comfortable' | 'compact'
-  accentTheme: 'champion', // 'vodka' | 'champion' | 'argb' | 'prismatic' | 'mint' | 'crimson' | 'custom'
-  customAccentHex: '#38bdf8',
+  accentTheme: 'champion', // 'champion' | 'argb' | 'titanium' | 'emerald' | 'crimson' | 'hextech' | 'amethyst' | 'sky' | 'custom'
+  customAccentHex: '#10b981',
   customBuilds: {}, // { [championId]: [{ id, name, starter, boots, core, situational }] }
-  perfMode: 'eco_30', // 'eco_30' (30 FPS cap + 0% in background) | 'ultra_eco' (0 animations) | 'smooth_60' (60 FPS)
+  perfMode: 'eco_30', // 'eco_30' | 'ultra_eco' | 'smooth_60'
   enableUiAnimations: true,
   enableCardFoil: true,
   soundEffects: false,
   soundVolume: 65,
   languageMode: 'pl_dual',
   lolInstallPath: '',
-  themeMigrationVersion: 10
+  themeMigrationVersion: 11
 };

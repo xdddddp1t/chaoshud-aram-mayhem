@@ -289,6 +289,29 @@ export const rustBridge = {
           onlyDuplicates: Boolean(onlyDuplicates)
         })
       : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  fetchMatchScouting: () =>
+    isTauri
+      ? invoke('fetch_match_scouting')
+      : Promise.resolve({
+          ok: false,
+          gameId: 0,
+          queueId: null,
+          players: [],
+          message: 'Skauting LCU działa w aplikacji desktopowej.'
+        }),
+  getDiscordRpcStatus: () =>
+    isTauri
+      ? invoke('get_discord_rpc_status')
+      : Promise.resolve({ enabled: false, connected: false, clientId: '', lastSummary: '' }),
+  setDiscordRpcConfig: (enabled, clientId = null, showKda = true, showChampion = true) =>
+    isTauri
+      ? invoke('set_discord_rpc_config', {
+          enabled: Boolean(enabled),
+          clientId: clientId !== null ? String(clientId) : null,
+          showKda: Boolean(showKda),
+          showChampion: Boolean(showChampion)
+        })
+      : Promise.resolve({ enabled: false, connected: false, clientId: '', lastSummary: '' }),
   restartClientUx: () =>
     isTauri
       ? invoke('restart_client_ux')

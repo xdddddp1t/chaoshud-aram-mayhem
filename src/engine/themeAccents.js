@@ -1,53 +1,60 @@
 /**
- * ChaosHUD Multi-Skin & Accent Theme Engine + Dynamic Champion Signature Color.
- * Supports 4 distinct desktop skins (`atelier`, `classic`, `porcelain`, `obsidian`)
- * and automatically adapts accent contrast for both dark carbon/OLED and light porcelain paper.
+ * ChaosHub Obsidian Black Theme & User-Customizable Accent Engine.
+ * Zero forced blue, zero legacy skins — ONE sharp, pure-black architectural design
+ * with full user-selectable accent colors and subtle zero-CPU atmospheric effects.
  */
 
-export const UI_SKINS = [
+export const SURFACE_STYLES = [
   {
-    id: 'rail',
-    name: 'Midnight Glass',
-    badge: 'Nowy · v0.9',
-    tag: 'Matowe szkło · Głęboki granat · Styl Arc',
-    desc: 'Półprzezroczyste karty szklane, poświata aurora i wąski pasek ikon po lewej.'
+    id: 'obsidian_glow',
+    name: 'Obsydian + Poświata',
+    desc: 'Głęboka czerń z subtelną poświatą w wybranym przez Ciebie kolorze akcentu.'
   },
   {
-    id: 'atelier',
-    name: 'Atelier',
-    badge: 'Panel boczny',
-    tag: 'Lewy pasek · Studio',
-    desc: 'Ciemny grafit z szerszym panelem bocznym i dolną stopką.'
+    id: 'obsidian_grid',
+    name: 'Siatka Taktyczna',
+    desc: 'Czysta czerń z delikatną mikrosiatką HUD (0% użycia GPU).'
   },
   {
-    id: 'classic',
-    name: 'Klasyczny',
-    badge: 'Górny pasek',
-    tag: 'Górna belka · Carbon',
-    desc: 'Klasyczny układ z górną belką zakładek i wyraźnymi kartami.'
+    id: 'obsidian_pure',
+    name: 'Czysty OLED',
+    desc: 'Absolutna czerń #050507 bez dodatkowego tła — maksimum kontrastu.'
   }
 ];
 
-const VALID_SKIN_IDS = new Set(UI_SKINS.map((s) => s.id));
+export const UI_SKINS = [
+  {
+    id: 'obsidian',
+    name: 'ChaosHub Obsidian',
+    badge: 'v0.11',
+    tag: 'Czysta czerń · Własne kolory · Zero blura',
+    desc: 'Lekki, ostry interfejs na czystej czerni z pełną personalizacją koloru akcentu.'
+  }
+];
 
-export function normalizeUiSkin(skin) {
-  return VALID_SKIN_IDS.has(skin) ? skin : 'rail';
+export function normalizeUiSkin() {
+  return 'obsidian';
 }
 
-export function applyUiSkinToDocument(uiSkin = 'rail') {
-  if (typeof document === 'undefined') return 'rail';
-  const clean = normalizeUiSkin(uiSkin);
-  document.documentElement.dataset.uiSkin = clean;
-  return clean;
+export function applyUiSkinToDocument(_uiSkin = 'obsidian', surfaceStyle = 'obsidian_glow') {
+  if (typeof document === 'undefined') return 'obsidian';
+  document.documentElement.dataset.uiSkin = 'obsidian';
+  const validSurface = SURFACE_STYLES.some((s) => s.id === surfaceStyle)
+    ? surfaceStyle
+    : 'obsidian_glow';
+  document.documentElement.dataset.surfaceStyle = validSurface;
+  return 'obsidian';
 }
 
 export const ACCENT_PRESETS = [
-  { id: 'champion', label: 'Aurora (Auto)', hex: null },
-  { id: 'argb', label: 'Aurora Płynna', hex: null },
-  { id: 'vodka', label: 'Ice Sky', hex: '#38bdf8', lightHex: '#181715' },
-  { id: 'prismatic', label: 'Indigo Violet', hex: '#a78bfa', lightHex: '#7c3aed' },
-  { id: 'mint', label: 'Glacier Mint', hex: '#34d399', lightHex: '#059669' },
-  { id: 'crimson', label: 'Rose Pulse', hex: '#fb7185', lightHex: '#e11d48' },
+  { id: 'champion', label: 'Auto (Bohater)', hex: null },
+  { id: 'argb', label: 'ARGB Płynny', hex: null },
+  { id: 'titanium', label: 'Tytanowy', hex: '#f4f4f5' },
+  { id: 'emerald', label: 'Szmaragd', hex: '#10b981' },
+  { id: 'hextech', label: 'Złoto Hextech', hex: '#f59e0b' },
+  { id: 'crimson', label: 'Karmazyn', hex: '#f43f5e' },
+  { id: 'amethyst', label: 'Ametyst', hex: '#a855f7' },
+  { id: 'sky', label: 'Błękit', hex: '#38bdf8' },
   { id: 'custom', label: 'Własny kolor', hex: null }
 ];
 
@@ -93,20 +100,9 @@ const PALETTE_HEX = {
   void: '#c084fc',
   emerald: '#34d399',
   crimson: '#fb7185',
-  gold: '#fbbf24',
+  gold: '#f59e0b',
   rose: '#f472b6',
   hextech: '#22d3ee'
-};
-
-// Daylight-calibrated high-contrast equivalents for light Porcelain paper surfaces
-const LIGHT_PALETTE_HEX = {
-  ice: '#0284c7',
-  void: '#7c3aed',
-  emerald: '#059669',
-  crimson: '#e11d48',
-  gold: '#b45309',
-  rose: '#db2777',
-  hextech: '#0891b2'
 };
 
 const CHAMP_GROUP_MAP = new Map();
@@ -123,7 +119,7 @@ function hexToRgb(hex) {
 }
 
 function getChampionPaletteGroup(champion) {
-  if (!champion) return 'ice';
+  if (!champion) return 'emerald';
   const exact = CHAMP_GROUP_MAP.get(String(champion.id || '').toLowerCase());
   if (exact) return exact;
   const primary = (champion.builds || champion.preferredBuilds || [])[0] || '';
@@ -135,72 +131,67 @@ function getChampionPaletteGroup(champion) {
   return 'hextech';
 }
 
-export function getChampionAccentHex(champion, isLight = false) {
+export function getChampionAccentHex(champion) {
   const group = getChampionPaletteGroup(champion);
-  return isLight ? LIGHT_PALETTE_HEX[group] || '#0284c7' : PALETTE_HEX[group] || '#38bdf8';
+  return PALETTE_HEX[group] || '#10b981';
 }
 
-export function resolveAccentTheme(
-  accentPreset = 'vodka',
-  champion = null,
-  isLight = false,
-  customHex = ''
-) {
-  let hex = isLight ? '#181715' : '#ffffff';
-  if (accentPreset === 'custom' && /^#[0-9a-f]{6}$/i.test(String(customHex || '').trim())) {
+export function resolveAccentTheme(accentPreset = 'champion', champion = null, _unused = false, customHex = '') {
+  let hex = '#10b981';
+  // Back-compat map for old preset IDs
+  const normPreset =
+    accentPreset === 'vodka'
+      ? 'titanium'
+      : accentPreset === 'prismatic'
+      ? 'amethyst'
+      : accentPreset === 'mint'
+      ? 'emerald'
+      : accentPreset;
+
+  if (normPreset === 'custom' && /^#[0-9a-f]{6}$/i.test(String(customHex || '').trim())) {
     hex = String(customHex).trim();
-  } else if (accentPreset === 'champion') {
-    hex = getChampionAccentHex(champion, isLight);
+  } else if (normPreset === 'champion') {
+    hex = getChampionAccentHex(champion);
   } else {
-    const found = ACCENT_PRESETS.find((p) => p.id === accentPreset);
-    hex = isLight ? found?.lightHex || '#181715' : found?.hex || '#ffffff';
+    const found = ACCENT_PRESETS.find((p) => p.id === normPreset);
+    hex = found?.hex || '#10b981';
   }
   const { r, g, b } = hexToRgb(hex);
   const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
   return {
     hex,
     rgb: `${r}, ${g}, ${b}`,
-    ink: lum > 0.58 ? '#111113' : '#ffffff',
-    soft: `rgba(${r}, ${g}, ${b}, ${isLight ? 0.1 : 0.12})`,
-    border: `rgba(${r}, ${g}, ${b}, ${isLight ? 0.34 : 0.38})`,
-    glow: `rgba(${r}, ${g}, ${b}, ${isLight ? 0.16 : 0.24})`
+    ink: lum > 0.58 ? '#09090b' : '#ffffff',
+    soft: `rgba(${r}, ${g}, ${b}, 0.12)`,
+    border: `rgba(${r}, ${g}, ${b}, 0.36)`,
+    glow: `rgba(${r}, ${g}, ${b}, 0.20)`
   };
 }
 
 export const ARGB_PALETTE = [
-  '#38bdf8',
-  '#c084fc',
-  '#f472b6',
-  '#fbbf24',
-  '#34d399'
+  '#10b981',
+  '#f59e0b',
+  '#f43f5e',
+  '#a855f7',
+  '#38bdf8'
 ];
 
-export const LIGHT_ARGB_PALETTE = [
-  '#0284c7',
-  '#7c3aed',
-  '#db2777',
-  '#b45309',
-  '#059669'
-];
-
-function applyHexVars(root, hex, isLight = false, explicitInk = null) {
+function applyHexVars(root, hex, explicitInk = null) {
   const { r, g, b } = hexToRgb(hex);
   const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  const ink = explicitInk || (lum > 0.58 ? '#111113' : '#ffffff');
+  const ink = explicitInk || (lum > 0.58 ? '#09090b' : '#ffffff');
   root.style.setProperty('--cyan', hex);
-  root.style.setProperty('--cyan-soft', `rgba(${r}, ${g}, ${b}, ${isLight ? 0.1 : 0.12})`);
-  root.style.setProperty('--cyan-border', `rgba(${r}, ${g}, ${b}, ${isLight ? 0.34 : 0.38})`);
+  root.style.setProperty('--cyan-soft', `rgba(${r}, ${g}, ${b}, 0.12)`);
+  root.style.setProperty('--cyan-border', `rgba(${r}, ${g}, ${b}, 0.38)`);
   root.style.setProperty('--accent-rgb', `${r}, ${g}, ${b}`);
-  root.style.setProperty('--accent-glow', `rgba(${r}, ${g}, ${b}, ${isLight ? 0.16 : 0.24})`);
+  root.style.setProperty('--accent-glow', `rgba(${r}, ${g}, ${b}, 0.20)`);
   root.style.setProperty('--accent-ink', ink);
 }
 
-export function applyArgbStepToDocument(stepIndex = 0, uiSkin = 'atelier') {
-  if (typeof document === 'undefined') return '#38bdf8';
-  const isLight = uiSkin === 'porcelain';
-  const palette = isLight ? LIGHT_ARGB_PALETTE : ARGB_PALETTE;
-  const hex = palette[Math.abs(stepIndex) % palette.length];
-  applyHexVars(document.documentElement, hex, isLight);
+export function applyArgbStepToDocument(stepIndex = 0) {
+  if (typeof document === 'undefined') return '#10b981';
+  const hex = ARGB_PALETTE[Math.abs(stepIndex) % ARGB_PALETTE.length];
+  applyHexVars(document.documentElement, hex);
   return hex;
 }
 
@@ -208,20 +199,18 @@ export function applyAccentThemeToDocument(
   accentPreset = 'champion',
   champion = null,
   useArgbIdle = false,
-  uiSkin = 'atelier',
+  _uiSkin = 'obsidian',
   customHex = ''
 ) {
   if (typeof document === 'undefined') return null;
   const root = document.documentElement;
-  const isLight = uiSkin === 'porcelain';
   const isArgb = accentPreset === 'argb' || (accentPreset === 'champion' && useArgbIdle);
   root.classList.toggle('argb-active', isArgb);
   if (isArgb) {
-    const palette = isLight ? LIGHT_ARGB_PALETTE : ARGB_PALETTE;
-    applyHexVars(root, palette[0], isLight);
-    return { hex: palette[0], argb: true };
+    applyHexVars(root, ARGB_PALETTE[0]);
+    return { hex: ARGB_PALETTE[0], argb: true };
   }
-  const theme = resolveAccentTheme(accentPreset, champion, isLight, customHex);
-  applyHexVars(root, theme.hex, isLight, theme.ink);
+  const theme = resolveAccentTheme(accentPreset, champion, false, customHex);
+  applyHexVars(root, theme.hex, theme.ink);
   return theme;
 }

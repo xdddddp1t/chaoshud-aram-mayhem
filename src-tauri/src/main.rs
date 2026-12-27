@@ -1,11 +1,17 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod discord_rpc;
 mod favorites;
 mod itemsets;
 mod league;
 mod rso;
 mod scanner;
 mod updater;
+
+use discord_rpc::{
+    build_activity_payload, now_unix_secs, DiscordActivitySnapshot, DiscordRpcConfig,
+    DiscordRpcStatus, LocalDiscordPipe, DEFAULT_DISCORD_APP_ID,
+};
 
 use favorites::{
     import_favorites_to_disk, read_config_from_disk, read_favorites_from_disk,
@@ -20,8 +26,8 @@ use itemsets::{
 use league::{
     build_local_lcu_client, execute_auto_pick_plan, lcu_clear_challenge_tokens,
     lcu_create_mayhem_lobby, lcu_disenchant_champion_shards, lcu_fetch_match_history,
-    lcu_get_challenges_catalog, lcu_get_champion_bg_skins, lcu_get_friend_preview,
-    lcu_get_loot_inventory, lcu_get_online_friends, lcu_get_owned_icons,
+    lcu_fetch_match_scouting, lcu_get_challenges_catalog, lcu_get_champion_bg_skins,
+    lcu_get_friend_preview, lcu_get_loot_inventory, lcu_get_online_friends, lcu_get_owned_icons,
     lcu_get_riot_account_details, lcu_honor_player, lcu_invite_friend, lcu_pick_champion,
     lcu_play_again, lcu_reroll, lcu_respond_ready_check, lcu_restart_client_ux, lcu_select_skin,
     lcu_send_lobby_chat, lcu_set_profile_background, lcu_set_profile_icon, lcu_set_spells,
@@ -30,7 +36,7 @@ use league::{
     lcu_update_regalia, poll_league_once, poll_league_once_ex, read_lol_hud_config,
     set_custom_league_install_dir, ChallengesCatalog, ChampSelectCache, ChampionBgSkin,
     FriendPreview, LcuMatchHistoryPayload, LeagueStatus, LobbyActionResult, LolHudConfig,
-    LootInventorySummary, OnlineFriend, OwnedIconItem, RiotAccountDetails,
+    LootInventorySummary, MatchScoutingPayload, OnlineFriend, OwnedIconItem, RiotAccountDetails,
 };
 use updater::{
     check_for_github_update, download_and_apply_update, UpdateCheckResult, UpdateInstallResult,
@@ -109,6 +115,8 @@ struct SharedState {
     favorite_champion_keys: Mutex<Vec<i64>>,
     block_right_click: Mutex<bool>,
     scan_speed: Mutex<String>,
+    discord_cfg: Mutex<DiscordRpcConfig>,
+    discord_status: Mutex<DiscordRpcStatus>,
     http_client: reqwest::Client,
     updater: UpdaterState,
 }
@@ -578,6 +586,26 @@ fn save_app_config(state: State<SharedState>, config: Value) -> ConfigPayload {
         .and_then(|v| v.as_str())
         .map(|s| s.to_string());
     set_custom_league_install_dir(custom_lol_path);
+    {
+        let mut dcfg = state.discord_cfg.lock().unwrap();
+        if let Some(en) = config.get("discordRpcEnabled").and_then(|v| v.as_bool()) {
+            dcfg.enabled = en;
+        }
+        if let Some(cid) = config.get("discordAppId").and_then(|v| v.as_str()) {
+            let trimmed = cid.trim();
+            dcfg.client_id = if trimmed.is_empty() {
+                DEFAULT_DISCORD_APP_ID.to_string()
+            } else {
+                trimmed.to_string()
+            };
+        }
+        if let Some(sk) = config.get("discordShowKda").and_then(|v| v.as_bool()) {
+            dcfg.show_kda = sk;
+        }
+        if let Some(sc) = config.get("discordShowChampion").and_then(|v| v.as_bool()) {
+            dcfg.show_champion = sc;
+        }
+    }
     save_config_to_disk(config)
 }
 
@@ -852,6 +880,55 @@ async fn disenchant_champion_shards(
 }
 
 #[tauri::command]
+async fn fetch_match_scouting(
+    state: State<'_, SharedState>,
+) -> Result<MatchScoutingPayload, String> {
+    let client = state.http_client.clone();
+    Ok(lcu_fetch_match_scouting(&client).await)
+}
+
+#[tauri::command]
+fn get_discord_rpc_status(state: State<SharedState>) -> DiscordRpcStatus {
+    state.discord_status.lock().unwrap().clone()
+}
+
+#[tauri::command]
+fn set_discord_rpc_config(
+    state: State<SharedState>,
+    enabled: bool,
+    client_id: Option<String>,
+    show_kda: Option<bool>,
+    show_champion: Option<bool>,
+) -> DiscordRpcStatus {
+    let mut cfg = state.discord_cfg.lock().unwrap();
+    cfg.enabled = enabled;
+    if let Some(cid) = client_id {
+        let t = cid.trim();
+        cfg.client_id = if t.is_empty() {
+            DEFAULT_DISCORD_APP_ID.to_string()
+        } else {
+            t.to_string()
+        };
+    }
+    if let Some(k) = show_kda {
+        cfg.show_kda = k;
+    }
+    if let Some(c) = show_champion {
+        cfg.show_champion = c;
+    }
+    let cid_snap = cfg.client_id.clone();
+    drop(cfg);
+    let mut st = state.discord_status.lock().unwrap();
+    st.enabled = enabled;
+    st.client_id = cid_snap;
+    if !enabled {
+        st.connected = false;
+        st.last_summary.clear();
+    }
+    st.clone()
+}
+
+#[tauri::command]
 async fn restart_client_ux(state: State<'_, SharedState>) -> Result<LobbyActionResult, String> {
     let client = state.http_client.clone();
     Ok(lcu_restart_client_ux(&client).await)
@@ -944,6 +1021,24 @@ fn main() {
         .and_then(|v| v.as_str())
         .unwrap_or("balanced")
         .to_string();
+    let boot_discord_enabled = boot_cfg
+        .get("discordRpcEnabled")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    let boot_discord_client_id = boot_cfg
+        .get("discordAppId")
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| DEFAULT_DISCORD_APP_ID.to_string());
+    let boot_discord_show_kda = boot_cfg
+        .get("discordShowKda")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true);
+    let boot_discord_show_champ = boot_cfg
+        .get("discordShowChampion")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true);
 
     tauri::Builder::default()
         .manage(SharedState {
@@ -966,6 +1061,18 @@ fn main() {
             favorite_champion_keys: Mutex::new(boot_fav_champs),
             block_right_click: Mutex::new(boot_block_rc),
             scan_speed: Mutex::new(boot_scan_speed),
+            discord_cfg: Mutex::new(DiscordRpcConfig {
+                enabled: boot_discord_enabled,
+                client_id: boot_discord_client_id.clone(),
+                show_kda: boot_discord_show_kda,
+                show_champion: boot_discord_show_champ,
+            }),
+            discord_status: Mutex::new(DiscordRpcStatus {
+                enabled: boot_discord_enabled,
+                connected: false,
+                client_id: boot_discord_client_id,
+                last_summary: String::new(),
+            }),
             http_client: shared_http,
             updater: UpdaterState::default(),
         })
@@ -1175,8 +1282,15 @@ fn main() {
                         broadcast_overlay_status(&app_tracker, &snap);
                     }
 
-                    // Adaptive sleep: 45ms when active over LoL (snappy Left-Alt hotkeys & hover!), 140ms when idle on desktop
-                    let sleep_ms = if should_show || lol_win.is_some() { 45 } else { 140 };
+                    // Ultra-low-CPU adaptive sleep:
+                    // 45ms ONLY when overlay is visibly shown over LoL/Preview; 180ms when LoL runs in background; 420ms idle on desktop!
+                    let sleep_ms = if should_show {
+                        45
+                    } else if lol_win.is_some() {
+                        180
+                    } else {
+                        420
+                    };
                     tokio::time::sleep(Duration::from_millis(sleep_ms)).await;
                 }
             });
@@ -1243,12 +1357,15 @@ fn main() {
                         last_hover_rem_sec = 0;
                     }
 
+                    let is_vis_pre = state.overlay.lock().unwrap().visible;
                     let (idle_ms, active_ms) = match spd.as_str() {
                         "eco" => (550u64, 200u64),
                         "fast" => (240u64, 120u64),
                         _ => (420u64, 160u64), // "balanced" — ultra-low CPU idle with snappy card response!
                     };
-                    let sleep_ms = if hover_sync_active {
+                    let sleep_ms = if !is_vis_pre && !hover_sync_active {
+                        1000
+                    } else if hover_sync_active {
                         180
                     } else if last_had_clusters {
                         active_ms
@@ -1598,9 +1715,10 @@ fn main() {
 
                     let poll_ms = match next.phase.as_str() {
                         "champ_select" => 150,
-                        "ready_check" | "matchmaking" | "game_start" | "loading" | "end_of_game" => 500,
-                        "in_game" => 900,
-                        _ => 1800,
+                        "ready_check" | "matchmaking" | "game_start" | "loading" | "end_of_game" => 650,
+                        "in_game" => 950,
+                        "offline" => 3500,
+                        _ => 2200,
                     };
 
                     let changed = {
@@ -1613,6 +1731,100 @@ fn main() {
                         let _ = app_league.emit("league:update", next);
                     }
                     tokio::time::sleep(Duration::from_millis(poll_ms)).await;
+                }
+            });
+
+            // TASK 4: Ultra-Lightweight Optional Local Discord Rich Presence (`\\.\pipe\discord-ipc-0..9`)
+            // Zero outbound network calls, zero telemetry, sleeps 5s when disabled (~0.00% CPU!).
+            let app_discord = app.handle().clone();
+            std::thread::spawn(move || {
+                let mut pipe: Option<LocalDiscordPipe> = None;
+                let mut last_summary: Option<String> = None;
+                let mut last_sent_at = Instant::now() - Duration::from_secs(60);
+
+                loop {
+                    let state = app_discord.state::<SharedState>();
+                    let cfg = state.discord_cfg.lock().unwrap().clone();
+
+                    if !cfg.enabled {
+                        if let Some(mut p) = pipe.take() {
+                            let _ = p.set_activity(None);
+                        }
+                        last_summary = None;
+                        {
+                            let mut st = state.discord_status.lock().unwrap();
+                            st.enabled = false;
+                            st.connected = false;
+                            st.last_summary.clear();
+                        }
+                        std::thread::sleep(Duration::from_secs(5));
+                        continue;
+                    }
+
+                    // Reconnect if Discord App ID changed
+                    if let Some(ref p) = pipe {
+                        if p.client_id() != cfg.client_id {
+                            pipe = None;
+                            last_summary = None;
+                        }
+                    }
+
+                    if pipe.is_none() {
+                        pipe = LocalDiscordPipe::connect(&cfg.client_id);
+                        if pipe.is_none() {
+                            {
+                                let mut st = state.discord_status.lock().unwrap();
+                                st.enabled = true;
+                                st.connected = false;
+                                st.client_id = cfg.client_id.clone();
+                                st.last_summary = "Oczekiwanie na uruchomiony Discord...".to_string();
+                            }
+                            std::thread::sleep(Duration::from_secs(12));
+                            continue;
+                        }
+                    }
+
+                    let snap = {
+                        let lg = state.league.lock().unwrap();
+                        DiscordActivitySnapshot {
+                            phase: lg.phase.clone(),
+                            in_queue: lg.in_queue,
+                            champion_name: lg.champion_name.clone(),
+                            kills: lg.live_stats.kills,
+                            deaths: lg.live_stats.deaths,
+                            assists: lg.live_stats.assists,
+                            game_time_sec: lg.game_time,
+                            queue_name: lg.game_mode.clone(),
+                        }
+                    };
+
+                    let built = build_activity_payload(&snap, &cfg, now_unix_secs());
+                    let next_summary = built.as_ref().map(|(_, s)| s.clone());
+                    let summary_changed = next_summary != last_summary;
+
+                    if summary_changed || last_sent_at.elapsed() >= Duration::from_secs(20) {
+                        if let Some(ref mut p) = pipe {
+                            let ok = p.set_activity(built.map(|(v, _)| v));
+                            if ok {
+                                last_summary = next_summary.clone();
+                                last_sent_at = Instant::now();
+                                let mut st = state.discord_status.lock().unwrap();
+                                st.enabled = true;
+                                st.connected = true;
+                                st.client_id = cfg.client_id.clone();
+                                st.last_summary = next_summary
+                                    .unwrap_or_else(|| "Połączono (bezczynny w menu)".to_string());
+                            } else {
+                                pipe = None;
+                                last_summary = None;
+                                let mut st = state.discord_status.lock().unwrap();
+                                st.connected = false;
+                                st.last_summary = "Rozłączono z Discord IPC".to_string();
+                            }
+                        }
+                    }
+
+                    std::thread::sleep(Duration::from_secs(4));
                 }
             });
 
@@ -1676,6 +1888,9 @@ fn main() {
             update_challenge_preferences,
             get_loot_inventory,
             disenchant_champion_shards,
+            fetch_match_scouting,
+            get_discord_rpc_status,
+            set_discord_rpc_config,
             restart_client_ux,
             window_minimize,
             window_toggle_maximize,

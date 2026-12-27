@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import {
   RotateCcw,
   Monitor,
@@ -23,10 +23,14 @@ import {
   Star,
   Package,
   Sparkles,
-  EyeOff
+  EyeOff,
+  Bell,
+  MessageSquare,
+  Terminal,
+  Lock
 } from 'lucide-react';
 import { DEFAULT_SETTINGS } from '../data/defaultSettings';
-import { ACCENT_PRESETS, UI_SKINS, normalizeUiSkin } from '../engine/themeAccents';
+import { ACCENT_PRESETS, SURFACE_STYLES } from '../engine/themeAccents';
 import { rustBridge } from '../bridge';
 import { matchAugmentFromText } from '../engine/recommender';
 import { getPatchMismatchInfo, getDdragonVersion } from '../utils/ddragon';
@@ -67,7 +71,7 @@ function renderInlineMarkdown(text) {
 }
 
 function ReleaseNotesView({ markdown }) {
-  const raw = String(markdown || 'Nowa wersja ChaosHUD dostępna do pobrania.').replace(/\r\n/g, '\n');
+  const raw = String(markdown || 'Nowa wersja ChaosHub dostępna do pobrania.').replace(/\r\n/g, '\n');
   const lines = raw.split('\n');
   const nodes = [];
   lines.forEach((line, idx) => {
@@ -155,6 +159,25 @@ export default function SettingsTab({
   const [updateInfo, setUpdateInfo] = useState(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [installingUpdate, setInstallingUpdate] = useState(false);
+  const [discordStatus, setDiscordStatus] = useState(null);
+
+  useEffect(() => {
+    if (!rustBridge.isDesktop) return;
+    let alive = true;
+    const pollRpc = () => {
+      rustBridge.getDiscordRpcStatus().then((st) => {
+        if (alive && st) setDiscordStatus(st);
+      });
+    };
+    pollRpc();
+    const id = setInterval(() => {
+      if (!document.hidden && settings.discordRpcEnabled) pollRpc();
+    }, 5000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [settings.discordRpcEnabled]);
 
   const isMatchBusy = ['champ_select', 'game_start', 'loading', 'in_game', 'reconnect'].includes(
     matchPhase
@@ -244,8 +267,8 @@ export default function SettingsTab({
 
   const handleExportBackup = () => {
     const payload = {
-      app: 'ChaosHUD',
-      version: 4,
+      app: 'ChaosHub',
+      version: 5,
       exportedAt: new Date().toISOString(),
       settings,
       favorites: favoritesByChamp
@@ -254,7 +277,7 @@ export default function SettingsTab({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `chaoshud-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `chaoshub-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
@@ -278,7 +301,22 @@ export default function SettingsTab({
   const skillStyle = settings.skillOverlayStyle || 'slot_border';
   const synergyMode = settings.itemSynergyMode || 'hover';
   const scanSpeed = settings.scanSpeed || 'balanced';
-  const activeSkin = normalizeUiSkin(settings.uiSkin);
+  const surfaceStyle = settings.surfaceStyle || 'obsidian_glow';
+
+  const applyDiscordRpc = (patch) => {
+    const next = { ...settings, ...patch };
+    onUpdateSettings(next);
+    if (rustBridge.isDesktop) {
+      rustBridge
+        .setDiscordRpcConfig(
+          Boolean(next.discordRpcEnabled),
+          next.discordAppId || '',
+          next.discordShowKda !== false,
+          next.discordShowChampion !== false
+        )
+        .then((st) => st && setDiscordStatus(st));
+    }
+  };
 
   return (
     <div className="tab-view-enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -297,7 +335,7 @@ export default function SettingsTab({
             </div>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 13.5, fontWeight: 700 }}>Aktualizacje ChaosHUD</span>
+                <span style={{ fontSize: 13.5, fontWeight: 700 }}>Aktualizacje ChaosHub</span>
                 <span className="party-region-pill">v{updateInfo?.currentVersion || APP_VERSION}</span>
                 {updateInfo?.updateAvailable && (
                   <span className="updater-new-pill">Nowa: v{updateInfo.latestVersion}</span>
@@ -367,116 +405,61 @@ export default function SettingsTab({
         )}
       </div>
 
-      {/* 2. APPEARANCE (SLIM RAIL · ATELIER · CLASSIC + ACCENT COLOR) */}
-      <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {/* 2. CHAOSHUB OBSIDIAN BLACK PERSONALIZATION (USER-CHOSEN COLORS + ZERO BLUR!) */}
+      <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
         <div className="section-head" style={{ marginBottom: 0 }}>
           <span className="section-title">
-            <Palette size={14} /> Wygląd aplikacji
+            <Palette size={14} color="var(--cyan)" /> Personalizacja ChaosHub (Obsidian Black)
+          </span>
+          <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
+            Czysta czerń · Zero ciężkiego blura · Dowolny kolor akcentu
           </span>
         </div>
 
         <div className="skin-picker-grid three-skins">
-          {UI_SKINS.map((skin) => {
-            const isSelected = activeSkin === skin.id;
+          {SURFACE_STYLES.map((surf) => {
+            const isSelected = surfaceStyle === surf.id;
             return (
               <button
-                key={skin.id}
+                key={surf.id}
                 type="button"
-                data-skin={skin.id}
                 className={`skin-preview-card ${isSelected ? 'active' : ''}`}
-                onClick={() => set('uiSkin', skin.id)}
+                onClick={() => set('surfaceStyle', surf.id)}
               >
-                <div className={`skin-mini-stage stage-${skin.id}`} aria-hidden="true">
-                  {skin.id === 'rail' && (
-                    <>
-                      <div className="sm-slim-rail">
-                        <span className="sm-brand-dot" />
-                        <span className="sm-icon-sq active" />
-                        <span className="sm-icon-sq" />
-                        <span className="sm-icon-sq" />
-                        <span className="sm-icon-sq" />
-                        <span className="sm-avatar sm-ava-bottom" />
-                      </div>
-                      <div className="sm-body">
-                        <div className="sm-segbar">
-                          <span className="sm-seg-pill active" />
-                          <span className="sm-seg-pill" />
-                          <span className="sm-seg-pill" />
-                        </div>
-                        <div className="sm-grid-2">
-                          <div className="sm-card" />
-                          <div className="sm-card" />
-                        </div>
-                      </div>
-                    </>
-                  )}
-                  {skin.id === 'atelier' && (
-                    <>
-                      <div className="sm-rail">
-                        <span className="sm-brand-dot" />
-                        <span className="sm-nav-line active" />
-                        <span className="sm-nav-line" />
-                        <span className="sm-nav-line" />
-                        <span className="sm-avatar" />
-                      </div>
-                      <div className="sm-body">
-                        <div className="sm-subbar" />
-                        <div className="sm-grid-2">
-                          <div className="sm-card" />
-                          <div className="sm-card" />
-                        </div>
-                        <div className="sm-footer" />
-                      </div>
-                    </>
-                  )}
-                  {skin.id === 'classic' && (
-                    <>
-                      <div className="sm-topbar">
-                        <span className="sm-slant active" />
-                        <span className="sm-slant" />
-                        <span className="sm-slant" />
-                      </div>
-                      <div className="sm-body">
-                        <div className="sm-grid-2">
-                          <div className="sm-card" />
-                          <div className="sm-card" />
-                        </div>
-                      </div>
-                      <div className="sm-footer">
-                        <span className="sm-slant cta" />
-                      </div>
-                    </>
-                  )}
+                <div className={`obsidian-surface-preview surf-${surf.id}`} aria-hidden="true">
+                  <div className="osp-dot-row">
+                    <span className="osp-accent-bar" />
+                    <span className="osp-pill" />
+                  </div>
+                  <div className="osp-cards">
+                    <span className="osp-card" />
+                    <span className="osp-card" />
+                  </div>
                 </div>
-
                 <div className="skin-preview-meta">
                   <div className="skin-preview-head">
-                    <span className="skin-preview-name">{skin.name}</span>
-                    <span className={`skin-preview-badge ${isSelected ? 'active' : ''}`}>
-                      {isSelected ? (
-                        <>
-                          <Check size={10} /> Aktywny
-                        </>
-                      ) : (
-                        skin.badge
-                      )}
-                    </span>
+                    <span className="skin-preview-name">{surf.name}</span>
+                    {isSelected && (
+                      <span className="skin-preview-badge active">
+                        <Check size={10} /> Aktywny
+                      </span>
+                    )}
                   </div>
-                  <div className="skin-preview-desc">{skin.desc}</div>
+                  <div className="skin-preview-desc">{surf.desc}</div>
                 </div>
               </button>
             );
           })}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, paddingTop: 6, borderTop: '1px solid var(--border-1)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
           <span className="setting-group-label" style={{ marginBottom: 0 }}>Kolor akcentu</span>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
             {ACCENT_PRESETS.map((preset) => {
               const active = (settings.accentTheme || 'champion') === preset.id;
               const swatchHex =
                 preset.id === 'custom'
-                  ? settings.customAccentHex || '#38bdf8'
+                  ? settings.customAccentHex || '#10b981'
                   : preset.hex;
               return (
                 <button
@@ -497,13 +480,13 @@ export default function SettingsTab({
               );
             })}
             {(settings.accentTheme || 'champion') === 'custom' && (
-              <label className="custom-color-picker-chip" title="Wybierz własny kolor HEX">
+              <label className="custom-color-picker-chip" title="Wybierz dowolny własny kolor HEX">
                 <input
                   type="color"
-                  value={settings.customAccentHex || '#38bdf8'}
+                  value={settings.customAccentHex || '#10b981'}
                   onChange={(e) => set('customAccentHex', e.target.value)}
                 />
-                <span>{(settings.customAccentHex || '#38bdf8').toUpperCase()}</span>
+                <span>{(settings.customAccentHex || '#10b981').toUpperCase()}</span>
               </label>
             )}
           </div>
@@ -855,12 +838,12 @@ export default function SettingsTab({
                 toggle: () => set('autoExportItemSet', !settings.autoExportItemSet)
               },
               {
-                key: 'soundEffects',
-                title: 'Dźwięki UI',
-                sub: 'Powiadomienia o kartach',
-                icon: Volume2,
-                on: Boolean(settings.soundEffects),
-                toggle: () => set('soundEffects', !settings.soundEffects)
+                key: 'enableNotifications',
+                title: 'Powiadomienia',
+                sub: 'Bannery zamiast skakania kart',
+                icon: Bell,
+                on: settings.enableNotifications !== false,
+                toggle: () => set('enableNotifications', settings.enableNotifications === false)
               },
               {
                 key: 'showHealthRelicTimer',
@@ -894,7 +877,100 @@ export default function SettingsTab({
         </div>
       </div>
 
-      {/* 4. SHORTCUTS + COLLAPSIBLE ADVANCED PANEL (ALL EXTRA OPTIONS KEPT CLEANLY OUT OF THE WAY!) */}
+      {/* 4B. OPTIONAL DISCORD RICH PRESENCE (100% LOCAL IPC, ZERO DATA COLLECTION!) */}
+      <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <MessageSquare size={15} color="#818cf8" />
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 13.5, fontWeight: 700 }}>
+                  Discord Rich Presence (Opcjonalne)
+                </span>
+                <span
+                  className="party-region-pill"
+                  style={{
+                    color: discordStatus?.connected ? '#34d399' : 'var(--text-3)',
+                    borderColor: discordStatus?.connected ? 'rgba(52,211,153,0.4)' : undefined
+                  }}
+                >
+                  {settings.discordRpcEnabled
+                    ? discordStatus?.connected
+                      ? 'Połączono z Discord'
+                      : 'Oczekuje na Discord'
+                    : 'Wyłączone'}
+                </span>
+              </div>
+              <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 2 }}>
+                Pokazuje Twoim znajomym na Discordzie aktualną fazę (Lobby / Mecz), bohatera, minutę i KDA przez lokalny potok Discord IPC — bez logowania i bez przesyłania IP/danych.
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => applyDiscordRpc({ discordRpcEnabled: !settings.discordRpcEnabled })}
+            className={`vodka-switch ${settings.discordRpcEnabled ? 'on' : ''}`}
+          >
+            <span className="vodka-switch-knob" />
+          </button>
+        </div>
+
+        {settings.discordRpcEnabled && (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+              gap: 10,
+              paddingTop: 10,
+              borderTop: '1px solid var(--border-1)'
+            }}
+          >
+            <ToggleRow
+              title="Pokazuj nazwę bohatera"
+              desc="Np. ARAM: Mayhem · Malphite"
+              checked={settings.discordShowChampion !== false}
+              onChange={(v) => applyDiscordRpc({ discordShowChampion: v })}
+            />
+            <ToggleRow
+              title="Pokazuj statystyki KDA i czas"
+              desc="Np. KDA 5/2/14 + licznik minut meczu"
+              checked={settings.discordShowKda !== false}
+              onChange={(v) => applyDiscordRpc({ discordShowKda: v })}
+            />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-3)' }}>
+                Własne Discord App ID (opcjonalnie)
+              </span>
+              <input
+                type="text"
+                className="search-input"
+                style={{ paddingLeft: 10, height: 32, fontSize: 11.5 }}
+                placeholder="Domyślne ChaosHub App ID"
+                value={settings.discordAppId || ''}
+                onChange={(e) => applyDiscordRpc({ discordAppId: e.target.value })}
+              />
+            </div>
+            {discordStatus?.lastSummary && (
+              <div
+                style={{
+                  gridColumn: '1 / -1',
+                  fontSize: 11.5,
+                  color: 'var(--text-2)',
+                  padding: '7px 10px',
+                  borderRadius: 8,
+                  background: 'var(--bg-2)',
+                  border: '1px solid var(--border-1)'
+                }}
+              >
+                Aktywny status: <strong>{discordStatus.lastSummary}</strong>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* 5. SHORTCUTS + COLLAPSIBLE ADVANCED PANEL */}
       <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
@@ -925,7 +1001,7 @@ export default function SettingsTab({
               onClick={() => setShowAdvanced((v) => !v)}
             >
               {showAdvanced ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-              Zaawansowane i OCR
+              Zaawansowane
             </button>
           </div>
         </div>
@@ -1016,8 +1092,13 @@ export default function SettingsTab({
                   onChange={(v) => set('enablePersonalLearning', v)}
                 />
                 <ToggleRow
-                  title="Auto-przełączanie na zakładkę GRA"
-                  checked={settings.autoSwitchToGameTab !== false}
+                  title="Dźwięki powiadomień UI"
+                  checked={Boolean(settings.soundEffects)}
+                  onChange={(v) => set('soundEffects', v)}
+                />
+                <ToggleRow
+                  title="Auto-przełączanie na zakładkę GRA (zamiast powiadomień)"
+                  checked={Boolean(settings.autoSwitchToGameTab)}
                   onChange={(v) => set('autoSwitchToGameTab', v)}
                 />
                 <ToggleRow
@@ -1146,34 +1227,6 @@ export default function SettingsTab({
                   />
                 </div>
 
-                <div className="ocr-diag-box">
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    <span style={{ fontSize: 12, fontWeight: 700 }}>Diagnostyka skanera OCR</span>
-                    <button
-                      type="button"
-                      className="btn btn-xs btn-cyan"
-                      disabled={ocrTesting}
-                      onClick={handleTestOcr}
-                    >
-                      <ScanLine size={12} /> {ocrTesting ? 'Skanowanie...' : 'Testuj OCR'}
-                    </button>
-                  </div>
-                  {ocrDiag && (
-                    <div style={{ fontSize: 11.5, color: ocrDiag.ok ? 'var(--text-2)' : '#fca5a5', marginTop: 6 }}>
-                      <div>{ocrDiag.summary}</div>
-                      {ocrDiag.items && ocrDiag.items.length > 0 && (
-                        <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 3 }}>
-                          {ocrDiag.items.map((it, i) => (
-                            <div key={i} style={{ fontSize: 11, color: 'var(--text-1)' }}>
-                              • „{it.raw}” → <strong style={{ color: '#34d399' }}>{it.matched}</strong>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, paddingTop: 6, borderTop: '1px solid var(--border-1)' }}>
                   <div style={{ display: 'flex', gap: 6 }}>
                     <button type="button" className="btn btn-xs" onClick={handleExportBackup}>
@@ -1200,6 +1253,88 @@ export default function SettingsTab({
             </div>
           </div>
         )}
+      </div>
+
+      {/* 6. HIDDEN DEVELOPER SETTINGS (ONLY VISIBLE WHEN UNLOCKED VIA 5× CLICK ON VERSION PILL!) */}
+      {settings.developerMode && (
+        <div
+          className="card-surface"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 11,
+            borderColor: 'rgba(251, 191, 36, 0.35)'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+            <span className="section-title" style={{ color: '#fbbf24' }}>
+              <Terminal size={14} /> Ustawienia Dewelopera (Ukryte · Beta)
+            </span>
+            <button
+              type="button"
+              className="btn btn-xs btn-danger"
+              onClick={() => {
+                set('developerMode', false);
+                onToast && onToast('Wyłączono Tryb Dewelopera (ukryto opcje beta i podglądy)');
+              }}
+            >
+              Wyłącz Tryb Dewelopera
+            </button>
+          </div>
+          <div style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
+            Aktywny tryb dewelopera włącza przyciski <strong>Podgląd meczu</strong>,{' '}
+            <strong>Podgląd Honoru</strong> (w poczekalni GRA), <strong>Podgląd Demo 5v5</strong> (w Skautingu) oraz diagnostykę OCR. Zwykli użytkownicy nie widzą tych funkcji.
+          </div>
+
+          <div className="ocr-diag-box">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <span style={{ fontSize: 12, fontWeight: 700 }}>Diagnostyka skanera OCR (Beta)</span>
+              <button
+                type="button"
+                className="btn btn-xs btn-cyan"
+                disabled={ocrTesting}
+                onClick={handleTestOcr}
+              >
+                <ScanLine size={12} /> {ocrTesting ? 'Skanowanie...' : 'Testuj OCR'}
+              </button>
+            </div>
+            {ocrDiag && (
+              <div style={{ fontSize: 11.5, color: ocrDiag.ok ? 'var(--text-2)' : '#fca5a5', marginTop: 6 }}>
+                <div>{ocrDiag.summary}</div>
+                {ocrDiag.items && ocrDiag.items.length > 0 && (
+                  <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                    {ocrDiag.items.map((it, i) => (
+                      <div key={i} style={{ fontSize: 11, color: 'var(--text-1)' }}>
+                        • „{it.raw}” → <strong style={{ color: '#34d399' }}>{it.matched}</strong>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 7. ZERO-TELEMETRY PRIVACY GUARANTEE + OFFICIAL RIOT LEGAL JIBBER JABBER */}
+      <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '14px 18px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 700, color: '#34d399' }}>
+          <Lock size={13} /> Prywatność 100% Lokalna · Zero zbierania danych
+        </div>
+        <div style={{ fontSize: 11.5, color: 'var(--text-2)', lineHeight: 1.55 }}>
+          ChaosHub działa w 100% lokalnie na Twoim komputerze. Aplikacja <strong>nie zbiera</strong> Twojego adresu IP, lokalizacji, danych konta ani żadnej telemetrii — wszystkie konfiguracje zapisywane są wyłącznie w lokalnym folderze <code>%APPDATA%\MayhemOverlay</code>.
+        </div>
+        <div
+          style={{
+            fontSize: 10.5,
+            color: 'var(--text-3)',
+            lineHeight: 1.5,
+            paddingTop: 7,
+            borderTop: '1px solid var(--border-1)'
+          }}
+        >
+          ChaosHub isn&apos;t endorsed by Riot Games and doesn&apos;t reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+        </div>
       </div>
     </div>
   );

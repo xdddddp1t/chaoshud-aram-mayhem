@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Check, Sparkles, BookOpen, ExternalLink, Layers } from 'lucide-react';
 import {
   getBuildsForChampion,
@@ -152,7 +153,7 @@ export default function ChampionBuildsModal({
     );
   };
 
-  return (
+  return createPortal(
     <div
       className="modal-backdrop"
       onClick={(e) => {
@@ -346,6 +347,7 @@ export default function ChampionBuildsModal({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

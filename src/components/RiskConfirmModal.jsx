@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ShieldAlert, X, Check } from 'lucide-react';
 
 export default function RiskConfirmModal({ featureLabel, onConfirm, onCancel }) {
   const [checked, setChecked] = useState(false);
 
-  return (
+  return createPortal(
     <div
       className="champ-modal-backdrop"
       onMouseDown={(e) => {
@@ -37,7 +38,7 @@ export default function RiskConfirmModal({ featureLabel, onConfirm, onCancel }) 
             <strong>Auto-Akceptuj Mecz</strong> wysyłają zautomatyzowane żądania do lokalnego klienta League of Legends (LCU API).
           </p>
           <p>
-            ChaosHUD nie ingeruje w pamięć gry ani nie klika niczego podczas rozgrywki, jednak automatyzacja w lobby może kolidować z zasadami Riot Games dla aplikacji zewnętrznych.
+            ChaosHub nie ingeruje w pamięć gry ani nie klika niczego podczas rozgrywki, jednak automatyzacja w lobby może kolidować z zasadami Riot Games dla aplikacji zewnętrznych.
           </p>
 
           <label className="risk-checkbox-row">
@@ -66,6 +67,7 @@ export default function RiskConfirmModal({ featureLabel, onConfirm, onCancel }) 
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

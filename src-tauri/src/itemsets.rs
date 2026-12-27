@@ -177,14 +177,6 @@ pub fn export_item_sets_to_lol(
     }
 }
 
-pub fn export_item_set_to_lol(
-    champion_id: String,
-    title: String,
-    blocks: Vec<RiotItemBlock>,
-) -> ExportItemSetResult {
-    export_item_sets_to_lol(champion_id, vec![NamedRiotItemSet { title, blocks }])
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -160,7 +160,7 @@ function resolveSplashFromSkinId(skinId) {
 }
 
 function ProfileAndRunesTab({ champion, leagueConnected, onToast }) {
-  const [studioTab, setStudioTab] = useState('appearance'); // 'appearance' | 'presence' | 'challenges'
+  const [studioTab, setStudioTab] = useState('appearance'); // 'appearance' | 'presence'
   const [account, setAccount] = useState(() => PROFILE_CACHE.account);
   const [loadingAcc, setLoadingAcc] = useState(false);
   const [savingAction, setSavingAction] = useState('');
@@ -187,21 +187,6 @@ function ProfileAndRunesTab({ champion, leagueConnected, onToast }) {
   const [availDraft, setAvailDraft] = useState(() => PROFILE_CACHE.account?.availability || 'chat');
   const [statusDraft, setStatusDraft] = useState(() => PROFILE_CACHE.account?.statusMessage || '');
 
-  // Module 3: Titles & Challenge Tokens
-  const [challengesCat, setChallengesCat] = useState(() => PROFILE_CACHE.challengesCat);
-  const [loadingChallenges, setLoadingChallenges] = useState(false);
-  const [titleSearch, setTitleSearch] = useState('');
-  const [tokenSearch, setTokenSearch] = useState('');
-  const [draftTitleId, setDraftTitleId] = useState(
-    () => String(PROFILE_CACHE.account?.selectedTitleId || '')
-  );
-  const [draftTokenIds, setDraftTokenIds] = useState(
-    () => (Array.isArray(PROFILE_CACHE.account?.selectedChallengeIds) ? PROFILE_CACHE.account.selectedChallengeIds : [])
-  );
-  const [draftBanner, setDraftBanner] = useState(
-    () => String(PROFILE_CACHE.account?.bannerAccent || '')
-  );
-
   const bgUserPickedRef = useRef(false);
 
   const applyAccountSnapshot = useCallback((res) => {
@@ -214,9 +199,6 @@ function ProfileAndRunesTab({ champion, leagueConnected, onToast }) {
       setStatusDraft(res.statusMessage || '');
       if (res.regaliaCrestType) setCrestType(res.regaliaCrestType);
       if (res.regaliaPrestigeCrest) setPrestigeCrest(Number(res.regaliaPrestigeCrest) || 1);
-      if (res.selectedTitleId !== undefined) setDraftTitleId(String(res.selectedTitleId || ''));
-      if (Array.isArray(res.selectedChallengeIds)) setDraftTokenIds(res.selectedChallengeIds);
-      if (res.bannerAccent !== undefined) setDraftBanner(String(res.bannerAccent || ''));
       if (res.backgroundSkinId >= 1000 && !bgUserPickedRef.current) {
         const parsed = resolveSplashFromSkinId(res.backgroundSkinId);
         if (parsed?.champ?.id) setBgChampId(parsed.champ.id);
@@ -265,28 +247,6 @@ function ProfileAndRunesTab({ champion, leagueConnected, onToast }) {
     }
   }, []);
 
-  const loadChallenges = useCallback(async (force = false) => {
-    if (!rustBridge.isDesktop) return;
-    if (!force && PROFILE_CACHE.challengesCat?.ok && Date.now() - PROFILE_CACHE.challengesFetchedAt < 120000) {
-      setChallengesCat(PROFILE_CACHE.challengesCat);
-      return;
-    }
-    setLoadingChallenges(true);
-    try {
-      const cat = await rustBridge.getChallengesCatalog();
-      if (cat?.ok) {
-        PROFILE_CACHE.challengesCat = cat;
-        PROFILE_CACHE.challengesFetchedAt = Date.now();
-        setChallengesCat(cat);
-        setDraftTitleId(String(cat.selectedTitleId || ''));
-        setDraftTokenIds(Array.isArray(cat.selectedChallengeIds) ? cat.selectedChallengeIds : []);
-        setDraftBanner(String(cat.bannerAccent || ''));
-      }
-    } finally {
-      setLoadingChallenges(false);
-    }
-  }, []);
-
   useEffect(() => {
     loadAccount(false);
   }, [leagueConnected, loadAccount]);
@@ -295,18 +255,13 @@ function ProfileAndRunesTab({ champion, leagueConnected, onToast }) {
     if (!account?.connected) return;
     if (studioTab === 'appearance' && ownedIcons.length === 0 && !loadingIcons) {
       loadOwnedIcons(false);
-    } else if (studioTab === 'challenges' && !challengesCat && !loadingChallenges) {
-      loadChallenges(false);
     }
   }, [
     studioTab,
     account?.connected,
     ownedIcons.length,
     loadingIcons,
-    loadOwnedIcons,
-    challengesCat,
-    loadingChallenges,
-    loadChallenges
+    loadOwnedIcons
   ]);
 
   const bgChamp = useMemo(
@@ -394,27 +349,6 @@ function ProfileAndRunesTab({ champion, leagueConnected, onToast }) {
     [filteredIcons, iconVisibleLimit]
   );
 
-  const filteredTitles = useMemo(() => {
-    const q = titleSearch.trim().toLowerCase();
-    const list = challengesCat?.titles || [];
-    if (!q) return list.slice(0, 45);
-    return list
-      .filter(
-        (t) =>
-          t.name.toLowerCase().includes(q) || (t.description || '').toLowerCase().includes(q)
-      )
-      .slice(0, 45);
-  }, [challengesCat, titleSearch]);
-
-  const filteredTokens = useMemo(() => {
-    const q = tokenSearch.trim().toLowerCase();
-    const list = challengesCat?.tokens || [];
-    if (!q) return list.slice(0, 40);
-    return list
-      .filter((t) => t.name.toLowerCase().includes(q) || t.level.toLowerCase().includes(q))
-      .slice(0, 40);
-  }, [challengesCat, tokenSearch]);
-
   const handleApplyBg = async (explicitSkinId = null) => {
     const sid = Number(explicitSkinId ?? selectedSkin?.id ?? 0);
     if (!sid) return;
@@ -460,30 +394,6 @@ function ProfileAndRunesTab({ champion, leagueConnected, onToast }) {
       const res = await rustBridge.updatePresenceStudio(av, msg, 'KEEP', 'I', 'RANKED_SOLO_5x5');
       onToast && onToast(res?.message || 'Zapisano status obecności');
       if (res?.ok) loadAccount(true);
-    } finally {
-      setSavingAction('');
-    }
-  };
-
-  const toggleDraftToken = (tokenId) => {
-    setDraftTokenIds((prev) => {
-      if (prev.includes(tokenId)) return prev.filter((id) => id !== tokenId);
-      if (prev.length >= 3) return [...prev.slice(1), tokenId];
-      return [...prev, tokenId];
-    });
-  };
-
-  const handleSaveChallenges = async (overrideTitle = null, overrideTokens = null) => {
-    const tId = overrideTitle !== null ? overrideTitle : draftTitleId;
-    const toks = overrideTokens !== null ? overrideTokens : draftTokenIds;
-    setSavingAction('challenges');
-    try {
-      const res = await rustBridge.updateChallengePreferences(tId, toks, draftBanner);
-      onToast && onToast(res?.message || 'Zapisano tytuł i odznaki');
-      if (res?.ok) {
-        loadAccount(true);
-        loadChallenges(true);
-      }
     } finally {
       setSavingAction('');
     }
@@ -698,12 +608,11 @@ function ProfileAndRunesTab({ champion, leagueConnected, onToast }) {
         </div>
       </div>
 
-      {/* STUDIO NAVIGATION PILLS (3 CLEAN MODULES — HEXTECH/MASTERY REMOVED) */}
+      {/* STUDIO NAVIGATION PILLS (2 CLEAN MODULES) */}
       <div className="profile-studio-tabs">
         {[
           ['appearance', 'Wygląd (Skórki · Ikony · Ramka)', ImageIcon],
-          ['presence', 'Status i Obecność', User],
-          ['challenges', 'Tytuły i 3 Medaliony', Crown]
+          ['presence', 'Status i Obecność', User]
         ].map(([id, label, IconComp]) => (
           <button
             key={id}
@@ -1104,202 +1013,6 @@ function ProfileAndRunesTab({ champion, leagueConnected, onToast }) {
                   {Number(account?.challengePoints || 0).toLocaleString('pl-PL')} pkt
                 </strong>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODULE 3: TITLES & 3 MEDALLIONS */}
-      {studioTab === 'challenges' && (
-        <div className="settings-two-col">
-          <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <span className="section-title">
-                <Crown size={14} color="#fbbf24" /> Twoje Tytuły ({challengesCat?.titles?.length || 0})
-              </span>
-              <button
-                type="button"
-                className="btn btn-xs"
-                disabled={!connected || savingAction === 'challenges'}
-                onClick={() => {
-                  setDraftTitleId('');
-                  handleSaveChallenges('', null);
-                }}
-              >
-                Usuń tytuł
-              </button>
-            </div>
-
-            <div className="search-wrap">
-              <Search size={13} className="search-icon" />
-              <input
-                className="search-input"
-                style={{ height: 32, fontSize: 12 }}
-                placeholder="Szukaj odblokowanego tytułu..."
-                value={titleSearch}
-                onChange={(e) => setTitleSearch(e.target.value)}
-              />
-            </div>
-
-            <div className="studio-scroll-list">
-              {loadingChallenges ? (
-                <span style={{ fontSize: 12, color: 'var(--text-3)' }}>Wczytywanie tytułów...</span>
-              ) : filteredTitles.length === 0 ? (
-                <span style={{ fontSize: 12, color: 'var(--text-3)' }}>Brak pasujących tytułów.</span>
-              ) : (
-                filteredTitles.map((t) => {
-                  const active = String(draftTitleId) === String(t.itemId);
-                  return (
-                    <button
-                      key={t.itemId}
-                      type="button"
-                      className={`studio-list-row ${active ? 'active' : ''}`}
-                      onClick={() => setDraftTitleId(t.itemId)}
-                    >
-                      <div style={{ textAlign: 'left', minWidth: 0 }}>
-                        <div style={{ fontSize: 12.5, fontWeight: 700 }}>{t.name}</div>
-                        {t.description && (
-                          <div style={{ fontSize: 10.5, color: 'var(--text-3)', marginTop: 1 }}>
-                            {t.description}
-                          </div>
-                        )}
-                      </div>
-                      {active && <Check size={13} color="var(--cyan)" />}
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          </div>
-
-          <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 8,
-                flexWrap: 'wrap'
-              }}
-            >
-              <span className="section-title">
-                <Sparkles size={14} color="var(--cyan)" /> 3 Medaliony na Profilu
-              </span>
-              <div style={{ display: 'flex', gap: 6 }}>
-                <button
-                  type="button"
-                  className="btn btn-xs"
-                  disabled={!connected || savingAction === 'challenges'}
-                  onClick={() => {
-                    setDraftTokenIds([]);
-                    handleSaveChallenges(null, []);
-                  }}
-                >
-                  Wyczyść 3
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-xs btn-cyan"
-                  disabled={!connected || savingAction === 'challenges'}
-                  onClick={() => handleSaveChallenges()}
-                >
-                  Zapisz w LoL
-                </button>
-              </div>
-            </div>
-
-            <div className="medallion-slots-row">
-              {[0, 1, 2].map((idx) => {
-                const tid = draftTokenIds[idx];
-                const tk = tid ? (challengesCat?.tokens || []).find((x) => x.id === tid) : null;
-                const col = tk ? CHALLENGE_TIER_COLORS[tk.level] || '#38bdf8' : null;
-                return (
-                  <button
-                    key={idx}
-                    type="button"
-                    className={`medallion-slot ${tid ? 'filled' : ''}`}
-                    style={
-                      col
-                        ? {
-                            borderColor: col,
-                            boxShadow: `0 0 18px color-mix(in srgb, ${col} 35%, transparent)`
-                          }
-                        : undefined
-                    }
-                    onClick={() => tid && toggleDraftToken(tid)}
-                    title={tk ? `${tk.name} (${tk.level}) — kliknij, aby zdjąć` : `Wolny slot #${idx + 1}`}
-                  >
-                    {tid ? (
-                      <>
-                        <span className="medallion-tier-dot" style={{ background: col || '#38bdf8' }} />
-                        <span className="medallion-name">{tk ? tk.name : `#${tid}`}</span>
-                        <X size={11} className="medallion-rm" />
-                      </>
-                    ) : (
-                      <span className="medallion-empty">Slot {idx + 1}</span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="search-wrap">
-              <Search size={13} className="search-icon" />
-              <input
-                className="search-input"
-                style={{ height: 32, fontSize: 12 }}
-                placeholder="Szukaj odznaki (np. ARAM, Penta, Master)..."
-                value={tokenSearch}
-                onChange={(e) => setTokenSearch(e.target.value)}
-              />
-            </div>
-
-            <div className="studio-scroll-list">
-              {loadingChallenges ? (
-                <span style={{ fontSize: 12, color: 'var(--text-3)' }}>Wczytywanie odznak...</span>
-              ) : filteredTokens.length === 0 ? (
-                <span style={{ fontSize: 12, color: 'var(--text-3)' }}>Brak pasujących odznak.</span>
-              ) : (
-                filteredTokens.map((tk) => {
-                  const active = draftTokenIds.includes(tk.id);
-                  const tierColor = CHALLENGE_TIER_COLORS[tk.level] || 'var(--text-3)';
-                  return (
-                    <button
-                      key={tk.id}
-                      type="button"
-                      className={`studio-list-row ${active ? 'active' : ''}`}
-                      onClick={() => toggleDraftToken(tk.id)}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                        <span
-                          style={{
-                            width: 8,
-                            height: 8,
-                            borderRadius: '50%',
-                            background: tierColor,
-                            flexShrink: 0
-                          }}
-                        />
-                        <span
-                          style={{
-                            fontSize: 12,
-                            fontWeight: 600,
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap'
-                          }}
-                        >
-                          {tk.name}
-                        </span>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
-                        <span style={{ fontSize: 10, fontWeight: 700, color: tierColor }}>{tk.level}</span>
-                        {active && <Check size={13} color="var(--cyan)" />}
-                      </div>
-                    </button>
-                  );
-                })
-              )}
             </div>
           </div>
         </div>

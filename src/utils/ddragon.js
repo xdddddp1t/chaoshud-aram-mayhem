@@ -43,8 +43,30 @@ export function getPatchMismatchInfo(clientPatch = liveClientPatch) {
   };
 }
 
+const ITEM_CDN_RE =
+  /^https?:\/\/ddragon\.leagueoflegends\.com\/cdn\/[^/]+\/img\/item\/([^/?#]+)(?:[?#].*)?$/i;
+
+export const FALLBACK_ICON_DATA_URI =
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" rx="8" fill="#1c1c24"/><rect x="18" y="22" width="28" height="4" rx="1" fill="#6b6b78"/><rect x="18" y="32" width="18" height="4" rx="1" fill="#6b6b78"/></svg>'
+  );
+
+export function onIconError(e) {
+  const img = e.currentTarget;
+  if (!img || img.dataset.iconFallback === '1') return;
+  img.dataset.iconFallback = '1';
+  img.src = FALLBACK_ICON_DATA_URI;
+}
+
 export function getItemIconUrl(numId, knownIcon = null) {
-  if (knownIcon) return knownIcon;
+  if (knownIcon) {
+    const m = String(knownIcon).match(ITEM_CDN_RE);
+    if (m) {
+      return `https://ddragon.leagueoflegends.com/cdn/${activeDdragonVer}/img/item/${m[1]}`;
+    }
+    return knownIcon;
+  }
   return `https://ddragon.leagueoflegends.com/cdn/${activeDdragonVer}/img/item/${numId}.png`;
 }
 

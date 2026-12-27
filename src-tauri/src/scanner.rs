@@ -110,6 +110,10 @@ pub fn is_left_mouse_down() -> bool {
     unsafe { (GetAsyncKeyState(VK_LBUTTON.0 as i32) as u16 & 0x8000) != 0 }
 }
 
+pub fn is_left_alt_down() -> bool {
+    unsafe { (GetAsyncKeyState(VK_LMENU.0 as i32) as u16 & 0x8000) != 0 }
+}
+
 pub fn is_right_mouse_down() -> bool {
     unsafe { (GetAsyncKeyState(VK_RBUTTON.0 as i32) as u16 & 0x8000) != 0 }
 }

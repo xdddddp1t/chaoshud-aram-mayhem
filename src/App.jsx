@@ -1,26 +1,17 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Eye,
-  EyeOff,
   Search,
   X,
   RotateCcw,
-  Star,
   ChevronDown,
-  ShieldAlert,
-  Cpu,
-  AlertTriangle,
-  Flame,
   Check,
   Brain,
   Sparkles,
   Target,
   Gamepad2,
   Layers,
-  History,
   SlidersHorizontal,
-  Palette,
   Pencil,
   Package,
   UserCircle,
@@ -28,9 +19,7 @@ import {
   Square,
   Bell,
   LogIn,
-  LogOut,
-  Dices,
-  StickyNote
+  LogOut
 } from 'lucide-react';
 import {
   ALL_AUGMENTS,
@@ -103,7 +92,6 @@ const AutoPickTab = React.lazy(() => import('./components/AutoPickTab'));
 const ItemsAndCountersTab = React.lazy(() => import('./components/ItemsAndCountersTab'));
 const ItemsCatalogTab = React.lazy(() => import('./components/ItemsCatalogTab'));
 const ProfileAndRunesTab = React.lazy(() => import('./components/ProfileAndRunesTab'));
-const ScoutingPanel = React.lazy(() => import('./components/ScoutingPanel'));
 const PatchNotesView = React.lazy(() => import('./components/PatchNotesView'));
 
 const SETTINGS_KEY = 'chaoshud_settings_v6';
@@ -160,12 +148,13 @@ export default function App() {
   // 5 CLEAN TOP-LEVEL TABS: 'gra' | 'cards' | 'items' | 'history' | 'settings'
   const [activeTab, setActiveTab] = useState('gra');
   const [visitedTabs, setVisitedTabs] = useState({ gra: true });
-  const [graSubView, setGraSubView] = useState('live'); // 'live' | 'scouting' | 'planner'
   const [cardsSubView, setCardsSubView] = useState('tierlist'); // 'tierlist' | 'combos' | 'catalog'
   const [itemsSubView, setItemsSubView] = useState('catalog'); // 'catalog' | 'counters'
   const [profileSubView, setProfileSubView] = useState('account'); // 'account' | 'history'
   const [settingsSubView, setSettingsSubView] = useState('general'); // 'general' | 'autopick'
-  const [champModalOpen, setChampModalOpen] = useState(false);
+  const [quickBuildOpen, setQuickBuildOpen] = useState(false);
+  const [quickChampPickerOpen, setQuickChampPickerOpen] = useState(false);
+  const [cardsCatalogFiltersOpen, setCardsCatalogFiltersOpen] = useState(false);
   const [buildEditorOpen, setBuildEditorOpen] = useState(false);
   const [riskModal, setRiskModal] = useState(null); // { key, featureLabel } | null
   const [discordPopoverOpen, setDiscordPopoverOpen] = useState(false);
@@ -248,6 +237,8 @@ export default function App() {
   const [hoverSync, setHoverSync] = useState({ active: false, remainingSec: 0 });
   const [liveXpPct, setLiveXpPct] = useState(null);
   const lcuHistorySyncedRef = useRef(false);
+  const leagueStatusRef = useRef({ connected: false, phase: 'offline' });
+  const recentNotifyRef = useRef([]);
   const argbStepRef = useRef(0);
   const hoverSyncRef = useRef({ active: false, remainingSec: 0 });
   const alertedLobbyFavsRef = useRef(new Set());
@@ -332,9 +323,11 @@ export default function App() {
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setChampSearch('');
-        setChampModalOpen((v) => !v);
+        setQuickBuildOpen(true);
+        setQuickChampPickerOpen(true);
       } else if (e.key === 'Escape') {
-        setChampModalOpen(false);
+        setQuickBuildOpen(false);
+        setQuickChampPickerOpen(false);
         setBuildEditorOpen(false);
         setRiskModal(null);
       }
@@ -359,11 +352,22 @@ export default function App() {
   }, []);
 
   const pushNotification = useCallback((note) => {
+    const title = note.title || 'ChaosHub';
+    const body = note.body || '';
+    const now = Date.now();
+    recentNotifyRef.current = recentNotifyRef.current.filter((n) => now - n.at < 4000);
+    const dup = recentNotifyRef.current.some(
+      (n) =>
+        (note.dedupeKey && n.dedupeKey === note.dedupeKey) ||
+        (n.title === title && n.body === body)
+    );
+    if (dup) return;
+    recentNotifyRef.current.push({ title, body, dedupeKey: note.dedupeKey || null, at: now });
     const id = `n_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const item = {
       id,
-      title: note.title || 'ChaosHub',
-      body: note.body || '',
+      title,
+      body,
       tone: note.tone || 'info',
       actionLabel: note.actionLabel || null,
       onAction: note.onAction || null,
@@ -385,11 +389,12 @@ export default function App() {
     [pushNotification]
   );
 
-  // Poll LCU Party Invitations & Friend Requests every 4.5s (only outside active matches) -> clickable Accept / Decline notifications!
+  // Poll LCU Party Invitations & Friend Requests every 12s (paused when hidden or in-game) -> clickable Accept / Decline notifications!
   useEffect(() => {
     if (!rustBridge.isDesktop || !leagueStatus.connected || leagueStatus.phase === 'in_game') return;
     let alive = true;
     const checkInvites = async () => {
+      if (document.hidden) return;
       try {
         const list = await rustBridge.getPendingInvites();
         if (!alive || !Array.isArray(list)) return;
@@ -428,7 +433,7 @@ export default function App() {
       } catch {}
     };
     checkInvites();
-    const id = setInterval(checkInvites, 4500);
+    const id = setInterval(checkInvites, 12000);
     return () => {
       alive = false;
       clearInterval(id);
@@ -503,9 +508,13 @@ export default function App() {
     [showToast]
   );
 
-  // Auto-sync official LoL match history once when LoL client connects!
+  // Auto-sync official LoL match history once when LoL client connects (resets on disconnect/restart)!
   useEffect(() => {
-    if (!rustBridge.isDesktop || !leagueStatus.connected) return;
+    if (!leagueStatus.connected) {
+      lcuHistorySyncedRef.current = false;
+      return;
+    }
+    if (!rustBridge.isDesktop) return;
     if (lcuHistorySyncedRef.current) return;
     lcuHistorySyncedRef.current = true;
     syncLcuMatchHistory(true);
@@ -845,8 +854,10 @@ export default function App() {
   }, [showToast, updateSettings, togglePickAugment]);
 
   const handleLeagueUpdate = (st) => {
+    leagueStatusRef.current = st;
     setLeagueStatus(st);
     const prevPhase = prevPhaseRef.current;
+    const phaseChanged = st.phase !== prevPhase;
 
     if (st.readyCheckActive && !prevReadyRef.current) {
       playSoftNotify(settingsRef.current?.soundEffects, true, settingsRef.current?.soundVolume);
@@ -854,14 +865,12 @@ export default function App() {
     prevReadyRef.current = Boolean(st.readyCheckActive);
 
     // Non-intrusive Clickable Notifications (replaces jarring auto-tab-switching by default!)
-    const phaseChanged = st.phase !== prevPhase;
     if (settingsRef.current?.autoSwitchToGameTab === true) {
       if (
         (phaseChanged && ['ready_check', 'champ_select', 'in_game'].includes(st.phase)) ||
         Boolean(st.honorBallot)
       ) {
         setActiveTab('gra');
-        setGraSubView('live');
       }
     } else if (settingsRef.current?.enableNotifications !== false && activeTabRef.current !== 'gra') {
       if (phaseChanged && st.phase === 'ready_check') {
@@ -870,32 +879,23 @@ export default function App() {
           body: 'Kolejka ARAM: Mayhem jest gotowa do akceptacji.',
           tone: 'accent',
           actionLabel: 'Otwórz GRA',
-          onAction: () => {
-            setActiveTab('gra');
-            setGraSubView('live');
-          }
+          onAction: () => setActiveTab('gra')
         });
       } else if (phaseChanged && st.phase === 'champ_select') {
         pushNotification({
           title: 'Wybór bohatera aktywny',
-          body: 'Możesz zarządzać ławką, skórkami i skautingiem 5v5.',
+          body: 'Ławka, wymiany i build są gotowe w zakładce Gra.',
           tone: 'accent',
           actionLabel: 'Przejdź do Lobby',
-          onAction: () => {
-            setActiveTab('gra');
-            setGraSubView('live');
-          }
+          onAction: () => setActiveTab('gra')
         });
       } else if (phaseChanged && st.phase === 'in_game') {
         pushNotification({
           title: 'Mecz rozpoczęty!',
-          body: 'Skauting 5v5 i statystyki na żywo są gotowe.',
+          body: 'Skauting 5v5, kontry i Twój build są gotowe.',
           tone: 'good',
           actionLabel: 'Pokaż Mecz',
-          onAction: () => {
-            setActiveTab('gra');
-            setGraSubView('live');
-          }
+          onAction: () => setActiveTab('gra')
         });
       }
     }
@@ -1094,6 +1094,21 @@ export default function App() {
     }
 
     if (
+      phaseChanged &&
+      (st.phase === 'champ_select' || st.phase === 'in_game' || st.phase === 'offline')
+    ) {
+      setDismissedHonorGameId(null);
+    }
+    if (
+      prevPhase === 'in_game' &&
+      (st.phase === 'lobby' || st.phase === 'offline' || st.phase === 'champ_select')
+    ) {
+      setEnemyIds([]);
+    }
+    if (phaseChanged && (st.phase === 'champ_select' || st.phase === 'in_game')) {
+      setPostGameSummary(null);
+    }
+    if (
       (prevPhase === 'in_game' && st.phase !== 'in_game') ||
       (prevPhase !== 'champ_select' && st.phase === 'champ_select')
     ) {
@@ -1173,6 +1188,7 @@ export default function App() {
           restoredMatchKeyRef.current = matchKey;
           if (rustBridge.isDesktop) {
             rustBridge.loadMatchSession().then((saved) => {
+              if (leagueStatusRef.current?.phase !== 'in_game') return;
               if (
                 saved &&
                 saved.matchKey === matchKey &&
@@ -1223,13 +1239,10 @@ export default function App() {
 
   const champion = useMemo(() => getChampionById(championId), [championId]);
 
-  // Apply Accent Theme: ultra-low-CPU ARGB (0.55Hz step ONLY when window is focused!) -> Champion color on pick/lobby/game!
+  // Apply Accent Theme (static in idle -> 0% background CPU; ARGB cycles ONLY if user explicitly picked 'argb'!)
   const inLobbyOrGame =
     leagueStatus.phase === 'in_game' || leagueStatus.phase === 'champ_select';
   const useArgbIdle = !champExplicitlySet && !inLobbyOrGame;
-  const isArgbModeNow =
-    (settings.accentTheme || 'champion') === 'argb' ||
-    ((settings.accentTheme || 'champion') === 'champion' && useArgbIdle);
   const perfMode = settings.perfMode || 'eco_30';
   const uiSkin = normalizeUiSkin(settings.uiSkin);
 
@@ -1259,22 +1272,25 @@ export default function App() {
     document.documentElement.classList.toggle('fps-cap-30', perfMode === 'eco_30');
   }, [perfMode, settings.enableUiAnimations]);
 
-  // Discrete ultra-low-CPU ARGB palette step (once every 3.5s ONLY while desktop window is focused & visible -> 0% GPU for 83% of idle time!)
+  // Discrete ultra-low-CPU ARGB palette step ONLY when user explicitly chose accentTheme === 'argb' & window is focused
   useEffect(() => {
-    if (!isArgbModeNow || !windowActive || perfMode === 'ultra_eco') return;
+    if ((settings.accentTheme || 'champion') !== 'argb' || !windowActive || perfMode === 'ultra_eco') return;
     applyArgbStepToDocument(argbStepRef.current, uiSkin);
     const id = setInterval(() => {
       argbStepRef.current = (argbStepRef.current + 1) % 5;
       applyArgbStepToDocument(argbStepRef.current, uiSkin);
     }, 3500);
     return () => clearInterval(id);
-  }, [isArgbModeNow, windowActive, perfMode, uiSkin]);
+  }, [settings.accentTheme, windowActive, perfMode, uiSkin]);
 
-  // Smooth Sliding Pill / Rail Indicator measurement for main nav (GRA | KARTY | HISTORIA | OPCJE)
+  // Smooth Sliding Pill / Rail Indicator measurement for top 4 main nav tabs
   useLayoutEffect(() => {
     const updateSlider = () => {
       const btn = navBtnRefs.current[activeTab];
-      if (!btn) return;
+      if (!btn) {
+        setNavSlider((prev) => (prev.ready ? { ...prev, ready: false } : prev));
+        return;
+      }
       setNavSlider({
         left: btn.offsetLeft,
         width: btn.offsetWidth,
@@ -1652,7 +1668,7 @@ export default function App() {
       const c = getChampionById(cid);
       setChampionId(c.id);
       setChampExplicitlySet(true);
-      setChampModalOpen(false);
+      setQuickChampPickerOpen(false);
       const { preferred } = getBuildsForChampion(c, settings.customBuilds);
       const learned =
         settings.enablePersonalLearning !== false
@@ -1818,8 +1834,13 @@ export default function App() {
     } else if (t === 'counters') {
       setActiveTab('items');
       setItemsSubView('counters');
-    } else if (t === 'planner' || t === 'scouting' || t === 'patch') {
-      setGraSubView(t);
+    } else if (t === 'patch') {
+      setActiveTab('patch');
+    } else if (t === 'planner') {
+      setQuickChampPickerOpen(false);
+      setQuickBuildOpen(true);
+    } else if (t === 'scouting') {
+      setActiveTab('gra');
     } else {
       setActiveTab(t);
     }
@@ -1827,7 +1848,8 @@ export default function App() {
   const handleInspectScoutChampion = useCallback(
     (ch) => {
       handleSelectChampion(ch.id);
-      setGraSubView('planner');
+      setQuickChampPickerOpen(false);
+      setQuickBuildOpen(true);
     },
     [handleSelectChampion]
   );
@@ -1865,8 +1887,8 @@ export default function App() {
       if (Array.isArray(entry.pickedAugmentIds)) {
         setPickedAugmentIds(entry.pickedAugmentIds);
       }
-      setActiveTab('gra');
-      setGraSubView('planner');
+      setQuickChampPickerOpen(false);
+      setQuickBuildOpen(true);
       showToast(`Wczytano run: ${entry.championId}`);
     },
     [showToast]
@@ -1877,10 +1899,7 @@ export default function App() {
       body: 'Tak wyglądają powiadomienia o meczu, zaproszeniach i zmianach fazy.',
       tone: 'accent',
       actionLabel: 'Otwórz GRA',
-      onAction: () => {
-        setActiveTab('gra');
-        setGraSubView('live');
-      }
+      onAction: () => setActiveTab('gra')
     });
   }, [pushNotification]);
   const handleImportBackup = useCallback(
@@ -1954,13 +1973,11 @@ export default function App() {
 
   const patchInfo = getPatchMismatchInfo(leagueStatus.clientPatch);
 
-  // Hide default idle champion chip before/after a match unless user is actively browsing cards/builds or picked one!
+  const isLiveChampSync = ['champ_select', 'loading', 'game_start', 'in_game', 'reconnect'].includes(
+    leagueStatus.phase
+  );
   const showActiveChampChip = Boolean(
-    leagueStatus.phase === 'champ_select' ||
-      leagueStatus.phase === 'in_game' ||
-      champExplicitlySet ||
-      activeTab === 'cards' ||
-      (activeTab === 'gra' && graSubView !== 'live')
+    isLiveChampSync || champExplicitlySet || activeTab === 'cards' || quickBuildOpen
   );
 
   const sidebarProfile = leagueStatus.summonerProfile || null;
@@ -1992,7 +2009,7 @@ export default function App() {
       ? `Klient LoL (Menu)`
       : `Gotowy do gry`;
 
-  const handleVersionPillClick = () => {
+  const handleDevModeSecretClick = () => {
     const now = Date.now();
     if (now - devClickRef.current.lastAt > 2500) {
       devClickRef.current = { count: 1, lastAt: now };
@@ -2006,25 +2023,30 @@ export default function App() {
       updateSettings({ ...settings, developerMode: nextDev });
       showToast(
         nextDev
-          ? 'Odblokowano ukryty Tryb Dewelopera (Opcje → Ustawienia Dewelopera)'
+          ? 'Odblokowano Tryb Dewelopera (Ustawienia)'
           : 'Wyłączono Tryb Dewelopera'
       );
-      setActiveTab('settings');
-      setSettingsSubView('general');
     } else if (cnt >= 3 && !settings.developerMode) {
       showToast(`Jeszcze ${5 - cnt} kliknięcia do Trybu Dewelopera...`);
-    } else if (cnt === 1) {
-      setActiveTab('settings');
-      setSettingsSubView('general');
     }
   };
+
+  const patchBadgeShort = (leagueStatus.clientPatch || '16.24')
+    .split('.')
+    .slice(0, 2)
+    .join('.');
+  const showSubnavRibbon = activeTab !== 'patch' && activeTab !== 'gra';
 
   return (
     <div className="vodka-shell">
       {/* NON-INTRUSIVE TOP-RIGHT NOTIFICATION STACK (PORTALED TO BODY -> NEVER CLIPPED!) */}
       {notifications.length > 0 &&
         createPortal(
-          <div className="ch-notify-stack" role="status" aria-live="polite">
+          <div
+            className={`ch-notify-stack ${showSubnavRibbon ? 'below-subnav' : ''}`}
+            role="status"
+            aria-live="polite"
+          >
             {notifications.map((n) => (
               <div key={n.id} className={`ch-notify-card tone-${n.tone || 'info'}`}>
                 <Bell size={14} className="ch-notify-ico" />
@@ -2070,7 +2092,7 @@ export default function App() {
           document.body
         )}
 
-      {/* 1. OBSIDIAN ICON NAVIGATION RAIL */}
+      {/* 1. CLEAN ICON NAVIGATION RAIL — TOP: 4 MAIN TABS, BOTTOM: PATCH + SETTINGS + LOL DOT */}
       <header className="vodka-topbar" data-tauri-drag-region>
         <div className="vodka-top-left">
           <div
@@ -2095,11 +2117,10 @@ export default function App() {
               />
             )}
             {[
-              ['gra', 'GRA', Gamepad2],
-              ['cards', 'KARTY', Layers],
-              ['items', 'ITEMY', Package],
-              ['history', 'PROFIL', UserCircle],
-              ['settings', 'OPCJE', SlidersHorizontal]
+              ['gra', 'Gra', Gamepad2],
+              ['cards', 'Karty', Layers],
+              ['items', 'Przedmioty', Package],
+              ['history', 'Profil', UserCircle]
             ].map(([id, label, IconComp]) => (
               <button
                 key={id}
@@ -2121,49 +2142,39 @@ export default function App() {
           </nav>
         </div>
 
-        {/* SLIM ICON RAIL BOTTOM DOCK (DISCORD + HUD EYE + AVATAR + VERSION / 5× DEV UNLOCK) */}
+        {/* BOTTOM DOCK: PATCH ARAM BADGE + SETTINGS + DISCRETE LOL CONNECTION DOT */}
         <div className="rail-bottom-dock">
           <button
             type="button"
-            className={`rail-discord-btn ${discordPopoverOpen || settings.discordUser ? 'active' : ''}`}
-            onClick={() => setDiscordPopoverOpen((v) => !v)}
-            title={
-              settings.discordUser
-                ? `Discord: ${settings.discordUser.globalName || settings.discordUser.username}`
-                : 'Połącz z Discordem (status aktywności)'
-            }
+            data-tip={`Patch ARAM ${patchBadgeShort}`}
+            title={`Patch ARAM ${patchBadgeShort}`}
+            className={`rail-patch-badge ${activeTab === 'patch' ? 'active' : ''}`}
+            onClick={() => setActiveTab('patch')}
           >
-            {settings.discordUser?.avatarUrl ? (
-              <img src={settings.discordUser.avatarUrl} alt="Discord" />
-            ) : (
-              <DiscordMarkSvg size={16} />
-            )}
-            {(settings.discordUser || settings.discordRpcEnabled) && (
-              <span className="rail-discord-dot" />
-            )}
+            {patchBadgeShort}
           </button>
-          {rustBridge.isDesktop && (
-            <button
-              type="button"
-              className={`rail-icon-action ${overlayStatus.enabled ? 'active' : ''}`}
-              onClick={() => rustBridge.toggleOverlay()}
-              title={overlayStatus.enabled ? 'Wyłącz nakładkę (Alt+M)' : 'Włącz nakładkę (Alt+M)'}
-            >
-              {overlayStatus.enabled ? <Eye size={16} /> : <EyeOff size={16} />}
-            </button>
-          )}
+
           <button
             type="button"
-            className={`rail-avatar-btn ${activeTab === 'history' && profileSubView === 'account' ? 'active' : ''}`}
-            onClick={() => {
-              setActiveTab('history');
-              setProfileSubView('account');
-            }}
-            title={`${sidebarProfile?.riotId || summonerInfo.riotId || 'Profil LoL'} (${sidebarRegion})`}
+            data-tip="Ustawienia"
+            title="Ustawienia"
+            className={`vodka-nav-tab rail-settings-btn ${activeTab === 'settings' ? 'active' : ''}`}
+            onClick={() => setActiveTab('settings')}
           >
-            <img src={getProfileIconUrl(sidebarIconId)} alt={sidebarRiotName} />
+            <span className="vodka-nav-inner">
+              <SlidersHorizontal size={18} className="vodka-nav-icon" />
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className={`rail-lol-dot-btn ${settings.developerMode ? 'dev-on' : ''}`}
+            onClick={handleDevModeSecretClick}
+            title={`LoL: ${statusHeadline} · v${APP_VERSION}${settings.developerMode ? ' · Tryb Dewelopera' : ''}`}
+            aria-label={`Status połączenia z LoL: ${statusHeadline}`}
+          >
             <span
-              className={`rail-ava-dot ${
+              className={`rail-lol-dot ${
                 leagueStatus.phase === 'in_game' || leagueStatus.readyCheckActive
                   ? 'live'
                   : leagueStatus.connected
@@ -2172,18 +2183,10 @@ export default function App() {
               }`}
             />
           </button>
-          <button
-            type="button"
-            className={`rail-ver-tag ${settings.developerMode ? 'dev-on' : ''}`}
-            onClick={handleVersionPillClick}
-            title={`ChaosHub v${APP_VERSION}${settings.developerMode ? ' · Tryb Dewelopera WŁ.' : ''}`}
-          >
-            {APP_VERSION.split('.').slice(0, 2).join('.')}
-          </button>
         </div>
       </header>
 
-      {/* 2. TWO-TIER PRO STUDIO HEADER (v0.21.0 — WINDOW CONTROLS NEVER WRAP) */}
+      {/* 2. TWO-TIER PRO STUDIO HEADER (v0.22.0 — WINDOW CONTROLS NEVER WRAP) */}
       <div className="ch-header-stack">
         <header
           className="ch-titlebar"
@@ -2201,9 +2204,11 @@ export default function App() {
                 : activeTab === 'cards'
                 ? 'KARTY'
                 : activeTab === 'items'
-                ? 'ITEMY'
+                ? 'PRZEDMIOTY'
                 : activeTab === 'history'
                 ? 'PROFIL'
+                : activeTab === 'patch'
+                ? 'PATCH ARAM'
                 : 'USTAWIENIA'}
             </h1>
             <span
@@ -2230,29 +2235,31 @@ export default function App() {
           <div className="ch-title-actions">
             <button
               type="button"
-              className="rail-champ-btn"
+              className={`rail-champ-btn ${isLiveChampSync ? 'is-live' : ''}`}
               onClick={() => {
                 setChampSearch('');
-                setChampModalOpen(true);
+                setQuickChampPickerOpen(!showActiveChampChip);
+                setQuickBuildOpen(true);
               }}
-              title="Wybierz bohatera (Ctrl+K)"
+              title="Szybki podgląd builda i wybór bohatera (Ctrl+K)"
             >
               {showActiveChampChip ? (
                 <>
                   <img src={champion.icon} alt={champion.name} />
                   <span>{champion.name}</span>
+                  {isLiveChampSync && <span className="rail-champ-live">LIVE</span>}
                   <ChevronDown size={12} />
                 </>
               ) : (
                 <>
                   <Search size={12} />
-                  <span>Postać</span>
+                  <span>Build postaci</span>
                   <kbd>Ctrl+K</kbd>
                 </>
               )}
             </button>
 
-            {rustBridge.isDesktop && (
+            {rustBridge.isDesktop && (settings.developerMode || overlayStatus.previewMode) && (
               <button
                 type="button"
                 className={`rail-hud-btn ${overlayStatus.previewMode ? 'preview-on' : ''}`}
@@ -2294,32 +2301,9 @@ export default function App() {
           </div>
         </header>
 
+        {showSubnavRibbon && (
         <nav className="ch-subnav-ribbon" aria-label="Widok strony">
           <div className="ch-underline-tabs">
-            {activeTab === 'gra' &&
-              [
-                [
-                  'live',
-                  leagueStatus.phase === 'in_game'
-                    ? 'Mecz na żywo'
-                    : leagueStatus.phase === 'champ_select'
-                    ? 'Lobby'
-                    : 'Szukanie meczu'
-                ],
-                ['scouting', 'Skauting 5v5'],
-                ['planner', 'Build i Mechaniki'],
-                ['patch', 'Patch ARAM']
-              ].map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={`ch-underline-tab ${graSubView === id ? 'active' : ''}`}
-                  onClick={() => setGraSubView(id)}
-                >
-                  {label}
-                </button>
-              ))}
-
             {activeTab === 'cards' &&
               [
                 ['tierlist', 'Tier Lista'],
@@ -2436,458 +2420,68 @@ export default function App() {
             </div>
           )}
         </nav>
+        )}
       </div>
 
       {/* 3. WORKSPACE */}
       <main className="main-scroll">
         <div className="page-wrap">
           <Suspense fallback={<div style={{ padding: 24, color: 'var(--text-3)', fontSize: 13 }}>Wczytywanie...</div>}>
-            {/* TAB 1: GRA (KEEP-MOUNTED WITH CONTENT-VISIBILITY ISOLATION -> ZERO CPU SPIKE!) */}
-            <div className={activeTab === 'gra' ? 'keep-pane-active' : 'keep-pane-hidden'}>
-              <div className={graSubView === 'live' ? 'keep-pane-active' : 'keep-pane-hidden'}>
-                <GameTab
-                  champion={champion}
-                  selectedBuild={selectedBuild}
-                  preferredBuilds={preferredBuilds}
-                  learnedBuildInfo={learnedBuildInfo}
-                  onSelectBuild={handleSelectBuild}
-                  pickedAugmentIds={pickedAugmentIds}
-                  rankedAugments={rankedAugments}
-                  liveScannedAugments={liveScannedAugments}
-                  enemyIds={enemyIds}
-                  quickCounters={quickCounters}
-                  adaptedItems={adaptedItems}
-                  nextBuyInfo={nextBuyInfo}
-                  augmentMilestone={augmentMilestone}
-                  levelProgress={levelProgress}
-                  liveMatchClockSec={liveMatchClockSec}
-                  liveEnemyProfile={liveEnemyProfile}
-                  postGameSummary={postGameSummary}
-                  onDismissPostGame={handleDismissPostGame}
-                  onPlayAgain={handlePlayAgain}
-                  onHonorPlayer={handleHonorPlayer}
-                  onSkipHonor={handleSkipHonor}
-                  skillRec={skillRec}
-                  teamCompAnalysis={teamCompAnalysis}
-                  personalProfile={personalProfile}
-                  leagueStatus={effectiveLeagueStatus}
-                  summonerInfo={summonerInfo}
-                  region={summonerInfo.region || 'eune'}
-                  settings={settings}
-                  onUpdateSettings={updateSettings}
-                  onToggleRiskAutomation={handleToggleRiskAutomation}
-                  onTogglePick={togglePickAugment}
-                  onToggleFavorite={handleToggleFavorite}
-                  onAcceptMatch={handleAcceptMatch}
-                  onDeclineMatch={handleDeclineMatch}
-                  onToggleQueue={handleToggleQueue}
-                  onCreateLobby={handleCreateLobby}
-                  onSendChat={handleSendChat}
-                  onOpenBuildEditor={handleOpenBuildEditor}
-                  onToast={showToast}
-                  onBenchSwap={handleBenchSwap}
-                  onPickOffered={handlePickOffered}
-                  onTradeAction={handleTradeAction}
-                  onReroll={handleReroll}
-                  onSelectSkin={handleSelectSkin}
-                  onSetSpells={handleSetSpells}
-                  onOpenTab={handleOpenTabFromGame}
-                />
-              </div>
-
-              {graSubView === 'scouting' && (
-                <ScoutingPanel
-                  leagueStatus={effectiveLeagueStatus}
-                  region={summonerInfo.region || 'eune'}
-                  developerMode={Boolean(settings.developerMode)}
-                  onInspectChampion={handleInspectScoutChampion}
-                />
-              )}
-
-              {graSubView === 'patch' && (
-                <PatchNotesView clientPatch={leagueStatus.clientPatch} />
-              )}
-
-              {graSubView === 'planner' && (
-              <div className="tab-view-enter" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                {/* CINEMATIC FADE-TO-CARBON CHAMPION HERO BANNER */}
-                <div className="champ-hero-banner">
-                  <div
-                    className="champ-hero-bg"
-                    style={{
-                      backgroundImage: `url(https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${champion.id}_0.jpg)`
-                    }}
-                  />
-                  <div className="champ-hero-scrim" />
-                  <div className="champ-hero-content">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
-                      <img src={champion.icon} alt={champion.name} className="champ-hero-avatar lg" />
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                          <h1 className="vodka-page-title">
-                            {champion.name}
-                            <span className="vodka-page-sub"> · {selectedBuild.name}</span>
-                          </h1>
-                          {champion.aramkit && (
-                            <span className="ak-tier-pill">
-                              Tier {champion.aramkit.tier} · {champion.aramkit.winRate}% WR
-                            </span>
-                          )}
-                          {aramModPills.slice(0, 3).map((m, idx) => (
-                            <span key={idx} className={`mod-chip ${m.pos ? 'pos' : 'neg'}`}>
-                              {m.label}
-                            </span>
-                          ))}
-                        </div>
-
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 5, flexWrap: 'wrap' }}>
-                          {learnedBuildInfo && (
-                            <span className="learned-pill">
-                              <Brain size={11} /> Twój bilans:{' '}
-                              {learnedBuildInfo.champWinrate != null
-                                ? `${learnedBuildInfo.champWinrate}% WR (${learnedBuildInfo.champWins}W/${learnedBuildInfo.champGames}G)`
-                                : `${learnedBuildInfo.champGames}G`}
-                              {' · '}KDA {learnedBuildInfo.champAvgKda}
-                            </span>
-                          )}
-                          {itemSetStatus?.ok && (
-                            <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--mint)' }}>
-                              ✓ ZESTAWY LoL
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, flexWrap: 'wrap' }}>
-                      <button
-                        type="button"
-                        className="btn btn-xs"
-                        onClick={() => {
-                          const pool = ALL_CHAMPIONS.filter((c) => c.id !== champion.id);
-                          const pick = pool[Math.floor(Math.random() * pool.length)];
-                          if (pick) handleSelectChampion(pick.id);
-                        }}
-                        title="Wylosuj dowolnego bohatera do podglądu builda"
-                      >
-                        <Dices size={12} /> Losuj postać
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-xs btn-cyan"
-                        onClick={() => setBuildEditorOpen(true)}
-                        title="Dodaj własne przedmioty lub zmień kolejność builda"
-                      >
-                        <Pencil size={12} /> Edytuj / Własny build
-                      </button>
-                      {otherBuilds.length > 0 && (
-                        <select
-                          className="clean-select"
-                          value={otherBuilds.some((b) => b.id === selectedBuild.id) ? selectedBuild.id : ''}
-                          onChange={(e) => e.target.value && handleSelectBuild(e.target.value)}
-                        >
-                          <option value="" disabled>
-                            Inny styl...
-                          </option>
-                          {otherBuilds.map((b) => (
-                            <option key={b.id} value={b.id}>
-                              {b.name}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {teamCompAnalysis.suggestedBuild &&
-                  teamCompAnalysis.suggestedBuild.build.id !== selectedBuild.id && (
-                    <div className="comp-suggest-banner">
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <AlertTriangle size={14} color="#fbbf24" />
-                        <span style={{ fontSize: 12.5 }}>
-                          <strong>Analiza drużyny:</strong> {teamCompAnalysis.suggestedBuild.reason}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        className="btn btn-xs btn-cyan"
-                        onClick={() => handleSelectBuild(teamCompAnalysis.suggestedBuild.build.id)}
-                      >
-                        Przełącz na {teamCompAnalysis.suggestedBuild.build.name}
-                      </button>
-                    </div>
-                  )}
-
-                <div className="vodka-preset-strip">
-                  {preferredBuilds.map((b, idx) => {
-                    const active = b.id === selectedBuild.id;
-                    const isLearned = learnedBuildInfo && learnedBuildInfo.build.id === b.id;
-                    return (
-                      <button
-                        key={b.id}
-                        type="button"
-                        className={`vodka-preset-tile ${active ? 'active' : ''}`}
-                        onClick={() => handleSelectBuild(b.id)}
-                      >
-                        <span className="vodka-preset-wm" aria-hidden="true">0{idx + 1}</span>
-                        <span className="vodka-preset-name">
-                          {isLearned ? '★ ' : ''}
-                          {b.name}
-                        </span>
-                        <span className="vodka-preset-badge">{b.badge || b.damageType}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="card-surface clean-build-box">
-                  {adaptedItems.length > 0 && (
-                    <div className="adapted-build-banner">
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-                        <span className="adapted-build-title">
-                          <Sparkles size={13} color="#fbbf24" />
-                          Adaptacja przedmiotów pod Twoje wybrane karty ({adaptedItems.length})
-                        </span>
-                        <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
-                          Zaktualizowano ZESTAWY LoL i wskaźnik KUP!
-                        </span>
-                      </div>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginTop: 8 }}>
-                        {adaptedItems.map((rec) => {
-                          const it = rec.item;
-                          const iname =
-                            settings.languageMode === 'en_only' ? it.name : it.namePl || it.name;
-                          const isOwned = ownedItemIdSet.has(String(it.id));
-                          return (
-                            <div
-                              key={it.key}
-                              className={`adapted-item-chip ${isOwned ? 'owned' : ''}`}
-                              title={`${rec.augmentNames.join(' + ')}: ${rec.reason}`}
-                            >
-                              <img src={it.icon} alt={iname} />
-                              <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                                <span style={{ fontSize: 11.5, fontWeight: 700, color: isOwned ? '#6ee7b7' : 'var(--text-1)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                                  {iname}
-                                  {isOwned && <Check size={10} color="#34d399" />}
-                                </span>
-                                <span style={{ fontSize: 10, color: '#fde68a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 210 }}>
-                                  {rec.augmentName}: {rec.reason}
-                                </span>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="clean-items-grid">
-                    {[
-                      ['Core Build (1. przedmiot)', selectedBuild.core || []],
-                      ['Start (Komponent) i Buty (po 1. Core)', [...(selectedBuild.starter || []), ...(selectedBuild.boots || [])]],
-                      ['Sytuacyjne', (selectedBuild.situational || []).slice(0, 4)]
-                    ].map(([label, keys]) => {
-                      const resolved = keys.map((k) => getItem(k)).filter(Boolean);
-                      if (resolved.length === 0) return null;
-                      return (
-                        <div key={label} className="clean-item-col">
-                          <div className="item-flow-label">{label}</div>
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
-                            {resolved.map((it) => {
-                              const iname =
-                                settings.languageMode === 'en_only' ? it.name : it.namePl || it.name;
-                              const isBoot = TIER2_BOOTS_IDS.has(String(it.id));
-                              const isOwned =
-                                ownedItemIdSet.has(String(it.id)) || (isBoot && ownedHasAnyTier2Boots);
-                              return (
-                                <div
-                                  key={it.key}
-                                  className={`item-chip-compact ${isOwned ? 'owned' : ''}`}
-                                  title={`${iname} (${it.gold}g)${it.aramkit ? ` · ARAMKit ${it.aramkit.tier} (${it.aramkit.winRate}% WR)` : ''}`}
-                                >
-                                  <img src={it.icon} alt={iname} />
-                                  <span>{iname}</span>
-                                  {isOwned && <Check size={11} color="#34d399" />}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <div className="clean-divider" />
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span className="item-flow-label">Levelowanie (Q / W / E / R)</span>
-                        <div className="skill-prio-pills">
-                          {skillRec.priority.map((sk, i) => (
-                            <React.Fragment key={sk}>
-                              <span className={`skill-prio-key ${i <= 1 ? 'top' : ''}`}>{sk}</span>
-                              {i < skillRec.priority.length - 1 && (
-                                <span style={{ color: 'var(--text-3)', fontSize: 10 }}>›</span>
-                              )}
-                            </React.Fragment>
-                          ))}
-                        </div>
-                      </div>
-                      {quickCounters.length > 0 && (
-                        <button
-                          type="button"
-                          className="btn btn-xs"
-                          onClick={() => setGraSubView('counters')}
-                        >
-                          <ShieldAlert size={11} color="#f87171" /> Kontry ({quickCounters.length}) →
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="skill-grid-18">
-                      {skillRec.schedule.map((sk, idx) => {
-                        const lv = idx + 1;
-                        return (
-                          <div
-                            key={lv}
-                            className={`skill-grid-col ${skillRec.level === lv ? 'current' : ''} ${skillRec.level > 0 && lv < skillRec.level ? 'done' : ''}`}
-                          >
-                            <span className="skill-grid-lv">{lv}</span>
-                            <span className={`skill-grid-key key-${sk}`}>{sk}</span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-
-                {champDeepProfile && (
-                  <div className="card-surface champ-mechanics-card">
-                    <div className="section-head" style={{ marginBottom: 4 }}>
-                      <span className="section-title">
-                        <Cpu size={14} /> Mechaniki i Pasywka: {champion.name}
-                        <span style={{ fontWeight: 500, color: 'var(--text-3)' }}>
-                          · Zasięg {champDeepProfile.attackRange}
-                        </span>
-                      </span>
-                      <button
-                        type="button"
-                        className="btn btn-xs"
-                        onClick={() => {
-                          setActiveTab('cards');
-                          setCardsSubView('combos');
-                        }}
-                      >
-                        <Flame size={11} /> Kombosy (63) →
-                      </button>
-                    </div>
-
-                    {/* OFFICIAL IN-GAME CHAMPION PASSIVE (POLISH / ENGLISH) */}
-                    {champPassive && champPassive.name && (
-                      <div className="champ-passive-box">
-                        {champPassive.icon && (
-                          <img src={champPassive.icon} alt={champPassive.name} className="champ-passive-ico" />
-                        )}
-                        <div style={{ minWidth: 0, flex: 1 }}>
-                          <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-1)' }}>
-                            Pasywka: {champPassive.name}
-                          </div>
-                          <div style={{ fontSize: 11.5, color: 'var(--text-2)', lineHeight: 1.48, marginTop: 2 }}>
-                            {champPassive.description}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* PERSONAL 1-LINE CHAMPION NOTE */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderRadius: 9, background: '#0c0c12', border: '1px solid rgba(255,255,255,0.08)' }}>
-                      <StickyNote size={13} color="var(--cyan)" style={{ flexShrink: 0 }} />
-                      <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-3)', flexShrink: 0 }}>Notatka:</span>
-                      <input
-                        type="text"
-                        className="search-input"
-                        style={{ height: 26, fontSize: 12, paddingLeft: 8, background: 'transparent', border: 'none' }}
-                        placeholder={`Zapisz krótką notatkę dla ${champion.name} (wyświetli się w Lobby)...`}
-                        maxLength={120}
-                        value={settings.championNotes?.[champion.id] || ''}
-                        onChange={(e) =>
-                          updateSettings({
-                            ...settings,
-                            championNotes: {
-                              ...(settings.championNotes || {}),
-                              [champion.id]: e.target.value
-                            }
-                          })
-                        }
-                      />
-                    </div>
-
-                    {champDeepProfile.traits.length > 0 && (
-                      <div className="mech-traits-grid">
-                        {champDeepProfile.traits.map((tr, i) => (
-                          <div key={i} className={`mech-trait-box tone-${tr.tone}`}>
-                            <div className="mech-trait-label">{tr.label}</div>
-                            <div className="mech-trait-detail">{tr.detail}</div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    <div className="hunt-rarity-row">
-                      {['Prismatic', 'Gold', 'Silver'].map((tier) => {
-                        const list = champDeepProfile.topByRarity[tier] || [];
-                        if (list.length === 0) return null;
-                        return (
-                          <div key={tier} className="hunt-rarity-col">
-                            <span className={`rarity-pill rarity-${tier}`}>{tier}</span>
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 6 }}>
-                              {list.map((a) => (
-                                <button
-                                  key={a.id}
-                                  type="button"
-                                  className={`hunt-aug-chip ${a.isFavorite ? 'fav' : ''}`}
-                                  onClick={() => handleToggleFavorite(a.id)}
-                                >
-                                  {a.icon && <img src={a.icon} alt="" />}
-                                  <span>{settings.languageMode === 'en_only' ? a.name : a.namePl || a.name}</span>
-                                  <span style={{ color: 'var(--text-3)', fontSize: 10.5 }}>{a.score}</span>
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {favoriteAugObjects.length > 0 && (
-                  <div className="card-surface" style={{ padding: '10px 14px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-2)', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                        <Star size={13} fill="#fbbf24" color="#fbbf24" />
-                        Ulubione ({champion.name}):
-                      </span>
-                      {favoriteAugObjects.map((fa) => (
-                        <span key={fa.id} className="fav-tag-chip">
-                          {fa.icon && <img src={fa.icon} alt="" />}
-                          {fa.namePl || fa.name}
-                          <button
-                            type="button"
-                            onClick={() => handleToggleFavorite(fa.id)}
-                            style={{ background: 'none', border: 'none', color: 'var(--text-3)', cursor: 'pointer', display: 'flex' }}
-                          >
-                            <X size={11} />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
+            {activeTab === 'patch' && (
+              <PatchNotesView clientPatch={leagueStatus.clientPatch} />
             )}
 
+            {/* TAB 1: GRA — 100% CONTEXTUAL BY LOL PHASE (NO 4 MANUAL SUBTABS!) */}
+            <div className={activeTab === 'gra' ? 'keep-pane-active' : 'keep-pane-hidden'}>
+              <GameTab
+                champion={champion}
+                selectedBuild={selectedBuild}
+                preferredBuilds={preferredBuilds}
+                learnedBuildInfo={learnedBuildInfo}
+                onSelectBuild={handleSelectBuild}
+                pickedAugmentIds={pickedAugmentIds}
+                rankedAugments={rankedAugments}
+                liveScannedAugments={liveScannedAugments}
+                enemyIds={enemyIds}
+                quickCounters={quickCounters}
+                adaptedItems={adaptedItems}
+                nextBuyInfo={nextBuyInfo}
+                augmentMilestone={augmentMilestone}
+                levelProgress={levelProgress}
+                liveMatchClockSec={liveMatchClockSec}
+                liveEnemyProfile={liveEnemyProfile}
+                postGameSummary={postGameSummary}
+                onDismissPostGame={handleDismissPostGame}
+                onPlayAgain={handlePlayAgain}
+                onHonorPlayer={handleHonorPlayer}
+                onSkipHonor={handleSkipHonor}
+                skillRec={skillRec}
+                teamCompAnalysis={teamCompAnalysis}
+                personalProfile={personalProfile}
+                leagueStatus={effectiveLeagueStatus}
+                summonerInfo={summonerInfo}
+                region={summonerInfo.region || 'eune'}
+                settings={settings}
+                onUpdateSettings={updateSettings}
+                onToggleRiskAutomation={handleToggleRiskAutomation}
+                onTogglePick={togglePickAugment}
+                onToggleFavorite={handleToggleFavorite}
+                onAcceptMatch={handleAcceptMatch}
+                onDeclineMatch={handleDeclineMatch}
+                onToggleQueue={handleToggleQueue}
+                onCreateLobby={handleCreateLobby}
+                onSendChat={handleSendChat}
+                onOpenBuildEditor={handleOpenBuildEditor}
+                onToast={showToast}
+                onBenchSwap={handleBenchSwap}
+                onPickOffered={handlePickOffered}
+                onTradeAction={handleTradeAction}
+                onReroll={handleReroll}
+                onSelectSkin={handleSelectSkin}
+                onSetSpells={handleSetSpells}
+                onOpenTab={handleOpenTabFromGame}
+                onInspectChampion={handleInspectScoutChampion}
+              />
             </div>
 
             {/* TAB 2: KARTY (KEEP-MOUNTED + CONTENT-VISIBILITY -> ZERO CPU SPIKE ON TAB SWITCH!) */}
@@ -2918,9 +2512,9 @@ export default function App() {
                 )}
 
                 {cardsSubView === 'catalog' && (
-                  <div className="card-surface">
-                    <div className="filter-bar">
-                      <div className="search-wrap" style={{ maxWidth: 260 }}>
+                  <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                      <div className="search-wrap" style={{ flex: 1, maxWidth: 300 }}>
                         <Search size={14} className="search-icon" />
                         <input
                           className="search-input"
@@ -2932,32 +2526,51 @@ export default function App() {
                           }}
                         />
                       </div>
-                      {['ALL', 'Prismatic', 'Gold', 'Silver'].map((r) => (
-                        <button
-                          key={r}
-                          className={`pill-btn ${augRarity === r ? 'active' : ''}`}
-                          onClick={() => {
-                            setAugRarity(r);
-                            setAugVisibleLimit(36);
-                          }}
-                        >
-                          {r === 'ALL' ? 'Wszystkie' : r}
-                        </button>
-                      ))}
                       <button
-                        className={`pill-btn ${augFilter === 'MUST' ? 'active' : ''}`}
-                        onClick={() => setAugFilter(augFilter === 'MUST' ? 'ALL' : 'MUST')}
+                        type="button"
+                        className={`pill-btn ${cardsCatalogFiltersOpen || augRarity !== 'ALL' || augFilter !== 'ALL' ? 'active' : ''}`}
+                        style={{ height: 34, padding: '0 12px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                        onClick={() => setCardsCatalogFiltersOpen((v) => !v)}
                       >
-                        <Sparkles size={11} style={{ display: 'inline', verticalAlign: '-1px', marginRight: 4 }} />
-                        S+ ({mustHaveAugObjects.length})
-                      </button>
-                      <button
-                        className={`pill-btn ${augFilter === 'FAV' ? 'active' : ''}`}
-                        onClick={() => setAugFilter(augFilter === 'FAV' ? 'ALL' : 'FAV')}
-                      >
-                        ★ ({favoriteAugObjects.length})
+                        <SlidersHorizontal size={13} />
+                        <span>
+                          Filtry
+                          {(augRarity !== 'ALL' ? 1 : 0) + (augFilter !== 'ALL' ? 1 : 0) > 0
+                            ? ` (${(augRarity !== 'ALL' ? 1 : 0) + (augFilter !== 'ALL' ? 1 : 0)})`
+                            : ''}
+                        </span>
                       </button>
                     </div>
+
+                    {cardsCatalogFiltersOpen && (
+                      <div className="filter-bar" style={{ marginBottom: 0, paddingTop: 10, borderTop: '1px solid var(--border-1)' }}>
+                        {['ALL', 'Prismatic', 'Gold', 'Silver'].map((r) => (
+                          <button
+                            key={r}
+                            className={`pill-btn ${augRarity === r ? 'active' : ''}`}
+                            onClick={() => {
+                              setAugRarity(r);
+                              setAugVisibleLimit(36);
+                            }}
+                          >
+                            {r === 'ALL' ? 'Wszystkie' : r}
+                          </button>
+                        ))}
+                        <button
+                          className={`pill-btn ${augFilter === 'MUST' ? 'active' : ''}`}
+                          onClick={() => setAugFilter(augFilter === 'MUST' ? 'ALL' : 'MUST')}
+                        >
+                          <Sparkles size={12} style={{ display: 'inline', verticalAlign: '-1px', marginRight: 4 }} />
+                          S+ ({mustHaveAugObjects.length})
+                        </button>
+                        <button
+                          className={`pill-btn ${augFilter === 'FAV' ? 'active' : ''}`}
+                          onClick={() => setAugFilter(augFilter === 'FAV' ? 'ALL' : 'FAV')}
+                        >
+                          ★ ({favoriteAugObjects.length})
+                        </button>
+                      </div>
+                    )}
 
                     <div className="aug-grid">
                       {filteredAugments.slice(0, augVisibleLimit).map((a) => (
@@ -3237,55 +2850,275 @@ export default function App() {
         />
       )}
 
-      {/* FAST CHAMPION PICKER MODAL (PORTALED TO BODY -> NEVER CLIPPED!) */}
-      {champModalOpen &&
+      {/* QUICK BUILD & CHAMPION SELECTOR MODAL (ACCESSIBLE FROM ANYWHERE VIA TOP-RIGHT CHIP OR CTRL+K) */}
+      {quickBuildOpen &&
         createPortal(
           <div
             className="champ-modal-backdrop"
             onMouseDown={(e) => {
-              if (e.target === e.currentTarget) setChampModalOpen(false);
+              if (e.target === e.currentTarget) {
+                setQuickBuildOpen(false);
+                setQuickChampPickerOpen(false);
+              }
             }}
           >
-            <div className="champ-modal">
+            <div className="champ-modal quick-build-modal">
               <div className="champ-modal-header">
-                <div>
-                  <div style={{ fontSize: 15.5, fontWeight: 700 }}>Wybierz postać</div>
-                  <div style={{ fontSize: 12, color: 'var(--text-3)' }}>
-                    W trakcie gry postać wykrywa się automatycznie.
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                  <img
+                    src={champion.icon}
+                    alt={champion.name}
+                    style={{ width: 32, height: 32, borderRadius: 8, border: '1px solid var(--border-2)' }}
+                  />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 15, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span>{champion.name}</span>
+                      <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-2)' }}>
+                        · {selectedBuild.name}
+                      </span>
+                      {isLiveChampSync && <span className="rail-champ-live">LIVE</span>}
+                    </div>
                   </div>
                 </div>
-                <button className="btn btn-xs" onClick={() => setChampModalOpen(false)}>
-                  <X size={13} /> Zamknij
-                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <button
+                    type="button"
+                    className={`btn btn-xs ${quickChampPickerOpen ? 'btn-cyan' : ''}`}
+                    onClick={() => {
+                      setChampSearch('');
+                      setQuickChampPickerOpen((v) => !v);
+                    }}
+                  >
+                    <Search size={12} /> {quickChampPickerOpen ? 'Pokaż build' : 'Zmień postać'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-xs"
+                    onClick={() => {
+                      setQuickBuildOpen(false);
+                      setQuickChampPickerOpen(false);
+                    }}
+                  >
+                    <X size={13} /> Zamknij
+                  </button>
+                </div>
               </div>
 
-              <div className="search-wrap" style={{ marginBottom: 12 }}>
-                <Search size={14} className="search-icon" />
-                <input
-                  autoFocus
-                  className="search-input"
-                  placeholder="Szukaj bohatera..."
-                  value={champSearch}
-                  onChange={(e) => setChampSearch(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && filteredChampions.length > 0) {
-                      handleSelectChampion(filteredChampions[0].id);
-                    }
-                  }}
-                />
-              </div>
+              {quickChampPickerOpen ? (
+                <>
+                  <div className="search-wrap" style={{ marginBottom: 12 }}>
+                    <Search size={14} className="search-icon" />
+                    <input
+                      autoFocus
+                      className="search-input"
+                      placeholder="Szukaj bohatera..."
+                      value={champSearch}
+                      onChange={(e) => setChampSearch(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && filteredChampions.length > 0) {
+                          handleSelectChampion(filteredChampions[0].id);
+                        }
+                      }}
+                    />
+                  </div>
+                  <div className="champ-modal-grid">
+                    {filteredChampions.map((c) => (
+                      <ChampionTile
+                        key={c.id}
+                        champ={c}
+                        selected={c.id === champion.id}
+                        favCount={(favoritesByChamp[c.id] || []).length}
+                        onSelect={handleSelectChampion}
+                      />
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="quick-build-body">
+                  {/* COMPACT HERO BANNER (NO LOSUJ POSTAC, NO 0% WR UNDER 5 GAMES) */}
+                  <div className="champ-hero-banner compact-hero cs-hero-110">
+                    <div
+                      className="champ-hero-bg"
+                      style={{
+                        backgroundImage: `url(https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${champion.id}_0.jpg)`
+                      }}
+                    />
+                    <div className="champ-hero-scrim" />
+                    <div className="champ-hero-content">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                        <img src={champion.icon} alt={champion.name} className="champ-hero-avatar" />
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            <span className="champ-hero-name">{champion.name}</span>
+                            {champion.aramkit && (
+                              <span className="ak-tier-pill">Tier {champion.aramkit.tier}</span>
+                            )}
+                            {aramModPills.slice(0, 2).map((m, idx) => (
+                              <span key={idx} className={`mod-chip ${m.pos ? 'pos' : 'neg'}`}>
+                                {m.label}
+                              </span>
+                            ))}
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
+                            {learnedBuildInfo && (
+                              <span className="learned-pill">
+                                <Brain size={12} />{' '}
+                                {learnedBuildInfo.champGames >= 5 && learnedBuildInfo.champWinrate != null
+                                  ? `${learnedBuildInfo.champWinrate}% WR (${learnedBuildInfo.champWins}W/${learnedBuildInfo.champGames}G)`
+                                  : `${learnedBuildInfo.champGames}G`}
+                                {' · '}KDA {learnedBuildInfo.champAvgKda}
+                              </span>
+                            )}
+                            {itemSetStatus?.ok && (
+                              <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--mint)' }}>
+                                ✓ Zestawy LoL
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
 
-              <div className="champ-modal-grid">
-                {filteredChampions.map((c) => (
-                  <ChampionTile
-                    key={c.id}
-                    champ={c}
-                    selected={c.id === champion.id}
-                    favCount={(favoritesByChamp[c.id] || []).length}
-                    onSelect={handleSelectChampion}
-                  />
-                ))}
-              </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                        <button
+                          type="button"
+                          className="btn btn-xs btn-cyan"
+                          onClick={() => setBuildEditorOpen(true)}
+                        >
+                          <Pencil size={12} /> Własny build
+                        </button>
+                        {otherBuilds.length > 0 && (
+                          <select
+                            className="clean-select"
+                            value={otherBuilds.some((b) => b.id === selectedBuild.id) ? selectedBuild.id : ''}
+                            onChange={(e) => e.target.value && handleSelectBuild(e.target.value)}
+                          >
+                            <option value="" disabled>
+                              Inny styl...
+                            </option>
+                            {otherBuilds.map((b) => (
+                              <option key={b.id} value={b.id}>
+                                {b.name}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* BUILD PRESET STRIP */}
+                  <div className="vodka-preset-strip">
+                    {preferredBuilds.map((b, idx) => {
+                      const active = b.id === selectedBuild.id;
+                      const isLearned = learnedBuildInfo && learnedBuildInfo.build.id === b.id;
+                      return (
+                        <button
+                          key={b.id}
+                          type="button"
+                          className={`vodka-preset-tile ${active ? 'active' : ''}`}
+                          onClick={() => handleSelectBuild(b.id)}
+                        >
+                          <span className="vodka-preset-wm" aria-hidden="true">0{idx + 1}</span>
+                          <span className="vodka-preset-name">
+                            {isLearned ? '★ ' : ''}
+                            {b.name}
+                          </span>
+                          <span className="vodka-preset-badge">{b.badge || b.damageType}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* ITEMS & SKILL ORDER */}
+                  <div className="card-surface clean-build-box">
+                    <div className="clean-items-grid">
+                      {[
+                        ['Core Build', selectedBuild.core || []],
+                        ['Start i Buty', [...(selectedBuild.starter || []), ...(selectedBuild.boots || [])]],
+                        ['Sytuacyjne', (selectedBuild.situational || []).slice(0, 4)]
+                      ].map(([label, keys]) => {
+                        const resolved = keys.map((k) => getItem(k)).filter(Boolean);
+                        if (resolved.length === 0) return null;
+                        return (
+                          <div key={label} className="clean-item-col">
+                            <div className="item-flow-label">{label}</div>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                              {resolved.map((it) => {
+                                const iname =
+                                  settings.languageMode === 'en_only' ? it.name : it.namePl || it.name;
+                                const isBoot = TIER2_BOOTS_IDS.has(String(it.id));
+                                const isOwned =
+                                  ownedItemIdSet.has(String(it.id)) || (isBoot && ownedHasAnyTier2Boots);
+                                return (
+                                  <div
+                                    key={it.key}
+                                    className={`item-chip-compact ${isOwned ? 'owned' : ''}`}
+                                    title={`${iname} (${it.gold}g)`}
+                                  >
+                                    <img src={it.icon} alt={iname} />
+                                    <span>{iname}</span>
+                                    {isOwned && <Check size={11} color="#34d399" />}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="clean-divider" />
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span className="item-flow-label">Levelowanie</span>
+                        <div className="skill-prio-pills">
+                          {skillRec.priority.map((sk, i) => (
+                            <React.Fragment key={sk}>
+                              <span className={`skill-prio-key ${i <= 1 ? 'top' : ''}`}>{sk}</span>
+                              {i < skillRec.priority.length - 1 && (
+                                <span style={{ color: 'var(--text-3)', fontSize: 12 }}>›</span>
+                              )}
+                            </React.Fragment>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="skill-grid-18">
+                        {skillRec.schedule.map((sk, idx) => {
+                          const lv = idx + 1;
+                          return (
+                            <div
+                              key={lv}
+                              className={`skill-grid-col ${skillRec.level === lv ? 'current' : ''} ${skillRec.level > 0 && lv < skillRec.level ? 'done' : ''}`}
+                            >
+                              <span className="skill-grid-lv">{lv}</span>
+                              <span className={`skill-grid-key key-${sk}`}>{sk}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* PASSIVE ONLY (NO NOTATKA, NO PRISMATIC/GOLD/SILVER BLOCK) */}
+                  {champPassive && champPassive.name && (
+                    <div className="card-surface champ-mechanics-card">
+                      <div className="champ-passive-box">
+                        {champPassive.icon && (
+                          <img src={champPassive.icon} alt={champPassive.name} className="champ-passive-ico" />
+                        )}
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-1)' }}>
+                            Pasywka: {champPassive.name}
+                          </div>
+                          <div style={{ fontSize: 12, color: 'var(--text-2)', lineHeight: 1.48, marginTop: 2 }}>
+                            {champPassive.description}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>,
           document.body

@@ -137,17 +137,17 @@ export default function OnboardingModal({ settings, onApplyAndFinish, onResizeWi
               <Palette size={13} color="var(--cyan)" /> 2. Kolor akcentu aplikacji i nakładki
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {ACCENT_PRESETS.filter((p) => p.id !== 'custom').map((preset) => (
+              {ACCENT_PRESETS.filter((p) => p.id !== 'custom' && p.id !== 'argb').map((preset) => (
                 <button
                   key={preset.id}
                   type="button"
                   className={`pill-btn ${accentTheme === preset.id ? 'active' : ''}`}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5 }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12 }}
                   onClick={() => setAccentTheme(preset.id)}
                 >
                   <span
                     className={`accent-swatch-dot ${
-                      preset.id === 'champion' || preset.id === 'argb' ? 'auto' : ''
+                      preset.id === 'champion' ? 'auto' : ''
                     }`}
                     style={preset.hex ? { background: preset.hex } : undefined}
                   />

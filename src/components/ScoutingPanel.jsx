@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { RefreshCw, ExternalLink, Shield, Users, Sparkles, Award } from 'lucide-react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { RefreshCw, ExternalLink, Shield, Users, Sparkles, Award, ChevronDown, ChevronUp, ShieldAlert } from 'lucide-react';
 import { rustBridge } from '../bridge';
-import { getChampionByKey } from '../engine/recommender';
-import { getProfileIconUrl, getSpellIconUrl } from '../utils/ddragon';
+import { getChampionByKey, getCounterRecommendations } from '../engine/recommender';
+import { getProfileIconUrl, getSpellIconUrl, onIconError } from '../utils/ddragon';
 
 const TIER_META = {
   CHALLENGER: { label: 'Challenger', c1: '#38bdf8', c2: '#f59e0b', gem: '#fef08a' },
@@ -196,29 +196,61 @@ const DEMO_SCOUT_PLAYERS = [
 ];
 
 function ScoutCard({ player, region, onInspectChampion }) {
+  const [expanded, setExpanded] = useState(false);
   const champ = player.championKey > 0 ? getChampionByKey(player.championKey) : null;
   const tierKey = String(player.soloTier || 'UNRANKED').toUpperCase();
   const tierMeta = TIER_META[tierKey] || TIER_META.UNRANKED;
   const soloTotal = (player.soloWins || 0) + (player.soloLosses || 0);
-  // Riot LCU omits `losses` (returns 0) for non-local accounts — NEVER render a fake 100% WR!
-  const hasRealSoloWr = (player.soloLosses || 0) > 0 && soloTotal > 0;
+  // Hide WR under 5 games so 0% WR never misleads on tiny samples!
+  const hasRealSoloWr = (player.soloLosses || 0) > 0 && soloTotal >= 5;
   const soloWr = hasRealSoloWr ? Math.round((player.soloWins / soloTotal) * 100) : null;
   const recentWr =
-    player.recentGames > 0 ? Math.round((player.recentWins / player.recentGames) * 100) : null;
+    (player.recentGames || 0) >= 5 ? Math.round((player.recentWins / player.recentGames) * 100) : null;
   const wrColor = (v) => (v == null ? '#71717a' : v >= 55 ? '#10b981' : v >= 48 ? '#38bdf8' : '#f43f5e');
   const playUrl = buildPlayAramUrl(player.riotId, region);
   const s1Url = player.spell1Id > 0 ? getSpellIconUrl(player.spell1Id) : null;
   const s2Url = player.spell2Id > 0 ? getSpellIconUrl(player.spell2Id) : null;
+  const primaryTag = player.tags && player.tags.length > 0 ? player.tags[0] : null;
 
   return (
-    <div className={`scout-card ${player.isAlly ? 'ally' : 'enemy'} ${player.isMe ? 'me' : ''}`}>
-      {/* Header: Icon + Riot ID + Level */}
-      <div className="scout-card-head">
-        <img
-          src={getProfileIconUrl(player.profileIconId)}
-          alt={player.summonerName}
-          className="scout-ava"
-        />
+    <div
+      className={`scout-card scout-card-compact ${player.isAlly ? 'ally' : 'enemy'} ${player.isMe ? 'me' : ''} ${expanded ? 'is-open' : ''}`}
+      onClick={() => setExpanded((v) => !v)}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          setExpanded((v) => !v);
+        }
+      }}
+      title="Kliknij, aby rozwinąć KDA i tagi"
+    >
+      {/* COMPACT ALWAYS-VISIBLE SUMMARY: Portrait + Name + Rank + Verdict Tag */}
+      <div className="scout-compact-head">
+        <div
+          className="scout-compact-champ"
+          onClick={(e) => {
+            if (champ && onInspectChampion) {
+              e.stopPropagation();
+              onInspectChampion(champ);
+            }
+          }}
+          title={champ ? `Podgląd builda: ${champ.name}` : undefined}
+        >
+          {champ ? (
+            <img
+              src={champ.icon}
+              alt={champ.name}
+              loading="lazy"
+              onError={onIconError}
+              className="scout-champ-img"
+            />
+          ) : (
+            <div className="scout-champ-img scout-champ-placeholder">?</div>
+          )}
+        </div>
+
         <div style={{ minWidth: 0, flex: 1 }}>
           <div className="scout-name-row">
             <span className="scout-name" title={player.riotId}>
@@ -226,8 +258,47 @@ function ScoutCard({ player, region, onInspectChampion }) {
             </span>
             {player.isMe && <span className="scout-me-pill">TY</span>}
           </div>
-          <div className="scout-lvl">
-            {player.summonerLevel > 0 ? `Poz. ${player.summonerLevel}` : 'LCU'}
+          <div className="scout-compact-sub">
+            <RankShieldMini tier={tierKey} size={15} />
+            <span style={{ color: tierMeta.c1, fontWeight: 700 }}>
+              {tierKey === 'UNRANKED'
+                ? 'Unranked'
+                : `${tierMeta.label}${player.soloDivision ? ` ${player.soloDivision}` : ''}`}
+            </span>
+            {soloWr != null && <span style={{ color: 'var(--text-3)' }}>· {soloWr}%</span>}
+          </div>
+        </div>
+
+        <span className="scout-expand-chevron" aria-hidden="true">
+          {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+        </span>
+      </div>
+
+      {/* MAX 1 COLORED VERDICT BADGE UPFRONT */}
+      <div className="scout-verdict-row">
+        <span className="scout-champ-label">{champ?.name || 'Wybieranie...'}</span>
+        {primaryTag && (
+          <span className={`scout-tag ${primaryTag.tone || 'info'}`}>{primaryTag.label}</span>
+        )}
+      </div>
+
+      {/* DETAILS (KDA, WR GAUGES, MASTERY, SPELLS, ALL TAGS) ON CLICK */}
+      {expanded && (
+        <div className="scout-details-drawer" onClick={(e) => e.stopPropagation()}>
+          <div className="scout-details-meta">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              {(s1Url || s2Url) && (
+                <div className="scout-spells-col">
+                  {s1Url && <img src={s1Url} alt="" loading="lazy" onError={onIconError} />}
+                  {s2Url && <img src={s2Url} alt="" loading="lazy" onError={onIconError} />}
+                </div>
+              )}
+              <span className="scout-mastery-line">
+                {player.masteryLevel > 0
+                  ? `M${player.masteryLevel} · ${formatMasteryPts(player.masteryPoints)}`
+                  : 'Maestria —'}
+              </span>
+            </div>
             {playUrl && (
               <a
                 href={playUrl}
@@ -240,127 +311,86 @@ function ScoutCard({ player, region, onInspectChampion }) {
                 className="scout-ext-link"
                 title={`Otwórz ${player.riotId} na playaram.gg`}
               >
-                <ExternalLink size={10} />
+                playaram <ExternalLink size={11} />
               </a>
             )}
           </div>
-        </div>
-      </div>
 
-      {/* Mid row: Champion + Spells + Mastery | Ranked Emblem + LP */}
-      <div className="scout-mid-grid">
-        <div
-          className="scout-champ-box"
-          onClick={() => champ && onInspectChampion && onInspectChampion(champ)}
-          title={champ ? `Kliknij, aby zobaczyć buildy dla ${champ.name}` : undefined}
-          style={{ cursor: champ && onInspectChampion ? 'pointer' : 'default' }}
-        >
-          {champ ? (
-            <img src={champ.icon} alt={champ.name} className="scout-champ-img" />
-          ) : (
-            <div className="scout-champ-img scout-champ-placeholder">?</div>
-          )}
-          {(s1Url || s2Url) && (
-            <div className="scout-spells-col">
-              {s1Url && <img src={s1Url} alt="" />}
-              {s2Url && <img src={s2Url} alt="" />}
-            </div>
-          )}
-          <div style={{ minWidth: 0 }}>
-            <div className="scout-champ-name">{champ?.name || 'Wybieranie...'}</div>
-            <div className="scout-mastery-line">
-              {player.masteryLevel > 0
-                ? `M${player.masteryLevel} · ${formatMasteryPts(player.masteryPoints)}`
-                : 'Poziom M —'}
+          <div className="scout-gauges-row">
+            <CircularGauge
+              pct={recentWr ?? 0}
+              label={recentWr != null ? `${recentWr}%` : '—'}
+              sub={(player.recentGames || 0) >= 5 ? `${player.recentGames} ARAM` : 'ARAM'}
+              color={wrColor(recentWr)}
+            />
+            <CircularGauge
+              pct={soloWr != null ? soloWr : 0}
+              label={soloWr != null ? `${soloWr}%` : '—'}
+              sub={hasRealSoloWr ? `${soloTotal} gier` : 'Ranked'}
+              color={wrColor(soloWr)}
+            />
+            <div className="scout-kda-mini">
+              <div className="scout-kda-vals">
+                {player.recentGames > 0 ? (
+                  <>
+                    <span style={{ color: '#34d399' }}>{player.recentAvgKills}</span>
+                    <span>/</span>
+                    <span style={{ color: '#fb7185' }}>{player.recentAvgDeaths}</span>
+                    <span>/</span>
+                    <span style={{ color: '#fbbf24' }}>{player.recentAvgAssists}</span>
+                  </>
+                ) : (
+                  <span style={{ color: 'var(--text-3)' }}>Brak KDA</span>
+                )}
+              </div>
+              {Array.isArray(player.topMasteryKeys) && player.topMasteryKeys.length > 0 && (
+                <div className="scout-top-champs">
+                  {player.topMasteryKeys.slice(0, 3).map((ck) => {
+                    const c = getChampionByKey(ck);
+                    return c ? (
+                      <img
+                        key={ck}
+                        src={c.icon}
+                        alt={c.name}
+                        loading="lazy"
+                        onError={onIconError}
+                        title={`Top maestria: ${c.name}`}
+                      />
+                    ) : null;
+                  })}
+                </div>
+              )}
             </div>
           </div>
-        </div>
 
-        <div className="scout-rank-box">
-          <RankShieldMini tier={tierKey} size={24} />
-          <div style={{ minWidth: 0 }}>
-            <div className="scout-rank-title" style={{ color: tierMeta.c1 }}>
-              {tierKey === 'UNRANKED'
-                ? 'Unranked'
-                : `${tierMeta.label}${player.soloDivision ? ` ${player.soloDivision}` : ''}`}
-            </div>
-            <div className="scout-rank-sub">
-              {tierKey !== 'UNRANKED'
-                ? `${player.soloLp} LP${soloWr != null ? ` · ${soloWr}%` : ''}`
-                : player.flexTier && player.flexTier !== 'UNRANKED'
-                ? `Flex: ${player.flexTier}`
-                : 'Solo/Duo'}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Gauges row: Recent ARAM WR + Ranked WR / Top Mastery */}
-      <div className="scout-gauges-row">
-        <CircularGauge
-          pct={recentWr ?? 0}
-          label={recentWr != null ? `${recentWr}%` : '—'}
-          sub={player.recentGames > 0 ? `${player.recentGames} ARAM` : 'ARAM'}
-          color={wrColor(recentWr)}
-        />
-        <CircularGauge
-          pct={soloWr != null ? soloWr : player.soloWins > 0 ? 55 : 0}
-          label={soloWr != null ? `${soloWr}%` : player.soloWins > 0 ? `${player.soloWins}W` : '—'}
-          sub={hasRealSoloWr ? `${soloTotal} gier` : player.soloWins > 0 ? 'Wygrane' : 'Ranked'}
-          color={soloWr != null ? wrColor(soloWr) : player.soloWins > 0 ? '#38bdf8' : '#71717a'}
-        />
-        <div className="scout-kda-mini">
-          <div className="scout-kda-vals">
-            {player.recentGames > 0 ? (
-              <>
-                <span style={{ color: '#34d399' }}>{player.recentAvgKills}</span>
-                <span>/</span>
-                <span style={{ color: '#fb7185' }}>{player.recentAvgDeaths}</span>
-                <span>/</span>
-                <span style={{ color: '#fbbf24' }}>{player.recentAvgAssists}</span>
-              </>
-            ) : (
-              <span style={{ color: 'var(--text-3)' }}>Brak KDA</span>
-            )}
-          </div>
-          {Array.isArray(player.topMasteryKeys) && player.topMasteryKeys.length > 0 && (
-            <div className="scout-top-champs">
-              {player.topMasteryKeys.slice(0, 3).map((ck) => {
-                const c = getChampionByKey(ck);
-                return c ? (
-                  <img key={ck} src={c.icon} alt={c.name} title={`Top maestria: ${c.name}`} />
-                ) : null;
-              })}
+          {player.tags && player.tags.length > 1 && (
+            <div className="scout-tags-row">
+              {player.tags.slice(1).map((t, i) => (
+                <span key={i} className={`scout-tag ${t.tone || 'info'}`}>
+                  {t.label}
+                </span>
+              ))}
             </div>
           )}
         </div>
-      </div>
-
-      {/* ARAM Behavioral Tags */}
-      <div className="scout-tags-row">
-        {player.tags && player.tags.length > 0 ? (
-          player.tags.map((t, i) => (
-            <span key={i} className={`scout-tag ${t.tone || 'info'}`}>
-              {t.label}
-            </span>
-          ))
-        ) : (
-          <span className="scout-tag muted">Lokalny LCU</span>
-        )}
-      </div>
+      )}
     </div>
   );
 }
 
 function ScoutingPanel({
   leagueStatus,
+  selectedBuild = null,
+  languageMode = 'pl_en',
   region = 'eune',
   developerMode = false,
+  embedded = false,
   onInspectChampion
 }) {
   const [payload, setPayload] = useState(null);
   const [loading, setLoading] = useState(false);
   const [demoMode, setDemoMode] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [lastFetchedGameKey, setLastFetchedGameKey] = useState('');
 
   const phase = leagueStatus?.phase || 'offline';
@@ -380,13 +410,21 @@ function ScoutingPanel({
     }
   }, []);
 
-  // Auto-run scouting ONCE per match/loading screen when entering Champ Select / Loading / In-Game
   useEffect(() => {
     if (!rustBridge.isDesktop || !canScoutLive) return;
     if (lastFetchedGameKey === activeGameKey) return;
     setLastFetchedGameKey(activeGameKey);
     runScout();
   }, [canScoutLive, activeGameKey, lastFetchedGameKey, runScout]);
+
+  // Clear stale Scouting payload as soon as match ends or LoL client disconnects/restarts
+  useEffect(() => {
+    if (demoMode) return;
+    if (!leagueStatus?.connected || !canScoutLive) {
+      setPayload(null);
+      setLastFetchedGameKey('');
+    }
+  }, [leagueStatus?.connected, canScoutLive, demoMode]);
 
   const players = demoMode
     ? DEMO_SCOUT_PLAYERS
@@ -397,39 +435,61 @@ function ScoutingPanel({
   const allies = players.filter((p) => p.isAlly);
   const enemies = players.filter((p) => !p.isAlly);
 
+  // Automatic Counter Verdict from enemy team composition (upfront!)
+  const { counters, counterItems } = useMemo(() => {
+    const enemyChampIds = enemies
+      .map((p) => getChampionByKey(p.championKey)?.id)
+      .filter(Boolean);
+    if (enemyChampIds.length === 0) return { counters: [], counterItems: [] };
+    const recs = getCounterRecommendations(enemyChampIds, selectedBuild);
+    const seen = new Set();
+    const flat = [];
+    for (const r of recs) {
+      for (const it of r.items || []) {
+        if (!seen.has(it.key)) {
+          seen.add(it.key);
+          flat.push(it);
+          if (flat.length >= 4) break;
+        }
+      }
+      if (flat.length >= 4) break;
+    }
+    return { counters: recs, counterItems: flat };
+  }, [enemies, selectedBuild]);
+
+  const topVerdict = counters[0] || null;
+
   return (
-    <div className="tab-view-enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div className="card-surface" style={{ padding: '14px 18px' }}>
+    <div className="tab-view-enter" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div className="card-surface" style={{ padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: 12,
+            gap: 10,
             flexWrap: 'wrap'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
             <Users size={16} style={{ color: 'var(--cyan)' }} />
-            <div>
-              <div style={{ fontSize: 14, fontWeight: 700 }}>
-                Skauting 5v5 · ARAM: Mayhem
-              </div>
-              <div style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
-                Ranga Solo/Duo, maestria postaci i tagi ARAM pobierane 100% lokalnie z LCU (zero zewnętrznych serwerów).
-              </div>
-            </div>
+            <span style={{ fontSize: 14, fontWeight: 750 }}>Skauting 5v5 i Kontry</span>
+            {players.length > 0 && (
+              <span style={{ fontSize: 12, color: 'var(--text-3)' }}>
+                Kliknij kartę gracza po KDA i tagi
+              </span>
+            )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             {developerMode && (
               <button
                 type="button"
                 className={`pill-btn ${demoMode ? 'active' : ''}`}
                 onClick={() => setDemoMode((v) => !v)}
               >
-                <Sparkles size={12} style={{ marginRight: 5 }} />
-                {demoMode ? 'Ukryj Demo 5v5' : 'Podgląd Demo (Dev)'}
+                <Sparkles size={12} style={{ marginRight: 4 }} />
+                {demoMode ? 'Ukryj Demo' : 'Demo 5v5'}
               </button>
             )}
             <button
@@ -439,62 +499,101 @@ function ScoutingPanel({
               disabled={loading || !canScoutLive}
             >
               <RefreshCw size={12} className={loading ? 'spin-icon' : ''} />
-              {loading ? 'Skanowanie...' : 'Odśwież skauting'}
+              {loading ? 'Skan...' : 'Odśwież'}
             </button>
+            {embedded && (
+              <button
+                type="button"
+                className="btn btn-xs"
+                onClick={() => setCollapsed((v) => !v)}
+                title={collapsed ? 'Rozwiń skauting' : 'Zwiń skauting'}
+              >
+                {collapsed ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
+              </button>
+            )}
           </div>
         </div>
+
+        {/* VERDICT & COUNTERS ALWAYS UPFRONT */}
+        {(topVerdict || counterItems.length > 0) && (
+          <div className="scout-verdict-strip">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexWrap: 'wrap' }}>
+              <ShieldAlert size={15} color="#fb7185" style={{ flexShrink: 0 }} />
+              <span className="scout-verdict-title">
+                {topVerdict ? topVerdict.title : 'Rekomendowane kontry'}
+              </span>
+              {counters.slice(1, 3).map((c, idx) => (
+                <span key={idx} className="scout-verdict-sub">
+                  · {c.title}
+                </span>
+              ))}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              {counterItems.map((it) => {
+                const iname = languageMode === 'en_only' ? it.name : it.namePl || it.name;
+                return (
+                  <div key={it.key} className="item-chip-compact" title={`${iname} (${it.gold}g)`}>
+                    <img src={it.icon} alt={iname} loading="lazy" onError={onIconError} />
+                    <span>{iname}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
-      {players.length === 0 ? (
-        <div className="card-surface" style={{ textAlign: 'center', padding: '38px 20px' }}>
-          <Shield size={28} style={{ color: 'var(--text-3)', marginBottom: 10 }} />
-          <div style={{ fontSize: 14.5, fontWeight: 700, marginBottom: 6 }}>
-            {loading
-              ? 'Pobieranie rang i maestrii z klienta LoL...'
-              : 'Skauting 5v5 uruchomi się automatycznie w Wyborze Bohatera i podczas ładowania meczu'}
-          </div>
-          <div style={{ fontSize: 12, color: 'var(--text-3)', maxWidth: 480, margin: '0 auto' }}>
-            ChaosHub odpytuje wyłącznie Twój lokalny klient League of Legends (LCU) raz na mecz — zero obciążenia CPU i zero przesyłania danych.
-          </div>
-        </div>
-      ) : (
-        <>
-          {allies.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div className="scout-team-label ally">
-                <Award size={13} /> TWOJA DRUŻYNA ({allies.length})
-              </div>
-              <div className="scout-grid-5">
-                {allies.map((p) => (
-                  <ScoutCard
-                    key={p.puuid || p.summonerId}
-                    player={p}
-                    region={region}
-                    onInspectChampion={onInspectChampion}
-                  />
-                ))}
+      {!collapsed && (
+        players.length === 0 ? (
+          !embedded && (
+            <div className="card-surface" style={{ textAlign: 'center', padding: '28px 20px' }}>
+              <Shield size={24} style={{ color: 'var(--text-3)', marginBottom: 8 }} />
+              <div style={{ fontSize: 13.5, fontWeight: 700 }}>
+                {loading
+                  ? 'Pobieranie danych 5v5 z klienta LoL...'
+                  : 'Skauting 5v5 uruchomi się automatycznie podczas ładowania i gry'}
               </div>
             </div>
-          )}
+          )
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {enemies.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div className="scout-team-label enemy">
+                  <Shield size={13} /> PRZECIWNICY ({enemies.length})
+                </div>
+                <div className="scout-grid-5">
+                  {enemies.map((p) => (
+                    <ScoutCard
+                      key={p.puuid || p.summonerId}
+                      player={p}
+                      region={region}
+                      onInspectChampion={onInspectChampion}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
 
-          {enemies.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div className="scout-team-label enemy">
-                <Shield size={13} /> PRZECIWNICY ({enemies.length})
+            {allies.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div className="scout-team-label ally">
+                  <Award size={13} /> TWOJA DRUŻYNA ({allies.length})
+                </div>
+                <div className="scout-grid-5">
+                  {allies.map((p) => (
+                    <ScoutCard
+                      key={p.puuid || p.summonerId}
+                      player={p}
+                      region={region}
+                      onInspectChampion={onInspectChampion}
+                    />
+                  ))}
+                </div>
               </div>
-              <div className="scout-grid-5">
-                {enemies.map((p) => (
-                  <ScoutCard
-                    key={p.puuid || p.summonerId}
-                    player={p}
-                    region={region}
-                    onInspectChampion={onInspectChampion}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-        </>
+            )}
+          </div>
+        )
       )}
     </div>
   );

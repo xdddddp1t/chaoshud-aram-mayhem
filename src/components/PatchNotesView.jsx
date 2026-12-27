@@ -1,116 +1,249 @@
-import React, { useState } from 'react';
-import { ExternalLink, Sparkles, Shield, Swords, Flame } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { ExternalLink, Sparkles, Shield, Swords, Flame, Heart, Layers, ShoppingBag } from 'lucide-react';
 import { rustBridge } from '../bridge';
+import { ALL_AUGMENTS, getChampionById } from '../engine/recommender';
+import { onIconError } from '../utils/ddragon';
 
 const ARAM_PATCH_NOTES = {
-  patch: '26.24 (16.24.1)',
-  date: 'Grudzień 2026',
+  patch: '16.24.1',
   riotUrl: 'https://www.leagueoflegends.com/en-us/news/tags/patch-notes/',
   sections: [
     {
       id: 'augments',
-      title: 'Karty (Augmenty) — ARAM: Mayhem',
+      title: 'Karty (Augmenty)',
       icon: 'sparkles',
       items: [
         {
           name: 'Stackosaurus Rex',
           kind: 'nerf',
           badge: 'Wycofana',
-          detail: 'Karta została tymczasowo wycofana z puli ARAM: Mayhem (zaktualizowano również bazę combosów ChaosHub).'
+          augmentNames: ['Stackosaurus Rex'],
+          diffs: [
+            { label: 'Usunięta z puli Mayhem', tone: 'nerf' }
+          ],
+          detail: 'Tymczasowo wycofana z ARAM: Mayhem.'
         },
         {
-          name: 'Infernal Conduit / Jeweled Gauntlet',
+          name: 'Infernal Conduit · Jeweled Gauntlet',
           kind: 'adj',
           badge: 'Balans',
-          detail: 'Wciąż absolutna czołówka tieru S+ na magach DoT i burst — lekkie dostrojenie skalowania pod późną fazę meczu.'
+          augmentNames: ['Infernal Conduit', 'Jeweled Gauntlet'],
+          diffs: [
+            { label: 'Tier S+ (DoT / Burst)', tone: 'adj' },
+            { label: 'Skalowanie late-game', tone: 'neutral' }
+          ],
+          detail: 'Dostrojenie skalowania w późnej fazie meczu na magach.'
         },
         {
-          name: 'ADAPt / Big Brain / Surge Field / With Haste',
+          name: 'ADAPt · Big Brain · Surge Field · With Haste',
           kind: 'adj',
-          badge: 'Aktualizacja opisów',
-          detail: 'Zaktualizowano realne przeliczniki i warunki aktywacji zgodnie z najnowszą wersją CommunityDragon i arenatracker.app.'
+          badge: 'Opisy',
+          augmentNames: ['ADAPt', 'Big Brain', 'With Haste'],
+          diffs: [
+            { label: 'Przeliczniki CDragon', tone: 'neutral' }
+          ],
+          detail: 'Zaktualizowane przeliczniki i warunki aktywacji.'
         },
         {
-          name: 'Dual Wield / Typhoon / Tap Dancer',
+          name: 'Dual Wield · Typhoon · Tap Dancer',
           kind: 'buff',
           badge: 'Meta On-Hit',
-          detail: 'Zestaw On-Hit / AS utrzymuje najwyższy winrate na strzelcach z wysokim zasięgiem i dodatkowymi efektami przy trafieniu.'
+          augmentNames: ['Dual Wield', 'Typhoon', 'Tap Dancer'],
+          diffs: [
+            { label: 'Top WR On-Hit / AS', tone: 'buff' }
+          ],
+          detail: 'Najwyższa skuteczność na strzelcach z wysokim zasięgiem.'
         }
       ]
     },
     {
       id: 'champions',
-      title: 'Zmiany Bohaterów — Wyłącznie ARAM',
+      title: 'Bohaterowie (ARAM)',
       icon: 'swords',
       items: [
         {
-          name: 'Magowie dalekiego zasięgu (Lux, Xerath, Ziggs, Brand)',
+          name: 'Magowie dalekiego zasięgu',
           kind: 'nerf',
-          badge: 'Balans ARAM',
-          detail: 'Utrzymane ograniczenia obrażeń obszarowych i poke (-8% do -15% zadawanych obrażeń) dla zachowania tempa walk.'
+          badge: 'Nerf',
+          championIds: ['Lux', 'Xerath', 'Ziggs', 'Brand'],
+          diffs: [
+            { label: '-8% do -15% dmg', tone: 'nerf' },
+            { label: 'Poke / AoE', tone: 'neutral' }
+          ],
+          detail: 'Ograniczenie obrażeń z dystansu dla utrzymania tempa walk.'
         },
         {
-          name: 'Zabójcy i wojownicy melee (Akali, Qiyana, Lee Sin, Evelynn)',
+          name: 'Zabójcy i wojownicy melee',
           kind: 'buff',
-          badge: 'Buff ARAM',
-          detail: 'Wzmocnienia przeżywalności (-5% do -10% otrzymywanych obrażeń + dodatkowa Nieustępliwość) ułatwiają inicjację na moście.'
+          badge: 'Buff',
+          championIds: ['Akali', 'Qiyana', 'LeeSin', 'Evelynn'],
+          diffs: [
+            { label: '-5% do -10% dmg otrzym.', tone: 'buff' },
+            { label: '+Tenacity', tone: 'buff' }
+          ],
+          detail: 'Wyższa przeżywalność przy inicjacji na moście.'
         },
         {
-          name: 'Wspierający / Enchanterzy (Sona, Seraphine, Soraka)',
+          name: 'Enchanterzy i wsparcie',
           kind: 'adj',
-          badge: 'Korekta leczenia',
-          detail: 'Globalna redukcja leczenia sojuszników w ARAM (-50% leczenia poza sobą) + indywidualne modyfikatory tarcz i Haste.'
+          badge: 'Korekta',
+          championIds: ['Sona', 'Seraphine', 'Soraka'],
+          diffs: [
+            { label: '-50% leczenia sojuszników', tone: 'nerf' },
+            { label: 'Tarcze / Haste', tone: 'adj' }
+          ],
+          detail: 'Globalna redukcja leczenia poza sobą + modyfikatory tarcz.'
         }
       ]
     },
     {
       id: 'system',
-      title: 'Przedmioty i Mechaniki Howling Abyss',
+      title: 'Howling Abyss & System',
       icon: 'shield',
       items: [
         {
-          name: 'Relikty Leczenia (4 punkty na moście)',
+          name: 'Relikty Leczenia (4 punkty)',
           kind: 'new',
           badge: 'Timery',
-          detail: 'Pierwsze pojawienie dokładnie w 3:00, kolejne odrodzenia co ~90 s po podniesieniu — ChaosHub śledzi wszystkie 4 punkty na minimapie.'
+          sysIcon: 'heart',
+          diffs: [
+            { label: 'Start 3:00', tone: 'new' },
+            { label: 'Respawn ~90s', tone: 'neutral' }
+          ],
+          detail: 'Śledzone automatycznie na minimapie przez nakładkę HUD.'
         },
         {
-          name: 'Pule kart na poziomach 3 / 7 / 11 / 15',
+          name: 'Pule kart Mayhem',
           kind: 'adj',
           badge: 'Mayhem',
-          detail: 'Każdy gracz otrzymuje 4 wybory kart w trakcie meczu; osobne pule przerzutów dla każdej oferty (pamiętaj, by zostawiać reroll pod kluczowe pryzmatyczne poziomy).'
+          sysIcon: 'layers',
+          diffs: [
+            { label: 'Poz. 3 / 7 / 11 / 15', tone: 'adj' },
+            { label: '4 wybory / mecz', tone: 'neutral' }
+          ],
+          detail: 'Osobne przerzuty na ofertę — zachowaj reroll na Pryzmatyczne.'
         },
         {
-          name: 'Kule Poro-Snax i sklep',
-          kind: 'adj',
-          badge: 'Sklep',
-          detail: 'Zakup pierwszych komponentów pod Core #1 zamiast przedmiotów Strażnika przyspiesza 1. skok mocy o ponad 950 złota.'
+          name: 'Start w sklepie',
+          kind: 'buff',
+          badge: 'Ekonomia',
+          sysIcon: 'shop',
+          diffs: [
+            { label: '+950g tempa do Core #1', tone: 'buff' }
+          ],
+          detail: 'Komponent pod 1. Core przyspiesza pierwszy skok mocy.'
         }
       ]
     }
   ]
 };
 
+function findAugmentByName(name) {
+  const target = String(name || '').trim().toLowerCase();
+  if (!target) return null;
+  return (
+    ALL_AUGMENTS.find(
+      (a) =>
+        (a.name || '').toLowerCase() === target ||
+        (a.namePl || '').toLowerCase() === target
+    ) ||
+    ALL_AUGMENTS.find(
+      (a) =>
+        (a.name || '').toLowerCase().includes(target) ||
+        (a.namePl || '').toLowerCase().includes(target)
+    ) ||
+    null
+  );
+}
+
 function PatchNotesView({ clientPatch }) {
   const [filter, setFilter] = useState('all');
+
+  const augmentIconMap = useMemo(() => {
+    const map = {};
+    for (const sec of ARAM_PATCH_NOTES.sections) {
+      for (const it of sec.items) {
+        for (const nm of it.augmentNames || []) {
+          if (!map[nm]) {
+            map[nm] = findAugmentByName(nm);
+          }
+        }
+      }
+    }
+    return map;
+  }, []);
 
   const visibleSections =
     filter === 'all'
       ? ARAM_PATCH_NOTES.sections
       : ARAM_PATCH_NOTES.sections.filter((s) => s.id === filter);
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
-      <div className="card-surface" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-        <div>
-          <h1 className="vodka-page-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Flame size={17} color="var(--cyan)" />
-            Patch Notes — Tylko ARAM &amp; Mayhem
-            <span className="party-region-pill">{clientPatch || ARAM_PATCH_NOTES.patch}</span>
-          </h1>
-          <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>
-            Skondensowane zmiany z ostatniej aktualizacji League of Legends dotyczące wyłącznie trybu ARAM i ARAM: Mayhem ({ARAM_PATCH_NOTES.date}).
+  const renderLeadingVisual = (item) => {
+    if (Array.isArray(item.augmentNames) && item.augmentNames.length > 0) {
+      const resolved = item.augmentNames.map((nm) => ({ nm, aug: augmentIconMap[nm] }));
+      const withIcons = resolved.filter((x) => x.aug?.icon);
+      if (withIcons.length > 0) {
+        return (
+          <div className="patch-visual-stack">
+            {withIcons.slice(0, 3).map(({ nm, aug }) => (
+              <img
+                key={nm}
+                src={aug.icon}
+                alt={nm}
+                title={aug.namePl || aug.name}
+                className="patch-aug-ico"
+                loading="lazy"
+                onError={onIconError}
+              />
+            ))}
           </div>
+        );
+      }
+      return (
+        <div className="patch-sys-ico">
+          <Sparkles size={18} color="var(--cyan)" />
+        </div>
+      );
+    }
+
+    if (Array.isArray(item.championIds) && item.championIds.length > 0) {
+      const champs = item.championIds.map((id) => getChampionById(id)).filter(Boolean);
+      return (
+        <div className="patch-champ-strip">
+          {champs.map((c) => (
+            <img
+              key={c.id}
+              src={c.icon}
+              alt={c.name}
+              title={c.name}
+              className="patch-champ-ava"
+              loading="lazy"
+              onError={onIconError}
+            />
+          ))}
+        </div>
+      );
+    }
+
+    const SysIcon =
+      item.sysIcon === 'heart' ? Heart : item.sysIcon === 'layers' ? Layers : ShoppingBag;
+    return (
+      <div className="patch-sys-ico">
+        <SysIcon size={18} color="var(--cyan)" />
+      </div>
+    );
+  };
+
+  return (
+    <div className="tab-view-enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {/* COMPACT 1-LINE HEADER (NO SUBTITLE) */}
+      <div className="card-surface patch-header-1line">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+          <Flame size={17} color="var(--cyan)" style={{ flexShrink: 0 }} />
+          <h1 className="vodka-page-title" style={{ fontSize: 15.5 }}>
+            Patch Notes · ARAM &amp; Mayhem
+          </h1>
+          <span className="party-region-pill">{clientPatch || ARAM_PATCH_NOTES.patch}</span>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -118,12 +251,13 @@ function PatchNotesView({ clientPatch }) {
             { id: 'all', label: 'Wszystko' },
             { id: 'augments', label: 'Karty' },
             { id: 'champions', label: 'Bohaterowie' },
-            { id: 'system', label: 'System & Itemy' }
+            { id: 'system', label: 'System' }
           ].map((f) => (
             <button
               key={f.id}
               type="button"
               className={`pill-btn ${filter === f.id ? 'active' : ''}`}
+              style={{ fontSize: 12, padding: '5px 11px' }}
               onClick={() => setFilter(f.id)}
             >
               {f.label}
@@ -131,10 +265,11 @@ function PatchNotesView({ clientPatch }) {
           ))}
           <button
             type="button"
-            className="btn btn-sm btn-cyan"
+            className="btn btn-xs btn-cyan"
+            style={{ height: 30, fontSize: 12 }}
             onClick={() => rustBridge.openExternalUrl(ARAM_PATCH_NOTES.riotUrl)}
           >
-            <ExternalLink size={12} /> Pełny wpis Riot
+            Riot <ExternalLink size={12} />
           </button>
         </div>
       </div>
@@ -142,25 +277,37 @@ function PatchNotesView({ clientPatch }) {
       {visibleSections.map((sec) => {
         const IconComp = sec.icon === 'sparkles' ? Sparkles : sec.icon === 'swords' ? Swords : Shield;
         return (
-          <div key={sec.id} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, fontWeight: 800, color: 'var(--text-1)', paddingLeft: 2 }}>
-              <IconComp size={14} color="var(--cyan)" />
-              {sec.title}
+          <section key={sec.id} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="patch-section-heading">
+              <IconComp size={15} color="var(--cyan)" />
+              <span>{sec.title}</span>
             </div>
-            <div className="patch-notes-grid">
+            <div className="patch-notes-grid-v2">
               {sec.items.map((item, idx) => (
-                <div key={idx} className="patch-entry-card">
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    <span style={{ fontSize: 13, fontWeight: 750, color: 'var(--text-1)' }}>{item.name}</span>
-                    <span className={`patch-tag ${item.kind}`}>{item.badge}</span>
+                <div key={idx} className="patch-entry-card-v2">
+                  <div className="patch-card-top">
+                    {renderLeadingVisual(item)}
+                    <div className="patch-card-head-text">
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                        <span className="patch-card-title">{item.name}</span>
+                        <span className={`patch-tag ${item.kind}`}>{item.badge}</span>
+                      </div>
+                      {Array.isArray(item.diffs) && item.diffs.length > 0 && (
+                        <div className="patch-diff-row">
+                          {item.diffs.map((d, di) => (
+                            <span key={di} className={`patch-diff-pill tone-${d.tone || 'neutral'}`}>
+                              {d.label}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <p style={{ margin: 0, fontSize: 12, color: 'var(--text-2)', lineHeight: 1.5 }}>
-                    {item.detail}
-                  </p>
+                  <p className="patch-card-detail">{item.detail}</p>
                 </div>
               ))}
             </div>
-          </div>
+          </section>
         );
       })}
     </div>

@@ -1,6 +1,5 @@
 import combosData from '../data/combos.json';
 import {
-  ALL_CHAMPIONS,
   getChampionById,
   getChampionByKey,
   findChampionByName,
@@ -209,36 +208,6 @@ export const TIER2_BOOTS_IDS = new Set([
   '3175', // Spellslinger's Shoes (T3)
   '3176'  // Forever Forward (T3)
 ]);
-
-/**
- * Computes Howling Abyss Health Relic (Heal) timer from Live Client `gameTime`.
- * First spawn is exact at 3:00 (180s); subsequent respawns are ~90s after pickup (estimated cycle).
- * Pure read-only HUD indicator (100% Riot ToS safe).
- */
-export function getHealthRelicTimerInfo(gameTime = 0) {
-  const t = Math.max(0, Math.floor(Number(gameTime || 0)));
-  if (t < 180) {
-    const left = 180 - t;
-    return {
-      secondsLeft: left,
-      nextSpawnAt: 180,
-      spawningSoon: left <= 12,
-      readyNow: false,
-      isExactFirstSpawn: true
-    };
-  }
-  const sinceFirst = t - 180;
-  const elapsedInCycle = sinceFirst % 90;
-  const readyNow = elapsedInCycle <= 8;
-  const secondsLeft = readyNow ? 0 : 90 - elapsedInCycle;
-  return {
-    secondsLeft,
-    nextSpawnAt: t + secondsLeft,
-    spawningSoon: !readyNow && secondsLeft <= 12,
-    readyNow,
-    isExactFirstSpawn: false
-  };
-}
 
 /**
  * Computes next unowned item, affordability, and live shopping guidance from Riot Live Client gold & inventory.
@@ -560,12 +529,6 @@ export function getChampionDeepProfile(champion, rankedAugments = [], selectedBu
     });
   }
 
-  const topByRarity = {
-    Prismatic: rankedAugments.filter((a) => a.tier === 'Prismatic').slice(0, 2),
-    Gold: rankedAugments.filter((a) => a.tier === 'Gold').slice(0, 2),
-    Silver: rankedAugments.filter((a) => a.tier === 'Silver').slice(0, 2)
-  };
-
   const recommendedSpells = getRecommendedLobbySpells(champion, selectedBuild, settings);
 
   return {
@@ -573,7 +536,6 @@ export function getChampionDeepProfile(champion, rankedAugments = [], selectedBu
     attackRange: atkRange,
     isRanged,
     traits: traits.slice(0, 4),
-    topByRarity,
     recommendedSpells
   };
 }
@@ -892,10 +854,6 @@ export function formatDuration(sec = 0) {
   const m = Math.floor(s / 60);
   const rem = s % 60;
   return `${m}:${rem < 10 ? '0' : ''}${rem}`;
-}
-
-export function getAllChampionsCount() {
-  return ALL_CHAMPIONS.length;
 }
 
 const LIVE_HEAL_IDS = new Set([6610, 3072, 3153, 4633, 3065, 6617, 3074, 6630]);

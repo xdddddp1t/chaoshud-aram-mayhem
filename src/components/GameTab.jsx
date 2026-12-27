@@ -43,9 +43,10 @@ import PartyLobbyStage from './PartyLobbyStage';
 import HonorScreenStage from './HonorScreenStage';
 import PostGameEogBoard from './PostGameEogBoard';
 import ChampionBuildsModal from './ChampionBuildsModal';
+import ScoutingPanel from './ScoutingPanel';
 import AugmentCard from './AugmentCard';
 import LolStatIcon from './LolStatIcon';
-import { getItemIconUrl, getSpellIconUrl } from '../utils/ddragon';
+import { getItemIconUrl, getSpellIconUrl, onIconError } from '../utils/ddragon';
 import { copyMatchSummaryCardPng } from '../utils/matchSummaryPng';
 import { rustBridge } from '../bridge';
 
@@ -105,6 +106,7 @@ function renderSpellBadge(rawLabel, key) {
         title={lbl}
         className="roster-spell-ico"
         loading="lazy"
+        onError={onIconError}
       />
     );
   }
@@ -134,6 +136,7 @@ function renderSixItemSlots(itemIds, languageMode) {
             src={itemIconUrl(iid)}
             alt=""
             loading="lazy"
+            onError={onIconError}
             title={itemLabel(iid, languageMode)}
             className="roster-item-ico"
             style={{ width: 23, height: 23 }}
@@ -212,7 +215,8 @@ const GameTab = React.memo(function GameTab({
   onReroll,
   onSelectSkin,
   onSetSpells,
-  onOpenTab
+  onOpenTab,
+  onInspectChampion
 }) {
   const [previewMatchLayout, setPreviewMatchLayout] = useState(false);
   const [previewHonor, setPreviewHonor] = useState(false);
@@ -223,11 +227,12 @@ const GameTab = React.memo(function GameTab({
 
   const phase = leagueStatus.phase || 'offline';
   const isInGame = phase === 'in_game';
+  const isLivePhase = ['loading', 'game_start', 'in_game', 'reconnect'].includes(phase);
   const isChampSelect = phase === 'champ_select';
   const isReadyCheck = Boolean(leagueStatus.readyCheckActive);
   const isInQueue = Boolean(leagueStatus.inQueue);
-  const showMatchCockpit = isInGame || previewMatchLayout;
-  const activeHonorBallot = !isInGame && !isChampSelect ? leagueStatus.honorBallot || (previewHonor ? MOCK_HONOR_BALLOT : null) : null;
+  const showMatchCockpit = isLivePhase || previewMatchLayout;
+  const activeHonorBallot = !isLivePhase && !isChampSelect ? leagueStatus.honorBallot || (previewHonor ? MOCK_HONOR_BALLOT : null) : null;
 
   const pickedAugObjects = useMemo(
     () =>
@@ -352,7 +357,7 @@ const GameTab = React.memo(function GameTab({
         ? personalProfile.byChampion[postGameSummary.championId]
         : null;
     const pgWr =
-      pgLearned && pgLearned.ratedGames > 0
+      pgLearned && (pgLearned.ratedGames || 0) >= 5
         ? Math.round((pgLearned.wins / pgLearned.ratedGames) * 100)
         : null;
     const pgAvgKda =
@@ -514,110 +519,90 @@ const GameTab = React.memo(function GameTab({
     const lobbySplashUrl = `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${champion.id}_${splashSkinNum}.jpg`;
 
     return (
-      <div className="tab-view-enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        {/* CINEMATIC FADE-TO-CARBON LOBBY HERO BANNER (UPDATES LIVE WHEN CHANGING SKIN!) */}
-        <div className="champ-hero-banner compact-hero">
-          <div
-            className="champ-hero-bg"
-            style={{ backgroundImage: `url(${lobbySplashUrl})` }}
-          />
-          <div className="champ-hero-scrim" />
-          <div className="champ-hero-content">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-              <img src={champion.icon} alt={champion.name} className="champ-hero-avatar" />
-              <div style={{ minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <span className="champ-hero-name">{champion.name}</span>
-                  {champion.aramkit && (
-                    <span className="ak-tier-pill">
-                      Tier {champion.aramkit.tier} · {champion.aramkit.winRate}% WR
-                    </span>
-                  )}
-                  {equippedSkin && equippedSkin.skinNum > 0 && (
-                    <span style={{ fontSize: 11, color: 'var(--text-2)' }}>· {equippedSkin.name}</span>
-                  )}
-                </div>
-                <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 2 }}>
-                  Aktywny build: <strong style={{ color: 'var(--text-1)' }}>{selectedBuild.name}</strong>
-                  {' · '}Max: <strong style={{ color: 'var(--cyan)' }}>{skillRec.priority.join(' › ')}</strong>
+      <div className="tab-view-enter cs-two-col">
+        {/* LEFT COLUMN: COMPACT HERO (~110PX) + UNIFIED BENCH/TRADES/CHAT */}
+        <div className="cs-left-col">
+          <div className="champ-hero-banner compact-hero cs-hero-110">
+            <div
+              className="champ-hero-bg"
+              style={{ backgroundImage: `url(${lobbySplashUrl})` }}
+            />
+            <div className="champ-hero-scrim" />
+            <div className="champ-hero-content">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                <img src={champion.icon} alt={champion.name} className="champ-hero-avatar" />
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span className="champ-hero-name">{champion.name}</span>
+                    {champion.aramkit && (
+                      <span className="ak-tier-pill">
+                        Tier {champion.aramkit.tier}
+                      </span>
+                    )}
+                    {equippedSkin && equippedSkin.skinNum > 0 && (
+                      <span style={{ fontSize: 12, color: 'var(--text-2)' }}>· {equippedSkin.name}</span>
+                    )}
+                  </div>
+                  <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 2 }}>
+                    Build: <strong style={{ color: 'var(--text-1)' }}>{selectedBuild.name}</strong>
+                    {' · '}Max: <strong style={{ color: 'var(--cyan)' }}>{skillRec.priority.join(' › ')}</strong>
+                  </div>
                 </div>
               </div>
             </div>
-            {learnedBuildInfo && (
-              <span className="learned-pill">
-                <Brain size={11} /> Twój styl: {learnedBuildInfo.build.name} (
-                {learnedBuildInfo.winrate != null
-                  ? `${learnedBuildInfo.winrate}% WR`
-                  : `${learnedBuildInfo.games}G`}
-                )
-              </span>
-            )}
           </div>
+
+          <LobbyControlsPanel
+            champion={champion}
+            selectedBuild={selectedBuild}
+            settings={settings}
+            leagueStatus={leagueStatus}
+            region={region}
+            autoAccept={Boolean(settings.autoAcceptMatch)}
+            autoPickFavorites={Boolean(settings.autoPickFavorites)}
+            favoriteChampionKeys={settings.favoriteChampionKeys || []}
+            onToggleAutoAccept={(v) =>
+              onToggleRiskAutomation
+                ? onToggleRiskAutomation('autoAcceptMatch', v)
+                : onUpdateSettings({ ...settings, autoAcceptMatch: v })
+            }
+            onAcceptMatch={onAcceptMatch}
+            onDeclineMatch={onDeclineMatch}
+            onToggleQueue={onToggleQueue}
+            onBenchSwap={onBenchSwap}
+            onPickOffered={onPickOffered}
+            onTradeAction={onTradeAction}
+            onReroll={onReroll}
+            onSelectSkin={onSelectSkin}
+            onSetSpells={onSetSpells}
+            onSendChat={onSendChat}
+          />
         </div>
 
-        <LobbyControlsPanel
-          champion={champion}
-          selectedBuild={selectedBuild}
-          settings={settings}
-          leagueStatus={leagueStatus}
-          region={region}
-          autoAccept={Boolean(settings.autoAcceptMatch)}
-          autoPickFavorites={Boolean(settings.autoPickFavorites)}
-          favoriteChampionKeys={settings.favoriteChampionKeys || []}
-          onToggleAutoAccept={(v) =>
-            onToggleRiskAutomation
-              ? onToggleRiskAutomation('autoAcceptMatch', v)
-              : onUpdateSettings({ ...settings, autoAcceptMatch: v })
-          }
-          onAcceptMatch={onAcceptMatch}
-          onDeclineMatch={onDeclineMatch}
-          onToggleQueue={onToggleQueue}
-          onBenchSwap={onBenchSwap}
-          onPickOffered={onPickOffered}
-          onTradeAction={onTradeAction}
-          onReroll={onReroll}
-          onSelectSkin={onSelectSkin}
-          onSetSpells={onSetSpells}
-          onSendChat={onSendChat}
-          onSaveChampionNote={(cid, txt) =>
-            onUpdateSettings({
-              ...settings,
-              championNotes: { ...(settings.championNotes || {}), [cid]: txt }
-            })
-          }
-        />
-
-        {/* COMPACT BUILD PICKER RIGHT INSIDE LOBBY */}
-        <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <img src={champion.icon} alt="" style={{ width: 26, height: 26, borderRadius: 6 }} />
-              <span style={{ fontSize: 13.5, fontWeight: 700 }}>
-                Wybierz build dla {champion.name}
-              </span>
-              {learnedBuildInfo && (
-                <span className="learned-pill">
-                  <Brain size={11} /> Twój styl: {learnedBuildInfo.build.name} (
-                  {learnedBuildInfo.winrate != null
-                    ? `${learnedBuildInfo.winrate}% WR`
-                    : `${learnedBuildInfo.games}G`}
-                  )
-                </span>
-              )}
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              {onOpenBuildEditor && (
-                <button type="button" className="btn btn-xs" onClick={onOpenBuildEditor}>
-                  <Pencil size={11} /> Własny build
-                </button>
-              )}
-              <span style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
-                Max: <strong style={{ color: 'var(--text-1)' }}>{skillRec.priority.join(' › ')}</strong>
-              </span>
-            </div>
+        {/* RIGHT COLUMN: CLEARLY VISIBLE STICKY BUILD SELECTOR */}
+        <aside className="card-surface cs-build-col">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <span style={{ fontSize: 13.5, fontWeight: 750 }}>
+              Build · {champion.name}
+            </span>
+            {onOpenBuildEditor && (
+              <button type="button" className="btn btn-xs" onClick={onOpenBuildEditor}>
+                <Pencil size={12} /> Edytuj
+              </button>
+            )}
           </div>
 
-          <div className="vodka-preset-strip">
+          {learnedBuildInfo && (
+            <span className="learned-pill">
+              <Brain size={12} /> Twój styl: {learnedBuildInfo.build.name} (
+              {learnedBuildInfo.games >= 5 && learnedBuildInfo.winrate != null
+                ? `${learnedBuildInfo.winrate}% WR`
+                : `${learnedBuildInfo.games}G`}
+              )
+            </span>
+          )}
+
+          <div className="cs-build-list">
             {preferredBuilds.map((b, idx) => {
               const active = b.id === selectedBuild.id;
               const isLearned = learnedBuildInfo && learnedBuildInfo.build.id === b.id;
@@ -639,21 +624,23 @@ const GameTab = React.memo(function GameTab({
             })}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-3)', marginRight: 4 }}>
-              Core:
-            </span>
-            {[...(selectedBuild.core || []).slice(0, 1), ...(selectedBuild.boots || []).slice(0, 1), ...(selectedBuild.core || []).slice(1)]
-              .map((k) => getItem(k))
-              .filter(Boolean)
-              .map((it) => (
-                <div key={it.key} className="item-chip-compact">
-                  <img src={it.icon} alt="" />
-                  <span>{settings.languageMode === 'en_only' ? it.name : it.namePl || it.name}</span>
-                </div>
-              ))}
+          <div className="cs-build-core">
+            <div className="cs-section-label">
+              Core · Max <strong style={{ color: 'var(--cyan)' }}>{skillRec.priority.join(' › ')}</strong>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              {[...(selectedBuild.core || []).slice(0, 1), ...(selectedBuild.boots || []).slice(0, 1), ...(selectedBuild.core || []).slice(1)]
+                .map((k) => getItem(k))
+                .filter(Boolean)
+                .map((it) => (
+                  <div key={it.key} className="item-chip-compact">
+                    <img src={it.icon} alt="" />
+                    <span>{settings.languageMode === 'en_only' ? it.name : it.namePl || it.name}</span>
+                  </div>
+                ))}
+            </div>
           </div>
-        </div>
+        </aside>
       </div>
     );
   }
@@ -755,6 +742,19 @@ const GameTab = React.memo(function GameTab({
           )}
         </div>
       </div>
+
+      {/* AUTOMATIC SCOUTING 5v5 + COUNTERS RIGHT ABOVE LIVE BUILD */}
+      {isLivePhase && (
+        <ScoutingPanel
+          leagueStatus={leagueStatus}
+          selectedBuild={selectedBuild}
+          languageMode={settings.languageMode}
+          region={region}
+          developerMode={Boolean(settings.developerMode)}
+          embedded
+          onInspectChampion={onInspectChampion}
+        />
+      )}
 
       {/* INSTANT QUICK SEARCH RESULTS OVERLAY PANEL */}
       {quickSearchResults && (

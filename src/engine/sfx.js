@@ -84,6 +84,3 @@ export function playFavoriteFanfare(enabled = true, volumePct = 65) {
     });
   } catch (_) {}
 }
-
-export const playHextechClick = playSoftTap;
-export const playHextechChime = playSoftNotify;

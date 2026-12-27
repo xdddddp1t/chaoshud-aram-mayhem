@@ -99,10 +99,6 @@ export const rustBridge = {
           spell2Id: Number(spell2Id)
         })
       : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
-  exportItemSet: (championId, title, blocks) =>
-    isTauri
-      ? invoke('export_item_set', { championId, title, blocks })
-      : Promise.resolve({ ok: false, error: 'Not desktop' }),
   exportItemSets: (championId, sets) =>
     isTauri
       ? invoke('export_item_sets', { championId, sets })
@@ -215,13 +211,6 @@ export const rustBridge = {
           skinShards: 0,
           topMastery: []
         }),
-  updateProfileStatus: (availability, statusMessage) =>
-    isTauri
-      ? invoke('update_profile_status', {
-          availability: String(availability || 'chat'),
-          statusMessage: String(statusMessage || '')
-        })
-      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
   setProfileBackground: (skinId) =>
     isTauri
       ? invoke('set_profile_background', { skinId: Number(skinId) })
@@ -229,10 +218,6 @@ export const rustBridge = {
   setProfileIcon: (iconId) =>
     isTauri
       ? invoke('set_profile_icon', { iconId: Number(iconId) })
-      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
-  clearChallengeTokens: () =>
-    isTauri
-      ? invoke('clear_challenge_tokens')
       : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
   getChampionBgSkins: (championKey) =>
     isTauri
@@ -260,25 +245,6 @@ export const rustBridge = {
       ? invoke('update_regalia', {
           crestType: String(crestType || 'prestige'),
           prestigeCrest: Number(prestigeCrest || 1)
-        })
-      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
-  getChallengesCatalog: () =>
-    isTauri
-      ? invoke('get_challenges_catalog')
-      : Promise.resolve({
-          ok: false,
-          titles: [],
-          tokens: [],
-          selectedTitleId: '',
-          selectedChallengeIds: [],
-          bannerAccent: ''
-        }),
-  updateChallengePreferences: (titleId = '', challengeIds = [], bannerAccent = '') =>
-    isTauri
-      ? invoke('update_challenge_preferences', {
-          titleId: String(titleId || ''),
-          challengeIds: (challengeIds || []).map(Number),
-          bannerAccent: String(bannerAccent || '')
         })
       : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
   fetchMatchScouting: () =>

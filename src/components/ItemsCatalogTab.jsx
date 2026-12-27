@@ -5,19 +5,16 @@ import {
   X,
   Plus,
   Sparkles,
-  ArrowUpDown,
   Package,
   Download,
   Scale,
-  Star,
-  LayoutGrid,
-  ListOrdered
+  Star
 } from 'lucide-react';
 import { ALL_ITEMS, ALL_AUGMENTS } from '../engine/recommender';
 import { ITEM_CATEGORIES, getItemCategories } from '../engine/itemCatalog';
+import { onIconError } from '../utils/ddragon';
 import LolStatIcon from './LolStatIcon';
 
-// 100% mapped to all 17 categories in itemCatalog.js -> ZERO missing icons!
 const CAT_TO_STAT_ICON = {
   ap: 'ap',
   ad: 'ad',
@@ -38,11 +35,8 @@ const CAT_TO_STAT_ICON = {
   components: 'gold'
 };
 
-const TIER_ORDER = ['S+', 'S', 'A', 'B', 'C', 'D'];
-const TIER_RANK = { 'S+': 6, S: 5, A: 4, B: 3, C: 2, D: 1 };
-
 const PRICE_RANGES = [
-  { id: 'ALL', label: 'Każda cena' },
+  { id: 'ALL', label: 'Cena: Wszystkie' },
   { id: 'COMP', label: '≤ 1400g' },
   { id: 'MID', label: '1401–2700g' },
   { id: 'CORE', label: '2701–3100g' },
@@ -50,38 +44,10 @@ const PRICE_RANGES = [
 ];
 
 const SORT_OPTIONS = [
-  { id: 'tier', label: 'Tier S+ → D' },
-  { id: 'wr', label: 'Winrate % ↓' },
-  { id: 'pick', label: 'Popularność % ↓' },
-  { id: 'price_asc', label: 'Cena ↑' },
   { id: 'price_desc', label: 'Cena ↓' },
+  { id: 'price_asc', label: 'Cena ↑' },
   { id: 'name', label: 'Nazwa A–Z' }
 ];
-
-function itemTierClass(tier) {
-  if (tier === 'S+') return 'tier-splus';
-  return `tier-${String(tier || 'd').toLowerCase()}`;
-}
-
-function assignItemTiers(items) {
-  const sCandidates = items
-    .filter((it) => !String(it.key || '').startsWith('guardian_s_') && it.aramkit?.tier === 'S')
-    .sort(
-      (a, b) =>
-        (b.aramkit?.winRate || 0) - (a.aramkit?.winRate || 0) ||
-        (b.aramkit?.pickRate || 0) - (a.aramkit?.pickRate || 0)
-    );
-  const sPlusKeys = new Set(sCandidates.slice(0, 5).map((it) => it.key));
-
-  return items.map((it) => {
-    const rawTier = it.aramkit?.tier || (Number(it.gold || 0) <= 1400 ? 'C' : 'B');
-    const effectiveTier = sPlusKeys.has(it.key) ? 'S+' : rawTier;
-    return {
-      ...it,
-      effectiveTier
-    };
-  });
-}
 
 function ItemsCatalogTab({
   champion,
@@ -93,26 +59,27 @@ function ItemsCatalogTab({
   onForceExportItemSet,
   itemSetStatus
 }) {
-  const [viewMode, setViewMode] = useState('tierlist'); // 'tierlist' | 'catalog'
   const [search, setSearch] = useState('');
   const [selectedCats, setSelectedCats] = useState([]);
   const [catMatchMode, setCatMatchMode] = useState('AND');
   const [priceRange, setPriceRange] = useState('ALL');
-  const [sortBy, setSortBy] = useState('tier');
+  const [sortBy, setSortBy] = useState('price_desc');
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [hideGuardian, setHideGuardian] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [activeItemKey, setActiveItemKey] = useState(null);
   const [compareItemKey, setCompareItemKey] = useState(null);
 
   const favSet = useMemo(() => new Set(favoriteItemKeys || []), [favoriteItemKeys]);
 
-  const enrichedItems = useMemo(() => {
-    const withCats = ALL_ITEMS.map((it) => ({
-      ...it,
-      categories: getItemCategories(it)
-    }));
-    return assignItemTiers(withCats);
-  }, []);
+  const enrichedItems = useMemo(
+    () =>
+      ALL_ITEMS.map((it) => ({
+        ...it,
+        categories: getItemCategories(it)
+      })),
+    []
+  );
 
   const catCounts = useMemo(() => {
     const counts = {};
@@ -160,39 +127,16 @@ function ItemsCatalogTab({
 
     list.sort((a, b) => {
       if (sortBy === 'price_asc') return (a.gold || 0) - (b.gold || 0);
-      if (sortBy === 'price_desc') return (b.gold || 0) - (a.gold || 0);
-      if (sortBy === 'wr') return (b.aramkit?.winRate || 0) - (a.aramkit?.winRate || 0);
-      if (sortBy === 'pick') return (b.aramkit?.pickRate || 0) - (a.aramkit?.pickRate || 0);
       if (sortBy === 'name') {
         const na = languageMode === 'en_only' ? a.name : a.namePl || a.name;
         const nb = languageMode === 'en_only' ? b.name : b.namePl || b.name;
         return na.localeCompare(nb, 'pl');
       }
-      const ta = TIER_RANK[a.effectiveTier] || 0;
-      const tb = TIER_RANK[b.effectiveTier] || 0;
-      if (tb !== ta) return tb - ta;
-      return (b.aramkit?.winRate || 0) - (a.aramkit?.winRate || 0) || (b.gold || 0) - (a.gold || 0);
+      return (b.gold || 0) - (a.gold || 0) || (a.namePl || a.name || '').localeCompare(b.namePl || b.name || '', 'pl');
     });
 
     return list;
   }, [enrichedItems, hideGuardian, onlyFavorites, favSet, priceRange, selectedCats, catMatchMode, search, sortBy, languageMode]);
-
-  const itemsByTier = useMemo(() => {
-    const groups = { 'S+': [], S: [], A: [], B: [], C: [], D: [] };
-    for (const it of filteredItems) {
-      const t = groups[it.effectiveTier] ? it.effectiveTier : 'D';
-      groups[t].push(it);
-    }
-    return groups;
-  }, [filteredItems]);
-
-  const visibleTotalCount = useMemo(
-    () =>
-      hideGuardian
-        ? enrichedItems.filter((it) => !String(it.key || '').startsWith('guardian_s_')).length
-        : enrichedItems.length,
-    [enrichedItems, hideGuardian]
-  );
 
   const activeItem = useMemo(
     () => filteredItems.find((x) => x.key === activeItemKey) || filteredItems[0] || null,
@@ -220,64 +164,25 @@ function ItemsCatalogTab({
   }, [activeItem]);
 
   const labelFor = (it) => (languageMode === 'en_only' ? it.name : it.namePl || it.name);
+  const activeFilterCount = selectedCats.length + (!hideGuardian ? 1 : 0);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
-      {/* HEADER + MODE SWITCHER + FILTERS */}
-      <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-          <div>
-            <h1 className="vodka-page-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Package size={17} color="var(--cyan)" />
-              Przedmioty · Tier Lista S+..D
-              <span className="vodka-page-sub">· {filteredItems.length} / {visibleTotalCount}</span>
-            </h1>
-            <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>
-              Przeglądaj przedmioty w tierach S+ / S / A / B / C / D, filtruj po kategoriach z ikonami LoL i dodawaj ulubione ★.
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className={`pill-btn ${viewMode === 'tierlist' ? 'active' : ''}`}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
-              onClick={() => setViewMode('tierlist')}
-            >
-              <ListOrdered size={12} /> Tier Lista
-            </button>
-            <button
-              type="button"
-              className={`pill-btn ${viewMode === 'catalog' ? 'active' : ''}`}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
-              onClick={() => setViewMode('catalog')}
-            >
-              <LayoutGrid size={12} /> Katalog
-            </button>
-            <button
-              type="button"
-              className={`pill-btn ${onlyFavorites ? 'active' : ''}`}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
-              onClick={() => setOnlyFavorites((v) => !v)}
-            >
-              <Star size={11} color="#fbbf24" fill={onlyFavorites ? '#fbbf24' : 'none'} /> Ulubione ({favSet.size})
-            </button>
-            {onForceExportItemSet && (
-              <button type="button" className="btn btn-xs" onClick={onForceExportItemSet}>
-                <Download size={12} />
-                {itemSetStatus?.ok ? 'Zestawy LoL ✓' : 'Eksportuj LoL'}
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* SEARCH + PRICE + SORT */}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {/* SINGLE COMPACT TOP BAR + COLLAPSIBLE CATEGORIES DRAWER */}
+      <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '12px 16px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <div className="search-wrap" style={{ flex: 1, minWidth: 210 }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, marginRight: 4 }}>
+            <Package size={16} color="var(--cyan)" />
+            <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-1)' }}>Przedmioty</span>
+            <span style={{ fontSize: 12, color: 'var(--text-3)' }}>({filteredItems.length})</span>
+          </div>
+
+          <div className="search-wrap" style={{ flex: 1, minWidth: 190 }}>
             <Search size={14} className="search-icon" />
             <input
               className="search-input"
-              placeholder="Szukaj przedmiotu PL / EN..."
+              style={{ height: 34, fontSize: 12 }}
+              placeholder="Szukaj przedmiotu..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -293,224 +198,182 @@ function ItemsCatalogTab({
             )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+          <select
+            className="clean-select"
+            style={{ height: 34, fontSize: 12 }}
+            value={priceRange}
+            onChange={(e) => setPriceRange(e.target.value)}
+          >
             {PRICE_RANGES.map((pr) => (
-              <button
-                key={pr.id}
-                type="button"
-                className={`pill-btn ${priceRange === pr.id ? 'active' : ''}`}
-                style={{ fontSize: 11, padding: '4px 9px' }}
-                onClick={() => setPriceRange(pr.id)}
-              >
+              <option key={pr.id} value={pr.id}>
                 {pr.label}
-              </button>
+              </option>
             ))}
-          </div>
+          </select>
 
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <ArrowUpDown size={13} color="var(--text-3)" />
-            <select
-              className="clean-select"
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-            >
-              {SORT_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          <select
+            className="clean-select"
+            style={{ height: 34, fontSize: 12 }}
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+          >
+            {SORT_OPTIONS.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            className={`pill-btn ${onlyFavorites ? 'active' : ''}`}
+            style={{ height: 34, padding: '0 11px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 5 }}
+            onClick={() => setOnlyFavorites((v) => !v)}
+          >
+            <Star size={12} color="#fbbf24" fill={onlyFavorites ? '#fbbf24' : 'none'} /> ({favSet.size})
+          </button>
+
+          <button
+            type="button"
+            className={`pill-btn ${filtersOpen || activeFilterCount > 0 ? 'active' : ''}`}
+            style={{ height: 34, padding: '0 12px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            onClick={() => setFiltersOpen((v) => !v)}
+          >
+            <SlidersHorizontal size={13} />
+            <span>Filtry{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
+          </button>
+
+          {onForceExportItemSet && (
+            <button type="button" className="btn btn-xs" style={{ height: 34 }} onClick={onForceExportItemSet}>
+              <Download size={12} />
+              {itemSetStatus?.ok ? 'LoL ✓' : 'Eksportuj'}
+            </button>
+          )}
         </div>
 
-        {/* ALL 17 CATEGORIES — EVERY SINGLE ONE HAS ITS 1:1 OFFICIAL LOL ICON! */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 9, borderTop: '1px solid var(--border-1)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 700, color: 'var(--text-3)' }}>
-              <SlidersHorizontal size={12} /> Kategorie (kliknij wiele naraz):
-            </span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className={`pill-btn ${catMatchMode === 'AND' ? 'active' : ''}`}
-                style={{ fontSize: 11, padding: '3px 10px' }}
-                onClick={() => setCatMatchMode('AND')}
-              >
-                Wszystkie (I)
-              </button>
-              <button
-                type="button"
-                className={`pill-btn ${catMatchMode === 'OR' ? 'active' : ''}`}
-                style={{ fontSize: 11, padding: '3px 10px' }}
-                onClick={() => setCatMatchMode('OR')}
-              >
-                Dowolna (LUB)
-              </button>
-              <button
-                type="button"
-                className={`pill-btn ${hideGuardian ? 'active' : ''}`}
-                style={{ fontSize: 11, padding: '3px 10px' }}
-                onClick={() => setHideGuardian((v) => !v)}
-              >
-                Ukryj Guardian
-              </button>
+        {/* COLLAPSIBLE CATEGORIES DRAWER */}
+        {filtersOpen && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 10, borderTop: '1px solid var(--border-1)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className={`pill-btn ${catMatchMode === 'AND' ? 'active' : ''}`}
+                  style={{ fontSize: 12, padding: '4px 10px' }}
+                  onClick={() => setCatMatchMode('AND')}
+                >
+                  Wszystkie (I)
+                </button>
+                <button
+                  type="button"
+                  className={`pill-btn ${catMatchMode === 'OR' ? 'active' : ''}`}
+                  style={{ fontSize: 12, padding: '4px 10px' }}
+                  onClick={() => setCatMatchMode('OR')}
+                >
+                  Dowolna (LUB)
+                </button>
+                <button
+                  type="button"
+                  className={`pill-btn ${hideGuardian ? 'active' : ''}`}
+                  style={{ fontSize: 12, padding: '4px 10px' }}
+                  onClick={() => setHideGuardian((v) => !v)}
+                >
+                  Ukryj Guardian
+                </button>
+              </div>
               {selectedCats.length > 0 && (
                 <button
                   type="button"
                   className="btn btn-xs btn-danger"
                   onClick={() => setSelectedCats([])}
                 >
-                  <X size={11} /> Wyczyść ({selectedCats.length})
+                  <X size={12} /> Wyczyść ({selectedCats.length})
                 </button>
               )}
             </div>
-          </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-            {ITEM_CATEGORIES.map((c) => {
-              const active = selectedCats.includes(c.id);
-              const statKey = CAT_TO_STAT_ICON[c.id] || 'gold';
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  className={`pill-btn ${active ? 'active' : ''}`}
-                  style={{ fontSize: 11, padding: '4px 10px', display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                  onClick={() => toggleCat(c.id)}
-                >
-                  <LolStatIcon stat={statKey} size={14} />
-                  <span>{c.label}</span>
-                  <span style={{ opacity: 0.65 }}>({catCounts[c.id] || 0})</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* MAIN 2-COLUMN SPLIT: TIER BOARD / CATALOG + STICKY INSPECTOR */}
-      <div className="cards-studio-split">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {filteredItems.length === 0 ? (
-            <div className="card-surface" style={{ padding: 28, textAlign: 'center', color: 'var(--text-3)', fontSize: 13 }}>
-              Brak przedmiotów spełniających wybrane filtry.
-            </div>
-          ) : viewMode === 'tierlist' ? (
-            <div className="item-tier-board">
-              {TIER_ORDER.map((tier) => {
-                const list = itemsByTier[tier] || [];
-                if (!list.length) return null;
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {ITEM_CATEGORIES.map((c) => {
+                const active = selectedCats.includes(c.id);
+                const statKey = CAT_TO_STAT_ICON[c.id] || 'gold';
                 return (
-                  <div key={tier} className="item-tier-lane">
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, paddingTop: 2 }}>
-                      <span className={`tier-badge ${itemTierClass(tier)}`} style={{ minWidth: 46, height: 30, fontSize: 13, letterSpacing: '0.03em' }}>
-                        {tier}
-                      </span>
-                      <span style={{ fontSize: 10, color: 'var(--text-3)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{list.length}</span>
-                    </div>
-
-                    <div className="item-tier-cells">
-                      {list.map((it) => {
-                        const isSel = activeItem?.key === it.key;
-                        const isFav = favSet.has(it.key);
-                        return (
-                          <div
-                            key={it.key}
-                            role="button"
-                            tabIndex={0}
-                            className={`item-tier-cell ${isSel ? 'active' : ''}`}
-                            onClick={() => setActiveItemKey(it.key)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                setActiveItemKey(it.key);
-                              }
-                            }}
-                          >
-                            {it.icon && <img src={it.icon} alt="" loading="lazy" />}
-                            <div style={{ minWidth: 0 }}>
-                              <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-1)', whiteSpace: 'nowrap', maxWidth: 138, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                {labelFor(it)}
-                              </div>
-                              <div style={{ fontSize: 10, color: 'var(--text-3)', fontVariantNumeric: 'tabular-nums' }}>
-                                {it.gold ? `${it.gold}g` : ''}
-                                {it.aramkit?.winRate ? ` · ${it.aramkit.winRate}%` : ''}
-                              </div>
-                            </div>
-                            {onToggleFavoriteItem && (
-                              <button
-                                type="button"
-                                className={`fav-star-btn ${isFav ? 'is-fav' : ''}`}
-                                style={{ width: 22, height: 22 }}
-                                title={isFav ? 'Usuń z ulubionych' : 'Dodaj do ulubionych ★'}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onToggleFavoriteItem(it.key);
-                                }}
-                              >
-                                <Star size={11} fill={isFav ? 'currentColor' : 'none'} />
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
+                  <button
+                    key={c.id}
+                    type="button"
+                    className={`pill-btn ${active ? 'active' : ''}`}
+                    style={{ fontSize: 12, padding: '4px 10px', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                    onClick={() => toggleCat(c.id)}
+                  >
+                    <LolStatIcon stat={statKey} size={14} />
+                    <span>{c.label}</span>
+                    <span style={{ opacity: 0.65 }}>({catCounts[c.id] || 0})</span>
+                  </button>
                 );
               })}
             </div>
+          </div>
+        )}
+      </div>
+
+      {/* CLEAN 2-COLUMN SPLIT: CATALOG GRID + STICKY INSPECTOR (NO TIER LIST, NO WR%) */}
+      <div className="cards-studio-split">
+        <div className="card-surface">
+          {filteredItems.length === 0 ? (
+            <div style={{ padding: 28, textAlign: 'center', color: 'var(--text-3)', fontSize: 13 }}>
+              Brak przedmiotów dla wybranych filtrów.
+            </div>
           ) : (
-            <div className="card-surface">
-              <div className="cards-clean-grid">
-                {filteredItems.map((it) => {
-                  const isSel = activeItem?.key === it.key;
-                  const isFav = favSet.has(it.key);
-                  return (
-                    <div
-                      key={it.key}
-                      role="button"
-                      tabIndex={0}
-                      className={`card-clean-row ${isSel ? 'selected' : ''}`}
-                      onClick={() => setActiveItemKey(it.key)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          setActiveItemKey(it.key);
-                        }
-                      }}
-                    >
-                      {it.icon && <img src={it.icon} alt="" loading="lazy" className="card-clean-ico" />}
-                      <div className="card-clean-info">
-                        <div className="card-clean-name">
-                          <span>{labelFor(it)}</span>
-                          {isFav && <Star size={11} color="#fbbf24" fill="#fbbf24" />}
-                        </div>
-                        <div className="card-clean-meta">
-                          <span>{it.gold || 0}g</span>
-                          {it.aramkit?.winRate ? <span>· {it.aramkit.winRate}% WR</span> : null}
-                        </div>
+            <div className="cards-clean-grid">
+              {filteredItems.map((it) => {
+                const isSel = activeItem?.key === it.key;
+                const isFav = favSet.has(it.key);
+                return (
+                  <div
+                    key={it.key}
+                    role="button"
+                    tabIndex={0}
+                    className={`card-clean-row ${isSel ? 'selected' : ''}`}
+                    onClick={() => setActiveItemKey(it.key)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setActiveItemKey(it.key);
+                      }
+                    }}
+                  >
+                    {it.icon && (
+                      <img
+                        src={it.icon}
+                        alt=""
+                        loading="lazy"
+                        onError={onIconError}
+                        className="card-clean-ico"
+                      />
+                    )}
+                    <div className="card-clean-info">
+                      <div className="card-clean-name">
+                        <span>{labelFor(it)}</span>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                        {onToggleFavoriteItem && (
-                          <button
-                            type="button"
-                            className={`fav-star-btn ${isFav ? 'is-fav' : ''}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onToggleFavoriteItem(it.key);
-                            }}
-                          >
-                            <Star size={12} fill={isFav ? 'currentColor' : 'none'} />
-                          </button>
-                        )}
-                        <span className={`tier-badge ${itemTierClass(it.effectiveTier)}`}>
-                          {it.effectiveTier}
-                        </span>
+                      <div className="card-clean-meta">
+                        <span style={{ color: '#fbbf24', fontWeight: 700 }}>{it.gold || 0}g</span>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
+                    {onToggleFavoriteItem && (
+                      <button
+                        type="button"
+                        className={`fav-star-btn ${isFav ? 'is-fav' : ''}`}
+                        title={isFav ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onToggleFavoriteItem(it.key);
+                        }}
+                      >
+                        <Star size={13} fill={isFav ? 'currentColor' : 'none'} />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
@@ -519,27 +382,22 @@ function ItemsCatalogTab({
         <div className="card-surface cards-inspector-sticky" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {activeItem ? (
             <>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 {activeItem.icon && (
                   <img
                     src={activeItem.icon}
                     alt={labelFor(activeItem)}
+                    loading="lazy"
+                    onError={onIconError}
                     style={{ width: 48, height: 48, borderRadius: 10, border: '1px solid var(--border-2)', flexShrink: 0 }}
                   />
                 )}
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-1)' }}>
-                      {labelFor(activeItem)}
-                    </span>
-                    <span className={`tier-badge ${itemTierClass(activeItem.effectiveTier)}`}>
-                      {activeItem.effectiveTier}
-                    </span>
+                  <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-1)' }}>
+                    {labelFor(activeItem)}
                   </div>
-                  <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 2 }}>
+                  <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>
                     {activeItem.name} · <strong style={{ color: '#fbbf24' }}>{activeItem.gold || 0}g</strong>
-                    {activeItem.aramkit?.winRate ? ` · ${activeItem.aramkit.winRate}% WR` : ''}
-                    {activeItem.aramkit?.pickRate ? ` · ${activeItem.aramkit.pickRate}% PR` : ''}
                   </div>
                 </div>
               </div>
@@ -553,7 +411,7 @@ function ItemsCatalogTab({
                       <span
                         key={cid}
                         className="pill-tag"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12 }}
                       >
                         <LolStatIcon stat={CAT_TO_STAT_ICON[cid] || 'gold'} size={12} />
                         {cat.label}
@@ -566,10 +424,10 @@ function ItemsCatalogTab({
               {activeItem.plainDesc && (
                 <div
                   style={{
-                    fontSize: 12,
+                    fontSize: 12.5,
                     color: 'var(--text-2)',
                     lineHeight: 1.5,
-                    padding: '9px 11px',
+                    padding: '10px 12px',
                     borderRadius: 9,
                     background: 'var(--bg-0)',
                     border: '1px solid var(--border-1)'
@@ -580,9 +438,9 @@ function ItemsCatalogTab({
               )}
 
               {itemSynergyAugments.length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                  <div className="setting-group-label" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                    <Sparkles size={11} color="var(--cyan)" /> Synergiczne karty Mayhem
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div className="setting-group-label" style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12 }}>
+                    <Sparkles size={12} color="var(--cyan)" /> Synergiczne karty
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
                     {itemSynergyAugments.map((aug) => (
@@ -602,7 +460,7 @@ function ItemsCatalogTab({
                     onClick={() => onToggleFavoriteItem(activeItem.key)}
                   >
                     <Star size={12} fill={favSet.has(activeItem.key) ? 'currentColor' : 'none'} />
-                    {favSet.has(activeItem.key) ? 'W ulubionych' : 'Dodaj ★'}
+                    {favSet.has(activeItem.key) ? 'Ulubiony' : 'Ulubione'}
                   </button>
                 )}
                 {onAddItemToCustomBuild && (
@@ -612,7 +470,7 @@ function ItemsCatalogTab({
                     onClick={() => onAddItemToCustomBuild(activeItem.key)}
                     title={`Dodaj ${labelFor(activeItem)} do buildu ${selectedBuild?.name || ''}`}
                   >
-                    <Plus size={12} /> Do buildu ({champion?.name})
+                    <Plus size={12} /> Do buildu
                   </button>
                 )}
                 <button
@@ -623,7 +481,7 @@ function ItemsCatalogTab({
                   }
                 >
                   <Scale size={12} />
-                  {compareItemKey === activeItem.key ? 'Anuluj porównanie' : 'Porównaj (A vs B)'}
+                  {compareItemKey === activeItem.key ? 'Anuluj' : 'Porównaj'}
                 </button>
               </div>
 
@@ -640,11 +498,11 @@ function ItemsCatalogTab({
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--cyan)', textTransform: 'uppercase' }}>
-                      Porównanie: A vs B
+                    <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--cyan)', textTransform: 'uppercase' }}>
+                      Porównanie A vs B
                     </span>
                     <button type="button" className="icon-btn-sm" onClick={() => setCompareItemKey(null)}>
-                      <X size={11} />
+                      <X size={12} />
                     </button>
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
@@ -660,25 +518,21 @@ function ItemsCatalogTab({
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           {item.icon && (
-                            <img src={item.icon} alt="" style={{ width: 22, height: 22, borderRadius: 5 }} />
+                            <img
+                              src={item.icon}
+                              alt=""
+                              loading="lazy"
+                              onError={onIconError}
+                              style={{ width: 24, height: 24, borderRadius: 5 }}
+                            />
                           )}
-                          <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-1)' }}>
+                          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-1)' }}>
                             {labelFor(item)}
                           </span>
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 5 }}>
-                          <span className={`tier-badge ${itemTierClass(item.effectiveTier)}`}>
-                            {item.effectiveTier}
-                          </span>
-                          <span style={{ fontSize: 11, color: '#fbbf24', fontWeight: 700 }}>
-                            {item.gold || 0}g
-                          </span>
+                        <div style={{ fontSize: 12, color: '#fbbf24', fontWeight: 700, marginTop: 5 }}>
+                          {item.gold || 0}g
                         </div>
-                        {item.aramkit?.winRate ? (
-                          <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 3 }}>
-                            WR: {item.aramkit.winRate}% · PR: {item.aramkit.pickRate || '—'}%
-                          </div>
-                        ) : null}
                       </div>
                     ))}
                   </div>
@@ -687,7 +541,7 @@ function ItemsCatalogTab({
             </>
           ) : (
             <div style={{ fontSize: 12.5, color: 'var(--text-3)' }}>
-              Kliknij przedmiot po lewej, aby zobaczyć szczegóły i synergie kart.
+              Wybierz przedmiot z listy.
             </div>
           )}
         </div>

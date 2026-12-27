@@ -30,6 +30,7 @@ pub fn set_custom_league_install_dir(path: Option<String>) {
     if let Ok(mut guard) = lock.lock() {
         *guard = parsed;
     }
+    invalidate_lockfile_dir_cache();
 }
 
 fn get_custom_league_install_dir() -> Option<PathBuf> {
@@ -37,6 +38,46 @@ fn get_custom_league_install_dir() -> Option<PathBuf> {
         .get()
         .and_then(|m| m.lock().ok())
         .and_then(|g| g.clone())
+}
+
+struct LockDirCache {
+    dir: Option<PathBuf>,
+    at: Instant,
+}
+
+static LOCK_DIR_CACHE: OnceLock<Mutex<LockDirCache>> = OnceLock::new();
+
+fn lock_dir_cache() -> &'static Mutex<LockDirCache> {
+    LOCK_DIR_CACHE.get_or_init(|| {
+        Mutex::new(LockDirCache {
+            dir: None,
+            at: Instant::now() - Duration::from_secs(120),
+        })
+    })
+}
+
+fn invalidate_lockfile_dir_cache() {
+    if let Some(c) = LOCK_DIR_CACHE.get() {
+        if let Ok(mut g) = c.lock() {
+            g.at = Instant::now() - Duration::from_secs(120);
+        }
+    }
+}
+
+fn cached_league_install_dir() -> Option<PathBuf> {
+    let mut g = lock_dir_cache().lock().ok()?;
+    let cached_valid = g
+        .dir
+        .as_ref()
+        .map(|d| d.join("lockfile").is_file() || d.join("Config").is_dir())
+        .unwrap_or(false);
+    if cached_valid && g.at.elapsed() < Duration::from_secs(60) {
+        return g.dir.clone();
+    }
+    let found = find_league_install_dir();
+    g.dir = found.clone();
+    g.at = Instant::now();
+    found
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -164,34 +205,6 @@ pub struct OwnedIconItem {
     pub id: i64,
     pub title: String,
     pub is_classic: bool,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ChallengeTitleEntry {
-    pub item_id: String,
-    pub name: String,
-    pub description: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ChallengeTokenEntry {
-    pub id: i64,
-    pub name: String,
-    pub level: String,
-    pub value: i64,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ChallengesCatalog {
-    pub ok: bool,
-    pub titles: Vec<ChallengeTitleEntry>,
-    pub tokens: Vec<ChallengeTokenEntry>,
-    pub selected_title_id: String,
-    pub selected_challenge_ids: Vec<i64>,
-    pub banner_accent: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -606,6 +619,7 @@ pub struct ChampSelectCache {
     pub game_id_fetched_at: Option<Instant>,
     pub champ_names: HashMap<i64, String>,
     pub last_in_champ_select: bool,
+    pub last_was_in_game: bool,
 }
 
 impl ChampSelectCache {
@@ -741,15 +755,9 @@ pub fn find_league_install_dir() -> Option<PathBuf> {
 }
 
 pub fn read_lockfile() -> Option<LockfileInfo> {
-    for dir in collect_league_candidate_dirs() {
-        let path = dir.join("lockfile");
-        if let Ok(raw) = fs::read_to_string(&path) {
-            if let Some(info) = parse_lockfile_contents(&raw) {
-                return Some(info);
-            }
-        }
-    }
-    None
+    let dir = cached_league_install_dir()?;
+    let raw = fs::read_to_string(dir.join("lockfile")).ok()?;
+    parse_lockfile_contents(&raw)
 }
 
 /// Builds a reqwest Client scoped STRICTLY to Riot's self-signed localhost (`127.0.0.1`) APIs
@@ -4423,212 +4431,6 @@ pub async fn lcu_update_regalia(
     }
 }
 
-fn challenge_tier_rank(level: &str) -> u8 {
-    match level.to_ascii_uppercase().as_str() {
-        "CHALLENGER" => 9,
-        "GRANDMASTER" => 8,
-        "MASTER" => 7,
-        "DIAMOND" => 6,
-        "PLATINUM" => 5,
-        "GOLD" => 4,
-        "SILVER" => 3,
-        "BRONZE" => 2,
-        "IRON" => 1,
-        _ => 0,
-    }
-}
-
-pub async fn lcu_get_challenges_catalog(client: &Client) -> ChallengesCatalog {
-    let Some(lock) = read_lockfile() else {
-        return ChallengesCatalog {
-            ok: false,
-            titles: Vec::new(),
-            tokens: Vec::new(),
-            selected_title_id: String::new(),
-            selected_challenge_ids: Vec::new(),
-            banner_accent: String::new(),
-        };
-    };
-    let base_url = lock.base_url();
-    let auth = lock.auth_header();
-
-    let mut titles = Vec::new();
-    if let Ok(r) = client
-        .get(format!("{}/lol-challenges/v1/titles/local-player", base_url))
-        .header("Authorization", &auth)
-        .send()
-        .await
-    {
-        if r.status().is_success() {
-            if let Ok(arr) = r.json::<Vec<Value>>().await {
-                for t in arr {
-                    let acquired = t.get("isAcquired").and_then(|x| x.as_bool()).unwrap_or(true);
-                    if !acquired {
-                        continue;
-                    }
-                    let item_id = t
-                        .get("itemId")
-                        .and_then(|x| x.as_str().map(String::from).or_else(|| x.as_i64().map(|n| n.to_string())))
-                        .unwrap_or_default();
-                    let name = t.get("name").and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
-                    let desc = t
-                        .get("titleAcquisitionName")
-                        .or_else(|| t.get("description"))
-                        .and_then(|x| x.as_str())
-                        .unwrap_or("")
-                        .trim()
-                        .to_string();
-                    if !item_id.is_empty() && !name.is_empty() {
-                        titles.push(ChallengeTitleEntry {
-                            item_id,
-                            name,
-                            description: desc,
-                        });
-                    }
-                }
-            }
-        }
-    }
-    titles.sort_by_key(|a| a.name.to_lowercase());
-
-    let mut tokens = Vec::new();
-    if let Ok(r) = client
-        .get(format!("{}/lol-challenges/v1/challenges/local-player", base_url))
-        .header("Authorization", &auth)
-        .send()
-        .await
-    {
-        if r.status().is_success() {
-            if let Ok(map) = r.json::<HashMap<String, Value>>().await {
-                for (_, ch) in map {
-                    let id = ch.get("id").and_then(|x| x.as_i64()).unwrap_or(0);
-                    let level = ch
-                        .get("currentLevel")
-                        .and_then(|x| x.as_str())
-                        .unwrap_or("NONE")
-                        .to_string();
-                    let name = ch.get("name").and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
-                    let value = ch
-                        .get("currentValue")
-                        .and_then(|x| x.as_f64())
-                        .unwrap_or(0.0)
-                        .round() as i64;
-                    let is_capstone = ch.get("isCapstone").and_then(|x| x.as_bool()).unwrap_or(false);
-                    if id >= 100 && !name.is_empty() && !is_capstone && challenge_tier_rank(&level) >= 1 {
-                        tokens.push(ChallengeTokenEntry {
-                            id,
-                            name,
-                            level,
-                            value,
-                        });
-                    }
-                }
-            }
-        }
-    }
-    tokens.sort_by(|a, b| {
-        challenge_tier_rank(&b.level)
-            .cmp(&challenge_tier_rank(&a.level))
-            .then_with(|| b.value.cmp(&a.value))
-    });
-    tokens.truncate(80);
-
-    let mut selected_title_id = String::new();
-    let mut selected_challenge_ids = Vec::new();
-    let mut banner_accent = String::new();
-    if let Ok(r) = client
-        .get(format!("{}/lol-challenges/v1/summary-player-data/local-player", base_url))
-        .header("Authorization", &auth)
-        .send()
-        .await
-    {
-        if r.status().is_success() {
-            if let Ok(v) = r.json::<Value>().await {
-                selected_title_id = v
-                    .get("title")
-                    .and_then(|t| t.get("itemId"))
-                    .and_then(|x| x.as_str().map(String::from).or_else(|| x.as_i64().map(|n| n.to_string())))
-                    .unwrap_or_default();
-                if let Some(top) = v.get("topChallenges").and_then(|x| x.as_array()) {
-                    for tc in top.iter().take(3) {
-                        if let Some(cid) = tc.get("id").and_then(|x| x.as_i64()) {
-                            if cid > 0 {
-                                selected_challenge_ids.push(cid);
-                            }
-                        }
-                    }
-                }
-                banner_accent = v
-                    .get("bannerId")
-                    .and_then(|x| x.as_str())
-                    .unwrap_or("")
-                    .to_string();
-            }
-        }
-    }
-
-    ChallengesCatalog {
-        ok: true,
-        titles,
-        tokens,
-        selected_title_id,
-        selected_challenge_ids,
-        banner_accent,
-    }
-}
-
-pub async fn lcu_update_challenge_preferences(
-    client: &Client,
-    title_id: &str,
-    challenge_ids: &[i64],
-    banner_accent: &str,
-) -> LobbyActionResult {
-    let Some(lock) = read_lockfile() else {
-        return LobbyActionResult {
-            ok: false,
-            message: "Klient LoL nie jest uruchomiony".to_string(),
-        };
-    };
-    let clean_ids: Vec<i64> = challenge_ids
-        .iter()
-        .copied()
-        .filter(|&id| id > 0)
-        .take(3)
-        .collect();
-    let mut body = serde_json::Map::new();
-    body.insert("challengeIds".to_string(), json!(clean_ids));
-    body.insert("title".to_string(), Value::String(title_id.trim().to_string()));
-    if !banner_accent.trim().is_empty() {
-        body.insert(
-            "bannerAccent".to_string(),
-            Value::String(banner_accent.trim().to_string()),
-        );
-    }
-    match client
-        .post(format!(
-            "{}/lol-challenges/v1/update-player-preferences",
-            lock.base_url()
-        ))
-        .header("Authorization", lock.auth_header())
-        .json(&Value::Object(body))
-        .send()
-        .await
-    {
-        Ok(r) if r.status().is_success() => LobbyActionResult {
-            ok: true,
-            message: "Zapisano tytuł i odznaki Wyzwań na profilu!".to_string(),
-        },
-        Ok(r) => LobbyActionResult {
-            ok: false,
-            message: format!("Nie udało się zapisać preferencji Wyzwań (HTTP {})", r.status().as_u16()),
-        },
-        Err(e) => LobbyActionResult {
-            ok: false,
-            message: format!("Błąd LCU: {}", e),
-        },
-    }
-}
-
 pub async fn lcu_restart_client_ux(client: &Client) -> LobbyActionResult {
     let Some(lock) = read_lockfile() else {
         return LobbyActionResult {
@@ -4653,47 +4455,6 @@ pub async fn lcu_restart_client_ux(client: &Client) -> LobbyActionResult {
         Err(e) => LobbyActionResult {
             ok: false,
             message: format!("Błąd LCU: {}", e),
-        },
-    }
-}
-
-pub async fn lcu_update_profile_status(
-    client: &Client,
-    availability: &str,
-    status_message: &str,
-) -> LobbyActionResult {
-    let Some(lock) = read_lockfile() else {
-        return LobbyActionResult {
-            ok: false,
-            message: "Klient LoL nie jest uruchomiony".to_string(),
-        };
-    };
-    let clean_avail = match availability {
-        "chat" | "dnd" | "away" | "mobile" | "offline" => availability,
-        _ => "chat",
-    };
-    let body = json!({
-        "availability": clean_avail,
-        "statusMessage": status_message.chars().take(120).collect::<String>()
-    });
-    match client
-        .put(format!("{}/lol-chat/v1/me", lock.base_url()))
-        .header("Authorization", lock.auth_header())
-        .json(&body)
-        .send()
-        .await
-    {
-        Ok(r) if r.status().is_success() => LobbyActionResult {
-            ok: true,
-            message: "Zaktualizowano status profilu w kliencie LoL!".to_string(),
-        },
-        Ok(r) => LobbyActionResult {
-            ok: false,
-            message: format!("Nie udało się zmienić statusu (HTTP {})", r.status().as_u16()),
-        },
-        Err(e) => LobbyActionResult {
-            ok: false,
-            message: format!("Błąd połączenia z LCU: {}", e),
         },
     }
 }
@@ -5439,39 +5200,6 @@ pub async fn lcu_fetch_match_scouting(client: &Client) -> MatchScoutingPayload {
     }
 }
 
-pub async fn lcu_clear_challenge_tokens(client: &Client) -> LobbyActionResult {
-    let Some(lock) = read_lockfile() else {
-        return LobbyActionResult {
-            ok: false,
-            message: "Klient LoL nie jest uruchomiony".to_string(),
-        };
-    };
-    let body = json!({ "challengeIds": [] });
-    match client
-        .post(format!(
-            "{}/lol-challenges/v1/update-player-preferences",
-            lock.base_url()
-        ))
-        .header("Authorization", lock.auth_header())
-        .json(&body)
-        .send()
-        .await
-    {
-        Ok(r) if r.status().is_success() => LobbyActionResult {
-            ok: true,
-            message: "Wyczyszczono odznaki Wyzwań na profilu!".to_string(),
-        },
-        Ok(r) => LobbyActionResult {
-            ok: false,
-            message: format!("Nie udało się zaktualizować odznak (HTTP {})", r.status().as_u16()),
-        },
-        Err(e) => LobbyActionResult {
-            ok: false,
-            message: format!("Błąd LCU: {}", e),
-        },
-    }
-}
-
 pub async fn poll_league_once(
     client: &Client,
     auto_accept: bool,
@@ -5519,10 +5247,14 @@ pub async fn poll_league_once_ex(
         }
     }
 
+    if lock_opt.is_none() && !cache.last_was_in_game {
+        return (LeagueStatus::default(), None);
+    }
+
     let should_probe_live_2999 = match prechecked_raw_phase.as_deref() {
         Some("InProgress") | Some("GameStart") | Some("Reconnect") => true,
         Some(_) => false, // Menu, Lobby, Matchmaking, ReadyCheck, ChampSelect, EndOfGame -> skip :2999 completely!
-        None => true,     // No lockfile or LCU restarting -> fallback probe :2999
+        None => lock_opt.is_some() || cache.last_was_in_game,
     };
 
     // 1. Check Live Client Data API (in-game on 127.0.0.1:2999) ONLY when game is actually live!
@@ -5824,6 +5556,7 @@ pub async fn poll_league_once_ex(
                         .and_then(|v| v.as_f64())
                         .unwrap_or(0.0) as u64;
 
+                        cache.last_was_in_game = true;
                         return (
                             LeagueStatus {
                                 connected: true,
@@ -5867,7 +5600,7 @@ pub async fn poll_league_once_ex(
     }
 
     // 2. Check LCU API via lockfile
-    if let Some(lock) = lock_opt {
+    if let Some(ref lock) = lock_opt {
         let auth_header = lock.auth_header();
         let base_url = lock.base_url();
 
@@ -6629,6 +6362,7 @@ pub async fn poll_league_once_ex(
                     }
                 }
 
+                cache.last_was_in_game = false;
                 return (
                     LeagueStatus {
                         connected: true,
@@ -6648,6 +6382,9 @@ pub async fn poll_league_once_ex(
         }
     }
 
+    if lock_opt.is_some() {
+        cache.last_was_in_game = false;
+    }
     (LeagueStatus::default(), None)
 }
 
@@ -6865,8 +6602,5 @@ mod tests {
         });
         assert_eq!(format_ranked_queue_line(&chall), "Pretendent · 920 LP (63% WR)");
         assert_eq!(format_ranked_queue_line(&json!({ "tier": "NONE" })), "Unranked");
-        assert!(challenge_tier_rank("CHALLENGER") > challenge_tier_rank("MASTER"));
-        assert!(challenge_tier_rank("GOLD") > challenge_tier_rank("SILVER"));
-        assert_eq!(challenge_tier_rank("NONE"), 0);
     }
 }

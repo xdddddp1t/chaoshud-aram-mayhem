@@ -70,8 +70,6 @@ function hydrateChampions(rawData, templates) {
 }
 
 export const ALL_AUGMENTS = augmentsData.augments;
-export const SYNERGY_GROUPS = augmentsData.synergyGroups;
-export const GENERAL_NOTES = augmentsData.generalNotes;
 export const BUILD_TEMPLATES = hydrateBuildTemplates(championsData.buildTemplates);
 export const ALL_CHAMPIONS = hydrateChampions(championsData, BUILD_TEMPLATES);
 export const ITEMS_MAP = itemsData.items;
@@ -285,8 +283,6 @@ export function getBuildsForChampion(champion, customBuildsMap = null) {
     .map(sanitizeBuildStarters);
   return { preferred, others };
 }
-
-export const getBuildTemplatesForChampion = getBuildsForChampion;
 
 export function resolveSelectedBuild(champion, buildId, customBuildsMap = null) {
   const { preferred, others } = getBuildsForChampion(champion, customBuildsMap);

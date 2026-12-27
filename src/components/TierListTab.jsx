@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { Search, Star, Check, Plus, Scale, X, Sparkles } from 'lucide-react';
+import { Search, Star, Check, Plus, Scale, X, Sparkles, SlidersHorizontal } from 'lucide-react';
+import { onIconError } from '../utils/ddragon';
 
 const TIER_VIEWS = [
   { id: 'S+', label: 'S+', tiers: ['S+'] },
@@ -40,13 +41,16 @@ function TierListTab({
   onToggleFavorite,
   languageMode = 'pl_dual'
 }) {
-  const [tierView, setTierView] = useState('S+');
+  const [tierView, setTierView] = useState('ALL');
   const [rarityFilter, setRarityFilter] = useState('ALL');
   const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [visibleLimit, setVisibleLimit] = useState(48);
   const [inspectedId, setInspectedId] = useState(null);
   const [compareId, setCompareId] = useState(null);
+  const activeFilterCount =
+    (tierView !== 'ALL' ? 1 : 0) + (rarityFilter !== 'ALL' ? 1 : 0) + (onlyFavorites ? 1 : 0);
 
   const countsByView = useMemo(() => {
     const out = { 'S+': 0, S: 0, A: 0, B: 0, C: 0, D: 0, ALL: 0, FAV: 0 };
@@ -102,112 +106,125 @@ function TierListTab({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
-      {/* CLEAN TIER HEADER */}
-      <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-          <div>
-            <div style={{ fontSize: 15.5, fontWeight: 800, color: 'var(--text-1)', display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Sparkles size={15} color="var(--cyan)" />
-              Tier Lista Kart · {champion?.name || 'Bohater'}
-              <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-3)' }}>
-                ({selectedBuild?.name || 'Build'})
-              </span>
-            </div>
-            <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>
-              Poziomy S+ / S / A / B / C / D pod wybranego bohatera. Gwiazdka ★ oznacza Twoje ulubione karty (zostają widoczne na tierliście).
-            </div>
+      {/* CLEAN COMPACT HEADER — ALL CARDS IMMEDIATELY, FILTERS COLLAPSED BY DEFAULT */}
+      <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '12px 16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+          <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-1)', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Sparkles size={15} color="var(--cyan)" />
+            <span>Karty · {champion?.name || 'Bohater'}</span>
+            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-3)' }}>
+              ({filtered.length})
+            </span>
           </div>
 
-          <div className="search-wrap" style={{ width: 250 }}>
-            <Search size={13} className="search-icon" />
-            <input
-              className="search-input"
-              style={{ height: 34, fontSize: 12 }}
-              placeholder="Szukaj wśród wszystkich kart..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setVisibleLimit(48);
-              }}
-            />
-            {search && (
-              <button
-                type="button"
-                className="icon-btn-sm"
-                style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)' }}
-                onClick={() => setSearch('')}
-              >
-                <X size={12} />
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* S+ / S / A / B / C / D LANE PILLS + FAVORITES + RARITY */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', paddingTop: 9, borderTop: '1px solid var(--border-1)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-            {TIER_VIEWS.map((tv) => (
-              <button
-                key={tv.id}
-                type="button"
-                className={`pill-btn ${!onlyFavorites && !search.trim() && tierView === tv.id ? 'active' : ''}`}
-                style={{
-                  fontSize: 11.5,
-                  padding: '5px 11px',
-                  fontWeight: tv.id === 'S+' ? 800 : 650,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6
-                }}
-                onClick={() => {
-                  setOnlyFavorites(false);
-                  setTierView(tv.id);
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div className="search-wrap" style={{ width: 240 }}>
+              <Search size={13} className="search-icon" />
+              <input
+                className="search-input"
+                style={{ height: 34, fontSize: 12 }}
+                placeholder="Szukaj karty..."
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
                   setVisibleLimit(48);
                 }}
-              >
-                {tv.id !== 'ALL' ? (
-                  <span
-                    className={`tier-badge ${tierClassFor(tv.id)}`}
-                    style={{ minWidth: 22, height: 16, fontSize: 9.5, padding: '0 4px' }}
-                  >
-                    {tv.label}
-                  </span>
-                ) : (
-                  tv.label
-                )}
-                <span style={{ opacity: 0.65 }}>({countsByView[tv.id] || 0})</span>
-              </button>
-            ))}
+              />
+              {search && (
+                <button
+                  type="button"
+                  className="icon-btn-sm"
+                  style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)' }}
+                  onClick={() => setSearch('')}
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+
             <button
               type="button"
-              className={`pill-btn ${onlyFavorites ? 'active' : ''}`}
-              style={{ fontSize: 11.5, padding: '4px 10px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
-              onClick={() => {
-                setOnlyFavorites((v) => !v);
-                setVisibleLimit(48);
-              }}
+              className={`pill-btn ${filtersOpen || activeFilterCount > 0 ? 'active' : ''}`}
+              style={{ height: 34, padding: '0 12px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+              onClick={() => setFiltersOpen((v) => !v)}
             >
-              <Star size={11} color="#fbbf24" fill={onlyFavorites ? '#fbbf24' : 'none'} /> Ulubione ({countsByView.FAV})
+              <SlidersHorizontal size={13} />
+              <span>Filtry{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
             </button>
           </div>
+        </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-            {['ALL', 'Prismatic', 'Gold', 'Silver'].map((r) => (
+        {/* EXPANDABLE FILTER DRAWER (HIDDEN BY DEFAULT) */}
+        {filtersOpen && (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', paddingTop: 10, borderTop: '1px solid var(--border-1)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+              {TIER_VIEWS.map((tv) => (
+                <button
+                  key={tv.id}
+                  type="button"
+                  className={`pill-btn ${!onlyFavorites && !search.trim() && tierView === tv.id ? 'active' : ''}`}
+                  style={{
+                    fontSize: 12,
+                    padding: '4px 10px',
+                    fontWeight: tv.id === 'S+' ? 800 : 650,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5
+                  }}
+                  onClick={() => {
+                    setOnlyFavorites(false);
+                    setTierView(tv.id);
+                    setVisibleLimit(48);
+                  }}
+                >
+                  <span>{tv.label}</span>
+                  <span style={{ opacity: 0.65 }}>({countsByView[tv.id] || 0})</span>
+                </button>
+              ))}
               <button
-                key={r}
                 type="button"
-                className={`pill-btn ${rarityFilter === r ? 'active' : ''}`}
-                style={{ fontSize: 11, padding: '3px 9px' }}
+                className={`pill-btn ${onlyFavorites ? 'active' : ''}`}
+                style={{ fontSize: 12, padding: '4px 10px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
                 onClick={() => {
-                  setRarityFilter(r);
+                  setOnlyFavorites((v) => !v);
                   setVisibleLimit(48);
                 }}
               >
-                {r === 'ALL' ? 'Wszystkie rzadkości' : RARITY_PL[r]}
+                <Star size={12} color="#fbbf24" fill={onlyFavorites ? '#fbbf24' : 'none'} /> Ulubione ({countsByView.FAV})
               </button>
-            ))}
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+              {['ALL', 'Prismatic', 'Gold', 'Silver'].map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  className={`pill-btn ${rarityFilter === r ? 'active' : ''}`}
+                  style={{ fontSize: 12, padding: '4px 10px' }}
+                  onClick={() => {
+                    setRarityFilter(r);
+                    setVisibleLimit(48);
+                  }}
+                >
+                  {r === 'ALL' ? 'Wszystkie' : RARITY_PL[r]}
+                </button>
+              ))}
+              {activeFilterCount > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-xs btn-danger"
+                  onClick={() => {
+                    setTierView('ALL');
+                    setRarityFilter('ALL');
+                    setOnlyFavorites(false);
+                  }}
+                >
+                  <X size={11} /> Reset
+                </button>
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* CLEAN 2-COLUMN WORKBENCH: SCANNABLE TIER LIST + STICKY INSPECTOR */}
@@ -249,6 +266,7 @@ function TierListTab({
                           src={aug.icon}
                           alt=""
                           loading="lazy"
+                          onError={onIconError}
                           className="card-clean-ico"
                         />
                       ) : (
@@ -338,6 +356,8 @@ function TierListTab({
                   <img
                     src={inspectedAug.icon}
                     alt={nameFor(inspectedAug)}
+                    loading="lazy"
+                    onError={onIconError}
                     style={{
                       width: 48,
                       height: 48,

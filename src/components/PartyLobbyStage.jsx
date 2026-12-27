@@ -120,13 +120,13 @@ export default function PartyLobbyStage({
       .map(([cid, st]) => ({
         champ: getChampionById(cid),
         games: st.games || 0,
-        wr: st.ratedGames > 0 ? Math.round((st.wins / st.ratedGames) * 100) : null
+        wr: (st.ratedGames || 0) >= 5 ? Math.round((st.wins / st.ratedGames) * 100) : null
       }))
       .filter((x) => x.champ);
 
     return {
       totalGames,
-      wr: ratedGames > 0 ? Math.round((totalWins / ratedGames) * 100) : null,
+      wr: ratedGames >= 5 ? Math.round((totalWins / ratedGames) * 100) : null,
       avgKda: totalGames > 0 ? (kdaSum / totalGames).toFixed(1) : null,
       topChamps
     };

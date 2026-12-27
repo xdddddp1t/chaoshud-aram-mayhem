@@ -80,16 +80,6 @@ export const SURFACE_STYLES = [
   }
 ];
 
-export const UI_SKINS = [
-  {
-    id: 'obsidian',
-    name: 'ChaosHub v0.20',
-    badge: 'v0.20',
-    tag: 'Elevated Slate · Edytor Kolorów · Zero blura',
-    desc: 'Czytelny, nowoczesny interfejs z pełnym edytorem kolorów tła, paneli i akcentu.'
-  }
-];
-
 export function normalizeUiSkin() {
   return 'obsidian';
 }

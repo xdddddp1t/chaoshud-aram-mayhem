@@ -25,26 +25,21 @@ use favorites::{
     save_match_history_to_disk, save_match_session_to_disk, toggle_favorite_on_disk, ConfigPayload,
     FavoritesMap, FavoritesPayload,
 };
-use itemsets::{
-    export_item_set_to_lol, export_item_sets_to_lol, ExportItemSetResult, NamedRiotItemSet,
-    RiotItemBlock,
-};
+use itemsets::{export_item_sets_to_lol, ExportItemSetResult, NamedRiotItemSet};
 use league::{
-    build_local_lcu_client, execute_auto_pick_plan, lcu_clear_challenge_tokens,
+    build_local_lcu_client, execute_auto_pick_plan, lcu_auto_honor_ballot,
     lcu_create_mayhem_lobby, lcu_fetch_match_history, lcu_fetch_match_scouting,
-    lcu_get_challenges_catalog, lcu_get_champ_select_chat, lcu_get_champion_bg_skins,
-    lcu_get_friend_preview, lcu_get_online_friends, lcu_get_owned_icons, lcu_get_pending_invites,
-    lcu_get_riot_account_details, lcu_auto_honor_ballot, lcu_honor_player, lcu_invite_friend,
-    lcu_pick_champion,
+    lcu_get_champ_select_chat, lcu_get_champion_bg_skins, lcu_get_friend_preview,
+    lcu_get_online_friends, lcu_get_owned_icons, lcu_get_pending_invites,
+    lcu_get_riot_account_details, lcu_honor_player, lcu_invite_friend, lcu_pick_champion,
     lcu_play_again, lcu_reroll, lcu_respond_friend_request, lcu_respond_party_invite,
     lcu_respond_ready_check, lcu_restart_client_ux, lcu_select_skin, lcu_send_lobby_chat,
     lcu_set_profile_background, lcu_set_profile_icon, lcu_set_spells, lcu_skip_honor,
-    lcu_swap_bench, lcu_toggle_queue, lcu_trade_action, lcu_update_challenge_preferences,
-    lcu_update_presence_studio, lcu_update_profile_status, lcu_update_regalia, poll_league_once,
-    poll_league_once_ex, read_lol_hud_config, set_custom_league_install_dir, ChallengesCatalog,
-    ChampSelectCache, ChampSelectChatMessage, ChampionBgSkin, FriendPreview,
-    LcuMatchHistoryPayload, LeagueStatus, LobbyActionResult, LolHudConfig, MatchScoutingPayload,
-    OnlineFriend, OwnedIconItem, PendingInvite, RiotAccountDetails,
+    lcu_swap_bench, lcu_toggle_queue, lcu_trade_action, lcu_update_presence_studio,
+    lcu_update_regalia, poll_league_once, poll_league_once_ex, read_lol_hud_config,
+    set_custom_league_install_dir, ChampSelectCache, ChampSelectChatMessage, ChampionBgSkin,
+    FriendPreview, LcuMatchHistoryPayload, LeagueStatus, LobbyActionResult, LolHudConfig,
+    MatchScoutingPayload, OnlineFriend, OwnedIconItem, PendingInvite, RiotAccountDetails,
 };
 use updater::{
     check_for_github_update, download_and_apply_update, UpdateCheckResult, UpdateInstallResult,
@@ -53,7 +48,7 @@ use updater::{
 use rso::open_allowed_external_url;
 use scanner::{
     create_cached_ocr_engine, find_lol_game_window, get_cursor_normalized, get_primary_screen_rect,
-    is_left_mouse_down, is_lol_or_overlay_foreground, is_right_mouse_down,
+    is_left_alt_down, is_left_mouse_down, is_lol_or_overlay_foreground, is_right_mouse_down,
     poll_left_alt_hotkeys_mask, scan_cards_fast, scan_minimap_relics, scan_tooltip_near_cursor,
     scan_xp_arc_pct, MinimapRelicTimer, MinimapRelicsTracker, ScanResult, ScannedTextCluster,
     WindowRect,
@@ -588,23 +583,17 @@ fn get_league_status(state: State<SharedState>) -> LeagueStatus {
 
 #[tauri::command]
 fn sync_app_state(app: AppHandle, state: State<SharedState>, payload: Value) {
-    *state.app_state.lock().unwrap() = Some(payload.clone());
-    // Emit ONLY to the overlay window so the main window NEVER re-renders in a feedback loop!
-    let _ = app.emit_to("overlay", "state:sync", payload);
+    if app.get_webview_window("overlay").is_some() {
+        *state.app_state.lock().unwrap() = Some(payload.clone());
+        let _ = app.emit_to("overlay", "state:sync", payload);
+    } else {
+        *state.app_state.lock().unwrap() = Some(payload);
+    }
 }
 
 #[tauri::command]
 fn get_synced_app_state(state: State<SharedState>) -> Option<Value> {
     state.app_state.lock().unwrap().clone()
-}
-
-#[tauri::command]
-fn export_item_set(
-    champion_id: String,
-    title: String,
-    blocks: Vec<RiotItemBlock>,
-) -> ExportItemSetResult {
-    export_item_set_to_lol(champion_id, title, blocks)
 }
 
 #[tauri::command]
@@ -867,16 +856,6 @@ async fn get_riot_account_details(
 }
 
 #[tauri::command]
-async fn update_profile_status(
-    state: State<'_, SharedState>,
-    availability: String,
-    status_message: String,
-) -> Result<LobbyActionResult, String> {
-    let client = state.http_client.clone();
-    Ok(lcu_update_profile_status(&client, &availability, &status_message).await)
-}
-
-#[tauri::command]
 async fn set_profile_background(
     state: State<'_, SharedState>,
     skin_id: i64,
@@ -892,14 +871,6 @@ async fn set_profile_icon(
 ) -> Result<LobbyActionResult, String> {
     let client = state.http_client.clone();
     Ok(lcu_set_profile_icon(&client, icon_id).await)
-}
-
-#[tauri::command]
-async fn clear_challenge_tokens(
-    state: State<'_, SharedState>,
-) -> Result<LobbyActionResult, String> {
-    let client = state.http_client.clone();
-    Ok(lcu_clear_challenge_tokens(&client).await)
 }
 
 #[tauri::command]
@@ -946,23 +917,6 @@ async fn update_regalia(
 ) -> Result<LobbyActionResult, String> {
     let client = state.http_client.clone();
     Ok(lcu_update_regalia(&client, &crest_type, prestige_crest).await)
-}
-
-#[tauri::command]
-async fn get_challenges_catalog(state: State<'_, SharedState>) -> Result<ChallengesCatalog, String> {
-    let client = state.http_client.clone();
-    Ok(lcu_get_challenges_catalog(&client).await)
-}
-
-#[tauri::command]
-async fn update_challenge_preferences(
-    state: State<'_, SharedState>,
-    title_id: String,
-    challenge_ids: Vec<i64>,
-    banner_accent: String,
-) -> Result<LobbyActionResult, String> {
-    let client = state.http_client.clone();
-    Ok(lcu_update_challenge_preferences(&client, &title_id, &challenge_ids, &banner_accent).await)
 }
 
 #[tauri::command]
@@ -1302,7 +1256,14 @@ fn main() {
 
                     *state.active_rect.lock().unwrap() = target_rect;
 
-                    let lmb_down = is_left_mouse_down();
+                    let should_show = enabled && (lol_focused || preview_mode);
+                    let want_overlay_alive = enabled && (lol_win.is_some() || preview_mode);
+
+                    let lmb_down = if should_show || is_left_alt_down() {
+                        is_left_mouse_down()
+                    } else {
+                        false
+                    };
                     let lmb_just_pressed = lmb_down && !was_lmb_down;
                     if lol_focused && lmb_just_pressed {
                         if let Some((nx, ny)) = get_cursor_normalized(&target_rect) {
@@ -1337,9 +1298,6 @@ fn main() {
                         }
                     }
                     was_lmb_down = lmb_down;
-
-                    let should_show = enabled && (lol_focused || preview_mode);
-                    let want_overlay_alive = enabled && (lol_win.is_some() || preview_mode);
 
                     // Create overlay WebView2 ONLY when LoL game is active or user opens HUD Preview — saves 3-4 WebView2 processes & ~50MB RAM in menu/lobby!
                     let overlay_opt = if want_overlay_alive {
@@ -1457,24 +1415,26 @@ fn main() {
                     }
 
                     // Ultra-low-CPU adaptive sleep:
-                    // 45ms ONLY when overlay is visibly shown over LoL/Preview; 180ms when LoL runs in background; 420ms idle on desktop!
+                    // 45ms ONLY when overlay is visibly shown over LoL/Preview; 180ms when LoL runs in background; 1200ms idle on desktop!
                     let sleep_ms = if should_show {
                         45
                     } else if lol_win.is_some() {
                         180
-                    } else {
+                    } else if preview_mode {
                         420
+                    } else {
+                        1_200
                     };
                     tokio::time::sleep(Duration::from_millis(sleep_ms)).await;
                 }
             });
 
-            // TASK 2: Zero-Allocation OS Thread for 2x High-Contrast Card OCR + Instant Post-Click Clear
+            // TASK 2: Lazy-Init Zero-Allocation OS Thread for 2x High-Contrast Card OCR + Instant Post-Click Clear
             let app_scanner = app.handle().clone();
             std::thread::spawn(move || {
-                let cached_engine = create_cached_ocr_engine();
-                let mut reusable_buf: Vec<u8> = Vec::with_capacity(1920 * 140 * 4);
-                let mut ocr_buf: Vec<u8> = Vec::with_capacity(3840 * 240 * 4);
+                let mut cached_engine = None;
+                let mut reusable_buf: Vec<u8> = Vec::new();
+                let mut ocr_buf: Vec<u8> = Vec::new();
                 let mut prev_sig = 0u64;
                 let mut last_had_clusters = false;
                 let mut frontend_cleared = true;
@@ -1531,15 +1491,28 @@ fn main() {
                         last_hover_rem_sec = 0;
                     }
 
-                    let is_vis_pre = state.overlay.lock().unwrap().visible;
+                    let (ov_visible, ov_preview) = {
+                        let ov = state.overlay.lock().unwrap();
+                        (ov.visible, ov.preview_mode)
+                    };
+                    let scan_requested = state.force_rescan.load(Ordering::SeqCst);
+                    let ocr_needed = ov_visible || ov_preview || hover_sync_active || scan_requested;
+                    if !ocr_needed {
+                        std::thread::sleep(Duration::from_millis(3_000));
+                        continue;
+                    }
+                    if cached_engine.is_none() {
+                        cached_engine = create_cached_ocr_engine();
+                        reusable_buf.reserve(1920 * 140 * 4);
+                        ocr_buf.reserve(3840 * 240 * 4);
+                    }
+
                     let (idle_ms, active_ms) = match spd.as_str() {
                         "eco" => (550u64, 200u64),
                         "fast" => (240u64, 120u64),
                         _ => (420u64, 160u64), // "balanced" — ultra-low CPU idle with snappy card response!
                     };
-                    let sleep_ms = if !is_vis_pre && !hover_sync_active {
-                        1000
-                    } else if hover_sync_active {
+                    let sleep_ms = if hover_sync_active {
                         180
                     } else if last_had_clusters {
                         active_ms
@@ -1822,6 +1795,7 @@ fn main() {
                     // Spawn decoupled non-blocking Auto-Pick runner so the 150ms state poll NEVER stalls on PATCH/verify sleeps!
                     if let Some(plan) = auto_pick_plan {
                         if !auto_pick_in_flight.swap(true, Ordering::SeqCst) {
+                            let app_pick = app_league.clone();
                             let client_clone = client.clone();
                             let in_flight_clone = Arc::clone(&auto_pick_in_flight);
                             let failed_clone = Arc::clone(&failed_bench_cooldowns);
@@ -1838,6 +1812,11 @@ fn main() {
                                     }
                                 }
                                 if let Some(pk) = picked {
+                                    *app_pick
+                                        .state::<SharedState>()
+                                        .auto_pick_done_in_lobby
+                                        .lock()
+                                        .unwrap() = true;
                                     *last_picked_clone.lock().unwrap() = Some(pk);
                                     *pending_ev_clone.lock().unwrap() = Some(pk);
                                 }
@@ -1891,7 +1870,8 @@ fn main() {
                         "champ_select" => 150,
                         "ready_check" | "matchmaking" | "game_start" | "loading" | "end_of_game" => 650,
                         "in_game" => 950,
-                        "offline" => 3500,
+                        "offline" => 8000,
+                        "lobby" => 2500,
                         _ => 2200,
                     };
 
@@ -1954,7 +1934,7 @@ fn main() {
                                 st.client_id = cfg.client_id.clone();
                                 st.last_summary = "Oczekiwanie na uruchomiony Discord...".to_string();
                             }
-                            std::thread::sleep(Duration::from_secs(12));
+                            std::thread::sleep(Duration::from_secs(45));
                             continue;
                         }
                     }
@@ -1978,7 +1958,13 @@ fn main() {
                     let next_summary = built.as_ref().map(|(_, s)| s.clone());
                     let summary_changed = next_summary != last_summary;
 
-                    if summary_changed || last_sent_at.elapsed() >= Duration::from_secs(20) {
+                    let idle_menu = matches!(
+                        snap.phase.as_str(),
+                        "menu" | "offline" | "end_of_game" | "error" | "reconnect"
+                    );
+                    if summary_changed
+                        || (!idle_menu && last_sent_at.elapsed() >= Duration::from_secs(20))
+                    {
                         if let Some(ref mut p) = pipe {
                             let activity_opt = built.map(|(v, _)| v);
                             let mut ok = p.set_activity(activity_opt.clone());
@@ -2037,7 +2023,6 @@ fn main() {
             get_league_status,
             sync_app_state,
             get_synced_app_state,
-            export_item_set,
             export_item_sets,
             load_favorites,
             toggle_favorite_augment,
@@ -2063,16 +2048,12 @@ fn main() {
             honor_player,
             skip_honor,
             get_riot_account_details,
-            update_profile_status,
             set_profile_background,
             set_profile_icon,
-            clear_challenge_tokens,
             get_champion_bg_skins,
             get_owned_icons,
             update_presence_studio,
             update_regalia,
-            get_challenges_catalog,
-            update_challenge_preferences,
             fetch_match_scouting,
             get_discord_rpc_status,
             set_discord_rpc_config,

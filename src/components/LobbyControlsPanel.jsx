@@ -391,22 +391,6 @@ export default function LobbyControlsPanel({
             </div>
           </div>
 
-          {/* PERSONAL 1-LINE CHAMPION NOTE RIGHT IN LOBBY */}
-          {champion?.id && (settings?.championNotes?.[champion.id] || onSaveChampionNote) && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderRadius: 8, background: 'var(--bg-2)', border: '1px solid var(--border-1)' }}>
-              <StickyNote size={13} color="var(--cyan)" style={{ flexShrink: 0 }} />
-              <input
-                type="text"
-                className="search-input"
-                style={{ height: 26, fontSize: 11.5, paddingLeft: 8, background: 'transparent', border: 'none' }}
-                placeholder={`Notatka dla ${champion.name} (np. buduj najpierw Zhonya)...`}
-                maxLength={120}
-                value={settings?.championNotes?.[champion.id] || ''}
-                onChange={(e) => onSaveChampionNote && onSaveChampionNote(champion.id, e.target.value)}
-              />
-            </div>
-          )}
-
           {editingSpellSlot && (
             <div
               style={{
@@ -449,198 +433,138 @@ export default function LobbyControlsPanel({
             </div>
           )}
 
-          {/* GOLDEN FAVORITE CHAMPION RADAR BANNER (RIOT-SAFE — NO AUTO-SWAP!) */}
-          {availableFavChamps.length > 0 && (
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: 8,
-                padding: '9px 12px',
-                borderRadius: 9,
-                background: 'rgba(251, 191, 36, 0.12)',
-                border: '1.5px solid rgba(251, 191, 36, 0.55)'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <Star size={14} fill="#fbbf24" color="#fbbf24" />
-                <span style={{ fontSize: 12.5, fontWeight: 700, color: '#fde68a' }}>
-                  Ulubiona postać dostępna w lobby!
-                </span>
-                {availableFavChamps.map((fc) => (
-                  <span
-                    key={fc.key}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 5,
-                      padding: '2px 8px 2px 3px',
-                      borderRadius: 6,
-                      background: 'rgba(17, 17, 19, 0.85)',
-                      border: '1px solid rgba(251, 191, 36, 0.6)',
-                      fontSize: 12,
-                      fontWeight: 700,
-                      color: '#fef08a'
-                    }}
-                  >
-                    <img src={fc.icon} alt="" style={{ width: 20, height: 20, borderRadius: 4 }} />
-                    {fc.name}
-                  </span>
-                ))}
-              </div>
-              <span style={{ fontSize: 11, color: '#fde68a', opacity: 0.85 }}>
-                Kliknij na ławce, aby natychmiast zamienić
-              </span>
-            </div>
-          )}
-
           {/* TEAM COMP BALANCE ANALYZER BAR */}
           {teamComp.teamSize >= 2 && (
             <div className="team-comp-bar">
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
                 <Users size={13} color="var(--text-2)" />
-                <span style={{ fontSize: 11.5, fontWeight: 700 }}>Skład ({teamComp.teamSize}/5)</span>
+                <span style={{ fontSize: 12, fontWeight: 700 }}>Skład ({teamComp.teamSize}/5)</span>
                 <div className="dmg-split-bar" title={`AP ${teamComp.apPct}% / AD ${teamComp.adPct}%`}>
                   <div className="dmg-split-ap" style={{ width: `${teamComp.apPct}%` }} />
                   <div className="dmg-split-ad" style={{ width: `${teamComp.adPct}%` }} />
                 </div>
-                <span style={{ fontSize: 10.5, color: 'var(--text-2)', fontVariantNumeric: 'tabular-nums' }}>
+                <span style={{ fontSize: 12, color: 'var(--text-2)', fontVariantNumeric: 'tabular-nums' }}>
                   {teamComp.apCount} AP · {teamComp.adCount} AD · {teamComp.tankCount} Tank
                 </span>
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                {teamComp.warnings.map((w, i) => (
+                {teamComp.warnings.slice(0, 1).map((w, i) => (
                   <span key={i} className="comp-pill warn">
-                    <AlertTriangle size={10} /> {w}
+                    <AlertTriangle size={11} /> {w}
                   </span>
                 ))}
-                {teamComp.strengths.slice(0, 2).map((s, i) => (
-                  <span key={i} className="comp-pill good">
-                    {s}
-                  </span>
-                ))}
+                {teamComp.warnings.length === 0 &&
+                  teamComp.strengths.slice(0, 1).map((s, i) => (
+                    <span key={i} className="comp-pill good">
+                      {s}
+                    </span>
+                  ))}
               </div>
             </div>
           )}
 
-          {/* INITIAL 2-3 OFFERED CHAMPION CARDS (ARAM: CHAOS) */}
-          {offeredKeys.length > 0 && (
-            <div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--cyan)', marginBottom: 8 }}>
-                Wybierz swojego bohatera z kart ({offeredKeys.length}):
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                {offeredKeys.map((ckey) => {
-                  const oc = getChampionByKey(ckey);
-                  if (!oc) return null;
-                  const isFav = favSet.has(Number(ckey));
-                  const isCurrent = Number(leagueStatus.championKey) === Number(ckey);
-                  const roleTag = getLobbyCandidateTag(oc, teamComp);
-                  const buff = formatQuickBuff(oc);
-                  return (
-                    <button
-                      key={ckey}
-                      onClick={() => onPickOffered && onPickOffered(ckey)}
-                      className={`btn ${isCurrent ? 'btn-cyan' : ''}`}
-                      style={{
-                        padding: '7px 14px 7px 7px',
-                        gap: 10,
-                        borderRadius: 10,
-                        borderColor: isFav ? 'var(--cyan)' : 'var(--border-2)'
-                      }}
-                    >
-                      <img
-                        src={oc.icon}
-                        alt={oc.name}
-                        style={{ width: 34, height: 34, borderRadius: 7 }}
-                      />
-                      <div style={{ textAlign: 'left' }}>
-                        <div style={{ fontSize: 13.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5 }}>
-                          {oc.name}
-                          {isFav && <Star size={12} fill="#fbbf24" color="#fbbf24" />}
-                          {roleTag && (
-                            <span className="lobby-role-tag">{roleTag.label}</span>
-                          )}
-                          {buff && (
-                            <span className={`mod-chip ${buff.pos ? 'pos' : 'neg'}`} style={{ fontSize: 9.5 }}>
-                              {buff.text}
-                            </span>
-                          )}
-                        </div>
-                        <div style={{ fontSize: 10.5, opacity: 0.78 }}>
-                          {isCurrent ? 'Wybrany' : 'Kliknij, aby wybrać'}
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* INCOMING TRADE ALERT BANNER */}
-          {incomingTrade && (() => {
-            const tc = getChampionByKey(incomingTrade.championKey);
+          {/* UNIFIED 48PX BENCH & OFFERED CHAMPION POOL (NO DUPLICATES, FAVORITE STAR ON TILE) */}
+          {(() => {
+            const seen = new Set();
+            const pool = [];
+            for (const k of offeredKeys) {
+              const num = Number(k);
+              if (num > 0 && !seen.has(num)) {
+                seen.add(num);
+                pool.push({ key: num, src: 'offered' });
+              }
+            }
+            if (leagueStatus.benchEnabled) {
+              for (const k of benchKeys) {
+                const num = Number(k);
+                if (num > 0 && num !== curChampKey && !seen.has(num)) {
+                  seen.add(num);
+                  pool.push({ key: num, src: 'bench' });
+                }
+              }
+            }
+            if (pool.length === 0) return null;
             return (
-              <div
-                className="vfx-pulse-border"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 12,
-                  padding: '9px 12px',
-                  borderRadius: 10,
-                  background: 'rgba(52, 211, 153, 0.1)',
-                  border: '1px solid rgba(52, 211, 153, 0.45)'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                  {tc && (
-                    <img
-                      src={tc.icon}
-                      alt={tc.name}
-                      style={{ width: 30, height: 30, borderRadius: 7 }}
-                    />
-                  )}
-                  <div>
-                    <div style={{ fontSize: 12.5, fontWeight: 700, color: '#6ee7b7' }}>
-                      Propozycja wymiany: {tc ? tc.name : 'Bohater'}
-                    </div>
-                    <div style={{ fontSize: 11, color: 'var(--text-2)' }}>
-                      {incomingTrade.summonerName} chce się z Tobą zamienić
-                    </div>
-                  </div>
+              <div className="cs-pool-wrap">
+                <div className="cs-section-label">
+                  Ławka i dostępne ({pool.length})
                 </div>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <button
-                    className="btn btn-xs btn-cyan"
-                    onClick={() => onTradeAction && onTradeAction(incomingTrade.tradeId, 'accept')}
-                  >
-                    <Check size={12} /> Akceptuj
-                  </button>
-                  <button
-                    className="btn btn-xs btn-danger"
-                    onClick={() => onTradeAction && onTradeAction(incomingTrade.tradeId, 'decline')}
-                  >
-                    <X size={12} /> Odrzuć
-                  </button>
+                <div className="cs-pool-row">
+                  {pool.map(({ key: ckey, src }) => {
+                    const ch = getChampionByKey(ckey);
+                    if (!ch) return null;
+                    const isFav = favSet.has(ckey);
+                    const isCurrent = curChampKey === ckey;
+                    const roleTag = getLobbyCandidateTag(ch, teamComp);
+                    const buff = formatQuickBuff(ch);
+                    const tipParts = [
+                      ch.name,
+                      src === 'offered' ? 'Oferta' : 'Ławka',
+                      roleTag ? roleTag.label : null,
+                      buff ? buff.text : null
+                    ].filter(Boolean);
+                    return (
+                      <button
+                        key={`${src}-${ckey}`}
+                        type="button"
+                        className={`cs-pool-tile ${isFav ? 'is-fav' : ''} ${isCurrent ? 'is-current' : ''}`}
+                        title={tipParts.join(' · ')}
+                        onClick={() =>
+                          src === 'bench'
+                            ? onBenchSwap && onBenchSwap(ckey)
+                            : onPickOffered && onPickOffered(ckey)
+                        }
+                      >
+                        <img src={ch.icon} alt={ch.name} />
+                        {isFav && (
+                          <span className="cs-pool-fav-star" aria-label="Ulubiony">
+                            <Star size={10} fill="#fbbf24" color="#fbbf24" />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             );
           })()}
 
-          {/* TEAMMATES — PROPOSE CHAMPION TRADE IN LOBBY */}
-          {teammates.some((t) => Number(t.championKey) > 0) && (
-            <div>
-              <div style={{ fontSize: 11.5, color: 'var(--text-2)', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 5 }}>
-                <ArrowLeftRight size={12} color="var(--cyan)" />
-                Drużyna — zaproponuj wymianę bohatera:
+          {/* COMPACT 36PX TRADES STRIP (INCOMING ALERT + TEAMMATES IN ONE ROW) */}
+          {(incomingTrade || teammates.some((t) => Number(t.championKey) > 0)) && (
+            <div className="cs-trades-wrap">
+              <div className="cs-section-label">
+                <ArrowLeftRight size={12} color="var(--cyan)" /> Wymiany
               </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
+              <div className="cs-trades-strip">
+                {incomingTrade && (() => {
+                  const tc = getChampionByKey(incomingTrade.championKey);
+                  return (
+                    <div className="cs-trade-pill incoming vfx-pulse-border">
+                      {tc && <img src={tc.icon} alt={tc.name} />}
+                      <span className="cs-trade-name" title={`${incomingTrade.summonerName} proponuje wymianę`}>
+                        {tc ? tc.name : 'Wymiana'}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-xs btn-cyan"
+                        onClick={() => onTradeAction && onTradeAction(incomingTrade.tradeId, 'accept')}
+                        title="Akceptuj wymianę"
+                      >
+                        <Check size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-xs btn-danger"
+                        onClick={() => onTradeAction && onTradeAction(incomingTrade.tradeId, 'decline')}
+                        title="Odrzuć wymianę"
+                      >
+                        <X size={12} />
+                      </button>
+                    </div>
+                  );
+                })()}
+
                 {teammates
                   .filter((t) => Number(t.championKey) > 0)
                   .map((tm) => {
@@ -650,119 +574,58 @@ export default function LobbyControlsPanel({
                     const canRequest = st === 'AVAILABLE' && tm.tradeId != null;
                     const isSent = st === 'SENT' && tm.tradeId != null;
                     const isRecv = st === 'RECEIVED' && tm.tradeId != null;
+                    if (isRecv && incomingTrade && incomingTrade.tradeId === tm.tradeId) {
+                      return null;
+                    }
                     const isFav = favSet.has(Number(tm.championKey));
 
                     return (
                       <div
                         key={tm.cellId}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 7,
-                          padding: '4px 8px 4px 5px',
-                          borderRadius: 8,
-                          background: isRecv
-                            ? 'rgba(52, 211, 153, 0.12)'
-                            : isSent
-                            ? 'var(--cyan-soft)'
-                            : 'var(--bg-2)',
-                          border: isRecv
-                            ? '1px solid rgba(52, 211, 153, 0.45)'
-                            : isFav
-                            ? '1px solid var(--cyan-border)'
-                            : '1px solid var(--border-1)'
-                        }}
+                        className={`cs-trade-pill ${isRecv ? 'incoming' : isSent ? 'sent' : ''} ${isFav ? 'is-fav' : ''}`}
+                        title={`${tc.name} · ${tm.riotId || tm.summonerName}`}
                       >
-                        <img
-                          src={tc.icon}
-                          alt={tc.name}
-                          style={{ width: 24, height: 24, borderRadius: 5 }}
-                        />
-                        <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
-                          <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-1)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                            {tc.name}
-                            {isFav && <Star size={10} fill="#fbbf24" color="#fbbf24" />}
-                          </span>
-                          {(() => {
-                            const url = buildLobbyPlayAramUrl(tm.riotId, region);
-                            if (url) {
-                              return (
-                                <a
-                                  href={url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    rustBridge.openExternalUrl(url);
-                                  }}
-                                  title={`Sprawdź profil ${tm.riotId} na playaram.gg`}
-                                  style={{
-                                    fontSize: 9.5,
-                                    color: 'var(--cyan)',
-                                    textDecoration: 'none',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: 2
-                                  }}
-                                >
-                                  <span>{tm.riotId}</span>
-                                  <ExternalLink size={8.5} />
-                                </a>
-                              );
-                            }
-                            return (
-                              <span style={{ fontSize: 9.5, color: 'var(--text-3)' }}>
-                                {tm.summonerName}
-                              </span>
-                            );
-                          })()}
-                        </div>
-
+                        <img src={tc.icon} alt={tc.name} />
+                        <span className="cs-trade-name">
+                          {tc.name}
+                          {isFav && <Star size={10} fill="#fbbf24" color="#fbbf24" />}
+                        </span>
                         {canRequest ? (
                           <button
                             type="button"
                             className="btn btn-xs btn-cyan"
-                            style={{ padding: '2px 7px', fontSize: 10.5 }}
                             onClick={() => onTradeAction && onTradeAction(tm.tradeId, 'request')}
                             title={`Zaproponuj wymianę na ${tc.name}`}
                           >
-                            <ArrowLeftRight size={10} /> Wymień
+                            <ArrowLeftRight size={11} />
                           </button>
                         ) : isSent ? (
                           <button
                             type="button"
                             className="btn btn-xs btn-danger"
-                            style={{ padding: '2px 7px', fontSize: 10.5 }}
                             onClick={() => onTradeAction && onTradeAction(tm.tradeId, 'cancel')}
                             title="Anuluj propozycję wymiany"
                           >
-                            Anuluj
+                            <X size={11} />
                           </button>
                         ) : isRecv ? (
-                          <div style={{ display: 'flex', gap: 4 }}>
+                          <>
                             <button
                               type="button"
                               className="btn btn-xs btn-cyan"
-                              style={{ padding: '2px 6px', fontSize: 10 }}
                               onClick={() => onTradeAction && onTradeAction(tm.tradeId, 'accept')}
                             >
-                              <Check size={10} />
+                              <Check size={11} />
                             </button>
                             <button
                               type="button"
                               className="btn btn-xs btn-danger"
-                              style={{ padding: '2px 6px', fontSize: 10 }}
                               onClick={() => onTradeAction && onTradeAction(tm.tradeId, 'decline')}
                             >
-                              <X size={10} />
+                              <X size={11} />
                             </button>
-                          </div>
-                        ) : (
-                          <span style={{ fontSize: 10, color: 'var(--text-3)', padding: '0 4px' }}>
-                            {st === 'BUSY' ? 'Zajęty' : '—'}
-                          </span>
-                        )}
+                          </>
+                        ) : null}
                       </div>
                     );
                   })}
@@ -770,58 +633,11 @@ export default function LobbyControlsPanel({
             </div>
           )}
 
-          {/* BENCH (DOSTĘPNI BOHATEROWIE) */}
-          {leagueStatus.benchEnabled && benchKeys.length > 0 && (
-            <div>
-              <div style={{ fontSize: 11.5, color: 'var(--text-2)', marginBottom: 6 }}>
-                Dostępni bohaterowie (ławka — kliknij, aby zabrać):
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
-                {benchKeys.map((ckey) => {
-                  const bc = getChampionByKey(ckey);
-                  if (!bc) return null;
-                  const isFav = favSet.has(Number(ckey));
-                  const roleTag = getLobbyCandidateTag(bc, teamComp);
-                  const buff = formatQuickBuff(bc);
-                  return (
-                    <button
-                      key={ckey}
-                      onClick={() => onBenchSwap(ckey)}
-                      className="btn btn-xs"
-                      style={{
-                        padding: '4px 9px 4px 4px',
-                        gap: 6,
-                        borderColor: isFav ? 'rgba(251, 191, 36, 0.8)' : roleTag ? 'var(--mint-border)' : undefined,
-                        background: isFav ? 'rgba(251, 191, 36, 0.12)' : undefined
-                      }}
-                    >
-                      <img
-                        src={bc.icon}
-                        alt={bc.name}
-                        style={{ width: 24, height: 24, borderRadius: 5 }}
-                      />
-                      <span>{bc.name}</span>
-                      {roleTag && <span className="lobby-role-tag">{roleTag.label}</span>}
-                      {buff && (
-                        <span className={`mod-chip ${buff.pos ? 'pos' : 'neg'}`} style={{ fontSize: 9.5 }}>
-                          {buff.text}
-                        </span>
-                      )}
-                      {isFav && <Star size={10} fill="#fbbf24" color="#fbbf24" />}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
           {/* OWNED SKINS */}
           {ownedSkins.length > 1 && (
             <div style={{ paddingTop: 6, borderTop: '1px solid var(--border-1)' }}>
-              <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginBottom: 6 }}>
-                Twoje skórki ({ownedSkins.length}):
-              </div>
-              <div style={{ display: 'flex', gap: 7, overflowX: 'auto', paddingBottom: 3 }}>
+              <div className="cs-section-label">Skórki ({ownedSkins.length})</div>
+              <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 }}>
                 {ownedSkins.map((sk) => {
                   const active = Number(leagueStatus.selectedSkinId) === Number(sk.id);
                   const thumbUrl = `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${champion.id}_${sk.skinNum}.jpg`;
@@ -831,7 +647,7 @@ export default function LobbyControlsPanel({
                       onClick={() => onSelectSkin(sk.id)}
                       style={{
                         flexShrink: 0,
-                        width: 126,
+                        width: 112,
                         borderRadius: 8,
                         overflow: 'hidden',
                         cursor: 'pointer',
@@ -841,7 +657,7 @@ export default function LobbyControlsPanel({
                     >
                       <div
                         style={{
-                          height: 52,
+                          height: 44,
                           backgroundImage: `url(${thumbUrl})`,
                           backgroundSize: 'cover',
                           backgroundPosition: 'center 20%'
@@ -849,8 +665,8 @@ export default function LobbyControlsPanel({
                       />
                       <div
                         style={{
-                          padding: '5px 7px',
-                          fontSize: 10.5,
+                          padding: '4px 6px',
+                          fontSize: 12,
                           fontWeight: active ? 600 : 500,
                           color: active ? 'var(--text-1)' : 'var(--text-2)',
                           whiteSpace: 'nowrap',
@@ -868,11 +684,11 @@ export default function LobbyControlsPanel({
             </div>
           )}
 
-          {/* CHAMP SELECT TEAM CHAT BAR */}
+          {/* CHAMP SELECT TEAM CHAT BAR (CAPPED AT 160PX) */}
           {onSendChat && (
-            <div style={{ paddingTop: 8, borderTop: '1px solid var(--border-1)', display: 'flex', flexDirection: 'column', gap: 7 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 700, color: 'var(--text-2)' }}>
-                <MessageSquare size={12} color="var(--cyan)" /> Czat drużynowy (Champ Select)
+            <div className="cs-chat-box">
+              <div className="cs-section-label">
+                <MessageSquare size={12} color="var(--cyan)" /> Czat drużynowy
               </div>
               {chatMessages.length > 0 && (
                 <div className="cs-chat-log">
@@ -889,7 +705,7 @@ export default function LobbyControlsPanel({
                   type="text"
                   className="search-input"
                   style={{ height: 32, fontSize: 12, paddingLeft: 10, flex: 1 }}
-                  placeholder="Napisz wiadomość do drużyny w lobby..."
+                  placeholder="Napisz do drużyny..."
                   maxLength={160}
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
@@ -899,7 +715,7 @@ export default function LobbyControlsPanel({
                   className="btn btn-xs btn-cyan"
                   disabled={sendingChat || !chatInput.trim()}
                 >
-                  <Send size={11} /> Wyślij
+                  <Send size={12} /> Wyślij
                 </button>
               </form>
             </div>

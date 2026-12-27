@@ -116,20 +116,22 @@ export default function OverlayRoot() {
     overlayStatus?.visible
   ]);
 
-  // Smooth ARGB cycle on overlay window when ARGB accent is active
+  // Smooth ARGB cycle on overlay window ONLY when user explicitly chose accentTheme === 'argb'
   useEffect(() => {
-    const isIdle = leagueStatus.phase !== 'in_game' && leagueStatus.phase !== 'champ_select';
-    const useArgb =
-      (settings.accentTheme || 'champion') === 'argb' ||
-      ((settings.accentTheme || 'champion') === 'champion' && isIdle);
-    if (!useArgb || !overlayStatus?.visible || settings.perfMode === 'ultra_eco') return;
+    if (
+      (settings.accentTheme || 'champion') !== 'argb' ||
+      !overlayStatus?.visible ||
+      settings.perfMode === 'ultra_eco'
+    ) {
+      return;
+    }
     let step = 0;
     const id = setInterval(() => {
       step = (step + 1) % 5;
       applyArgbStepToDocument(step);
     }, 3500);
     return () => clearInterval(id);
-  }, [settings.accentTheme, settings.perfMode, leagueStatus.phase, overlayStatus?.visible]);
+  }, [settings.accentTheme, settings.perfMode, overlayStatus?.visible]);
   const selectedBuild = useMemo(
     () => resolveSelectedBuild(champion, buildId, settings.customBuilds),
     [champion, buildId, settings.customBuilds]

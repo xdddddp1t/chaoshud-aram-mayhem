@@ -73,14 +73,38 @@ function renderInlineMarkdown(text, keyPrefix = 'md') {
     const rest = src.slice(i);
 
     if (rest.startsWith('`')) {
-      const end = rest.indexOf('`', 1);
-      if (end > 1) {
+      const tickMatch = rest.match(/^(`+)/);
+      const tickCount = tickMatch ? tickMatch[1].length : 1;
+      const delim = '`'.repeat(tickCount);
+      let searchFrom = tickCount;
+      let end = -1;
+      while (searchFrom < rest.length) {
+        const idx = rest.indexOf(delim, searchFrom);
+        if (idx === -1) break;
+        const prevIsTick = idx > tickCount && rest[idx - 1] === '`';
+        const nextIsTick = rest[idx + tickCount] === '`';
+        if (!prevIsTick && !nextIsTick) {
+          end = idx;
+          break;
+        }
+        searchFrom = idx + 1;
+      }
+      if (end > tickCount) {
+        let codeBody = rest.slice(tickCount, end);
+        if (
+          codeBody.length >= 2 &&
+          codeBody.startsWith(' ') &&
+          codeBody.endsWith(' ') &&
+          codeBody.trim().length > 0
+        ) {
+          codeBody = codeBody.slice(1, -1);
+        }
         parts.push(
           <code key={nextKey()} className="updater-md-code">
-            {rest.slice(1, end)}
+            {codeBody}
           </code>
         );
-        i += end + 1;
+        i += end + tickCount;
         continue;
       }
     }
@@ -221,26 +245,28 @@ function ReleaseNotesView({ markdown }) {
       if (rows.length > 0) {
         const [head, ...body] = rows;
         nodes.push(
-          <table key={`t-${start}`} className="updater-md-table">
-            <thead>
-              <tr>
-                {head.map((cell, ci) => (
-                  <th key={ci}>{renderInlineMarkdown(cell, `th-${start}-${ci}`)}</th>
-                ))}
-              </tr>
-            </thead>
-            {body.length > 0 && (
-              <tbody>
-                {body.map((row, ri) => (
-                  <tr key={ri}>
-                    {row.map((cell, ci) => (
-                      <td key={ci}>{renderInlineMarkdown(cell, `td-${start}-${ri}-${ci}`)}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            )}
-          </table>
+          <div key={`t-${start}`} className="updater-md-table-wrap">
+            <table className="updater-md-table">
+              <thead>
+                <tr>
+                  {head.map((cell, ci) => (
+                    <th key={ci}>{renderInlineMarkdown(cell, `th-${start}-${ci}`)}</th>
+                  ))}
+                </tr>
+              </thead>
+              {body.length > 0 && (
+                <tbody>
+                  {body.map((row, ri) => (
+                    <tr key={ri}>
+                      {row.map((cell, ci) => (
+                        <td key={ci}>{renderInlineMarkdown(cell, `td-${start}-${ri}-${ci}`)}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              )}
+            </table>
+          </div>
         );
       }
       continue;
@@ -334,8 +360,13 @@ function SettingsTab({
   const [discordStatus, setDiscordStatus] = useState(null);
   const [metaSyncing, setMetaSyncing] = useState(false);
   const [metaSummary, setMetaSummary] = useState(null);
-  const [activeCat, setActiveCat] = useState('all');
-  const showCat = (id) => activeCat === 'all' || activeCat === id;
+  const [activeCat, setActiveCat] = useState('appearance');
+  const [lastHonorMode, setLastHonorMode] = useState(
+    settings.autoHonorMode && settings.autoHonorMode !== 'off'
+      ? settings.autoHonorMode
+      : 'friends_then_mvp'
+  );
+  const showCat = (id) => activeCat === id;
 
   useEffect(() => {
     if (!rustBridge.isDesktop) return;
@@ -531,61 +562,63 @@ function SettingsTab({
     }
   };
 
+  const navItems = [
+    ['appearance', 'Wygląd', Palette],
+    ['hud', 'Nakładka HUD', Monitor],
+    ['automation', 'Automatyzacja', Zap],
+    ['integrations', 'Discord & Dane', MessageSquare],
+    ['updates', 'Aktualizacje', RefreshCw],
+    ...(settings.developerMode ? [['developer', 'Deweloper', Terminal]] : [])
+  ];
+
+  const honorEnabled = (settings.autoHonorMode || 'off') !== 'off';
+  const curHonorMode = honorEnabled ? settings.autoHonorMode : lastHonorMode;
+
   return (
-    <div className="tab-view-enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      {/* STICKY CATEGORY NAVIGATION (v0.21.0) */}
-      <div className="settings-cat-nav" role="tablist" aria-label="Kategorie ustawień">
-        {[
-          ['all', 'Wszystko'],
-          ['appearance', 'Wygląd i Kolory'],
-          ['hud', 'Nakładka HUD'],
-          ['automation', 'Automatyzacja'],
-          ['integrations', 'Discord i Dane'],
-          ['updates', 'Aktualizacje']
-        ].map(([id, label]) => (
+    <div className="tab-view-enter settings-shell-v2">
+      {/* LEFT CATEGORY SIDEBAR (~180PX) */}
+      <aside className="settings-sidebar card-surface" role="tablist" aria-label="Kategorie ustawień">
+        {navItems.map(([id, label, IconComp]) => (
           <button
             key={id}
             type="button"
             role="tab"
             aria-selected={activeCat === id}
-            className={`settings-cat-pill ${activeCat === id ? 'active' : ''}`}
+            className={`settings-side-btn ${activeCat === id ? 'active' : ''}`}
             onClick={() => setActiveCat(id)}
           >
-            {label}
+            <IconComp size={15} />
+            <span>{label}</span>
           </button>
         ))}
-      </div>
+      </aside>
 
-      {/* 1. GITHUB AUTO-UPDATER WITH FORMATTED CHANGELOG */}
+      {/* RIGHT CONTENT PANE */}
+      <div className="settings-content-col">
+      {/* 1. COMPACT 1-LINE GITHUB AUTO-UPDATER */}
       {showCat('updates') && (
-      <div className="card-surface updater-card">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div className="updater-icon-badge">
+      <div className="card-surface updater-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="updater-one-line">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0, flexWrap: 'wrap' }}>
+            <div className="updater-icon-badge" style={{ width: 30, height: 30 }}>
               {updateInfo?.updateAvailable ? (
-                <ArrowDownToLine size={16} />
+                <ArrowDownToLine size={15} />
               ) : updateInfo?.ok ? (
-                <CheckCircle2 size={16} />
+                <CheckCircle2 size={15} />
               ) : (
-                <RefreshCw size={16} />
+                <RefreshCw size={15} />
               )}
             </div>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 13.5, fontWeight: 700 }}>Aktualizacje ChaosHub</span>
-                <span className="party-region-pill">v{updateInfo?.currentVersion || APP_VERSION}</span>
-                {updateInfo?.updateAvailable && (
-                  <span className="updater-new-pill">Nowa: v{updateInfo.latestVersion}</span>
-                )}
-              </div>
-              <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 2 }}>
-                {updateInfo?.message ||
-                  'Pobiera wydania bezpośrednio z GitHub z weryfikacją SHA-256.'}
-              </div>
-            </div>
+            <span style={{ fontSize: 13.5, fontWeight: 750 }}>ChaosHub</span>
+            <span className="party-region-pill">v{updateInfo?.currentVersion || APP_VERSION}</span>
+            {updateInfo?.updateAvailable ? (
+              <span className="updater-new-pill">Nowa: v{updateInfo.latestVersion}</span>
+            ) : updateInfo?.message ? (
+              <span style={{ fontSize: 12, color: 'var(--text-3)' }}>{updateInfo.message}</span>
+            ) : null}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
             <button
               type="button"
               className="btn btn-xs"
@@ -593,7 +626,7 @@ function SettingsTab({
               onClick={handleCheckUpdate}
             >
               <RefreshCw size={12} className={checkingUpdate ? 'spin-ico' : ''} />
-              {checkingUpdate ? 'Sprawdzanie...' : 'Sprawdź aktualizacje'}
+              {checkingUpdate ? 'Sprawdzam...' : 'Sprawdź'}
             </button>
 
             {updateInfo?.updateAvailable && updateInfo?.hasVerifiedChecksum && (
@@ -605,9 +638,9 @@ function SettingsTab({
               >
                 <ArrowDownToLine size={12} />
                 {installingUpdate
-                  ? 'Pobieranie...'
+                  ? 'Pobieram...'
                   : isMatchBusy
-                  ? 'Dostępne po meczu'
+                  ? 'Po meczu'
                   : `Zainstaluj v${updateInfo.latestVersion}`}
               </button>
             )}
@@ -617,7 +650,7 @@ function SettingsTab({
                 onClick={() => rustBridge.openExternalUrl(updateInfo.releaseUrl)}
                 className="btn btn-xs btn-cyan"
               >
-                Otwórz GitHub Release
+                GitHub ↗
               </button>
             )}
           </div>
@@ -625,16 +658,16 @@ function SettingsTab({
 
         {updateInfo?.updateAvailable && (
           <div className="updater-notes-box">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
-              <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-1)' }}>
-                Co nowego w v{updateInfo.latestVersion}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+              <span style={{ fontSize: 12.5, fontWeight: 750, color: 'var(--text-1)' }}>
+                Zmiany w v{updateInfo.latestVersion}
                 {updateInfo.assetSizeBytes
-                  ? ` (${(updateInfo.assetSizeBytes / (1024 * 1024)).toFixed(1)} MB)`
+                  ? ` · ${(updateInfo.assetSizeBytes / (1024 * 1024)).toFixed(1)} MB`
                   : ''}
               </span>
-              <span style={{ fontSize: 10.5, display: 'inline-flex', alignItems: 'center', gap: 4, color: updateInfo.hasVerifiedChecksum ? 'var(--mint)' : '#fbbf24' }}>
-                {updateInfo.hasVerifiedChecksum ? <CheckCircle2 size={11} /> : <AlertCircle size={11} />}
-                {updateInfo.hasVerifiedChecksum ? 'SHA-256 zweryfikowany' : 'Brak sumy SHA-256'}
+              <span style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4, color: updateInfo.hasVerifiedChecksum ? 'var(--mint)' : '#fbbf24' }}>
+                {updateInfo.hasVerifiedChecksum ? <CheckCircle2 size={12} /> : <AlertCircle size={12} />}
+                {updateInfo.hasVerifiedChecksum ? 'SHA-256 OK' : 'Brak SHA-256'}
               </span>
             </div>
             <ReleaseNotesView markdown={updateInfo.releaseNotes} />
@@ -643,12 +676,12 @@ function SettingsTab({
       </div>
       )}
 
-      {/* 2. CHAOSHUB OBSIDIAN BLACK PERSONALIZATION (USER-CHOSEN COLORS + ZERO BLUR!) */}
+      {/* 2. WYGLĄD — 4 CURATED THEMES + 1-ROW ACCENT SWATCHES + WINDOW SIZE */}
       {showCat('appearance') && (
-      <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
+      <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div className="section-head" style={{ marginBottom: 0 }}>
           <span className="section-title">
-            <Palette size={14} color="var(--cyan)" /> Edytor Kolorów i Wyglądu Aplikacji
+            <Palette size={15} color="var(--cyan)" /> Wygląd aplikacji
           </span>
           <button
             type="button"
@@ -658,137 +691,56 @@ function SettingsTab({
                 ...settings,
                 surfacePreset: 'elevated_slate',
                 surfaceStyle: 'obsidian_glow',
-                customCanvasHex: '#0f131c',
-                customCardHex: '#171c28',
+                accentTheme: 'champion',
                 toneBrightness: 100,
                 toneContrast: 100
               })
             }
           >
-            <RotateCcw size={11} /> Domyślne kolory
+            <RotateCcw size={12} /> Domyślne
           </button>
         </div>
 
-        {/* SURFACE BRIGHTNESS / PALETTE PRESETS */}
-        <div className="theme-preset-grid">
-          {SURFACE_PRESETS.map((pr) => {
-            const active = (settings.surfacePreset || 'elevated_slate') === pr.id;
-            const c0 = pr.id === 'custom' ? settings.customCanvasHex || pr.canvas : pr.canvas;
-            const c1 = pr.id === 'custom' ? settings.customCardHex || pr.card : pr.card;
-            return (
-              <button
-                key={pr.id}
-                type="button"
-                className={`theme-preset-btn ${active ? 'active' : ''}`}
-                onClick={() => set('surfacePreset', pr.id)}
-              >
-                <div className="theme-preset-swatch" style={{ background: c0 }}>
-                  <span style={{ flex: 1, height: 14, borderRadius: 4, background: c1, border: '1px solid rgba(255,255,255,0.12)' }} />
-                  <span style={{ width: 12, height: 12, borderRadius: '50%', background: 'var(--cyan)' }} />
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
-                  <span style={{ fontSize: 12, fontWeight: 700 }}>{pr.name}</span>
-                  {active && <Check size={12} color="var(--cyan)" />}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* CUSTOM COLOR PICKERS + BRIGHTNESS & CONTRAST SLIDERS */}
-        <div className="theme-color-pickers">
-          <div className="theme-color-well">
-            <div>
-              <div style={{ fontSize: 11.5, fontWeight: 700 }}>Kolor tła</div>
-              <div style={{ fontSize: 10.5, color: 'var(--text-3)' }}>
-                {(settings.customCanvasHex || '#0f131c').toUpperCase()}
-              </div>
-            </div>
-            <input
-              type="color"
-              value={settings.customCanvasHex || '#0f131c'}
-              onChange={(e) =>
-                onUpdateSettings({
-                  ...settings,
-                  surfacePreset: 'custom',
-                  customCanvasHex: e.target.value
-                })
-              }
-            />
-          </div>
-
-          <div className="theme-color-well">
-            <div>
-              <div style={{ fontSize: 11.5, fontWeight: 700 }}>Kolor paneli / kart</div>
-              <div style={{ fontSize: 10.5, color: 'var(--text-3)' }}>
-                {(settings.customCardHex || '#171c28').toUpperCase()}
-              </div>
-            </div>
-            <input
-              type="color"
-              value={settings.customCardHex || '#171c28'}
-              onChange={(e) =>
-                onUpdateSettings({
-                  ...settings,
-                  surfacePreset: 'custom',
-                  customCardHex: e.target.value
-                })
-              }
-            />
-          </div>
-
-          <div className="theme-color-well" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 5 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
-              <span style={{ fontWeight: 700 }}>Jasność interfejsu</span>
-              <span style={{ color: 'var(--cyan)', fontWeight: 800 }}>{settings.toneBrightness ?? 100}%</span>
-            </div>
-            <input
-              type="range"
-              className="clean-slider"
-              min={85}
-              max={115}
-              value={settings.toneBrightness ?? 100}
-              onChange={(e) => set('toneBrightness', Number(e.target.value))}
-            />
-          </div>
-
-          <div className="theme-color-well" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 5 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
-              <span style={{ fontWeight: 700 }}>Kontrast</span>
-              <span style={{ color: 'var(--cyan)', fontWeight: 800 }}>{settings.toneContrast ?? 100}%</span>
-            </div>
-            <input
-              type="range"
-              className="clean-slider"
-              min={90}
-              max={115}
-              value={settings.toneContrast ?? 100}
-              onChange={(e) => set('toneContrast', Number(e.target.value))}
-            />
+        {/* 4 CURATED HIGH-CONTRAST THEMES */}
+        <div>
+          <div className="setting-group-label" style={{ marginBottom: 8 }}>Motyw</div>
+          <div className="theme-preset-grid theme-grid-4">
+            {SURFACE_PRESETS.filter((pr) => pr.id !== 'custom').map((pr) => {
+              const active = (settings.surfacePreset || 'elevated_slate') === pr.id;
+              return (
+                <button
+                  key={pr.id}
+                  type="button"
+                  className={`theme-preset-btn ${active ? 'active' : ''}`}
+                  onClick={() =>
+                    onUpdateSettings({
+                      ...settings,
+                      surfacePreset: pr.id,
+                      surfaceStyle: 'obsidian_glow',
+                      toneBrightness: 100,
+                      toneContrast: 100
+                    })
+                  }
+                >
+                  <div className="theme-preset-swatch" style={{ background: pr.canvas }}>
+                    <span style={{ flex: 1, height: 16, borderRadius: 4, background: pr.card, border: '1px solid rgba(255,255,255,0.12)' }} />
+                    <span style={{ width: 12, height: 12, borderRadius: '50%', background: 'var(--cyan)' }} />
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
+                    <span style={{ fontSize: 12.5, fontWeight: 700 }}>{pr.name.replace(' (Domyślny)', '')}</span>
+                    {active && <Check size={13} color="var(--cyan)" />}
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* BACKGROUND TEXTURE STYLE */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
-          <span className="setting-group-label" style={{ marginBottom: 0 }}>Efekt tła</span>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {SURFACE_STYLES.map((surf) => (
-              <button
-                key={surf.id}
-                type="button"
-                className={`pill-btn ${surfaceStyle === surf.id ? 'active' : ''}`}
-                onClick={() => set('surfaceStyle', surf.id)}
-              >
-                {surf.name}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
-          <span className="setting-group-label" style={{ marginBottom: 0 }}>Kolor akcentu</span>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-            {ACCENT_PRESETS.map((preset) => {
+        {/* 1-ROW ACCENT SWATCHES (NO CPU-HEAVY ARGB) */}
+        <div className="settings-inline-row">
+          <span className="setting-group-label" style={{ marginBottom: 0 }}>Akcent</span>
+          <div className="accent-swatch-row">
+            {ACCENT_PRESETS.filter((p) => p.id !== 'argb').map((preset) => {
               const active = (settings.accentTheme || 'champion') === preset.id;
               const swatchHex =
                 preset.id === 'custom'
@@ -798,22 +750,20 @@ function SettingsTab({
                 <button
                   key={preset.id}
                   type="button"
-                  className={`pill-btn ${active ? 'active' : ''}`}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                  className={`pill-btn accent-swatch-pill ${active ? 'active' : ''}`}
+                  title={preset.label}
                   onClick={() => set('accentTheme', preset.id)}
                 >
                   <span
-                    className={`accent-swatch-dot ${
-                      preset.id === 'champion' || preset.id === 'argb' ? 'auto' : ''
-                    }`}
+                    className={`accent-swatch-dot ${preset.id === 'champion' ? 'auto' : ''}`}
                     style={swatchHex ? { background: swatchHex } : undefined}
                   />
-                  {preset.label}
+                  <span>{preset.id === 'champion' ? 'Auto' : preset.label.split(' ')[0]}</span>
                 </button>
               );
             })}
             {(settings.accentTheme || 'champion') === 'custom' && (
-              <label className="custom-color-picker-chip" title="Wybierz dowolny własny kolor HEX">
+              <label className="custom-color-picker-chip" title="Własny kolor HEX">
                 <input
                   type="color"
                   value={settings.customAccentHex || '#10b981'}
@@ -825,10 +775,10 @@ function SettingsTab({
           </div>
         </div>
 
-        {/* LOL-STYLE WINDOW SIZE PRESET DROPDOWN (INSTANT LIVE RESIZE!) + ONBOARDING */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <span className="setting-group-label" style={{ marginBottom: 0 }}>Rozmiar okna</span>
+        {/* WINDOW SIZE */}
+        <div className="settings-inline-row">
+          <span className="setting-group-label" style={{ marginBottom: 0 }}>Rozmiar okna</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <select
               className="clean-select"
               style={{ minWidth: 195 }}
@@ -846,21 +796,9 @@ function SettingsTab({
                 </option>
               ))}
             </select>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-            {onTestNotification && (
-              <button
-                type="button"
-                className="btn btn-xs"
-                onClick={onTestNotification}
-                title="Pokaż przykładowe powiadomienie w prawym górnym rogu"
-              >
-                <Bell size={11} /> Testuj powiadomienie
-              </button>
-            )}
             {onOpenOnboarding && (
               <button type="button" className="btn btn-xs" onClick={onOpenOnboarding}>
-                <Sparkles size={11} /> Kreator startowy
+                <Sparkles size={12} /> Kreator
               </button>
             )}
           </div>
@@ -868,35 +806,32 @@ function SettingsTab({
       </div>
       )}
 
-      {/* 3. INTERACTIVE LIVE HUD MONITOR STUDIO (CLICK CORNERS, LIVE QWER PREVIEW, REAL-TIME SCALE!) */}
+      {/* 3. COMPACT LIVE HUD MONITOR STUDIO */}
       {showCat('hud') && (
       <div className="card-surface hud-studio-card">
         <div className="section-head" style={{ marginBottom: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-            <span className="section-title">
-              <Monitor size={15} color="var(--cyan)" /> Interaktywne Studio Nakładki (HUD)
-            </span>
-            <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
-              Kliknij róg ekranu, aby przestawić pasek · kliknij styl Q/W/E/R na żywo
-            </span>
-          </div>
+          <span className="section-title">
+            <Monitor size={15} color="var(--cyan)" /> Nakładka HUD
+          </span>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {onAutoCalibrateSkillHud && (
               <button type="button" className="btn btn-xs" onClick={onAutoCalibrateSkillHud}>
-                <Crosshair size={11} />
+                <Crosshair size={12} />
                 {lolHudInfo?.found
-                  ? `Dopasuj do LoL (${lolHudInfo.globalScalePct}%)`
+                  ? `Dopasuj (${lolHudInfo.globalScalePct}%)`
                   : 'Dopasuj do LoL'}
               </button>
             )}
-            <button
-              type="button"
-              className={`btn btn-xs ${previewActive ? 'btn-cyan' : ''}`}
-              onClick={onTogglePreview}
-            >
-              <Monitor size={12} />
-              {previewActive ? 'Zamknij podgląd na ekranie' : 'Podgląd na pulpicie'}
-            </button>
+            {(settings.developerMode || previewActive) && (
+              <button
+                type="button"
+                className={`btn btn-xs ${previewActive ? 'btn-cyan' : ''}`}
+                onClick={onTogglePreview}
+              >
+                <Monitor size={12} />
+                {previewActive ? 'Zamknij podgląd na ekranie' : 'Podgląd na pulpicie'}
+              </button>
+            )}
             <button type="button" className="btn btn-xs" onClick={handleResetHudLayout} title="Resetuj układ HUD">
               <RotateCcw size={11} />
             </button>
@@ -1081,22 +1016,23 @@ function SettingsTab({
       </div>
       )}
 
-      {/* 4. VISUAL SUMMONER SPELL SWAPPER + INTERACTIVE FEATURE TILES */}
+      {/* 4. AUTOMATYZACJA — COMPACT 1-ROW AUTO-SPELLS + INDEPENDENT AUTO-HONOR + TILES */}
       {showCat('automation') && (
-      <div className="settings-two-col">
-        {/* LEFT: VISUAL F <-> D SUMMONER SPELL KEYCAP SWAPPER */}
-        <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <span className="section-title">
-              <Sparkles size={14} color="var(--cyan)" /> Auto-Czary w Lobby
-            </span>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {/* 4A. AUTO-CZARY IN ONE SLEEK ROW (~58PX) */}
+        <div className="card-surface auto-spells-row-v2">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <button
               type="button"
               onClick={() => set('autoSetLobbySpells', settings.autoSetLobbySpells === false)}
               className={`vodka-switch ${settings.autoSetLobbySpells !== false ? 'on' : ''}`}
+              aria-label="Przełącz Auto-Czary"
             >
               <span className="vodka-switch-knob" />
             </button>
+            <span style={{ fontSize: 13, fontWeight: 750, color: 'var(--text-1)', whiteSpace: 'nowrap' }}>
+              Auto-Czary
+            </span>
           </div>
 
           {(() => {
@@ -1108,71 +1044,107 @@ function SettingsTab({
               secMode === 'clarity_only'
                 ? `https://ddragon.leagueoflegends.com/cdn/${ver}/img/spell/SummonerMana.png`
                 : `https://ddragon.leagueoflegends.com/cdn/${ver}/img/spell/SummonerSnowball.png`;
-            const secLabel =
-              secMode === 'clarity_only'
-                ? 'Mana'
-                : secMode === 'snowball_only'
-                ? 'Śnieżka'
-                : 'Śnieżka / Mana';
-            const dSpell = flashOnF ? { img: secImg, name: secLabel } : { img: flashImg, name: 'Błysk' };
-            const fSpell = flashOnF ? { img: flashImg, name: 'Błysk' } : { img: secImg, name: secLabel };
+            const dImg = flashOnF ? secImg : flashImg;
+            const fImg = flashOnF ? flashImg : secImg;
             return (
-              <div className={`spell-swapper-stage ${settings.autoSetLobbySpells === false ? 'dimmed' : ''}`}>
-                <div className="spell-keycap-card">
-                  <div className="spell-keycap-img-wrap">
-                    <img src={dSpell.img} alt={dSpell.name} />
-                    <span className="spell-keycap-badge">D</span>
-                  </div>
-                  <span className="spell-keycap-name">{dSpell.name}</span>
-                </div>
-
+              <div className={`auto-spells-inline-keys ${settings.autoSetLobbySpells === false ? 'dimmed' : ''}`}>
+                <span className="auto-spell-mini" title="Klawisz D">
+                  <img src={dImg} alt="D" />
+                  <kbd>D</kbd>
+                </span>
                 <button
                   type="button"
-                  className="spell-swap-btn"
+                  className="btn btn-xs"
+                  style={{ height: 28, padding: '0 8px' }}
                   onClick={() => set('flashSlot', flashOnF ? 'D' : 'F')}
-                  title="Zamień miejscami klawisze D i F"
+                  title="Zamień D ⇄ F"
                 >
-                  <ArrowLeftRight size={15} />
-                  <span>Zamień D ⇄ F</span>
+                  <ArrowLeftRight size={13} />
                 </button>
-
-                <div className="spell-keycap-card">
-                  <div className="spell-keycap-img-wrap">
-                    <img src={fSpell.img} alt={fSpell.name} />
-                    <span className="spell-keycap-badge">F</span>
-                  </div>
-                  <span className="spell-keycap-name">{fSpell.name}</span>
-                </div>
+                <span className="auto-spell-mini" title="Klawisz F">
+                  <img src={fImg} alt="F" />
+                  <kbd>F</kbd>
+                </span>
               </div>
             );
           })()}
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
-            <span style={{ fontSize: 11.5, color: 'var(--text-3)' }}>Drugi czar:</span>
-            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-              {[
-                ['snowball_clarity', 'Śnieżka / Mana'],
-                ['snowball_only', 'Zawsze Śnieżka'],
-                ['clarity_only', 'Zawsze Mana']
-              ].map(([val, label]) => (
-                <button
-                  key={val}
-                  type="button"
-                  className={`pill-btn ${(settings.secondarySpellMode || 'snowball_clarity') === val ? 'active' : ''}`}
-                  style={{ padding: '4px 10px', fontSize: 11 }}
-                  onClick={() => set('secondarySpellMode', val)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+          <div className={`auto-spells-mode-group ${settings.autoSetLobbySpells === false ? 'dimmed' : ''}`}>
+            {[
+              ['snowball_clarity', 'Auto'],
+              ['snowball_only', 'Śnieżka'],
+              ['clarity_only', 'Mana']
+            ].map(([val, label]) => (
+              <button
+                key={val}
+                type="button"
+                className={`pill-btn ${(settings.secondarySpellMode || 'snowball_clarity') === val ? 'active' : ''}`}
+                style={{ padding: '4px 10px', fontSize: 12 }}
+                onClick={() => set('secondarySpellMode', val)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </div>
 
-        {/* RIGHT: TACTILE INTERACTIVE FEATURE TILES (ZERO BORING TEXT WALL!) */}
-        <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+        {/* 4B. INDEPENDENT AUTO-HONOR ROW WITH OWN ON/OFF + INLINE MODE */}
+        <div className="card-surface auto-honor-row-v2">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <button
+              type="button"
+              className={`vodka-switch ${honorEnabled ? 'on' : ''}`}
+              aria-label="Przełącz Auto-Honorkę"
+              onClick={() => {
+                if (honorEnabled) {
+                  set('autoHonorMode', 'off');
+                } else {
+                  const targetMode = curHonorMode || 'friends_then_mvp';
+                  if (!settings.riskAutomationAccepted && onToggleRiskAutomation) {
+                    onToggleRiskAutomation('autoHonorMode', targetMode);
+                  } else {
+                    set('autoHonorMode', targetMode);
+                  }
+                }
+              }}
+            >
+              <span className="vodka-switch-knob" />
+            </button>
+            <span style={{ fontSize: 13, fontWeight: 750, color: 'var(--text-1)', whiteSpace: 'nowrap' }}>
+              Auto-Honorka
+            </span>
+          </div>
+
+          <div className={`auto-spells-mode-group ${!honorEnabled ? 'dimmed' : ''}`}>
+            {[
+              ['friends_then_mvp', 'Znajomi → MVP'],
+              ['friends_only', 'Tylko Znajomi'],
+              ['mvp_only', 'Tylko MVP']
+            ].map(([val, label]) => (
+              <button
+                key={val}
+                type="button"
+                className={`pill-btn ${curHonorMode === val && honorEnabled ? 'active' : ''}`}
+                style={{ padding: '4px 10px', fontSize: 12 }}
+                onClick={() => {
+                  setLastHonorMode(val);
+                  if (!settings.riskAutomationAccepted && onToggleRiskAutomation) {
+                    onToggleRiskAutomation('autoHonorMode', val);
+                  } else {
+                    set('autoHonorMode', val);
+                  }
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* 4C. FEATURE TILES GRID */}
+        <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <span className="section-title">
-            <ShieldCheck size={14} color="var(--cyan)" /> Moduły i Automatyzacja
+            <ShieldCheck size={14} color="var(--cyan)" /> Moduły
           </span>
 
           <div className="feature-tiles-grid">
@@ -1202,7 +1174,7 @@ function SettingsTab({
               {
                 key: 'autoRecordCards',
                 title: 'Auto-zapis kart',
-                sub: 'Śledzi wybrane Augmenty',
+                sub: 'Wybrane Augmenty',
                 icon: Sparkles,
                 on: settings.autoRecordCards !== false,
                 toggle: () => set('autoRecordCards', settings.autoRecordCards === false)
@@ -1210,7 +1182,7 @@ function SettingsTab({
               {
                 key: 'autoExportItemSet',
                 title: 'Zestawy w sklepie',
-                sub: 'Eksport buildów do LoL',
+                sub: 'Eksport do LoL',
                 icon: Package,
                 on: Boolean(settings.autoExportItemSet),
                 toggle: () => set('autoExportItemSet', !settings.autoExportItemSet)
@@ -1218,7 +1190,7 @@ function SettingsTab({
               {
                 key: 'enableNotifications',
                 title: 'Powiadomienia',
-                sub: 'Bannery zamiast skakania kart',
+                sub: 'Bannery faz meczu',
                 icon: Bell,
                 on: settings.enableNotifications !== false,
                 toggle: () => set('enableNotifications', settings.enableNotifications === false)
@@ -1251,45 +1223,6 @@ function SettingsTab({
                 </button>
               );
             })}
-          </div>
-
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 10,
-              flexWrap: 'wrap',
-              paddingTop: 10,
-              borderTop: '1px solid var(--border-1)'
-            }}
-          >
-            <div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-1)' }}>
-                Auto-Honorka po meczu
-              </div>
-              <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
-                Automatycznie honoruje znajomych z party lub MVP drużyny (na własną odpowiedzialność)
-              </div>
-            </div>
-            <select
-              className="clean-select"
-              style={{ minWidth: 190 }}
-              value={settings.autoHonorMode || 'off'}
-              onChange={(e) => {
-                const nextMode = e.target.value;
-                if (nextMode !== 'off' && !settings.riskAutomationAccepted && onToggleRiskAutomation) {
-                  onToggleRiskAutomation('autoHonorMode', nextMode);
-                } else {
-                  set('autoHonorMode', nextMode);
-                }
-              }}
-            >
-              <option value="off">Wyłączona (ręcznie)</option>
-              <option value="friends_then_mvp">Znajomi → potem MVP</option>
-              <option value="friends_only">Tylko znajomi z lobby</option>
-              <option value="mvp_only">MVP drużyny (najlepsze KDA)</option>
-            </select>
           </div>
         </div>
       </div>
@@ -1732,8 +1665,8 @@ function SettingsTab({
       </div>
       )}
 
-      {/* 6. HIDDEN DEVELOPER SETTINGS (ONLY VISIBLE WHEN UNLOCKED VIA 5× CLICK ON VERSION PILL!) */}
-      {settings.developerMode && (
+      {/* 6. HIDDEN DEVELOPER SETTINGS (ONLY UNDER DEVELOPER CATEGORY) */}
+      {settings.developerMode && showCat('developer') && (
         <div
           className="card-surface"
           style={{
@@ -1793,11 +1726,14 @@ function SettingsTab({
         </div>
       )}
 
-      {/* 7. OFFICIAL RIOT GAMES LEGAL JIBBER JABBER */}
-      <div className="card-surface" style={{ padding: '12px 16px' }}>
-        <div style={{ fontSize: 10.5, color: 'var(--text-3)', lineHeight: 1.5 }}>
-          ChaosHub isn&apos;t endorsed by Riot Games and doesn&apos;t reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+      {/* 7. OFFICIAL RIOT GAMES LEGAL JIBBER JABBER (IN UPDATES TAB) */}
+      {showCat('updates') && (
+        <div className="card-surface" style={{ padding: '12px 16px' }}>
+          <div style={{ fontSize: 12, color: 'var(--text-3)', lineHeight: 1.5 }}>
+            ChaosHub isn&apos;t endorsed by Riot Games and doesn&apos;t reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+          </div>
         </div>
+      )}
       </div>
 
       {/* SLEEK NATIVE IN-APP UPDATE PROGRESS MODAL (REPLACES BLACK POWERSHELL WINDOW!) */}

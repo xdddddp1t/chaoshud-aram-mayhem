@@ -164,6 +164,99 @@ fn is_match_busy_phase(phase: &str) -> bool {
     )
 }
 
+fn extract_tag_from_release_url(url: &str) -> Option<String> {
+    let (_, tail) = url.split_once("/releases/tag/")?;
+    let tag = tail.split(['?', '#', '/']).next()?.trim();
+    if tag.is_empty() {
+        None
+    } else {
+        Some(tag.to_string())
+    }
+}
+
+/// Rate-limit-free fallback when `api.github.com` returns HTTP 403 / 429 (60 req/hr unauthenticated limit).
+/// Resolves `https://github.com/{repo}/releases/latest` -> `/releases/tag/vX.Y.Z` and verifies `SHA256SUMS`
+/// directly over `github.com/releases/download/...` (not subject to REST API rate limits!).
+async fn check_update_via_web_redirect(
+    client: &Client,
+    state: &UpdaterState,
+) -> Option<UpdateCheckResult> {
+    let latest_url = format!("https://github.com/{}/releases/latest", GITHUB_REPO);
+    let resp = client.head(&latest_url).send().await.ok()?;
+    let final_url = resp.url().as_str().to_string();
+    let tag_name = extract_tag_from_release_url(&final_url)?;
+    parse_release_tag_v0(&tag_name)?;
+
+    let clean_latest = tag_name.trim_start_matches(['v', 'V']).to_string();
+    let update_available = is_release_newer(APP_VERSION, &tag_name);
+    let asset_url = format!(
+        "https://github.com/{}/releases/download/{}/{}",
+        GITHUB_REPO, tag_name, EXPECTED_ASSET_NAME
+    );
+    let sums_url = format!(
+        "https://github.com/{}/releases/download/{}/SHA256SUMS",
+        GITHUB_REPO, tag_name
+    );
+
+    let mut expected_sha256: Option<String> = None;
+    let mut asset_size_bytes: Option<u64> = None;
+
+    if update_available && is_allowed_github_url(&sums_url) && is_allowed_github_url(&asset_url) {
+        if let Ok(sr) = client.get(&sums_url).send().await {
+            if sr.status().is_success() {
+                if let Ok(text) = sr.text().await {
+                    expected_sha256 = parse_sha256sums_line(&text, EXPECTED_ASSET_NAME);
+                }
+            }
+        }
+        if let Ok(hr) = client.head(&asset_url).send().await {
+            if hr.status().is_success() {
+                asset_size_bytes = hr.content_length();
+            }
+        }
+        if let Ok(mut guard) = state.cached.lock() {
+            *guard = Some(CachedUpdateAsset {
+                version: clean_latest.clone(),
+                asset_url,
+                expected_sha256: expected_sha256.clone(),
+            });
+        }
+    }
+
+    let has_verified_checksum = expected_sha256.is_some();
+    let message = if update_available {
+        if has_verified_checksum {
+            format!(
+                "Dostępna nowa wersja v{} (zweryfikowano SHA-256 · tryb bez limitu API)!",
+                clean_latest
+            )
+        } else {
+            format!(
+                "Dostępna v{}, ale brak manifestu SHA-256 — pobierz z GitHuba.",
+                clean_latest
+            )
+        }
+    } else {
+        format!("ChaosHUD v{} jest aktualny.", APP_VERSION)
+    };
+
+    Some(UpdateCheckResult {
+        ok: true,
+        current_version: APP_VERSION.to_string(),
+        latest_version: Some(clean_latest),
+        update_available,
+        has_verified_checksum,
+        release_url: Some(final_url),
+        release_notes: format!(
+            "## ChaosHUD v{}\n\nSprawdzono bezpośrednio przez GitHub Releases (omijając limit zapytań API 403). Kliknij **Zainstaluj**, aby pobrać zweryfikowaną aktualizację.",
+            tag_name.trim_start_matches(['v', 'V'])
+        ),
+        published_at: None,
+        asset_size_bytes,
+        message,
+    })
+}
+
 pub async fn check_for_github_update(state: &UpdaterState) -> UpdateCheckResult {
     let client = match build_public_https_client(12) {
         Ok(c) => c,
@@ -192,6 +285,9 @@ pub async fn check_for_github_update(state: &UpdaterState) -> UpdateCheckResult 
     {
         Ok(r) => r,
         Err(e) => {
+            if let Some(fb) = check_update_via_web_redirect(&client, state).await {
+                return fb;
+            }
             return UpdateCheckResult {
                 ok: false,
                 current_version: APP_VERSION.to_string(),
@@ -208,17 +304,22 @@ pub async fn check_for_github_update(state: &UpdaterState) -> UpdateCheckResult 
     };
 
     if !resp.status().is_success() {
+        let code = resp.status().as_u16();
+        // Automatically bypass GitHub REST API rate-limit (HTTP 403 / 429) using web redirect!
+        if let Some(fb) = check_update_via_web_redirect(&client, state).await {
+            return fb;
+        }
         return UpdateCheckResult {
             ok: false,
             current_version: APP_VERSION.to_string(),
             latest_version: None,
             update_available: false,
             has_verified_checksum: false,
-            release_url: None,
+            release_url: Some(format!("https://github.com/{}/releases/latest", GITHUB_REPO)),
             release_notes: String::new(),
             published_at: None,
             asset_size_bytes: None,
-            message: format!("GitHub API zwrócił HTTP {}", resp.status().as_u16()),
+            message: format!("GitHub API zwrócił HTTP {} (limit zapytań — spróbuj ponownie za chwilę).", code),
         };
     }
 
@@ -651,5 +752,25 @@ mod tests {
         assert!(!is_match_busy_phase("lobby"));
         assert!(!is_match_busy_phase("menu"));
         assert!(!is_match_busy_phase("offline"));
+    }
+
+    #[test]
+    fn test_extract_tag_from_release_url() {
+        assert_eq!(
+            extract_tag_from_release_url(
+                "https://github.com/xdddddp1t/chaoshud-aram-mayhem/releases/tag/v0.8.1"
+            ),
+            Some("v0.8.1".to_string())
+        );
+        assert_eq!(
+            extract_tag_from_release_url(
+                "https://github.com/xdddddp1t/chaoshud-aram-mayhem/releases/tag/v0.8.1?foo=1"
+            ),
+            Some("v0.8.1".to_string())
+        );
+        assert_eq!(
+            extract_tag_from_release_url("https://github.com/xdddddp1t/chaoshud-aram-mayhem/releases"),
+            None
+        );
     }
 }

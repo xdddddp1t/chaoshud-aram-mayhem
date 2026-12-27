@@ -1918,57 +1918,62 @@ export default function App() {
           )}
         </div>
 
-        {/* AUTO-SAVED RUN AUGMENT SLOTS */}
-        <div className="run-slots-row">
-          {[0, 1, 2, 3].map((slotIdx) => {
-            const p = pickedAugObjects[slotIdx];
-            return (
-              <div
-                key={slotIdx}
-                className={`run-slot ${p ? 'filled' : ''}`}
-                onClick={() => p && togglePickAugment(p.id)}
-                title={
-                  p
-                    ? `${p.namePl || p.name} (kliknij, aby usunąć)`
-                    : `Karta #${slotIdx + 1} — zapisuje się automatycznie po kliknięciu w grze`
-                }
+        {/* AUTO-SAVED RUN AUGMENT SLOTS (SHOWN ONLY WHEN RELEVANT — NEVER CLUTTERING OPCJE/PROFIL!) */}
+        {(activeTab === 'gra' ||
+          activeTab === 'cards' ||
+          leagueStatus.phase === 'in_game' ||
+          pickedAugmentIds.length > 0) && (
+          <div className="run-slots-row">
+            {[0, 1, 2, 3].map((slotIdx) => {
+              const p = pickedAugObjects[slotIdx];
+              return (
+                <div
+                  key={slotIdx}
+                  className={`run-slot ${p ? 'filled' : ''}`}
+                  onClick={() => p && togglePickAugment(p.id)}
+                  title={
+                    p
+                      ? `${p.namePl || p.name} (kliknij, aby usunąć)`
+                      : `Karta #${slotIdx + 1} — zapisuje się automatycznie po kliknięciu w grze`
+                  }
+                >
+                  {p ? (
+                    <>
+                      {p.icon && <img src={p.icon} alt="" />}
+                      <span>{p.namePl || p.name}</span>
+                      <X size={10} />
+                    </>
+                  ) : (
+                    <span>#{slotIdx + 1}</span>
+                  )}
+                </div>
+              );
+            })}
+            {rustBridge.isDesktop && (
+              <button
+                className={`btn btn-xs ${hoverSync.active ? 'btn-cyan' : ''}`}
+                style={{ height: 24, padding: '0 8px', fontSize: 10.5 }}
+                onClick={() => {
+                  playSoftTap(settings.soundEffects, settings.soundVolume);
+                  rustBridge.setHoverSyncMode(!hoverSync.active, 15);
+                }}
+                title="Wczytaj posiadane karty z połowy meczu — najedź myszką na swoje ikonki w LoL-u (Alt+A)"
               >
-                {p ? (
-                  <>
-                    {p.icon && <img src={p.icon} alt="" />}
-                    <span>{p.namePl || p.name}</span>
-                    <X size={10} />
-                  </>
-                ) : (
-                  <span>#{slotIdx + 1}</span>
-                )}
-              </div>
-            );
-          })}
-          {rustBridge.isDesktop && (
-            <button
-              className={`btn btn-xs ${hoverSync.active ? 'btn-cyan' : ''}`}
-              style={{ height: 24, padding: '0 8px', fontSize: 10.5 }}
-              onClick={() => {
-                playSoftTap(settings.soundEffects, settings.soundVolume);
-                rustBridge.setHoverSyncMode(!hoverSync.active, 15);
-              }}
-              title="Wczytaj posiadane karty z połowy meczu — najedź myszką na swoje ikonki w LoL-u (Alt+A)"
-            >
-              <Target size={11} />
-              <span>{hoverSync.active ? `Najedź (${hoverSync.remainingSec}s)` : 'Wczytaj (Alt+A)'}</span>
-            </button>
-          )}
-          {pickedAugmentIds.length > 0 && (
-            <button
-              className="icon-btn-sm"
-              onClick={() => setPickedAugmentIds([])}
-              title="Wyczyść karty z tego meczu"
-            >
-              <RotateCcw size={12} />
-            </button>
-          )}
-        </div>
+                <Target size={11} />
+                <span>{hoverSync.active ? `Najedź (${hoverSync.remainingSec}s)` : 'Wczytaj (Alt+A)'}</span>
+              </button>
+            )}
+            {pickedAugmentIds.length > 0 && (
+              <button
+                className="icon-btn-sm"
+                onClick={() => setPickedAugmentIds([])}
+                title="Wyczyść karty z tego meczu"
+              >
+                <RotateCcw size={12} />
+              </button>
+            )}
+          </div>
+        )}
 
         {/* SLIM RAIL RIGHT HEADER CONTROLS (STATUS + CHAMPION PICKER + HUD PREVIEW) */}
         <div className="rail-header-actions">

@@ -7,24 +7,24 @@
 export const UI_SKINS = [
   {
     id: 'rail',
-    name: 'Slim Rail',
-    badge: 'Nowy · v0.8',
-    tag: 'Wąski pasek ikon 60 px · Ultra czysty',
-    desc: 'Maksimum przestrzeni roboczej, 5 ikon po lewej i elegancki pasek segmentowy u góry.'
+    name: 'Midnight Glass',
+    badge: 'Nowy · v0.9',
+    tag: 'Matowe szkło · Głęboki granat · Styl Arc',
+    desc: 'Półprzezroczyste karty szklane, poświata aurora i wąski pasek ikon po lewej.'
   },
   {
     id: 'atelier',
     name: 'Atelier',
     badge: 'Panel boczny',
     tag: 'Lewy pasek · Studio',
-    desc: 'Szerszy lewy pasek z tekstem, kartą statystyk i dolną stopką.'
+    desc: 'Ciemny grafit z szerszym panelem bocznym i dolną stopką.'
   },
   {
     id: 'classic',
     name: 'Klasyczny',
     badge: 'Górny pasek',
     tag: 'Górna belka · Carbon',
-    desc: 'Prosty układ z górną belką zakładek i wyraźnymi kartami.'
+    desc: 'Klasyczny układ z górną belką zakładek i wyraźnymi kartami.'
   }
 ];
 
@@ -42,12 +42,12 @@ export function applyUiSkinToDocument(uiSkin = 'rail') {
 }
 
 export const ACCENT_PRESETS = [
-  { id: 'champion', label: 'Auto (ARGB → Bohater)', hex: null },
-  { id: 'argb', label: 'ARGB Tęcza', hex: null },
-  { id: 'vodka', label: 'Pure Contrast', hex: '#ffffff', lightHex: '#181715' },
-  { id: 'prismatic', label: 'Prismatic Violet', hex: '#c084fc', lightHex: '#7c3aed' },
-  { id: 'mint', label: 'Cyber Mint', hex: '#34d399', lightHex: '#059669' },
-  { id: 'crimson', label: 'Crimson Pro', hex: '#fb7185', lightHex: '#e11d48' },
+  { id: 'champion', label: 'Aurora (Auto)', hex: null },
+  { id: 'argb', label: 'Aurora Płynna', hex: null },
+  { id: 'vodka', label: 'Ice Sky', hex: '#38bdf8', lightHex: '#181715' },
+  { id: 'prismatic', label: 'Indigo Violet', hex: '#a78bfa', lightHex: '#7c3aed' },
+  { id: 'mint', label: 'Glacier Mint', hex: '#34d399', lightHex: '#059669' },
+  { id: 'crimson', label: 'Rose Pulse', hex: '#fb7185', lightHex: '#e11d48' },
   { id: 'custom', label: 'Własny kolor', hex: null }
 ];
 

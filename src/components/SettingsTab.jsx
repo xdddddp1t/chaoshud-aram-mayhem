@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect, useCallback } from 'react';
 import {
   Palette,
   Monitor,
@@ -262,6 +262,47 @@ function SettingsTab({
   const [metaSyncing, setMetaSyncing] = useState(false);
   const [ocrDiag, setOcrDiag] = useState(null);
   const [ocrTesting, setOcrTesting] = useState(false);
+  const [releaseHistory, setReleaseHistory] = useState([]);
+  const [loadingReleases, setLoadingReleases] = useState(false);
+  const [rollbackTarget, setRollbackTarget] = useState(null);
+  const [lolFriendsList, setLolFriendsList] = useState([]);
+  const [loadingFriendsList, setLoadingFriendsList] = useState(false);
+
+  const loadFriendsForTrusted = useCallback(async () => {
+    if (!rustBridge.isDesktop) return;
+    setLoadingFriendsList(true);
+    try {
+      const list = await rustBridge.getOnlineFriends();
+      if (Array.isArray(list)) setLolFriendsList(list);
+    } catch (_) {
+    } finally {
+      setLoadingFriendsList(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeCat === 'automation' && rustBridge.isDesktop && lolFriendsList.length === 0) {
+      loadFriendsForTrusted();
+    }
+  }, [activeCat, lolFriendsList.length, loadFriendsForTrusted]);
+
+  const toggleTrustedPuuid = (puuid, label) => {
+    if (!puuid) return;
+    const cur = Array.isArray(settings.trustedFriendPuuids) ? settings.trustedFriendPuuids : [];
+    const curLabels = { ...(settings.trustedFriendLabels || {}) };
+    const exists = cur.includes(puuid);
+    const next = exists ? cur.filter((p) => p !== puuid) : [...cur, puuid];
+    if (exists) {
+      delete curLabels[puuid];
+    } else if (label) {
+      curLabels[puuid] = label;
+    }
+    onUpdateSettings({
+      ...settings,
+      trustedFriendPuuids: next,
+      trustedFriendLabels: curLabels
+    });
+  };
 
   const selectCategory = (id) => {
     setActiveCat(id);
@@ -317,11 +358,47 @@ function SettingsTab({
     if (!rustBridge.isDesktop || checkingUpdate) return;
     setCheckingUpdate(true);
     try {
-      const res = await rustBridge.checkForUpdate();
+      const includeBeta = Boolean(settings.developerMode && settings.betaUpdateChannel);
+      const res = await rustBridge.checkForUpdate(includeBeta);
       setUpdateInfo(res);
       if (res?.message && onToast) onToast(res.message);
     } finally {
       setCheckingUpdate(false);
+    }
+  };
+
+  const handleLoadReleaseHistory = async () => {
+    if (loadingReleases) return;
+    setLoadingReleases(true);
+    try {
+      const includeBeta = Boolean(settings.developerMode && settings.betaUpdateChannel);
+      const res = await rustBridge.listReleaseHistory(includeBeta);
+      if (res?.ok && Array.isArray(res.releases)) {
+        setReleaseHistory(res.releases);
+      } else if (res?.message && onToast) {
+        onToast(res.message);
+      }
+    } finally {
+      setLoadingReleases(false);
+    }
+  };
+
+  const handleConfirmRollback = async (rel) => {
+    if (!rel?.tag || installingUpdate) return;
+    setRollbackTarget(null);
+    setInstallingUpdate(true);
+    setUpdateProgress({ phase: 'starting', pct: 5, message: `Pobieranie ${rel.tag} (weryfikacja SHA-256)...` });
+    try {
+      const includeBeta = Boolean(settings.developerMode && settings.betaUpdateChannel);
+      const res = await rustBridge.installSpecificRelease(
+        rel.tag,
+        Boolean(settings.allowUpdateInMatch),
+        includeBeta
+      );
+      if (res?.message && onToast) onToast(res.message);
+      if (!res?.ok) setInstallingUpdate(false);
+    } catch {
+      setInstallingUpdate(false);
     }
   };
 
@@ -894,6 +971,107 @@ function SettingsTab({
               </div>
             ))}
 
+            {/* TRUSTED FRIENDS: AUTO-INVITE & AUTO-JOIN */}
+            <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div className="v31-row-between">
+                <div>
+                  <div className="v31-setting-title">Zaufani znajomi — Auto-Zaproszenie i Auto-Dołączenie</div>
+                  <div className="v31-setting-sub">
+                    Działa wyłącznie poza kolejką, wyborem postaci i grą (maks. 1 zaproszenie na sesję pokoju).
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="v31-btn"
+                  disabled={loadingFriendsList || !rustBridge.isDesktop}
+                  onClick={loadFriendsForTrusted}
+                  title="Odśwież listę znajomych online z klienta LoL"
+                >
+                  <RefreshCw size={12} className={loadingFriendsList ? 'spin-ico' : ''} />
+                  Znajomi
+                </button>
+              </div>
+
+              <div className="v31-row-between" style={{ paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
+                <div>
+                  <div className="v31-setting-title" style={{ fontSize: 12.5 }}>Auto-Zaproszenie do otwartego lobby</div>
+                  <div className="v31-setting-sub">Gdy zaufany znajomy pojawi się online w LoL i masz otwarte lobby ARAM: Mayhem.</div>
+                </div>
+                <SwitchBtn
+                  on={Boolean(settings.autoInviteTrustedFriends)}
+                  onToggle={() => set('autoInviteTrustedFriends', !settings.autoInviteTrustedFriends)}
+                  label="Auto-Zaproszenie zaufanych znajomych"
+                />
+              </div>
+
+              <div className="v31-row-between" style={{ paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
+                <div>
+                  <div className="v31-setting-title" style={{ fontSize: 12.5 }}>Auto-Dołączenie do zaproszeń</div>
+                  <div className="v31-setting-sub">Automatycznie akceptuje zaproszenie do pokoju od wybranego zaufanego znajomego.</div>
+                </div>
+                <SwitchBtn
+                  on={Boolean(settings.autoJoinTrustedFriends)}
+                  onToggle={() => set('autoJoinTrustedFriends', !settings.autoJoinTrustedFriends)}
+                  label="Auto-Dołączenie do zaufanych znajomych"
+                />
+              </div>
+
+              {(() => {
+                const trustedList = Array.isArray(settings.trustedFriendPuuids) ? settings.trustedFriendPuuids : [];
+                const labelsMap = settings.trustedFriendLabels || {};
+                const friendMap = new Map(lolFriendsList.filter((f) => f.puuid).map((f) => [f.puuid, f]));
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 7, paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
+                    <span className="v31-label">Wybrani zaufani znajomi ({trustedList.length})</span>
+                    {trustedList.length > 0 ? (
+                      <div className="v31-row" style={{ gap: 6 }}>
+                        {trustedList.map((puuid) => {
+                          const liveF = friendMap.get(puuid);
+                          const lbl = liveF?.gameName || labelsMap[puuid] || `Znajomy (${puuid.slice(0, 6)})`;
+                          return (
+                            <button
+                              key={puuid}
+                              type="button"
+                              className="v31-chip active"
+                              style={{ height: 26, fontSize: 11.5 }}
+                              title="Kliknij, aby usunąć z listy zaufanych"
+                              onClick={() => toggleTrustedPuuid(puuid, lbl)}
+                            >
+                              ★ {lbl} <X size={11} />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <span className="v31-muted" style={{ fontSize: 11.5 }}>
+                        Brak wybranych znajomych — kliknij znajomego poniżej lub gwiazdkę w Lobby.
+                      </span>
+                    )}
+
+                    {lolFriendsList.length > 0 && (
+                      <div className="v31-row" style={{ gap: 5, marginTop: 2 }}>
+                        {lolFriendsList
+                          .filter((f) => f.puuid && !trustedList.includes(f.puuid))
+                          .slice(0, 12)
+                          .map((f) => (
+                            <button
+                              key={f.puuid}
+                              type="button"
+                              className="v31-chip"
+                              style={{ height: 25, fontSize: 11.5 }}
+                              title={`Dodaj ${f.gameName} do zaufanych`}
+                              onClick={() => toggleTrustedPuuid(f.puuid, f.gameName)}
+                            >
+                              + {f.gameName}
+                            </button>
+                          ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+
             {/* DISCORD RPC CARD */}
             <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div className="v31-row-between">
@@ -1222,33 +1400,145 @@ function SettingsTab({
 
         {/* 6. DEWELOPER (HIDDEN UNLESS 5× CLICK UNLOCKED) */}
         {settings.developerMode && activeCat === 'developer' && (
-          <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div className="v31-row-between">
-              <span className="v31-title" style={{ color: '#fcd34d', fontSize: 14.5 }}>
-                <Terminal size={15} /> Tryb Dewelopera
-              </span>
-              <button
-                type="button"
-                className="v31-btn danger"
-                onClick={() => {
-                  set('developerMode', false);
-                  selectCategory('appearance');
-                }}
+          <>
+            <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="v31-row-between">
+                <span className="v31-title" style={{ color: '#fcd34d', fontSize: 14.5 }}>
+                  <Terminal size={15} /> Tryb Dewelopera
+                </span>
+                <button
+                  type="button"
+                  className="v31-btn danger"
+                  onClick={() => {
+                    set('developerMode', false);
+                    selectCategory('appearance');
+                  }}
+                >
+                  Ukryj Tryb Dewelopera
+                </button>
+              </div>
+              <div className="v31-row">
+                <button type="button" className="v31-btn" disabled={ocrTesting} onClick={handleTestOcr}>
+                  <ScanLine size={12} /> {ocrTesting ? 'Skanowanie...' : 'Testuj OCR kart'}
+                </button>
+                {ocrDiag && (
+                  <span className="v31-muted">
+                    {ocrDiag.ok ? `OK (${ocrDiag.ms} ms, ${ocrDiag.items.length} slotów)` : 'Brak wykrytych kart'}
+                  </span>
+                )}
+              </div>
+
+              <div
+                className="v31-row-between"
+                style={{ paddingTop: 10, borderTop: '1px solid var(--border-1)', gap: 14, flexWrap: 'nowrap' }}
               >
-                Ukryj Tryb Dewelopera
-              </button>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
+                  <span className="v31-setting-title">Kanał Beta (pre-release)</span>
+                  <span className="v31-muted" style={{ fontSize: 12 }}>
+                    Pozwala sprawdzać i pobierać testowe wydania pre-release z GitHuba (zwykli użytkownicy widzą tylko stabilne).
+                  </span>
+                </div>
+                <SwitchBtn
+                  on={Boolean(settings.betaUpdateChannel)}
+                  onToggle={() => set('betaUpdateChannel', !settings.betaUpdateChannel)}
+                  label="Kanał Beta (pre-release)"
+                />
+              </div>
             </div>
-            <div className="v31-row">
-              <button type="button" className="v31-btn" disabled={ocrTesting} onClick={handleTestOcr}>
-                <ScanLine size={12} /> {ocrTesting ? 'Skanowanie...' : 'Testuj OCR kart'}
-              </button>
-              {ocrDiag && (
-                <span className="v31-muted">
-                  {ocrDiag.ok ? `OK (${ocrDiag.ms} ms, ${ocrDiag.items.length} slotów)` : 'Brak wykrytych kart'}
+
+            <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div className="v31-row-between">
+                <div>
+                  <div className="v31-setting-title">Historia wersji / Rollback (SHA-256)</div>
+                  <div className="v31-setting-sub">
+                    Cofnij lub przełącz się na dowolne z ostatnich 8 wydań GitHub Releases (każdy plik weryfikowany SHA-256).
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="v31-btn"
+                  disabled={loadingReleases}
+                  onClick={handleLoadReleaseHistory}
+                >
+                  <RefreshCw size={12} className={loadingReleases ? 'spin-ico' : ''} />
+                  {loadingReleases ? 'Wczytuję...' : 'Wczytaj wersje'}
+                </button>
+              </div>
+
+              {rollbackTarget && (
+                <div
+                  className="v31-card"
+                  style={{
+                    background: 'rgba(245, 158, 11, 0.1)',
+                    borderColor: 'rgba(245, 158, 11, 0.45)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    padding: '10px 12px'
+                  }}
+                >
+                  <span style={{ fontSize: 12, color: '#fde68a' }}>
+                    Zainstalować <strong>{rollbackTarget.tag}</strong>? ChaosHub zweryfikuje SHA-256 i zrestartuje się na ok. 3 s.
+                  </span>
+                  <div className="v31-row" style={{ flexShrink: 0 }}>
+                    <button type="button" className="v31-btn" onClick={() => setRollbackTarget(null)}>
+                      Anuluj
+                    </button>
+                    <button type="button" className="v31-btn primary" onClick={() => handleConfirmRollback(rollbackTarget)}>
+                      Potwierdź
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {releaseHistory.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {releaseHistory.map((rel) => {
+                    const sizeMb = rel.assetSizeBytes ? `${(rel.assetSizeBytes / (1024 * 1024)).toFixed(2)} MB` : '';
+                    const dt = rel.publishedAt ? rel.publishedAt.slice(0, 10) : '';
+                    return (
+                      <div key={rel.tag} className="v31-setting-row" style={{ padding: '8px 10px' }}>
+                        <div className="v31-row" style={{ gap: 8 }}>
+                          <strong style={{ fontSize: 13, color: 'var(--text-1)' }}>{rel.tag}</strong>
+                          {rel.isCurrent && (
+                            <span className="v31-chip active" style={{ height: 20, fontSize: 10.5 }}>Obecna</span>
+                          )}
+                          <span
+                            className="v31-chip"
+                            style={{
+                              height: 20,
+                              fontSize: 10.5,
+                              color: rel.prerelease ? '#fde68a' : '#6ee7b7'
+                            }}
+                          >
+                            {rel.prerelease ? 'Beta' : 'Stabilna'}
+                          </span>
+                          <span className="v31-muted" style={{ fontSize: 11.5 }}>
+                            {[dt, sizeMb].filter(Boolean).join(' · ')}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          className="v31-btn"
+                          style={{ height: 28, fontSize: 11.5 }}
+                          disabled={rel.isCurrent || !rel.hasExe || installingUpdate}
+                          onClick={() => setRollbackTarget(rel)}
+                        >
+                          <ArrowDownToLine size={11} />
+                          {rel.isCurrent ? 'Aktywna' : 'Cofnij / Zainstaluj'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <span className="v31-muted" style={{ fontSize: 12 }}>
+                  Kliknij „Wczytaj wersje”, aby pobrać listę ostatnich wydań z GitHuba.
                 </span>
               )}
             </div>
-          </div>
+          </>
         )}
       </div>
 

@@ -113,6 +113,10 @@ fn build_public_https_client(timeout_secs: u64) -> Result<Client, String> {
         .map_err(|e| format!("Nie udało się utworzyć klienta HTTPS: {}", e))
 }
 
+/// Full SemVer 2.0 comparable rank: `(major, minor, patch, is_stable, pre_num)`.
+/// Ensures `0.33.0 < 0.34.0-beta.1 < 0.34.0-beta.2 < 0.34.0`!
+pub type SemverRank = (u32, u32, u32, bool, u32);
+
 pub fn parse_semver(raw: &str) -> Option<(u32, u32, u32)> {
     let clean = raw.trim().trim_start_matches(['v', 'V']);
     let core = clean.split(['-', '+']).next()?;
@@ -123,19 +127,41 @@ pub fn parse_semver(raw: &str) -> Option<(u32, u32, u32)> {
     Some((major, minor, patch))
 }
 
-/// Legacy bridge: older 3.x / 1.x releases map to (0, 3, 9) so 0.4.0+ is recognized as newer.
-pub fn effective_local_version(raw: &str) -> (u32, u32, u32) {
-    match parse_semver(raw) {
-        Some((0, mi, pa)) => (0, mi, pa),
-        Some((3, _, _)) | Some((1, _, _)) => (0, 3, 9),
-        Some(other) => other,
-        None => (0, 0, 0),
+pub fn parse_semver_rank(raw: &str) -> Option<SemverRank> {
+    let clean = raw.trim().trim_start_matches(['v', 'V']);
+    let without_build = clean.split('+').next()?;
+    let (core, pre_opt) = match without_build.split_once('-') {
+        Some((c, p)) => (c, Some(p)),
+        None => (without_build, None),
+    };
+    let (major, minor, patch) = parse_semver(core)?;
+    match pre_opt {
+        None => Some((major, minor, patch, true, 0)),
+        Some(pre) => {
+            // Extract numeric trailer (e.g. "beta.2" -> 2, "rc.1" -> 1, "alpha" -> 0)
+            let pre_num = pre
+                .rsplit(['.', '-', '_'])
+                .find_map(|tok| tok.parse::<u32>().ok())
+                .unwrap_or(0);
+            Some((major, minor, patch, false, pre_num))
+        }
     }
 }
 
-/// Only accepts `v0.x.y` (major == 0) release tags so legacy `v3.7` / `v3.8` / `v3.9` tags are never treated as newer!
-pub fn parse_release_tag_v0(tag: &str) -> Option<(u32, u32, u32)> {
-    let v = parse_semver(tag)?;
+/// Legacy bridge: older 3.x / 1.x releases map to (0, 3, 9, true, 0) so 0.4.0+ is recognized as newer.
+pub fn effective_local_version(raw: &str) -> SemverRank {
+    match parse_semver_rank(raw) {
+        Some((0, mi, pa, st, pn)) => (0, mi, pa, st, pn),
+        Some((3, _, _, _, _)) | Some((1, _, _, _, _)) => (0, 3, 9, true, 0),
+        Some(other) => other,
+        None => (0, 0, 0, true, 0),
+    }
+}
+
+/// Only accepts `v0.x.y` (major == 0) release tags (including `-beta.N` prereleases)
+/// so legacy `v3.7` / `v3.8` / `v3.9` tags are never treated as newer!
+pub fn parse_release_tag_v0(tag: &str) -> Option<SemverRank> {
+    let v = parse_semver_rank(tag)?;
     if v.0 == 0 {
         Some(v)
     } else {
@@ -284,7 +310,32 @@ async fn check_update_via_web_redirect(
     })
 }
 
-pub async fn check_for_github_update(state: &UpdaterState) -> UpdateCheckResult {
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReleaseHistoryEntry {
+    pub tag: String,
+    pub version: String,
+    pub prerelease: bool,
+    pub published_at: Option<String>,
+    pub release_url: String,
+    pub asset_size_bytes: Option<u64>,
+    pub has_exe: bool,
+    pub is_current: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReleaseHistoryResult {
+    pub ok: bool,
+    pub current_version: String,
+    pub releases: Vec<ReleaseHistoryEntry>,
+    pub message: String,
+}
+
+pub async fn check_for_github_update(
+    state: &UpdaterState,
+    include_prereleases: bool,
+) -> UpdateCheckResult {
     let client = match build_public_https_client(12) {
         Ok(c) => c,
         Err(e) => {
@@ -368,12 +419,13 @@ pub async fn check_for_github_update(state: &UpdaterState) -> UpdateCheckResult 
         }
     };
 
-    // Pick the highest published non-draft, non-prerelease `v0.x.y` release
+    // Pick the highest published non-draft `v0.x.y` release (strictly non-prerelease unless Dev Beta channel is ON!)
     let best = releases
         .into_iter()
         .filter(|r| {
-            !r.get("draft").and_then(|v| v.as_bool()).unwrap_or(true)
-                && !r.get("prerelease").and_then(|v| v.as_bool()).unwrap_or(true)
+            let is_draft = r.get("draft").and_then(|v| v.as_bool()).unwrap_or(true);
+            let is_pre = r.get("prerelease").and_then(|v| v.as_bool()).unwrap_or(true);
+            !is_draft && (include_prereleases || !is_pre)
         })
         .filter_map(|r| {
             let tag = r.get("tag_name").and_then(|v| v.as_str())?.to_string();
@@ -527,6 +579,270 @@ pub async fn check_for_github_update(state: &UpdaterState) -> UpdateCheckResult 
         asset_size_bytes,
         message,
     }
+}
+
+/// List recent GitHub releases for Developer Mode Rollback / Version Switcher (max 8 entries).
+pub async fn list_github_releases(include_prereleases: bool) -> ReleaseHistoryResult {
+    let err_res = |msg: String| ReleaseHistoryResult {
+        ok: false,
+        current_version: APP_VERSION.to_string(),
+        releases: Vec::new(),
+        message: msg,
+    };
+    let client = match build_public_https_client(12) {
+        Ok(c) => c,
+        Err(e) => return err_res(e),
+    };
+    let url = format!(
+        "https://api.github.com/repos/{}/releases?per_page=10",
+        GITHUB_REPO
+    );
+    let resp = match client
+        .get(&url)
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => r,
+        Ok(r) => {
+            return err_res(format!(
+                "GitHub API zwrócił HTTP {} (spróbuj za chwilę).",
+                r.status().as_u16()
+            ))
+        }
+        Err(e) => return err_res(format!("Błąd połączenia z GitHubem: {}", e)),
+    };
+    let list: Vec<Value> = match resp.json().await {
+        Ok(v) => v,
+        Err(e) => return err_res(format!("Błąd parsowania listy wydań: {}", e)),
+    };
+
+    let cur_sem = effective_local_version(APP_VERSION);
+    let mut entries = Vec::new();
+    for rel in list {
+        if rel.get("draft").and_then(|v| v.as_bool()).unwrap_or(true) {
+            continue;
+        }
+        let pre = rel
+            .get("prerelease")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        if pre && !include_prereleases {
+            continue;
+        }
+        let Some(tag) = rel.get("tag_name").and_then(|v| v.as_str()) else {
+            continue;
+        };
+        let Some(parsed) = parse_release_tag_v0(tag) else {
+            continue;
+        };
+        let clean_ver = tag.trim_start_matches(['v', 'V']).to_string();
+        let release_url = rel
+            .get("html_url")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let published_at = rel
+            .get("published_at")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string());
+        let assets = rel
+            .get("assets")
+            .and_then(|v| v.as_array())
+            .cloned()
+            .unwrap_or_default();
+        let exe_asset = assets.iter().find(|a| {
+            a.get("name")
+                .and_then(|v| v.as_str())
+                .map(|n| n.eq_ignore_ascii_case(EXPECTED_ASSET_NAME))
+                .unwrap_or(false)
+        });
+        let has_exe = exe_asset.is_some();
+        let asset_size_bytes = exe_asset
+            .and_then(|a| a.get("size"))
+            .and_then(|v| v.as_u64());
+        entries.push(ReleaseHistoryEntry {
+            tag: tag.to_string(),
+            version: clean_ver,
+            prerelease: pre,
+            published_at,
+            release_url,
+            asset_size_bytes,
+            has_exe,
+            is_current: parsed == cur_sem,
+        });
+        if entries.len() >= 8 {
+            break;
+        }
+    }
+
+    ReleaseHistoryResult {
+        ok: true,
+        current_version: APP_VERSION.to_string(),
+        message: format!("Wczytano {} ostatnich wydań z GitHuba.", entries.len()),
+        releases: entries,
+    }
+}
+
+/// Developer Mode Rollback / Specific Version Install — ALWAYS enforces GitHub host allowlist + SHA-256 verification!
+pub async fn install_specific_github_release(
+    app: &AppHandle,
+    state: &UpdaterState,
+    tag: &str,
+    current_league_phase: &str,
+    allow_in_match: bool,
+    include_prereleases: bool,
+) -> UpdateInstallResult {
+    let clean_tag = tag.trim();
+    if parse_release_tag_v0(clean_tag).is_none()
+        || !clean_tag
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+    {
+        return UpdateInstallResult {
+            ok: false,
+            restarting: false,
+            message: "Nieprawidłowy tag wydania.".to_string(),
+        };
+    }
+
+    let client = match build_public_https_client(15) {
+        Ok(c) => c,
+        Err(e) => {
+            return UpdateInstallResult {
+                ok: false,
+                restarting: false,
+                message: e,
+            }
+        }
+    };
+    let url = format!(
+        "https://api.github.com/repos/{}/releases/tags/{}",
+        GITHUB_REPO, clean_tag
+    );
+    let resp = match client
+        .get(&url)
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => r,
+        Ok(r) => {
+            return UpdateInstallResult {
+                ok: false,
+                restarting: false,
+                message: format!(
+                    "Nie znaleziono wydania {} na GitHubie (HTTP {}).",
+                    clean_tag,
+                    r.status().as_u16()
+                ),
+            }
+        }
+        Err(e) => {
+            return UpdateInstallResult {
+                ok: false,
+                restarting: false,
+                message: format!("Błąd pobierania metadanych wydania: {}", e),
+            }
+        }
+    };
+    let Ok(rel) = resp.json::<Value>().await else {
+        return UpdateInstallResult {
+            ok: false,
+            restarting: false,
+            message: "Nieprawidłowa odpowiedź GitHub API dla tego wydania.".to_string(),
+        };
+    };
+    if rel.get("draft").and_then(|v| v.as_bool()).unwrap_or(true) {
+        return UpdateInstallResult {
+            ok: false,
+            restarting: false,
+            message: "Wersje robocze (draft) nie są obsługiwane.".to_string(),
+        };
+    }
+    let is_pre = rel
+        .get("prerelease")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    if is_pre && !include_prereleases {
+        return UpdateInstallResult {
+            ok: false,
+            restarting: false,
+            message: "Włącz kanał Beta, aby instalować wydania pre-release.".to_string(),
+        };
+    }
+
+    let assets = rel
+        .get("assets")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let Some(exe_asset) = assets.iter().find(|a| {
+        a.get("name")
+            .and_then(|v| v.as_str())
+            .map(|n| n.eq_ignore_ascii_case(EXPECTED_ASSET_NAME))
+            .unwrap_or(false)
+    }) else {
+        return UpdateInstallResult {
+            ok: false,
+            restarting: false,
+            message: format!("Wydanie {} nie zawiera pliku {}.", clean_tag, EXPECTED_ASSET_NAME),
+        };
+    };
+    let asset_url = exe_asset
+        .get("browser_download_url")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    if !is_allowed_github_url(&asset_url) {
+        return UpdateInstallResult {
+            ok: false,
+            restarting: false,
+            message: "Zablokowano niedozwolony adres pobierania.".to_string(),
+        };
+    }
+
+    let mut expected_sha256 = exe_asset
+        .get("digest")
+        .and_then(|v| v.as_str())
+        .and_then(parse_github_sha256_digest);
+    if expected_sha256.is_none() {
+        if let Some(sums_asset) = assets.iter().find(|a| {
+            a.get("name")
+                .and_then(|v| v.as_str())
+                .map(|n| {
+                    n.eq_ignore_ascii_case("SHA256SUMS")
+                        || n.eq_ignore_ascii_case("SHA256SUMS.txt")
+                })
+                .unwrap_or(false)
+        }) {
+            if let Some(sums_url) = sums_asset
+                .get("browser_download_url")
+                .and_then(|v| v.as_str())
+            {
+                if is_allowed_github_url(sums_url) {
+                    if let Ok(sr) = client.get(sums_url).send().await {
+                        if sr.status().is_success() {
+                            if let Ok(text) = sr.text().await {
+                                expected_sha256 =
+                                    parse_sha256sums_line(&text, EXPECTED_ASSET_NAME);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if let Ok(mut guard) = state.cached.lock() {
+        *guard = Some(CachedUpdateAsset {
+            version: clean_tag.trim_start_matches(['v', 'V']).to_string(),
+            asset_url,
+            expected_sha256,
+        });
+    }
+
+    download_and_apply_update(app, state, current_league_phase, allow_in_match).await
 }
 
 pub async fn download_and_apply_update(
@@ -892,5 +1208,15 @@ mod tests {
             extract_tag_from_release_url("https://github.com/xdddddp1t/chaoshud-aram-mayhem/releases"),
             None
         );
+    }
+
+    #[test]
+    fn test_prerelease_semver_ordering() {
+        assert!(is_release_newer("0.33.0", "v0.34.0-beta.1"));
+        assert!(!is_release_newer("0.34.0-beta.1", "v0.34.0-beta.1"));
+        assert!(is_release_newer("0.34.0-beta.1", "v0.34.0-beta.2"));
+        assert!(is_release_newer("0.34.0-beta.1", "v0.34.0"));
+        assert!(!is_release_newer("0.34.0", "v0.34.0-beta.1"));
+        assert!(!is_release_newer("0.34.0-beta.1", "v0.33.0"));
     }
 }

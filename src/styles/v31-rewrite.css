@@ -2388,3 +2388,152 @@ html:not(.overlay-mode) .honor-stage-wrap {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* =========================================================
+   v0.34.0 — LOBBY AMBIENT MOTION (0% IDLE CPU), PROFILE POLISH,
+   5V5 MATCH DETAIL MODAL & DRUŻYNY CARD BACK REAL DATA
+   ========================================================= */
+@keyframes v31OrbDriftA {
+  0%, 100% { transform: translate3d(-12%, -8%, 0) scale(1); }
+  50% { transform: translate3d(14%, 10%, 0) scale(1.12); }
+}
+@keyframes v31OrbDriftB {
+  0%, 100% { transform: translate3d(12%, 10%, 0) scale(1.06); }
+  50% { transform: translate3d(-14%, -10%, 0) scale(0.94); }
+}
+@keyframes v31RingSpin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+.party-stage-open {
+  position: relative;
+  overflow: hidden;
+}
+.v31-lobby-ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+.party-stage-open > *:not(.v31-lobby-ambient) {
+  position: relative;
+  z-index: 1;
+}
+.v31-lobby-ambient .v31-orb {
+  position: absolute;
+  width: 340px;
+  height: 340px;
+  border-radius: 50%;
+  opacity: 0.14;
+  will-change: transform;
+}
+.v31-lobby-ambient .v31-orb.a {
+  top: -80px;
+  left: 18%;
+  background: radial-gradient(circle, var(--accent, #818cf8) 0%, transparent 70%);
+  animation: v31OrbDriftA 18s ease-in-out infinite;
+}
+.v31-lobby-ambient .v31-orb.b {
+  bottom: -110px;
+  right: 16%;
+  background: radial-gradient(circle, #38bdf8 0%, transparent 70%);
+  animation: v31OrbDriftB 22s ease-in-out infinite;
+}
+.v31-lobby-ambient .v31-ring {
+  position: absolute;
+  top: 52%;
+  left: 50%;
+  width: 460px;
+  height: 460px;
+  border-radius: 50%;
+  border: 1px dashed rgba(255, 255, 255, 0.05);
+  will-change: transform;
+  animation: v31RingSpin 68s linear infinite;
+}
+/* Pause ALL decorative animations when window is hidden / unfocused / reduced motion -> ~0% CPU! */
+@media (prefers-reduced-motion: reduce) {
+  .v31-lobby-ambient * {
+    animation-play-state: paused !important;
+  }
+}
+html.ch-window-idle .v31-lobby-ambient .v31-orb,
+html.ch-window-idle .v31-lobby-ambient .v31-ring {
+  animation-play-state: paused !important;
+}
+
+/* Profile Contrast, Density & Clickable 5v5 Match Rows */
+.v31-match-clickable {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+.v31-match-clickable:hover {
+  background: rgba(255, 255, 255, 0.055);
+  border-color: var(--border-2, rgba(255, 255, 255, 0.16));
+  transform: translateY(-1px);
+}
+.v31-match-chev {
+  color: var(--text-3, #949ba4);
+  flex-shrink: 0;
+  transition: transform 0.14s ease, color 0.14s ease;
+}
+.v31-match-clickable:hover .v31-match-chev {
+  color: var(--text-1, #f2f3f5);
+  transform: translateX(2px);
+}
+.v31-match-detail-modal {
+  width: min(920px, 94vw);
+  max-width: 920px;
+}
+
+/* Enriched Drużyny Card Back Metrics */
+.live-card-overlay {
+  padding: 7px 8px !important;
+  gap: 5px !important;
+  overflow-y: auto !important;
+}
+.live-overlay-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 2px;
+}
+.live-ov-metric {
+  padding: 4px 6px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.live-ov-m-lbl {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #949ba4;
+  font-weight: 700;
+}
+.live-ov-m-val {
+  font-size: 11px;
+  font-weight: 800;
+  color: #f2f3f5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 1200px) {
+  .v31-prof-hero {
+    padding: 16px 18px;
+  }
+  .v31-prof-grid {
+    gap: 10px;
+  }
+  .v31-match-meta {
+    min-width: 56px;
+  }
+}

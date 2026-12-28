@@ -400,12 +400,12 @@ export default function App() {
     [pushNotification]
   );
 
-  // Poll LCU Party Invitations & Friend Requests every 12s (paused when hidden or in-game) -> clickable Accept / Decline notifications!
+  // Poll LCU Party Invitations & Friend Requests every 12s (paused in-game; keeps Auto-Join alive in background when enabled!)
   useEffect(() => {
     if (!rustBridge.isDesktop || !leagueStatus.connected || leagueStatus.phase === 'in_game') return;
     let alive = true;
     const checkInvites = async () => {
-      if (document.hidden) return;
+      if (document.hidden && !settingsRef.current?.autoJoinTrustedFriends) return;
       try {
         const list = await rustBridge.getPendingInvites();
         if (!alive || !Array.isArray(list)) return;
@@ -421,7 +421,10 @@ export default function App() {
             : [];
           const phaseNow = leagueStatus.phase || 'offline';
           const safeAutoJoinPhase =
-            (phaseNow === 'lobby' || phaseNow === 'offline' || phaseNow === 'none') &&
+            (phaseNow === 'lobby' ||
+              phaseNow === 'menu' ||
+              phaseNow === 'offline' ||
+              phaseNow === 'none') &&
             !leagueStatus.inQueue &&
             !leagueStatus.readyCheckActive;
           const alreadyInGroup = (leagueStatus.partyLobby?.members?.length || 0) >= 2;
@@ -2048,8 +2051,11 @@ export default function App() {
     if (!rustBridge.isDesktop) return;
     let alive = true;
     const t = setTimeout(() => {
+      const includeBeta = Boolean(
+        settingsRef.current?.developerMode && settingsRef.current?.betaUpdateChannel
+      );
       rustBridge
-        .checkForUpdate()
+        .checkForUpdate(includeBeta)
         .then((res) => {
           if (alive && res?.ok && res?.updateAvailable && res?.latestVersion) {
             setAvailableUpdateVersion(res.latestVersion);
@@ -2062,6 +2068,75 @@ export default function App() {
       clearTimeout(t);
     };
   }, []);
+
+  // Pause decorative Lobby CSS animations whenever window is hidden / unfocused (~0% idle CPU!)
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.classList.toggle('ch-window-idle', !windowActive);
+    return () => document.documentElement.classList.remove('ch-window-idle');
+  }, [windowActive]);
+
+  const applySharedBuildFromParty = useCallback(
+    (sharedBuild) => {
+      if (!sharedBuild?.championId) return;
+      const targetChamp = getChampionById(sharedBuild.championId);
+      const cid = targetChamp?.id || sharedBuild.championId;
+      const newId = `shared_${cid}_${Date.now()}`;
+      const built = {
+        id: newId,
+        name: String(sharedBuild.name || 'Build z party').slice(0, 40),
+        badge: 'PARTY',
+        damageType: 'AP',
+        style: 'custom',
+        description: `Build udostępniony w party dla ${targetChamp?.name || cid}.`,
+        isCustom: true,
+        starter: Array.isArray(sharedBuild.starter) ? sharedBuild.starter : [],
+        boots: Array.isArray(sharedBuild.boots) ? sharedBuild.boots : [],
+        core: Array.isArray(sharedBuild.core) ? sharedBuild.core : [],
+        situational: Array.isArray(sharedBuild.situational) ? sharedBuild.situational : []
+      };
+      const curCfg = settingsRef.current || DEFAULT_SETTINGS;
+      const existing = curCfg.customBuilds?.[cid] || [];
+      const nextCustom = {
+        ...(curCfg.customBuilds || {}),
+        [cid]: [built, ...existing.filter((b) => b.name !== built.name)].slice(0, 6)
+      };
+      updateSettings({ ...curCfg, customBuilds: nextCustom });
+      setChampionId(cid);
+      manualBuildSelectedRef.current = true;
+      setBuildId(newId);
+      showToast(`Zastosowano build z party: ${built.name} (${targetChamp?.name || cid})!`);
+    },
+    [updateSettings, showToast]
+  );
+
+  const handleShareBuildToParty = useCallback(
+    async (champObj, buildObj) => {
+      const code = sharedRoomCodeRef.current;
+      const tok = sharedRoomTokenRef.current;
+      if (!code || !tok) {
+        showToast('Wejdź do lobby ze znajomymi (Lobby Sync), aby udostępnić build.');
+        return;
+      }
+      if (!champObj?.id || !buildObj) return;
+      const payload = {
+        championId: champObj.id,
+        championName: champObj.name || champObj.id,
+        name: buildObj.name || `Build ${champObj.name}`,
+        starter: Array.isArray(buildObj.starter) ? buildObj.starter : [],
+        boots: Array.isArray(buildObj.boots) ? buildObj.boots : [],
+        core: Array.isArray(buildObj.core) ? buildObj.core : [],
+        situational: Array.isArray(buildObj.situational) ? buildObj.situational : []
+      };
+      const res = await rustBridge.partyRoomShareBuild(code, tok, payload);
+      if (res?.ok) {
+        showToast(`Wysłano build „${payload.name}” do znajomych w party!`);
+      } else {
+        showToast(res?.message || 'Nie udało się wysłać buildu do party.');
+      }
+    },
+    [showToast]
+  );
 
   const myRoomProfile = useMemo(() => {
     const prof = leagueStatus?.summonerProfile || null;
@@ -2117,6 +2192,16 @@ export default function App() {
         if (act && act.bySlot !== room.mySlot) {
           if (act.type === 'ping') {
             showToast(`Wspólny Lider: Ping od slotu #${act.bySlot} — gotowi do gry!`);
+          } else if (act.type === 'share_build' && act.build?.championId) {
+            const sender = act.byLabel || `Slot #${act.bySlot}`;
+            pushNotification({
+              title: `${sender} udostępnił build (${act.build.championName || act.build.championId})`,
+              body: act.build.name || 'Własny build z party',
+              tone: 'accent',
+              ttlMs: 22000,
+              actionLabel: 'Zastosuj build',
+              onAction: () => applySharedBuildFromParty(act.build)
+            });
           } else if (act.type === 'start_queue' || act.type === 'stop_queue') {
             const curLg = leagueStatusRef.current;
             const amLolLeader = Boolean(curLg?.partyLobby?.members?.find((m) => m.isMe)?.isLeader);
@@ -2135,7 +2220,7 @@ export default function App() {
         persistRoomSession(room.code, tok, sharedRoomSeqRef.current, sharedRoomReady);
       }
     },
-    [handleToggleQueue, showToast, persistRoomSession, sharedRoomReady]
+    [handleToggleQueue, showToast, pushNotification, applySharedBuildFromParty, persistRoomSession, sharedRoomReady]
   );
 
   // Restore active Shared Party Room from sessionStorage on cold mount (if webview reloaded)
@@ -2215,12 +2300,11 @@ export default function App() {
       const phase = leagueStatusRef.current?.phase || 'offline';
       const inMatch =
         phase === 'in_game' ||
-        phase === 'champ_select' ||
         phase === 'loading' ||
         phase === 'game_start' ||
         phase === 'reconnect' ||
         phase === 'end_of_game';
-      timerId = setTimeout(tick, inMatch ? 15000 : 2000);
+      timerId = setTimeout(tick, inMatch ? 15000 : phase === 'champ_select' ? 2500 : 2000);
     };
 
     timerId = setTimeout(tick, 1800);
@@ -3173,6 +3257,8 @@ export default function App() {
                 settings={settings}
                 onUpdateSettings={updateSettings}
                 sharedRoomCtrl={sharedRoomCtrl}
+                onShareBuild={handleShareBuildToParty}
+                canShareToParty={Boolean(sharedRoom?.code)}
                 onToggleRiskAutomation={handleToggleRiskAutomation}
                 onTogglePick={togglePickAugment}
                 onToggleFavorite={handleToggleFavorite}
@@ -3585,6 +3671,8 @@ export default function App() {
           languageMode={settings.languageMode}
           onSave={handleSaveCustomBuild}
           onDelete={handleDeleteCustomBuild}
+          onShareBuild={handleShareBuildToParty}
+          canShareToParty={Boolean(sharedRoom?.code)}
           onClose={() => setBuildEditorOpen(false)}
         />
       )}

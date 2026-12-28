@@ -338,6 +338,18 @@ pub struct LcuMatchHistoryPayload {
     pub message: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LcuMatchDetailPayload {
+    pub ok: bool,
+    pub game_id: i64,
+    pub duration: u64,
+    pub queue_id: i64,
+    pub local_team_id: i64,
+    pub players: Vec<EogPlayerStats>,
+    pub message: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct EogPlayerStats {
@@ -1090,6 +1102,184 @@ pub fn read_lol_hud_config() -> LolHudConfig {
 }
 
 /// Fetch current summoner Riot ID, region, and recent official ARAM / ARAM: Mayhem matches directly from LCU!
+/// Fetch full 10-player 5v5 match summary on demand from LCU `/lol-match-history/v1/games/{gameId}`!
+pub async fn lcu_fetch_match_detail(client: &Client, game_id: i64) -> LcuMatchDetailPayload {
+    let empty = |msg: &str| LcuMatchDetailPayload {
+        ok: false,
+        game_id,
+        duration: 0,
+        queue_id: 0,
+        local_team_id: 100,
+        players: Vec::new(),
+        message: msg.to_string(),
+    };
+    if game_id <= 0 {
+        return empty("Brak identyfikatora meczu LCU.");
+    }
+    let Some(lock) = read_lockfile() else {
+        return empty("Klient LoL nie jest uruchomiony.");
+    };
+    let base = lock.base_url();
+    let auth = lock.auth_header();
+
+    let mut local_sid = 0i64;
+    let mut local_puuid = String::new();
+    if let Ok(r) = client
+        .get(format!("{}/lol-summoner/v1/current-summoner", base))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        if r.status().is_success() {
+            if let Ok(v) = r.json::<Value>().await {
+                local_sid = v.get("summonerId").and_then(|x| x.as_i64()).unwrap_or(0);
+                local_puuid = v
+                    .get("puuid")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string();
+            }
+        }
+    }
+
+    let resp = match client
+        .get(format!("{}/lol-match-history/v1/games/{}", base, game_id))
+        .header("Authorization", &auth)
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => r,
+        Ok(r) => return empty(&format!("Brak danych meczu w LCU (HTTP {}).", r.status().as_u16())),
+        Err(_) => return empty("Nie udało się pobrać szczegółów meczu z LCU."),
+    };
+    let Ok(val) = resp.json::<Value>().await else {
+        return empty("Nieprawidłowa odpowiedź LCU dla szczegółów meczu.");
+    };
+
+    let duration = val
+        .get("gameDuration")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
+    let queue_id = val.get("queueId").and_then(|v| v.as_i64()).unwrap_or(0);
+
+    let mut idents: HashMap<i64, (String, String, i64, String)> = HashMap::new();
+    if let Some(arr) = val.get("participantIdentities").and_then(|v| v.as_array()) {
+        for pi in arr {
+            let pid = pi.get("participantId").and_then(|v| v.as_i64()).unwrap_or(0);
+            if let Some(pl) = pi.get("player") {
+                let gname = pl
+                    .get("gameName")
+                    .and_then(|v| v.as_str())
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .or_else(|| {
+                        pl.get("summonerName")
+                            .and_then(|v| v.as_str())
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty())
+                    })
+                    .unwrap_or("Gracz")
+                    .to_string();
+                let tag = pl
+                    .get("tagLine")
+                    .and_then(|v| v.as_str())
+                    .map(str::trim)
+                    .unwrap_or("");
+                let rid = if !tag.is_empty() {
+                    format!("{}#{}", gname, tag)
+                } else {
+                    gname.clone()
+                };
+                let sid = pl.get("summonerId").and_then(|v| v.as_i64()).unwrap_or(0);
+                let puuid = pl
+                    .get("puuid")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                idents.insert(pid, (gname, rid, sid, puuid));
+            }
+        }
+    }
+
+    let mut players = Vec::new();
+    let mut local_team_id = 100i64;
+    if let Some(arr) = val.get("participants").and_then(|v| v.as_array()) {
+        for p in arr {
+            let pid = p.get("participantId").and_then(|v| v.as_i64()).unwrap_or(0);
+            let champion_key = p.get("championId").and_then(|v| v.as_i64()).unwrap_or(0);
+            let team_id = p.get("teamId").and_then(|v| v.as_i64()).unwrap_or(100);
+            let (summoner_name, riot_id, sid, puuid) = idents
+                .get(&pid)
+                .cloned()
+                .unwrap_or_else(|| (format!("Gracz {}", pid), String::new(), 0, String::new()));
+            let is_local = (!local_puuid.is_empty() && puuid == local_puuid)
+                || (local_sid > 0 && sid == local_sid);
+            if is_local {
+                local_team_id = team_id;
+            }
+            let st = p.get("stats").unwrap_or(&Value::Null);
+            let mut items = Vec::new();
+            for slot in ["item0", "item1", "item2", "item3", "item4", "item5"] {
+                let iid = st.get(slot).and_then(|v| v.as_i64()).unwrap_or(0);
+                if iid > 0 && iid != 2052 && iid != 220013 {
+                    items.push(iid);
+                }
+            }
+            let cs = st
+                .get("totalMinionsKilled")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0)
+                + st.get("neutralMinionsKilled")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0);
+            players.push(EogPlayerStats {
+                summoner_name,
+                riot_id,
+                champion_key,
+                team_id,
+                is_local,
+                kills: st.get("kills").and_then(|v| v.as_u64()).unwrap_or(0) as u32,
+                deaths: st.get("deaths").and_then(|v| v.as_u64()).unwrap_or(0) as u32,
+                assists: st.get("assists").and_then(|v| v.as_u64()).unwrap_or(0) as u32,
+                damage_to_champs: st
+                    .get("totalDamageDealtToChampions")
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(0),
+                damage_taken: st
+                    .get("totalDamageTaken")
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(0),
+                total_heal: st.get("totalHeal").and_then(|v| v.as_i64()).unwrap_or(0),
+                total_shielded: st
+                    .get("totalDamageShieldedOnTeammates")
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(0),
+                cc_time: st
+                    .get("timeCCingOthers")
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(0),
+                gold_earned: st.get("goldEarned").and_then(|v| v.as_i64()).unwrap_or(0),
+                cs: cs as u32,
+                largest_multi_kill: st
+                    .get("largestMultiKill")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0) as u32,
+                items,
+            });
+        }
+    }
+
+    LcuMatchDetailPayload {
+        ok: !players.is_empty(),
+        game_id,
+        duration,
+        queue_id,
+        local_team_id,
+        players,
+        message: "OK".to_string(),
+    }
+}
+
 pub async fn lcu_fetch_match_history(client: &Client) -> LcuMatchHistoryPayload {
     let lock = match read_lockfile() {
         Some(l) => l,

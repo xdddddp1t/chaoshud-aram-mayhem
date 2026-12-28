@@ -19,6 +19,7 @@ use party_room::{
     party_room_action as rpc_party_action, party_room_configure as rpc_party_configure,
     party_room_create as rpc_party_create, party_room_join as rpc_party_join,
     party_room_leave as rpc_party_leave, party_room_poll as rpc_party_poll,
+    party_room_share_build as rpc_party_share_build,
     party_room_sync_lobby as rpc_party_sync_lobby, PartyRoomResult,
 };
 use telemetry::{
@@ -35,7 +36,8 @@ use favorites::{
 use itemsets::{export_item_sets_to_lol, ExportItemSetResult, NamedRiotItemSet};
 use league::{
     build_local_lcu_client, execute_auto_pick_plan, lcu_auto_honor_ballot,
-    lcu_create_mayhem_lobby, lcu_fetch_match_history, lcu_fetch_match_scouting,
+    lcu_create_mayhem_lobby, lcu_fetch_match_detail, lcu_fetch_match_history,
+    lcu_fetch_match_scouting,
     lcu_get_champ_select_chat, lcu_get_champion_bg_skins, lcu_get_friend_preview,
     lcu_get_online_friends, lcu_get_owned_icons, lcu_get_pending_invites,
     lcu_get_riot_account_details, lcu_honor_player, lcu_invite_friend, lcu_pick_champion,
@@ -45,11 +47,13 @@ use league::{
     lcu_swap_bench, lcu_toggle_queue, lcu_trade_action, lcu_update_presence_studio,
     lcu_update_regalia, poll_league_once, poll_league_once_ex, read_lol_hud_config,
     set_custom_league_install_dir, ChampSelectCache, ChampSelectChatMessage, ChampionBgSkin,
-    FriendPreview, LcuMatchHistoryPayload, LeagueStatus, LobbyActionResult, LolHudConfig,
+    FriendPreview, LcuMatchDetailPayload, LcuMatchHistoryPayload, LeagueStatus, LobbyActionResult,
+    LolHudConfig,
     MatchScoutingPayload, OnlineFriend, OwnedIconItem, PendingInvite, RiotAccountDetails,
 };
 use updater::{
-    check_for_github_update, download_and_apply_update, UpdateCheckResult, UpdateInstallResult,
+    check_for_github_update, download_and_apply_update, install_specific_github_release,
+    list_github_releases, ReleaseHistoryResult, UpdateCheckResult, UpdateInstallResult,
     UpdaterState,
 };
 use rso::open_allowed_external_url;
@@ -534,6 +538,15 @@ async fn lobby_play_again(
 #[tauri::command]
 fn get_lol_hud_config() -> LolHudConfig {
     read_lol_hud_config()
+}
+
+#[tauri::command]
+async fn fetch_lcu_match_detail(
+    state: State<'_, SharedState>,
+    game_id: i64,
+) -> Result<LcuMatchDetailPayload, String> {
+    let client = state.http_client.clone();
+    Ok(lcu_fetch_match_detail(&client, game_id).await)
 }
 
 #[tauri::command]
@@ -1067,6 +1080,15 @@ async fn party_room_configure(
 }
 
 #[tauri::command]
+async fn party_room_share_build(
+    code: String,
+    token: String,
+    build: Value,
+) -> Result<PartyRoomResult, String> {
+    Ok(rpc_party_share_build(&code, &token, build).await)
+}
+
+#[tauri::command]
 async fn party_room_leave(code: String, token: String) -> Result<PartyRoomResult, String> {
     Ok(rpc_party_leave(&code, &token).await)
 }
@@ -1171,8 +1193,46 @@ fn open_external_url(url: String) -> Result<bool, String> {
 }
 
 #[tauri::command]
-async fn check_for_update(state: State<'_, SharedState>) -> Result<UpdateCheckResult, String> {
-    Ok(check_for_github_update(&state.updater).await)
+async fn check_for_update(
+    state: State<'_, SharedState>,
+    include_prereleases: Option<bool>,
+) -> Result<UpdateCheckResult, String> {
+    Ok(check_for_github_update(&state.updater, include_prereleases.unwrap_or(false)).await)
+}
+
+#[tauri::command]
+async fn list_release_history(
+    include_prereleases: Option<bool>,
+) -> Result<ReleaseHistoryResult, String> {
+    Ok(list_github_releases(include_prereleases.unwrap_or(false)).await)
+}
+
+#[tauri::command]
+async fn install_specific_release(
+    app: AppHandle,
+    state: State<'_, SharedState>,
+    tag: String,
+    allow_in_match: Option<bool>,
+    include_prereleases: Option<bool>,
+) -> Result<UpdateInstallResult, String> {
+    let phase = state.league.lock().unwrap().phase.clone();
+    let res = install_specific_github_release(
+        &app,
+        &state.updater,
+        &tag,
+        &phase,
+        allow_in_match.unwrap_or(false),
+        include_prereleases.unwrap_or(false),
+    )
+    .await;
+    if res.restarting {
+        let app_clone = app.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(350)).await;
+            app_clone.exit(0);
+        });
+    }
+    Ok(res)
 }
 
 #[tauri::command]
@@ -2117,6 +2177,7 @@ fn main() {
             lobby_toggle_queue,
             lobby_play_again,
             get_lol_hud_config,
+            fetch_lcu_match_detail,
             fetch_lcu_match_history,
             lobby_select_skin,
             lobby_set_spells,
@@ -2168,6 +2229,7 @@ fn main() {
             party_room_poll,
             party_room_action,
             party_room_configure,
+            party_room_share_build,
             party_room_leave,
             restart_client_ux,
             window_minimize,
@@ -2176,6 +2238,8 @@ fn main() {
             window_close,
             open_external_url,
             check_for_update,
+            list_release_history,
+            install_specific_release,
             install_update
         ])
         .run(tauri::generate_context!())

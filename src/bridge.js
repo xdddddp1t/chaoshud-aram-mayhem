@@ -84,6 +84,18 @@ export const rustBridge = {
     isTauri
       ? invoke('get_lol_hud_config')
       : Promise.resolve({ found: false, globalScale: 0.5, minimapScale: 1.0, flipMinimap: false, width: 1920, height: 1080, source: 'web' }),
+  fetchLcuMatchDetail: (gameId) =>
+    isTauri
+      ? invoke('fetch_lcu_match_detail', { gameId: Number(gameId || 0) })
+      : Promise.resolve({
+          ok: false,
+          gameId: Number(gameId || 0),
+          duration: 0,
+          queueId: 2400,
+          localTeamId: 100,
+          players: [],
+          message: 'Tryb przeglądarkowy'
+        }),
   fetchLcuMatchHistory: () =>
     isTauri
       ? invoke('fetch_lcu_match_history')
@@ -397,6 +409,14 @@ export const rustBridge = {
           leaderWhitelist: Array.isArray(leaderWhitelist) ? leaderWhitelist.map(String) : null
         })
       : Promise.resolve({ ok: false, denied: false, message: 'Tryb przeglądarkowy', room: null }),
+  partyRoomShareBuild: (code, token, build) =>
+    isTauri
+      ? invoke('party_room_share_build', {
+          code: String(code || ''),
+          token: String(token || ''),
+          build
+        })
+      : Promise.resolve({ ok: true, denied: false, message: 'Podgląd: wysłano build do party', room: null }),
   partyRoomLeave: (code, token) =>
     isTauri
       ? invoke('party_room_leave', {
@@ -419,9 +439,9 @@ export const rustBridge = {
     isTauri
       ? invoke('open_external_url', { url: String(url || '') })
       : (window.open(url, '_blank', 'noopener,noreferrer'), Promise.resolve(true)),
-  checkForUpdate: () =>
+  checkForUpdate: (includePrereleases = false) =>
     isTauri
-      ? invoke('check_for_update')
+      ? invoke('check_for_update', { includePrereleases: !!includePrereleases })
       : Promise.resolve({
           ok: false,
           currentVersion: APP_VERSION,
@@ -430,6 +450,27 @@ export const rustBridge = {
           releaseNotes: '',
           message: 'Auto-updater działa w aplikacji desktopowej.'
         }),
+  listReleaseHistory: (includePrereleases = false) =>
+    isTauri
+      ? invoke('list_release_history', { includePrereleases: !!includePrereleases })
+      : Promise.resolve({
+          ok: true,
+          currentVersion: APP_VERSION,
+          releases: [
+            { tag: `v${APP_VERSION}`, version: APP_VERSION, prerelease: false, publishedAt: '2026-12-28T18:00:00Z', releaseUrl: '', assetSizeBytes: 7940000, hasExe: true, isCurrent: true },
+            { tag: 'v0.33.0', version: '0.33.0', prerelease: false, publishedAt: '2026-12-28T17:20:00Z', releaseUrl: '', assetSizeBytes: 7940000, hasExe: true, isCurrent: false },
+            { tag: 'v0.32.0', version: '0.32.0', prerelease: false, publishedAt: '2026-12-28T16:40:00Z', releaseUrl: '', assetSizeBytes: 7910000, hasExe: true, isCurrent: false }
+          ],
+          message: 'Podgląd listy wydań.'
+        }),
+  installSpecificRelease: (tag, allowInMatch = false, includePrereleases = false) =>
+    isTauri
+      ? invoke('install_specific_release', {
+          tag: String(tag || ''),
+          allowInMatch: !!allowInMatch,
+          includePrereleases: !!includePrereleases
+        })
+      : Promise.resolve({ ok: false, restarting: false, message: 'Tryb przeglądarkowy' }),
   installUpdate: (allowInMatch = false) =>
     isTauri
       ? invoke('install_update', { allowInMatch: !!allowInMatch })

@@ -41,6 +41,7 @@ export const DEFAULT_SETTINGS = {
   autoInviteTrustedFriends: false,
   autoJoinTrustedFriends: false,
   trustedFriendPuuids: [], // Local-only list of trusted friend PUUIDs (never leaves device)
+  trustedFriendLabels: {}, // Local-only map { [puuid]: "Nick" } for display when friend is offline
   favoriteChampionKeys: [],
   favoriteItemKeys: [],
   communityStatsConsent: false, // Opt-in anonymous Supabase stats (pickrate/winrate/KDA, zero PII)
@@ -65,6 +66,7 @@ export const DEFAULT_SETTINGS = {
   // Hidden Developer Mode (unlocked via 5x click on status dot)
   developerMode: false,
   allowUpdateInMatch: false,
+  betaUpdateChannel: false,
   // ChaosHub v0.31 Variant B (Discord x Cinematic Art) Theme & Appearance Tokens
   uiSkin: 'obsidian',
   surfacePreset: 'cinematic', // 'cinematic' | 'oled_black' | 'elevated_slate' | 'outbound' | 'custom'

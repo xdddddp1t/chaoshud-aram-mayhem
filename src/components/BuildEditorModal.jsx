@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Plus, Trash2, ArrowUp, ArrowDown, Search, Save, RotateCcw } from 'lucide-react';
+import { X, Plus, Trash2, ArrowUp, ArrowDown, Search, Save, RotateCcw, Share2 } from 'lucide-react';
 import { ALL_ITEMS, getItem } from '../engine/recommender';
 import { getItemCategories } from '../engine/itemCatalog';
 
@@ -27,6 +27,8 @@ export default function BuildEditorModal({
   languageMode = 'pl_dual',
   onSave,
   onDelete,
+  onShareBuild = null,
+  canShareToParty = false,
   onClose
 }) {
   const [name, setName] = useState(
@@ -321,6 +323,29 @@ export default function BuildEditorModal({
           </div>
 
           <div className="v31-row" style={{ gap: 8 }}>
+            {onShareBuild && (
+              <button
+                type="button"
+                className="v31-btn"
+                disabled={draft.core.length === 0}
+                title={
+                  canShareToParty
+                    ? 'Wyślij ten build 1 kliknięciem do znajomych w pokoju party'
+                    : 'Dołącz do lobby ze znajomymi, aby udostępnić build w party'
+                }
+                onClick={() =>
+                  onShareBuild(champion, {
+                    name: name.trim() || `${champion?.name || 'Build'} (Własny)`,
+                    starter: draft.starter,
+                    core: draft.core,
+                    boots: draft.boots,
+                    situational: draft.situational
+                  })
+                }
+              >
+                <Share2 size={12} /> Udostępnij build
+              </button>
+            )}
             <button type="button" className="v31-btn" onClick={onClose}>
               Anuluj
             </button>

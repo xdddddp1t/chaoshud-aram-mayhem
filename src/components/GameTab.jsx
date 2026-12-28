@@ -18,7 +18,8 @@ import {
   Pencil,
   Crown,
   Flame,
-  Camera
+  Camera,
+  Share2
 } from 'lucide-react';
 import {
   findChampionByName,
@@ -213,7 +214,9 @@ const GameTab = React.memo(function GameTab({
   onOpenTab,
   onInspectChampion,
   lobbyResetSeq = 0,
-  sharedRoomCtrl = null
+  sharedRoomCtrl = null,
+  onShareBuild = null,
+  canShareToParty = false
 }) {
   const [previewMatchLayout, setPreviewMatchLayout] = useState(false);
   const [previewChampSelect, setPreviewChampSelect] = useState(false);
@@ -791,6 +794,8 @@ const GameTab = React.memo(function GameTab({
         learnedBuildInfo={learnedBuildInfo}
         onSelectBuild={onSelectBuild}
         onOpenBuildEditor={onOpenBuildEditor}
+        onShareBuild={onShareBuild}
+        canShareToParty={canShareToParty}
         isPreview={csIsPreview}
         onExitPreview={() => setPreviewChampSelect(false)}
       />
@@ -926,77 +931,129 @@ const GameTab = React.memo(function GameTab({
           </div>
         </div>
 
-        {/* IN-PLACE BLURRED OVERLAY ON CLICK (NO SIDE DRAWER, NO TRIVIAL BOT TIPS!) */}
-        {isFlipped && (
-          <div
-            className="live-card-overlay"
-            onClick={(e) => {
-              e.stopPropagation();
-              setFlippedCardKey(null);
-            }}
-          >
-            <div className="live-overlay-head">
-              {ch && <img src={ch.icon} alt={ch.name} className="live-overlay-ava" />}
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <div className="live-overlay-name">{p.summonerName || ch?.name}</div>
-                <div className="live-overlay-sub">
-                  {rankLabel || (ch ? ch.name : p.championName)}
+        {/* IN-PLACE BLURRED OVERLAY ON CLICK — REAL PLAYER DATA (MASTERY / WR / STYLE / PICKED CARDS) */}
+        {isFlipped && (() => {
+          const myChampHist = p.isMe && ch?.id ? personalProfile?.byChampion?.[ch.id] : null;
+          const myWr =
+            myChampHist && myChampHist.ratedGames > 0
+              ? Math.round((myChampHist.wins / myChampHist.ratedGames) * 100)
+              : null;
+          const scoutWr =
+            scout && scout.recentGames > 0
+              ? Math.round((scout.recentWins / scout.recentGames) * 100)
+              : null;
+          const displayWr = p.isMe ? myWr : scoutWr;
+          const displayGames = p.isMe ? myChampHist?.games || 0 : scout?.recentGames || 0;
+          const masteryPtsK =
+            scout && scout.masteryPoints > 0 ? Math.round(scout.masteryPoints / 1000) : 0;
+          const styleLabel = p.isMe
+            ? selectedBuild?.name || 'ARAM: Mayhem'
+            : weak?.liveBuild?.label || scout?.tags?.[0]?.label || 'Standard';
+
+          return (
+            <div
+              className="live-card-overlay"
+              onClick={(e) => {
+                e.stopPropagation();
+                setFlippedCardKey(null);
+              }}
+            >
+              <div className="live-overlay-head">
+                {ch && <img src={ch.icon} alt={ch.name} className="live-overlay-ava" />}
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div className="live-overlay-name">{p.summonerName || ch?.name}</div>
+                  <div className="live-overlay-sub">
+                    {rankLabel || (ch ? ch.name : p.championName)}
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div className="live-overlay-tags">
-              {weak?.liveBuild?.label && (
-                <span className="live-ov-pill warn">{weak.liveBuild.label}</span>
+              <div className="live-overlay-metrics">
+                <div className="live-ov-metric">
+                  <span className="live-ov-m-lbl">Styl</span>
+                  <span className="live-ov-m-val">{styleLabel}</span>
+                </div>
+                <div className="live-ov-metric">
+                  <span className="live-ov-m-lbl">
+                    {masteryPtsK > 0 ? 'Mastery' : 'Forma'}
+                  </span>
+                  <span className="live-ov-m-val">
+                    {masteryPtsK > 0
+                      ? `M${scout.masteryLevel || 1} · ${masteryPtsK}k`
+                      : displayWr != null
+                      ? `${displayWr}% (${displayGames}g)`
+                      : `${p.kills}/${p.deaths}/${p.assists}`}
+                  </span>
+                </div>
+              </div>
+
+              <div className="live-overlay-tags">
+                {displayWr != null && masteryPtsK > 0 && (
+                  <span className="live-ov-pill">{displayWr}% WR ({displayGames}g)</span>
+                )}
+                {(weak?.weaknesses || []).slice(0, 2).map((w, wi) => (
+                  <span key={wi} className="live-ov-pill">{w.tag}</span>
+                ))}
+                {aramModText && <span className="live-ov-pill">{aramModText}</span>}
+              </div>
+
+              {p.isMe && pickedAugObjects.length > 0 && (
+                <div className="live-overlay-counters">
+                  <span className="live-ov-lbl">Wybrane karty</span>
+                  <div className="live-ov-items">
+                    {pickedAugObjects.slice(0, 5).map((aug) => (
+                      <img
+                        key={aug.id}
+                        src={aug.icon}
+                        alt={aug.namePl || aug.name}
+                        title={aug.namePl || aug.name}
+                        onError={onIconError}
+                      />
+                    ))}
+                  </div>
+                </div>
               )}
-              {(weak?.weaknesses || []).slice(0, 2).map((w, wi) => (
-                <span key={wi} className="live-ov-pill">{w.tag}</span>
-              ))}
-              {aramModText && <span className="live-ov-pill">{aramModText}</span>}
-              {!isEnemy && (scout?.tags || []).slice(0, 2).map((t, ti) => (
-                <span key={ti} className="live-ov-pill">{t.label}</span>
-              ))}
-            </div>
 
-            {isEnemy && weak?.counterItems?.length > 0 && (
-              <div className="live-overlay-counters">
-                <span className="live-ov-lbl">Kontry</span>
-                <div className="live-ov-items">
-                  {weak.counterItems.slice(0, 3).map((it) => (
-                    <img
-                      key={it.key}
-                      src={it.icon}
-                      alt={it.name}
-                      title={settings.languageMode === 'en_only' ? it.name : it.namePl || it.name}
-                    />
-                  ))}
+              {isEnemy && weak?.counterItems?.length > 0 && (
+                <div className="live-overlay-counters">
+                  <span className="live-ov-lbl">Kontry</span>
+                  <div className="live-ov-items">
+                    {weak.counterItems.slice(0, 3).map((it) => (
+                      <img
+                        key={it.key}
+                        src={it.icon}
+                        alt={it.name}
+                        title={settings.languageMode === 'en_only' ? it.name : it.namePl || it.name}
+                      />
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            <div className="live-overlay-actions" onClick={(e) => e.stopPropagation()}>
-              {aramUrl && (
+              <div className="live-overlay-actions" onClick={(e) => e.stopPropagation()}>
+                {aramUrl && (
+                  <button
+                    type="button"
+                    className="live-ov-link"
+                    onClick={() => rustBridge.openExternalUrl(aramUrl)}
+                  >
+                    playaram.gg <ExternalLink size={10} />
+                  </button>
+                )}
                 <button
                   type="button"
                   className="live-ov-link"
-                  onClick={() => rustBridge.openExternalUrl(aramUrl)}
+                  onClick={() => {
+                    setFlippedCardKey(null);
+                    setInspectedPlayer(p);
+                  }}
                 >
-                  playaram.gg <ExternalLink size={10} />
+                  Build ↗
                 </button>
-              )}
-              <button
-                type="button"
-                className="live-ov-link"
-                onClick={() => {
-                  setFlippedCardKey(null);
-                  setInspectedPlayer(p);
-                }}
-              >
-                Build ↗
-              </button>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </div>
     );
   };
@@ -1250,6 +1307,21 @@ const GameTab = React.memo(function GameTab({
                         title="Wykryto inny kierunek z kupionych przedmiotów — kliknij, aby dostosować build"
                       >
                         Adaptuj → {adaptiveSuggestedBuild.name}
+                      </button>
+                    )}
+                    {onShareBuild && selectedBuild && (
+                      <button
+                        type="button"
+                        className="pill-btn"
+                        style={{ padding: '4px 10px', fontSize: 12 }}
+                        onClick={() => onShareBuild(champion, selectedBuild)}
+                        title={
+                          canShareToParty
+                            ? 'Wyślij ten build 1 kliknięciem do znajomych w party'
+                            : 'Udostępnij build w pokoju party'
+                        }
+                      >
+                        <Share2 size={11} style={{ marginRight: 4 }} /> Wyślij do party
                       </button>
                     )}
                     {onOpenBuildEditor && (

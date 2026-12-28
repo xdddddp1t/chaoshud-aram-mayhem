@@ -16,6 +16,10 @@ pub struct PartyRoomActionEvent {
     #[serde(alias = "by_slot")]
     pub by_slot: i32,
     pub ts: i64,
+    #[serde(default)]
+    pub by_label: Option<String>,
+    #[serde(default)]
+    pub build: Option<Value>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -401,6 +405,94 @@ pub async fn party_room_configure(
             "p_locked": locked,
             "p_everyone_can_start": everyone_can_start,
             "p_leader_whitelist": clean_wl
+        }),
+    )
+    .await
+}
+
+pub async fn party_room_share_build(code: &str, token: &str, build: Value) -> PartyRoomResult {
+    let Some(clean_code) = normalize_room_code(code) else {
+        return PartyRoomResult {
+            ok: false,
+            denied: true,
+            message: "Nieprawidłowy kod pokoju.".to_string(),
+            room: None,
+        };
+    };
+    if !is_valid_member_token(token) {
+        return PartyRoomResult {
+            ok: false,
+            denied: true,
+            message: "Nieprawidłowy token sesji pokoju.".to_string(),
+            room: None,
+        };
+    }
+    let clean_arr = |k: &str, max: usize| -> Vec<String> {
+        build
+            .get(k)
+            .and_then(|v| v.as_array())
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|x| x.as_str())
+                    .map(|s| {
+                        s.chars()
+                            .filter(|c| c.is_ascii_alphanumeric() || *c == '_')
+                            .take(48)
+                            .collect::<String>()
+                    })
+                    .filter(|s| !s.is_empty())
+                    .take(max)
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let cid: String = build
+        .get("championId")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '_')
+        .take(28)
+        .collect();
+    if cid.is_empty() {
+        return PartyRoomResult {
+            ok: false,
+            denied: true,
+            message: "Brak ID bohatera w buildzie.".to_string(),
+            room: None,
+        };
+    }
+    let cname: String = build
+        .get("championName")
+        .and_then(|v| v.as_str())
+        .unwrap_or(&cid)
+        .trim()
+        .chars()
+        .take(28)
+        .collect();
+    let bname: String = build
+        .get("name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("Build")
+        .trim()
+        .chars()
+        .take(40)
+        .collect();
+    let sanitized = json!({
+        "championId": cid,
+        "championName": cname,
+        "name": bname,
+        "starter": clean_arr("starter", 2),
+        "boots": clean_arr("boots", 2),
+        "core": clean_arr("core", 6),
+        "situational": clean_arr("situational", 6)
+    });
+    call_party_rpc(
+        "party_share_build",
+        json!({
+            "p_code": clean_code,
+            "p_token": token.trim(),
+            "p_build": sanitized
         }),
     )
     .await

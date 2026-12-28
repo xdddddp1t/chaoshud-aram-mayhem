@@ -209,9 +209,12 @@ export default function PartyLobbyStage({
     (friend) => {
       if (!friend?.puuid || !onUpdateSettings) return;
       const cur = Array.isArray(settings?.trustedFriendPuuids) ? settings.trustedFriendPuuids : [];
+      const curLabels = { ...(settings?.trustedFriendLabels || {}) };
       const exists = cur.includes(friend.puuid);
       const next = exists ? cur.filter((p) => p !== friend.puuid) : [...cur, friend.puuid];
-      onUpdateSettings({ ...settings, trustedFriendPuuids: next });
+      if (exists) delete curLabels[friend.puuid];
+      else if (friend.gameName) curLabels[friend.puuid] = friend.gameName;
+      onUpdateSettings({ ...settings, trustedFriendPuuids: next, trustedFriendLabels: curLabels });
       onToast &&
         onToast(
           exists
@@ -448,6 +451,12 @@ export default function PartyLobbyStage({
     <div className="party-lobby-layout">
       {/* LEFT / CENTER: OPEN CINEMATIC 5-SLOT PARTY FORMATION (ZERO NESTED GREY FRAME) */}
       <div className="party-stage-panel party-stage-open">
+        {/* Subtle GPU-only ambient light loop (auto-pauses via html.ch-window-idle -> ~0% idle CPU) */}
+        <div className="v31-lobby-ambient" aria-hidden="true">
+          <span className="v31-orb a" />
+          <span className="v31-orb b" />
+          <span className="v31-ring" />
+        </div>
         {/* Top Lobby Meta Strip + Ghost Pill for Pokój · Kod */}
         <div className="party-stage-top" style={{ position: 'relative' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

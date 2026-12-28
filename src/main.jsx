@@ -1,9 +1,14 @@
 import React, { Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
 import './styles.css';
+import './styles/v31-rewrite.css';
 import AppErrorBoundary from './components/AppErrorBoundary';
 
 const IS_OVERLAY = window.location.hash === '#overlay';
+if (IS_OVERLAY && typeof document !== 'undefined') {
+  document.documentElement.classList.add('overlay-mode');
+  document.body?.classList.add('overlay-mode');
+}
 
 if (typeof window !== 'undefined') {
   window.addEventListener('error', (ev) => {

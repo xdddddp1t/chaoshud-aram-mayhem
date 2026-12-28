@@ -155,12 +155,12 @@ export default function ChampionBuildsModal({
 
   return createPortal(
     <div
-      className="modal-backdrop"
+      className="v31-modal-backdrop"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose && onClose();
       }}
     >
-      <div className="modal-sheet cbm-modal">
+      <div className="v31-modal lg cbm-modal" style={{ padding: 18, overflowY: 'auto', gap: 12 }}>
         {/* TOP ROSTER QUICK SWITCHER STRIP (HOP BETWEEN ALL 10 PLAYERS IN 1 CLICK!) */}
         {allPlayers.length > 1 && onSelectPlayer && (
           <div className="cbm-roster-bar">
@@ -270,7 +270,8 @@ export default function ChampionBuildsModal({
             {others.length > 0 && (
               <button
                 type="button"
-                className="btn btn-xs"
+                className="v31-btn"
+                style={{ height: 26, fontSize: 11.5 }}
                 onClick={() => setShowOtherBuilds((v) => !v)}
               >
                 <Layers size={11} /> {showOtherBuilds ? 'Ukryj off-meta' : `Pokaż off-meta (+${others.length})`}
@@ -283,11 +284,12 @@ export default function ChampionBuildsModal({
               <button
                 key={b.id}
                 type="button"
-                className={`pill-btn ${activeBuild?.id === b.id ? 'active' : ''}`}
+                className={`v31-chip ${activeBuild?.id === b.id ? 'active' : ''}`}
+                style={{ height: 28, fontSize: 12 }}
                 onClick={() => setSelectedBuildId(b.id)}
               >
                 {b.name}
-                {b.badge && <span style={{ opacity: 0.72, marginLeft: 5, fontSize: 10 }}>{b.badge}</span>}
+                {b.badge && <span style={{ opacity: 0.72, marginLeft: 4, fontSize: 10 }}>{b.badge}</span>}
               </button>
             ))}
             {showOtherBuilds &&
@@ -295,8 +297,8 @@ export default function ChampionBuildsModal({
                 <button
                   key={b.id}
                   type="button"
-                  className={`pill-btn ${activeBuild?.id === b.id ? 'active' : ''}`}
-                  style={{ opacity: activeBuild?.id === b.id ? 1 : 0.72 }}
+                  className={`v31-chip ${activeBuild?.id === b.id ? 'active' : ''}`}
+                  style={{ height: 28, fontSize: 12, opacity: activeBuild?.id === b.id ? 1 : 0.75 }}
                   onClick={() => setSelectedBuildId(b.id)}
                 >
                   {b.name}

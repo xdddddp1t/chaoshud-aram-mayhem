@@ -137,3 +137,44 @@ export async function fetchChampionPassive(championId, lang = 'pl_PL') {
     return null;
   }
 }
+
+const ABILITIES_CACHE = new Map();
+
+export async function fetchChampionAbilities(championId, lang = 'pl_PL') {
+  if (!championId) return null;
+  const cacheKey = `${activeDdragonVer}:${lang}:${championId}`;
+  if (ABILITIES_CACHE.has(cacheKey)) return ABILITIES_CACHE.get(cacheKey);
+  try {
+    const res = await fetch(
+      `https://ddragon.leagueoflegends.com/cdn/${activeDdragonVer}/data/${lang}/champion/${championId}.json`
+    );
+    if (!res.ok) return null;
+    const json = await res.json();
+    const data = json?.data?.[championId];
+    if (!data) return null;
+    const passive = data.passive
+      ? {
+          key: 'P',
+          name: data.passive.name || 'Pasywka',
+          description: stripLoLHtml(data.passive.description || ''),
+          icon: data.passive.image?.full
+            ? `https://ddragon.leagueoflegends.com/cdn/${activeDdragonVer}/img/passive/${data.passive.image.full}`
+            : ''
+        }
+      : null;
+    const keys = ['Q', 'W', 'E', 'R'];
+    const spells = (data.spells || []).slice(0, 4).map((sp, idx) => ({
+      key: keys[idx] || '?',
+      name: sp.name || keys[idx],
+      description: stripLoLHtml(sp.description || ''),
+      icon: sp.image?.full
+        ? `https://ddragon.leagueoflegends.com/cdn/${activeDdragonVer}/img/spell/${sp.image.full}`
+        : ''
+    }));
+    const out = passive ? [passive, ...spells] : spells;
+    ABILITIES_CACHE.set(cacheKey, out);
+    return out;
+  } catch {
+    return null;
+  }
+}

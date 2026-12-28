@@ -1,65 +1,102 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  Sparkles,
-  Check,
-  Monitor,
-  Palette,
-  Zap,
-  Crosshair,
-  ChevronRight,
-  ChevronLeft,
-  MessageSquare,
-  Sliders
-} from 'lucide-react';
+import { Check, MessageSquare } from 'lucide-react';
 import BrandLogo from './BrandLogo';
-import { ACCENT_PRESETS, SURFACE_PRESETS } from '../engine/themeAccents';
+import { applyThemeToDocument } from '../engine/themeAccents';
 import { getDdragonVersion } from '../utils/ddragon';
+import { rustBridge } from '../bridge';
 
 export const WINDOW_SIZE_PRESETS = [
-  { id: '1024x576', label: '1024 × 576 (Kompaktowy)', w: 1024, h: 576 },
-  { id: '1280x720', label: '1280 × 720 (Zalecany HD)', w: 1280, h: 720 },
-  { id: '1320x840', label: '1320 × 840 (Klasyczny)', w: 1320, h: 840 },
-  { id: '1600x900', label: '1600 × 900 (Duży)', w: 1600, h: 900 },
-  { id: '1920x1080', label: '1920 × 1080 (Full HD)', w: 1920, h: 1080 }
+  { id: '1280x720', label: 'HD · 1280 × 720 (16:9)', w: 1280, h: 720 },
+  { id: '1152x648', label: 'Klasyczny · 1152 × 648 (16:9)', w: 1152, h: 648 }
 ];
 
-const STEPS = [
-  { id: 0, label: 'Wygląd i Okno', icon: Palette },
-  { id: 1, label: 'Czary i HUD', icon: Crosshair },
-  { id: 2, label: 'Opcje dodatkowe', icon: Sliders }
+const THEME_OPTIONS = [
+  { id: 'cinematic', label: 'Cinematic' },
+  { id: 'oled_black', label: 'OLED' },
+  { id: 'slate', label: 'Slate' },
+  { id: 'outbound', label: 'Outbound' }
+];
+
+const ACCENT_SWATCHES = [
+  { id: 'white', label: 'Biały', hex: '#f2f3f5' },
+  { id: 'sky', label: 'Błękit', hex: '#7da2ff' },
+  { id: 'emerald', label: 'Szmaragd', hex: '#6ee7b7' },
+  { id: 'amethyst', label: 'Fiolet', hex: '#c4b5fd' },
+  { id: 'hextech', label: 'Złoto', hex: '#f3c48f' }
+];
+
+const SIZE_OPTIONS = [
+  { id: '1280x720', label: 'HD · 1280×720' },
+  { id: '1152x648', label: 'Klasyczny · 1152×648' }
 ];
 
 export default function OnboardingModal({
   settings,
   onApplyAndFinish,
   onResizeWindow,
-  onAutoCalibrateSkillHud
+  onAutoCalibrateSkillHud,
+  onDiscordLogin,
+  discordLoggingIn = false
 }) {
-  const [step, setStep] = useState(0);
-  const [surfacePreset, setSurfacePreset] = useState(settings.surfacePreset || 'elevated_slate');
-  const [accentTheme, setAccentTheme] = useState(settings.accentTheme || 'champion');
-  const [windowSize, setWindowSize] = useState(settings.windowSize || '1280x720');
-  const [flashSlot, setFlashSlot] = useState(settings.flashSlot || 'F');
-  const [secondarySpellMode, setSecondarySpellMode] = useState(
-    settings.secondarySpellMode || 'snowball_clarity'
-  );
-  const [skillOverlayStyle, setSkillOverlayStyle] = useState(
-    settings.skillOverlayStyle || 'slot_border'
-  );
-  const [languageMode, setLanguageMode] = useState(settings.languageMode || 'pl_en');
-  const [autoSetLobbySpells, setAutoSetLobbySpells] = useState(
-    settings.autoSetLobbySpells !== false
-  );
-  const [discordRpcEnabled, setDiscordRpcEnabled] = useState(Boolean(settings.discordRpcEnabled));
-  const [communityStatsConsent, setCommunityStatsConsent] = useState(
-    Boolean(settings.communityStatsConsent)
-  );
-  const [calibratedNow, setCalibratedNow] = useState(false);
+  // ALL HOOKS UNCONDITIONALLY AT TOP
+  const [step, setStep] = useState(1); // 1: Loading, 2: Discord (optional), 3: Quick setup
+  const [loadPct, setLoadPct] = useState(18);
+  const [loadLabel, setLoadLabel] = useState('');
 
-  const ver = getDdragonVersion();
-  const flashImg = `https://ddragon.leagueoflegends.com/cdn/${ver}/img/spell/SummonerFlash.png`;
-  const snowImg = `https://ddragon.leagueoflegends.com/cdn/${ver}/img/spell/SummonerSnowball.png`;
+  const [surfacePreset, setSurfacePreset] = useState(settings?.surfacePreset || 'cinematic');
+  const [accentTheme, setAccentTheme] = useState(settings?.accentTheme || 'white');
+  const [windowSize, setWindowSize] = useState(
+    settings?.windowSize === '1152x648' ? '1152x648' : '1280x720'
+  );
+  const [hudScale, setHudScale] = useState(
+    Math.max(80, Math.min(130, Number(settings?.hudScale || 100)))
+  );
+
+  const shortPatch = String(getDdragonVersion() || '16.24.1')
+    .split('.')
+    .slice(0, 2)
+    .join('.');
+
+  // Step 1 animated asset preparation -> auto-advances cleanly to Step 2
+  useEffect(() => {
+    if (step !== 1) return;
+    const stages = [
+      [18, `Wczytywanie bohaterów (${shortPatch})...`],
+      [48, 'Indeksowanie kart ARAM: Mayhem...'],
+      [78, 'Pobieranie ikon przedmiotów...'],
+      [100, 'Gotowe!']
+    ];
+    let idx = 0;
+    setLoadPct(stages[0][0]);
+    setLoadLabel(stages[0][1]);
+
+    const id = setInterval(() => {
+      idx += 1;
+      if (idx < stages.length) {
+        setLoadPct(stages[idx][0]);
+        setLoadLabel(stages[idx][1]);
+      } else {
+        clearInterval(id);
+        setStep(2);
+      }
+    }, 450);
+
+    return () => clearInterval(id);
+  }, [step, shortPatch]);
+
+  // Live preview of Theme & Accent inside Onboarding
+  useEffect(() => {
+    applyThemeToDocument(
+      {
+        ...settings,
+        surfacePreset,
+        accentTheme
+      },
+      null,
+      true
+    );
+  }, [surfacePreset, accentTheme, settings]);
 
   const handleSizePick = (id) => {
     setWindowSize(id);
@@ -67,375 +104,237 @@ export default function OnboardingModal({
     if (preset && onResizeWindow) onResizeWindow(preset.w, preset.h);
   };
 
-  const handleCalibrate = async () => {
-    if (onAutoCalibrateSkillHud) {
-      await onAutoCalibrateSkillHud();
-      setCalibratedNow(true);
+  const handleDiscordClick = async () => {
+    if (settings?.discordUser) {
+      setStep(3);
+      return;
+    }
+    if (onDiscordLogin && rustBridge.isDesktop) {
+      await onDiscordLogin();
+      setStep(3);
+    } else {
+      setStep(3);
     }
   };
 
   const finish = () => {
+    if (onAutoCalibrateSkillHud && rustBridge.isDesktop) {
+      onAutoCalibrateSkillHud().catch(() => {});
+    }
     onApplyAndFinish({
       surfacePreset,
       accentTheme,
       windowSize,
-      flashSlot,
-      secondarySpellMode,
-      skillOverlayStyle,
-      languageMode,
-      autoSetLobbySpells,
-      discordRpcEnabled,
-      communityStatsConsent,
+      hudScale,
       onboardingDone: true
     });
   };
 
+  const renderDots = () => (
+    <div className="v31-ob-dots" aria-label="Kroki konfiguracji">
+      {[1, 2, 3].map((n) => (
+        <button
+          key={n}
+          type="button"
+          className={step === n ? 'on' : ''}
+          aria-label={`Krok ${n}`}
+          onClick={() => setStep(n)}
+        />
+      ))}
+    </div>
+  );
+
+  const discordUser = settings?.discordUser || null;
+
   return createPortal(
-    <div
-      className="champ-modal-backdrop"
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 9850,
-        background: 'rgba(7, 9, 14, 0.80)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 16
-      }}
-      onClick={() => onApplyAndFinish({ onboardingDone: true })}
-    >
-      <div
-        className="champ-modal onboarding-modal-box"
-        style={{
-          maxWidth: 540,
-          width: '92vw',
-          padding: 20,
-          borderRadius: 16,
-          background: 'var(--bg-1)',
-          border: '1px solid color-mix(in srgb, var(--cyan) 42%, var(--border-2))',
-          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.72)'
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* HEADER */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-            <BrandLogo size={34} />
-            <div>
-              <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text-1)' }}>
-                Witaj w ChaosHub
-              </div>
-              <div style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
-                Szybka konfiguracja startowa · krok {step + 1} z {STEPS.length}
-              </div>
-            </div>
+    <div className="v31-ob-backdrop" role="dialog" aria-modal="true" aria-label="Pierwsze uruchomienie ChaosHub">
+      <div className="v31-ob-ambient" aria-hidden="true" />
+
+      {/* STEP 1: ANIMATED LOADING SCREEN */}
+      {step === 1 && (
+        <section key="ob-s1" className="v31-ob-step">
+          <div className="v31-ob-logo-ring">
+            <BrandLogo size={48} />
           </div>
-
-          {/* 3-STEP INDICATOR PILLS */}
-          <div className="onboarding-stepper" role="tablist" aria-label="Kroki konfiguracji">
-            {STEPS.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                className={`onboarding-step-dot ${step === s.id ? 'active' : step > s.id ? 'done' : ''}`}
-                onClick={() => setStep(s.id)}
-                title={s.label}
-              >
-                {step > s.id ? <Check size={10} /> : s.id + 1}
-              </button>
-            ))}
+          <div className="v31-ob-load-title">ChaosHub</div>
+          <div className="v31-ob-load-sub">{loadLabel || `Wczytywanie bohaterów (${shortPatch})...`}</div>
+          <div className="v31-ob-load-track" aria-hidden="true">
+            <div className="v31-ob-load-fill" style={{ width: `${loadPct}%` }} />
           </div>
-        </div>
+          <button
+            type="button"
+            className="v31-ob-btn-skip"
+            style={{ marginTop: 24 }}
+            onClick={() => setStep(2)}
+          >
+            Przejdź dalej ›
+          </button>
+        </section>
+      )}
 
-        {/* STEP BODY (1 SCREEN PER STEP, ZERO SCROLL AT 1280x720) */}
-        <div key={step} className="onboarding-step-pane">
-          {step === 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div className="onboarding-step-card">
-                <div className="onboarding-step-head">
-                  <Palette size={13} color="var(--cyan)" /> Motyw powierzchni
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 7 }}>
-                  {SURFACE_PRESETS.filter((p) => p.id !== 'custom').map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      className={`pill-btn ${surfacePreset === preset.id ? 'active' : ''}`}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        padding: '7px 10px',
-                        fontSize: 12,
-                        justifyContent: 'flex-start'
-                      }}
-                      onClick={() => setSurfacePreset(preset.id)}
-                    >
-                      <span
-                        style={{
-                          width: 14,
-                          height: 14,
-                          borderRadius: 4,
-                          background: preset.canvas,
-                          border: `2px solid ${preset.borderStrong}`,
-                          flexShrink: 0
-                        }}
-                      />
-                      <span>{preset.name}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="onboarding-step-card">
-                <div className="onboarding-step-head">
-                  <Sparkles size={13} color="var(--cyan)" /> Kolor akcentu aplikacji i HUD
-                </div>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {ACCENT_PRESETS.filter((p) => p.id !== 'custom' && p.id !== 'argb').map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      className={`pill-btn ${accentTheme === preset.id ? 'active' : ''}`}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5 }}
-                      onClick={() => setAccentTheme(preset.id)}
-                    >
-                      <span
-                        className={`accent-swatch-dot ${preset.id === 'champion' ? 'auto' : ''}`}
-                        style={preset.hex ? { background: preset.hex } : undefined}
-                      />
-                      {preset.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="onboarding-step-card">
-                <div className="onboarding-step-head">
-                  <Monitor size={13} color="var(--cyan)" /> Rozmiar okna aplikacji
-                </div>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {WINDOW_SIZE_PRESETS.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      className={`pill-btn ${windowSize === p.id ? 'active' : ''}`}
-                      style={{ fontSize: 11.5, padding: '5px 10px' }}
-                      onClick={() => handleSizePick(p.id)}
-                    >
-                      {p.id === '1280x720' ? '1280 × 720 (Zalecany)' : p.id.replace('x', ' × ')}
-                    </button>
-                  ))}
-                </div>
-              </div>
+      {/* STEP 2: OPTIONAL DISCORD CONNECTION */}
+      {step === 2 && (
+        <section key="ob-s2" className="v31-ob-step">
+          <div className="v31-ob-panel">
+            {renderDots()}
+            <div className="v31-ob-dc-badge">
+              {discordUser?.avatarUrl ? (
+                <img
+                  src={discordUser.avatarUrl}
+                  alt={discordUser.globalName || discordUser.username}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                />
+              ) : (
+                <MessageSquare size={26} />
+              )}
             </div>
-          )}
-
-          {step === 1 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div className="onboarding-step-card">
-                <div className="onboarding-step-head">
-                  <Zap size={13} color="var(--cyan)" /> Klawisz Błysku (Flash) i drugi czar
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  {[
-                    ['F', 'Błysk na F (Śnieżka na D)'],
-                    ['D', 'Błysk na D (Śnieżka na F)']
-                  ].map(([key, label]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      className={`pill-btn ${flashSlot === key ? 'active' : ''}`}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '6px 12px', fontSize: 12 }}
-                      onClick={() => setFlashSlot(key)}
-                    >
-                      <img
-                        src={key === 'F' ? flashImg : snowImg}
-                        alt=""
-                        style={{ width: 18, height: 18, borderRadius: 4 }}
-                      />
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-                  {[
-                    ['snowball_clarity', 'Śnieżka / Mana (auto)'],
-                    ['snowball_only', 'Zawsze Śnieżka'],
-                    ['clarity_only', 'Zawsze Mana']
-                  ].map(([id, label]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      className={`pill-btn ${secondarySpellMode === id ? 'active' : ''}`}
-                      style={{ fontSize: 11, padding: '4px 9px' }}
-                      onClick={() => setSecondarySpellMode(id)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="onboarding-step-card">
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
-                  <div className="onboarding-step-head" style={{ marginBottom: 0 }}>
-                    <Crosshair size={13} color="var(--cyan)" /> Podświetlenie Q / W / E / R w grze
-                  </div>
-                  {onAutoCalibrateSkillHud && (
-                    <button
-                      type="button"
-                      className="btn btn-xs btn-cyan"
-                      onClick={handleCalibrate}
-                    >
-                      <Crosshair size={11} />
-                      {calibratedNow ? 'Skalibrowano ✓' : 'Dopasuj do LoL'}
-                    </button>
-                  )}
-                </div>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {[
-                    ['slot_border', 'Obramówka na slocie'],
-                    ['arrow_glow', 'Strzałka nad klawiszem'],
-                    ['bar', 'Pasek QWER']
-                  ].map(([id, label]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      className={`pill-btn ${skillOverlayStyle === id ? 'active' : ''}`}
-                      style={{ fontSize: 11.5, padding: '5px 10px' }}
-                      onClick={() => setSkillOverlayStyle(id)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="onboarding-step-card">
-                <div className="onboarding-step-head">
-                  <Monitor size={13} color="var(--cyan)" /> Język nazw kart i przedmiotów
-                </div>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {[
-                    ['pl_en', 'PL + EN (Zalecany)'],
-                    ['pl_only', 'Tylko Polski'],
-                    ['en_only', 'English']
-                  ].map(([id, label]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      className={`pill-btn ${languageMode === id ? 'active' : ''}`}
-                      style={{ fontSize: 11.5, padding: '5px 10px' }}
-                      onClick={() => setLanguageMode(id)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {step === 2 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div className="onboarding-step-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-                <div>
-                  <div className="onboarding-step-head" style={{ marginBottom: 2 }}>
-                    <Zap size={13} color="var(--cyan)" /> Auto-Czary w lobby ARAM: Mayhem
-                  </div>
-                  <div style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
-                    Automatycznie ustawia Błysk + Śnieżkę/Manę na wybranym klawiszu po wejściu do wyboru bohatera.
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className={`vodka-switch ${autoSetLobbySpells ? 'on' : ''}`}
-                  onClick={() => setAutoSetLobbySpells((v) => !v)}
-                  aria-label="Przełącz Auto-Czary"
-                >
-                  <span className="vodka-switch-knob" />
-                </button>
-              </div>
-
-              <div className="onboarding-step-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-                <div>
-                  <div className="onboarding-step-head" style={{ marginBottom: 2 }}>
-                    <MessageSquare size={13} color="#818cf8" /> Status aktywności na Discordzie (Rich Presence)
-                  </div>
-                  <div style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
-                    Pokazuje znajomym aktualną fazę gry, bohatera i statystyki KDA podczas meczu.
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className={`vodka-switch ${discordRpcEnabled ? 'on' : ''}`}
-                  onClick={() => setDiscordRpcEnabled((v) => !v)}
-                  aria-label="Przełącz Discord Rich Presence"
-                >
-                  <span className="vodka-switch-knob" />
-                </button>
-              </div>
-
-              <div className="onboarding-step-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-                <div>
-                  <div className="onboarding-step-head" style={{ marginBottom: 2 }}>
-                    <Sparkles size={13} color="var(--cyan)" /> Anonimowe statystyki społeczności (Supabase)
-                  </div>
-                  <div style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
-                    Opcjonalne zliczanie pickrate/winrate kart i itemów — zero nicku, PUUID ani adresu IP.
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className={`vodka-switch ${communityStatsConsent ? 'on' : ''}`}
-                  onClick={() => setCommunityStatsConsent((v) => !v)}
-                  aria-label="Zgoda na anonimowe statystyki społeczności"
-                >
-                  <span className="vodka-switch-knob" />
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* FOOTER NAVIGATION */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 18 }}>
-          <div style={{ display: 'flex', gap: 6 }}>
+            <h2>{discordUser ? `Połączono: ${discordUser.globalName || discordUser.username}` : 'Połącz Discord'}</h2>
+            <p>
+              {discordUser
+                ? 'Twój avatar z Discorda i status aktywności ARAM: Mayhem są gotowe do działania.'
+                : 'Opcjonalnie — użyj swojego avatara, statusu aktywności i wspólnego pokoju ze znajomymi.'}
+            </p>
             <button
               type="button"
-              className="btn btn-xs"
-              onClick={() => onApplyAndFinish({ onboardingDone: true })}
+              className={`v31-ob-btn-main ${discordUser ? '' : 'v31-ob-btn-dc'}`}
+              disabled={discordLoggingIn}
+              onClick={handleDiscordClick}
             >
-              Pomiń
+              {discordUser ? (
+                <>
+                  <Check size={15} /> Kontynuuj
+                </>
+              ) : discordLoggingIn ? (
+                'Łączenie z Discordem...'
+              ) : (
+                'Połącz konto Discord'
+              )}
             </button>
-            {step > 0 && (
+            <button type="button" className="v31-ob-btn-skip" onClick={() => setStep(3)}>
+              Pomiń na teraz
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* STEP 3: SIMPLIFIED QUICK SETTINGS + LIVE HUD SCALE PREVIEW */}
+      {step === 3 && (
+        <section key="ob-s3" className="v31-ob-step">
+          <div className="v31-ob-setup">
+            <div className="v31-ob-setup-head">
+              <div>
+                <h2>Dostosuj pod siebie</h2>
+                <span style={{ fontSize: 12, color: 'var(--text-3)' }}>
+                  Wszystko zmienisz później w Ustawieniach
+                </span>
+              </div>
+              {renderDots()}
+            </div>
+
+            <div className="v31-ob-sgrid">
+              <div className="v31-ob-rows">
+                <div className="v31-ob-srow">
+                  <div>
+                    <strong>Motyw</strong>
+                    <small>Wybierz klimat tła</small>
+                  </div>
+                  <div className="v31-seg">
+                    {THEME_OPTIONS.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        className={surfacePreset === t.id ? 'active' : ''}
+                        onClick={() => setSurfacePreset(t.id)}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="v31-ob-srow">
+                  <div>
+                    <strong>Kolor akcentu</strong>
+                    <small>Domyślnie czysty biały</small>
+                  </div>
+                  <div className="v31-ob-sws">
+                    {ACCENT_SWATCHES.map((sw) => (
+                      <button
+                        key={sw.id}
+                        type="button"
+                        className={`v31-ob-sw ${accentTheme === sw.id ? 'on' : ''}`}
+                        style={{ background: sw.hex }}
+                        title={sw.label}
+                        aria-label={sw.label}
+                        onClick={() => setAccentTheme(sw.id)}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="v31-ob-srow">
+                  <div>
+                    <strong>Rozmiar okna</strong>
+                    <small>Tylko 2 tryby 16:9</small>
+                  </div>
+                  <div className="v31-seg">
+                    {SIZE_OPTIONS.map((sz) => (
+                      <button
+                        key={sz.id}
+                        type="button"
+                        className={windowSize === sz.id ? 'active' : ''}
+                        onClick={() => handleSizePick(sz.id)}
+                      >
+                        {sz.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="v31-ob-cal-box">
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+                  <strong style={{ color: 'var(--text-1)' }}>Skala nakładki</strong>
+                  <span style={{ color: 'var(--text-3)', fontVariantNumeric: 'tabular-nums' }}>
+                    {hudScale}%
+                  </span>
+                </div>
+                <div className="v31-ob-cal-screen">
+                  <div
+                    className="v31-ob-cal-hud"
+                    style={{ transform: `scale(${hudScale / 100})` }}
+                  >
+                    S+ · Piekielny
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  min={80}
+                  max={130}
+                  step={5}
+                  value={hudScale}
+                  aria-label="Skala nakładki HUD"
+                  onChange={(e) => setHudScale(Number(e.target.value))}
+                />
+              </div>
+            </div>
+
+            <div className="v31-ob-foot">
+              <button type="button" className="v31-ob-btn-skip" onClick={() => setStep(2)}>
+                ‹ Wróć
+              </button>
               <button
                 type="button"
-                className="btn btn-xs"
-                onClick={() => setStep((s) => Math.max(0, s - 1))}
+                className="v31-ob-btn-main"
+                style={{ width: 200 }}
+                onClick={finish}
               >
-                <ChevronLeft size={13} /> Wstecz
+                Gotowe — startuj
               </button>
-            )}
+            </div>
           </div>
-
-          {step < STEPS.length - 1 ? (
-            <button
-              type="button"
-              className="btn btn-cyan"
-              onClick={() => setStep((s) => Math.min(STEPS.length - 1, s + 1))}
-            >
-              Dalej <ChevronRight size={14} />
-            </button>
-          ) : (
-            <button type="button" className="btn btn-cyan" onClick={finish}>
-              <Check size={14} /> Gotowe, uruchom ChaosHub
-            </button>
-          )}
-        </div>
-      </div>
+        </section>
+      )}
     </div>,
     document.body
   );

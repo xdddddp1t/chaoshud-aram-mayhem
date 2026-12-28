@@ -209,10 +209,74 @@ export const TIER2_BOOTS_IDS = new Set([
   '3176'  // Forever Forward (T3)
 ]);
 
+// Exclusive Riot unique-passive groups: owning ANY item in a group suppresses recommending another from the same group!
+const UNIQUE_PASSIVE_GROUPS = [
+  new Set(['3053', '3156', '6673']), // Lifeline: Sterak, Maw, Immortal Shieldbow
+  new Set(['3078', '3100', '3508', '6662']), // Spellblade: Trinity, Lich Bane, Essence Reaver, Iceborn
+  new Set(['3036', '3033', '6694', '3071', '3302']), // % Armor Pen: LDR, Mortal Reminder, Serylda, Black Cleaver, Terminus
+  new Set(['3135', '3137', '8010']), // % Magic Pen: Void Staff, Cryptbloom, Bloodletter's Curse
+  new Set(['3003', '3040', '3004', '3042', '3119', '3121']), // Tear: Archangel/Seraph, Manamune/Muramana, Winter's Approach/Fimbulwinter
+  new Set(['3074', '3748', '6698', '6631']), // Hydra: Ravenous, Titanic, Profane, Stridebreaker
+  new Set(['3068', '6664']), // Immolate: Sunfire, Hollow Radiance
+  new Set(['3139', '3140']) // Quicksilver: Mercurial Scimitar, QSS
+];
+
+function getNormalizedOwnedSet(playerItemIds = []) {
+  const s = new Set();
+  for (const raw of playerItemIds || []) {
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n <= 0) continue;
+    s.add(String(n));
+    if (n >= 220000 && n < 230000) s.add(String(n - 220000));
+  }
+  return s;
+}
+
+/**
+ * Adaptive Build detector: inspects completed items (>= 2000g) bought by the player.
+ * If the player clearly pivots off the active build direction (AP vs AD vs Tank), returns the matching build!
+ */
+export function detectAdaptiveBuild(preferredBuilds = [], selectedBuild = null, playerItemIds = []) {
+  if (!selectedBuild || !Array.isArray(preferredBuilds) || preferredBuilds.length < 2) return null;
+  const completed = (playerItemIds || [])
+    .map((id) => getItemByNumericId(id))
+    .filter((it) => it && Number(it.gold || 0) >= 2000 && !TIER2_BOOTS_IDS.has(String(it.id)));
+  if (completed.length === 0) return null;
+
+  let apScore = 0;
+  let adScore = 0;
+  let tankScore = 0;
+  for (const it of completed) {
+    const tags = new Set(it.mechanicTags || []);
+    const desc = String(it.plainDesc || '').toLowerCase();
+    if (tags.has('ap_amp') || tags.has('ap') || desc.includes('mocy umiejętności') || desc.includes('ability power')) {
+      apScore++;
+    }
+    if (tags.has('ad_amp') || tags.has('ad') || tags.has('crit') || tags.has('lethality') || desc.includes('obrażeń od ataku')) {
+      adScore++;
+    }
+    if (tags.has('hp_stack') || tags.has('tank') || tags.has('armor') || tags.has('mr') || desc.includes('pancerza') || desc.includes('odporności na magię')) {
+      tankScore++;
+    }
+  }
+  const curType = String(selectedBuild.damageType || '').toUpperCase();
+  if (apScore >= 1 && apScore > adScore && apScore > tankScore && !curType.includes('AP')) {
+    return preferredBuilds.find((b) => String(b.damageType || '').toUpperCase().includes('AP')) || null;
+  }
+  if (adScore >= 1 && adScore > apScore && adScore > tankScore && !curType.includes('AD')) {
+    return preferredBuilds.find((b) => String(b.damageType || '').toUpperCase().includes('AD')) || null;
+  }
+  if (tankScore >= 1 && tankScore > apScore && tankScore > adScore && !curType.includes('TANK')) {
+    return preferredBuilds.find((b) => String(b.damageType || '').toUpperCase().includes('TANK')) || null;
+  }
+  return null;
+}
+
 /**
  * Computes next unowned item, affordability, and live shopping guidance from Riot Live Client gold & inventory.
  * - Starts with Core #1's epic component (no Guardian items!) and subtracts owned component gold when finishing Core #1.
  * - Buying ANY Tier-2 boots marks the boots step owned so you're never told to buy duplicate boots!
+ * - Respects Riot unique-passive conflict groups so buying an alternative Pen/Lifeline/Tear/Hydra/Spellblade item never suggests a duplicate!
  * - Automatically prioritizes high-priority Augment-Adapted items (Quests, Upgrades, Weapon of Destiny, etc.)!
  */
 export function getNextBuyRecommendation(
@@ -223,8 +287,92 @@ export function getNextBuyRecommendation(
   adaptedItems = []
 ) {
   if (!selectedBuild) return null;
-  const ownedSet = new Set((playerItemIds || []).map((x) => String(x)));
-  const hasAnyTier2Boots = (playerItemIds || []).some((id) => TIER2_BOOTS_IDS.has(String(id)));
+  const ownedSet = getNormalizedOwnedSet(playerItemIds);
+  const hasAnyTier2Boots = Array.from(ownedSet).some((id) => TIER2_BOOTS_IDS.has(id));
+  const ownedPassiveGroups = new Set();
+  UNIQUE_PASSIVE_GROUPS.forEach((grp, idx) => {
+    for (const id of ownedSet) {
+      if (grp.has(id)) {
+        ownedPassiveGroups.add(idx);
+        break;
+      }
+    }
+  });
+  const conflictsWithOwnedPassive = (itemId) => {
+    const sid = String(itemId);
+    if (ownedSet.has(sid)) return false;
+    for (let i = 0; i < UNIQUE_PASSIVE_GROUPS.length; i++) {
+      if (ownedPassiveGroups.has(i) && UNIQUE_PASSIVE_GROUPS[i].has(sid)) return true;
+    }
+    return false;
+  };
+
+  // Epic component Riot item ID -> parent completed item IDs built from it.
+  // Never recommend a component (e.g. Haunting Guise 3147) if the player already owns a parent item (e.g. Liandry's 6653).
+  const COMPONENT_PARENT_ITEMS = {
+    '3147': ['6653', '4633', '8010'], // Haunting Guise -> Liandry's, Riftmaker, Bloodletter's
+    '3802': ['2503', '6655', '3118', '3003', '3040'], // Lost Chapter
+    '3145': ['3152', '4645', '4646', '3118', '4628'], // Hextech Alternator
+    '3108': ['3157', '3102', '4628', '3115', '4629', '3137', '2503', '3118', '4633', '3165', '6655', '3003', '3040'], // Fiendish Codex
+    '6660': ['3068', '6664'], // Bami's Cinder
+    '3076': ['3075'], // Bramble Vest -> Thornmail
+    '3916': ['3165'], // Oblivion Orb -> Morellonomicon
+    '3123': ['3033', '6609'], // Executioner's Calling
+    '3057': ['3078', '3100', '6662', '3508'], // Sheen
+    '3077': ['3074', '3748', '6698', '6631'], // Tiamat
+    '3134': ['3142', '6697', '3179', '6692', '6676', '3814', '6701', '6696', '6699'], // Serrated Dirk
+    '3133': ['6692', '6694', '3071', '6610', '3074', '6333', '3156', '6696', '3161', '3508'], // Caulfield's Warhammer
+    '3044': ['3078', '3071', '3053', '6631', '6610', '3748'], // Phage
+    '3067': ['3065', '3109', '3071', '3084', '3190', '3152', '4629', '3001', '3050', '2065', '6665', '6617', '3107'], // Kindlegem
+    '3070': ['3003', '3040', '3004', '3042', '3119', '3121'], // Tear of the Goddess
+    '3144': ['3087', '3094', '3046', '3085', '3031', '3036', '6672', '3124', '3153', '6673', '3032', '3091'], // Scout's Slingshot
+    '6670': ['3032', '6673', '3072', '3094', '3031', '6676'], // Noonquiver
+    '3035': ['3036', '3033', '6694'], // Last Whisper
+    '4630': ['3135', '3137'], // Blighting Jewel
+    '3191': ['3157'], // Seeker's Armguard
+    '4632': ['3102'], // Verdant Barrier
+    '3211': ['3065', '2504', '6664'], // Spectre's Cowl
+    '3082': ['3110', '3143'], // Warden's Mail
+    '1011': ['3084', '3083', '3116', '6665', '3075', '3748', '3742', '3143', '2502', '6662', '8001'], // Giant's Belt
+    '1038': ['3031', '3072', '3026', '3032'], // B. F. Sword
+    '1058': ['3089', '4645', '3157', '3102', '3100'], // Needlessly Large Rod
+    '3113': ['3100', '4646', '4629', '3504', '6620', '2065', '3118'], // Aether Wisp
+    '3114': ['3504', '3107', '3222', '6617', '6621', '3011'], // Forbidden Idol
+    '3024': ['3110', '3050', '3003'], // Glacial Buckler
+    '3801': ['3083', '3084', '3107', '3109'], // Crystalline Bracer
+    '6690': ['3142', '6672', '3087', '3153', '6697', '6695', '3814', '6701'] // Rectrix
+  };
+
+  const NON_COMBAT_SLOT_IDS = new Set([
+    '2052', '220013', '220007', '220008', // Poro-Snax & ARAM Mayhem Anvil vouchers
+    '3340', '3363', '3364', // Trinkets
+    '2003', '2031', '2033', '2138', '2139', '2140' // Potions & Elixirs
+  ]);
+
+  const ownsParentOfComponent = (itemId) => {
+    const parents = COMPONENT_PARENT_ITEMS[String(itemId)];
+    if (!parents) return false;
+    return parents.some((pid) => ownedSet.has(pid));
+  };
+
+  // Count how many completed combat item slots (full items >= 2100g, Tier-2 boots, or Mayhem 22xxxx/44xxxx combat items) are owned.
+  let completedCombatCount = 0;
+  for (const rawId of playerItemIds || []) {
+    const sid = String(rawId);
+    if (!sid || sid === '0' || NON_COMBAT_SLOT_IDS.has(sid)) continue;
+    if (TIER2_BOOTS_IDS.has(sid)) {
+      completedCombatCount += 1;
+      continue;
+    }
+    const num = Number(rawId);
+    const meta = getItemByNumericId(num);
+    if (meta && Number(meta.gold || 0) >= 2100) {
+      completedCombatCount += 1;
+    } else if (!meta && ((num >= 220000 && num < 230000) || (num >= 440000 && num < 450000))) {
+      completedCombatCount += 1;
+    }
+  }
+  const hasFullSixSlots = completedCombatCount >= 6;
 
   const highPriorityAdaptedKeys = (adaptedItems || [])
     .filter((r) => r && r.item && (r.priority || 0) >= 90)
@@ -247,10 +395,17 @@ export function getNextBuyRecommendation(
   const firstCoreItem = firstCore[0] ? getItem(firstCore[0]) : null;
   const ownsFirstCore = Boolean(firstCoreItem && ownedSet.has(String(firstCoreItem.id)));
   const ownsStarterComp = Boolean(starterCompItem && ownedSet.has(String(starterCompItem.id)));
+  const ownsStarterParent = Boolean(starterCompItem && ownsParentOfComponent(starterCompItem.id));
 
-  // Include starter epic component ONLY before Core #1 is finished!
+  // Include starter epic component ONLY before ANY full combat item is completed AND before its parent is owned!
   const starterStep =
-    starterCompKey && !ownsFirstCore && !ownsStarterComp ? [starterCompKey] : [];
+    starterCompKey &&
+    completedCombatCount === 0 &&
+    !ownsFirstCore &&
+    !ownsStarterComp &&
+    !ownsStarterParent
+      ? [starterCompKey]
+      : [];
 
   // Boots are NEVER #1 in build — always Starter Component -> Core #1 -> Boots (skipped if any T2 boots owned!) -> Adapted/Rest Core
   const buildOrderKeys = [
@@ -272,8 +427,12 @@ export function getNextBuyRecommendation(
   for (const k of buildOrderKeys) {
     const it = getItem(k);
     if (!it || seen.has(it.key)) continue;
-    seen.add(it.key);
+    if (conflictsWithOwnedPassive(it.id)) continue;
     const isBootsStep = TIER2_BOOTS_IDS.has(String(it.id)) || firstBoots.includes(it.key);
+    const isEpicComponent = !isBootsStep && Number(it.gold || 0) > 0 && Number(it.gold || 0) < 2000;
+    // Block epic/starter components whenever player already owns a parent full item OR has already completed >=1 full combat item
+    if (isEpicComponent && (ownsParentOfComponent(it.id) || completedCombatCount >= 1)) continue;
+    seen.add(it.key);
     const owned = ownedSet.has(String(it.id)) || (isBootsStep && hasAnyTier2Boots);
     const adRec = adaptedByKey.get(it.key);
     track.push({
@@ -285,21 +444,25 @@ export function getNextBuyRecommendation(
     });
   }
 
-  const nextItem = track.find((it) => !it.owned) || null;
+  const nextItem = hasFullSixSlots ? null : track.find((it) => !it.owned) || null;
   const ownedCount = track.filter((it) => it.owned).length;
   const gold = Math.max(0, Number(currentGold || 0));
 
   let urgentCounter = null;
-  for (const c of counters || []) {
-    if (c.priority !== 'HIGH') continue;
-    const unowned = (c.items || []).find((it) => !ownedSet.has(String(it.id)));
-    if (unowned) {
-      urgentCounter = {
-        ruleTitle: c.title,
-        item: unowned,
-        canAfford: gold >= Number(unowned.gold || 0)
-      };
-      break;
+  if (!hasFullSixSlots) {
+    for (const c of counters || []) {
+      if (c.priority !== 'HIGH') continue;
+      const unowned = (c.items || []).find(
+        (it) => !ownedSet.has(String(it.id)) && !ownsParentOfComponent(it.id)
+      );
+      if (unowned) {
+        urgentCounter = {
+          ruleTitle: c.title,
+          item: unowned,
+          canAfford: gold >= Number(unowned.gold || 0)
+        };
+        break;
+      }
     }
   }
 

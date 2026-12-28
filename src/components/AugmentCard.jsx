@@ -245,7 +245,8 @@ const AugmentCard = React.memo(function AugmentCard({
           {onTogglePick && (
             <button
               type="button"
-              className={`btn btn-xs ${augment.isPicked ? 'btn-cyan' : ''}`}
+              className={`v31-btn ${augment.isPicked ? 'primary' : ''}`}
+              style={{ height: 26, padding: '0 8px' }}
               onClick={(ev) => {
                 ev.stopPropagation();
                 try {

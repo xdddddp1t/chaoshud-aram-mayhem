@@ -519,10 +519,11 @@ async fn lobby_toggle_queue(
 async fn lobby_play_again(
     app: AppHandle,
     state: State<'_, SharedState>,
+    auto_start_queue: Option<bool>,
 ) -> Result<LobbyActionResult, String> {
     let client = state.http_client.clone();
     let (auto_acc, auto_pick, fav_keys) = extract_poll_flags(&state);
-    let res = lcu_play_again(&client).await;
+    let res = lcu_play_again(&client, auto_start_queue.unwrap_or(false)).await;
     let next = poll_league_once(&client, auto_acc, auto_pick, &fav_keys).await;
     *state.league.lock().unwrap() = next.clone();
     let _ = app.emit("league:update", next);
@@ -1628,13 +1629,14 @@ fn main() {
                     }
 
                     // Independent 4-Health-Relic ARAM Minimap Pixel Scanner (<0.05ms every 650ms while in-game!)
-                    if is_vis && last_minimap_scan_at.elapsed() >= Duration::from_millis(650) {
+                    // Always check !in_game_now even when !is_vis (e.g. game just closed) so timers reset cleanly between matches.
+                    if last_minimap_scan_at.elapsed() >= Duration::from_millis(650) {
                         last_minimap_scan_at = Instant::now();
                         let (in_game_now, game_time_now) = {
                             let lg = state.league.lock().unwrap();
                             (lg.phase == "in_game", lg.game_time)
                         };
-                        if in_game_now {
+                        if in_game_now && is_vis {
                             if last_scale_refresh_at.elapsed() >= Duration::from_secs(45) {
                                 last_scale_refresh_at = Instant::now();
                                 cached_hud_cfg = read_lol_hud_config();
@@ -1651,7 +1653,7 @@ fn main() {
                                 last_relics_emitted = timers.clone();
                                 let _ = app_scanner.emit_to("overlay", "hud:minimap_relics", timers);
                             }
-                        } else if !last_relics_emitted.is_empty() {
+                        } else if !in_game_now && !last_relics_emitted.is_empty() {
                             relic_tracker.reset();
                             last_relics_emitted.clear();
                             minimap_buf = Vec::new();

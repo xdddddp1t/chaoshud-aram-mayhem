@@ -46,7 +46,7 @@ export default function CombosExplorerTab({
     return (
       <div
         key={aug.id}
-        className={`combo-aug-pill ${aug.isPicked ? 'picked' : ''} ${
+        className={`v31-combo-pill ${aug.isPicked ? 'picked' : ''} ${
           aug.isFavorite ? 'fav' : ''
         }`}
         title={`${disp} (${aug.dynamicTier} · ${aug.score} pkt)`}
@@ -89,12 +89,11 @@ export default function CombosExplorerTab({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div className="filter-bar" style={{ marginBottom: 0 }}>
-        <div className="search-wrap" style={{ maxWidth: 280 }}>
-          <Search size={14} className="search-icon" />
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div className="v31-toolbar">
+        <div className="v31-search" style={{ maxWidth: 280 }}>
+          <Search size={14} className="v31-search-ico" />
           <input
-            className="search-input"
             placeholder="Szukaj kombo lub karty..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -103,34 +102,34 @@ export default function CombosExplorerTab({
 
         <button
           type="button"
-          className={`pill-btn ${filterMode === 'all' ? 'active' : ''}`}
+          className={`v31-chip ${filterMode === 'all' ? 'active' : ''}`}
           onClick={() => setFilterMode('all')}
         >
           Wszystkie ({combos.length})
         </button>
         <button
           type="button"
-          className={`pill-btn ${filterMode === 'champ' ? 'active' : ''}`}
+          className={`v31-chip ${filterMode === 'champ' ? 'active' : ''}`}
           onClick={() => setFilterMode('champ')}
         >
           Najlepsze pod {champion.name}
         </button>
         <button
           type="button"
-          className={`pill-btn ${filterMode === 'ready' ? 'active' : ''}`}
+          className={`v31-chip ${filterMode === 'ready' ? 'active' : ''}`}
           onClick={() => setFilterMode('ready')}
         >
-          <Sparkles size={12} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 4 }} />
+          <Sparkles size={12} />
           Aktywne w meczu ({readyCount})
         </button>
       </div>
 
       {filtered.length === 0 ? (
-        <div className="card-surface" style={{ textAlign: 'center', padding: 28, color: 'var(--text-3)' }}>
+        <div className="v31-card v31-muted" style={{ textAlign: 'center', padding: 28 }}>
           Brak pasujących kombinacji dla obecnego filtra.
         </div>
       ) : (
-        <div className="combos-grid">
+        <div className="v31-combo-grid">
           {filtered.map((c) => {
             const topA = c.aAugs[0];
             const topB = c.bAugs[0];
@@ -138,30 +137,30 @@ export default function CombosExplorerTab({
             return (
               <div
                 key={c.id}
-                className={`combo-card ${c.status === 'completed' ? 'completed' : c.status === 'ready' ? 'ready' : ''}`}
+                className={`v31-combo-card ${c.status === 'completed' ? 'completed' : c.status === 'ready' ? 'ready' : ''}`}
               >
-                <div className="combo-card-head">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                <div className="v31-row-between">
+                  <div className="v31-row" style={{ gap: 7, minWidth: 0 }}>
                     <Flame
                       size={14}
                       color={
                         c.status === 'completed'
-                          ? '#34d399'
+                          ? '#6ee7b7'
                           : c.status === 'ready'
                           ? '#fbbf24'
-                          : 'var(--cyan)'
+                          : 'var(--accent, #f2f3f5)'
                       }
                       style={{ flexShrink: 0 }}
                     />
                     <span className="combo-card-title">{c.label}</span>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                  <div className="v31-row" style={{ gap: 6, flexShrink: 0 }}>
                     {onHuntCombo && topA && topB && (
                       <button
                         type="button"
-                        className={`btn btn-xs ${isHunting ? 'btn-cyan' : ''}`}
-                        style={{ padding: '2px 8px', fontSize: 10.5 }}
+                        className={`v31-btn ${isHunting ? 'primary' : ''}`}
+                        style={{ height: 26, padding: '0 9px', fontSize: 11 }}
                         onClick={() => onHuntCombo(c, isHunting)}
                         title={
                           isHunting

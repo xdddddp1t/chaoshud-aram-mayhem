@@ -53,6 +53,7 @@ export default function PartyLobbyStage({
   onCreateLobby,
   onSendChat,
   onPreviewMatchLayout,
+  onPreviewChampSelect,
   onPreviewHonor,
   onToast
 }) {
@@ -66,6 +67,7 @@ export default function PartyLobbyStage({
   const searchInputRef = useRef(null);
 
   // Shared Party Room ("Wspólny Lider") state (ephemeral, memory-only token, zero PII!)
+  const [sharedRoomPopoverOpen, setSharedRoomPopoverOpen] = useState(false);
   const [sharedRoom, setSharedRoom] = useState(null);
   const [roomToken, setRoomToken] = useState('');
   const [joinCodeInput, setJoinCodeInput] = useState('');
@@ -75,6 +77,8 @@ export default function PartyLobbyStage({
   const [myRoomReady, setMyRoomReady] = useState(true);
   const lastHandledSeqRef = useRef(0);
   const lastBtnActionAtRef = useRef(0);
+
+  const [myBgSplashUrl, setMyBgSplashUrl] = useState(null);
 
   const isConnected = Boolean(leagueStatus?.connected);
   const isReadyCheck = Boolean(leagueStatus?.readyCheckActive);
@@ -86,7 +90,39 @@ export default function PartyLobbyStage({
   const myRiotId = profile?.riotId || summonerInfo?.riotId || 'Gracz LoL';
   const myName = profile?.gameName || myRiotId.split('#')[0] || 'Ty';
   const myIconId = profile?.profileIconId || 29;
+  const lolAvatarUrl = getProfileIconUrl(myIconId);
+  const myAvatarUrl = settings?.discordUser?.avatarUrl || lolAvatarUrl;
   const myLevel = profile?.summonerLevel || null;
+
+  // Fetch LoL profile background splash (backgroundSkinId) once when connected
+  useEffect(() => {
+    if (!rustBridge.isDesktop || !isConnected) {
+      setMyBgSplashUrl(null);
+      return;
+    }
+    let alive = true;
+    rustBridge
+      .getRiotAccountDetails()
+      .then((res) => {
+        if (!alive) return;
+        const sid = Number(res?.backgroundSkinId || 0);
+        if (sid >= 1000) {
+          const ch = getChampionByKey(Math.floor(sid / 1000));
+          const skinNum = sid % 1000;
+          if (ch?.id) {
+            setMyBgSplashUrl(
+              `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${ch.id}_${skinNum}.jpg`
+            );
+            return;
+          }
+        }
+        setMyBgSplashUrl(null);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [isConnected]);
 
   const refreshOnlineFriends = useCallback(async () => {
     if (!rustBridge.isDesktop || !isConnected) {
@@ -493,41 +529,230 @@ export default function PartyLobbyStage({
 
   return (
     <div className="party-lobby-layout">
-      {/* LEFT / CENTER: 1:1 PARTY FORMATION STAGE */}
-      <div className="party-stage-panel card-surface">
-        {/* Top Lobby Meta Strip */}
-        <div className="party-stage-top">
+      {/* LEFT / CENTER: OPEN CINEMATIC 5-SLOT PARTY FORMATION (ZERO NESTED GREY FRAME) */}
+      <div className="party-stage-panel party-stage-open">
+        {/* Top Lobby Meta Strip + Ghost Pill for Pokój · Kod */}
+        <div className="party-stage-top" style={{ position: 'relative' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span
               className={`dot ${
                 isReadyCheck || isInQueue ? 'live' : isConnected ? 'lobby' : ''
               }`}
             />
-            <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-1)' }}>
+            <span style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text-1)' }}>
               {party?.queueName || 'ARAM: Mayhem'}
             </span>
             <span className="party-region-pill">{region}</span>
-            <span style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
-              {isConnected
-                ? party
-                  ? `Grupa ${party.members.length}/5`
-                  : 'Klient LoL połączony'
-                : 'Oczekiwanie na uruchomienie klienta LoL'}
-            </span>
+            {isConnected && party && (
+              <span style={{ fontSize: 12, color: 'var(--text-3)' }}>
+                Grupa {party.members.length}/5
+              </span>
+            )}
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className={`party-ghost-pill ${sharedRoomPopoverOpen || sharedRoom ? 'active' : ''}`}
+              onClick={() => setSharedRoomPopoverOpen((v) => !v)}
+              title="Wspólny Lider — wspólne odpalanie kolejki ze znajomymi (kod 6 znaków)"
+            >
+              <Radio size={12} />
+              <span>{sharedRoom ? `Pokój · ${sharedRoom.code}` : 'Pokój · Kod'}</span>
+            </button>
+            {settings?.developerMode && onPreviewChampSelect && (
+              <button type="button" className="party-ghost-pill" onClick={onPreviewChampSelect}>
+                <Eye size={12} /> Podgląd Champ Select
+              </button>
+            )}
             {settings?.developerMode && onPreviewMatchLayout && (
-              <button type="button" className="btn btn-xs" onClick={onPreviewMatchLayout}>
-                <Eye size={11} /> Podgląd meczu
+              <button type="button" className="party-ghost-pill" onClick={onPreviewMatchLayout}>
+                <Eye size={12} /> Podgląd meczu
               </button>
             )}
             {settings?.developerMode && onPreviewHonor && (
-              <button type="button" className="btn btn-xs" onClick={onPreviewHonor}>
-                <Award size={11} /> Podgląd Honoru
+              <button type="button" className="party-ghost-pill" onClick={onPreviewHonor}>
+                <Award size={12} /> Podgląd Honoru
               </button>
             )}
           </div>
+
+          {/* POPOVER FOR WSPÓLNY LIDER (ONLY WHEN CLICKED — NEVER CLUTTERS LOBBY!) */}
+          {sharedRoomPopoverOpen && (
+            <div className="shared-room-popover card-surface">
+              <div className="shared-leader-head">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                  <Radio size={13} color="var(--accent, #f2f3f5)" />
+                  <span style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text-1)' }}>
+                    Wspólny Lider
+                  </span>
+                  {sharedRoom && (
+                    <button
+                      type="button"
+                      className="shared-room-code-pill"
+                      title="Kliknij, aby skopiować kod pokoju"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(sharedRoom.code).catch(() => {});
+                        onToast && onToast(`Skopiowano kod pokoju: ${sharedRoom.code}`);
+                      }}
+                    >
+                      <span>{sharedRoom.code}</span>
+                      <Copy size={11} />
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="icon-btn-sm"
+                  onClick={() => setSharedRoomPopoverOpen(false)}
+                  aria-label="Zamknij"
+                >
+                  <X size={13} />
+                </button>
+              </div>
+
+              {sharedRoom ? (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className={`pill-btn ${myRoomReady ? 'active' : ''}`}
+                      style={{ fontSize: 11.5, padding: '4px 9px' }}
+                      onClick={handleToggleSharedReady}
+                    >
+                      <Check size={11} /> {myRoomReady ? 'Gotowy' : 'Nie gotowy'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-xs"
+                      onClick={() => handleSharedRoomAction('ping')}
+                    >
+                      <Bell size={11} /> Ping
+                    </button>
+                    {sharedRoom.canStart && (
+                      <button
+                        type="button"
+                        className="btn btn-xs btn-cyan"
+                        onClick={() => handleSharedRoomAction(isInQueue ? 'stop_queue' : 'start_queue')}
+                      >
+                        {isInQueue ? <X size={11} /> : <Play size={10} fill="currentColor" />}
+                        {isInQueue ? 'Stop' : 'Startuj'}
+                      </button>
+                    )}
+                    {sharedRoom.isLeader && (
+                      <button
+                        type="button"
+                        className="icon-btn-sm"
+                        onClick={() => handleSharedRoomAction(sharedRoom.locked ? 'unlock' : 'lock')}
+                        title={sharedRoom.locked ? 'Odblokuj' : 'Zablokuj'}
+                      >
+                        {sharedRoom.locked ? <Lock size={12} /> : <Unlock size={12} />}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="icon-btn-sm"
+                      onClick={handleLeaveSharedRoom}
+                      title="Opuść pokój"
+                    >
+                      <LogOut size={12} />
+                    </button>
+                  </div>
+
+                  <div className="shared-leader-members">
+                    {sharedRoom.members.map((m) => {
+                      const onWl = (sharedRoom.leaderWhitelist || []).includes(m.label);
+                      return (
+                        <div
+                          key={m.slot}
+                          className={`shared-room-member-pill ${m.isSelf ? 'self' : ''} ${m.ready ? 'ready' : ''}`}
+                        >
+                          <span className={`party-ready-dot ${m.ready ? 'ready' : ''}`} style={{ position: 'static' }} />
+                          {m.isLeader && <Crown size={11} color="#fbbf24" />}
+                          <span>
+                            #{m.slot} {m.label}
+                          </span>
+                          {sharedRoom.isLeader && !m.isLeader && !sharedRoom.everyoneCanStart && (
+                            <button
+                              type="button"
+                              className={`pill-btn ${onWl ? 'active' : ''}`}
+                              style={{ fontSize: 10.5, padding: '1px 5px' }}
+                              onClick={() => {
+                                const cur = sharedRoom.leaderWhitelist || [];
+                                const next = onWl ? cur.filter((x) => x !== m.label) : [...cur, m.label];
+                                handleConfigureSharedRoom({ leaderWhitelist: next });
+                              }}
+                            >
+                              {onWl ? 'Lider ✓' : '+Lider'}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                    {sharedRoom.isLeader && (
+                      <button
+                        type="button"
+                        className={`pill-btn ${sharedRoom.everyoneCanStart ? 'active' : ''}`}
+                        style={{ fontSize: 11, padding: '2px 8px', marginLeft: 'auto' }}
+                        onClick={() =>
+                          handleConfigureSharedRoom({ everyoneCanStart: !sharedRoom.everyoneCanStart })
+                        }
+                      >
+                        Każdy startuje: {sharedRoom.everyoneCanStart ? 'TAK' : 'NIE'}
+                      </button>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <select
+                      className="clean-select"
+                      style={{ height: 28, fontSize: 12, padding: '0 8px' }}
+                      value={roomMaxSlots}
+                      onChange={(e) => setRoomMaxSlots(Number(e.target.value))}
+                    >
+                      {[2, 3, 4, 5].map((n) => (
+                        <option key={n} value={n}>
+                          Limit {n}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className={`pill-btn ${roomEveryoneStart ? 'active' : ''}`}
+                      style={{ fontSize: 11.5, padding: '4px 9px' }}
+                      onClick={() => setRoomEveryoneStart((v) => !v)}
+                    >
+                      Każdy startuje
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-cyan"
+                      disabled={roomBusy}
+                      onClick={handleCreateSharedRoom}
+                    >
+                      Utwórz pokój
+                    </button>
+                  </div>
+                  <form onSubmit={handleJoinSharedRoom} style={{ display: 'flex', gap: 6 }}>
+                    <input
+                      type="text"
+                      className="search-input"
+                      style={{ flex: 1, height: 30, paddingLeft: 10, fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.06em' }}
+                      placeholder="Wpisz 6-znakowy kod pokoju..."
+                      maxLength={6}
+                      value={joinCodeInput}
+                      onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
+                    />
+                    <button type="submit" className="btn btn-xs btn-cyan" disabled={roomBusy || joinCodeInput.trim().length < 6}>
+                      Dołącz
+                    </button>
+                  </form>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* 5-PLAYER PARTY FORMATION: 2 LEFT + YOU CENTER BANNER + 2 RIGHT */}
@@ -536,18 +761,30 @@ export default function PartyLobbyStage({
             {leftSlots.map((m, idx) => renderFriendSlot(m, `left-${idx}`))}
           </div>
 
-          {/* CENTER HERO BANNER — YOU */}
-          <div className="party-center-banner">
+          {/* CENTER HERO BANNER — YOU (VARIANT B: LOL PROFILE SPLASH + CLEAN WHITE CTA) */}
+          <div className="party-center-banner v2-host-card">
+            {myBgSplashUrl && (
+              <div
+                className="party-host-bg-splash"
+                aria-hidden="true"
+                style={{ backgroundImage: `url(${myBgSplashUrl})` }}
+              />
+            )}
             <div className="party-banner-top-glow" />
             <div className="party-banner-crown">
-              <Crown size={17} />
+              <Crown size={16} />
             </div>
 
             <div className="party-my-avatar-ring">
               <img
-                src={getProfileIconUrl(myIconId)}
+                src={myAvatarUrl}
                 alt={myName}
                 className="party-my-avatar"
+                onError={(e) => {
+                  if (e.currentTarget.src !== lolAvatarUrl) {
+                    e.currentTarget.src = lolAvatarUrl;
+                  }
+                }}
               />
               {myLevel && <span className="party-level-pill">{myLevel}</span>}
             </div>
@@ -576,15 +813,14 @@ export default function PartyLobbyStage({
             </div>
 
             {myStats.topChamps.length > 0 && (
-              <div className="party-top-champs">
+              <div className="party-top-champs v2-fav-circles">
                 {myStats.topChamps.map((tc) => (
                   <div
                     key={tc.champ.id}
-                    className="party-top-champ-chip"
+                    className="party-fav-circle"
                     title={`${tc.champ.name}: ${tc.games} gier${tc.wr != null ? ` · ${tc.wr}% WR` : ''}`}
                   >
                     <img src={tc.champ.icon} alt={tc.champ.name} />
-                    {tc.wr != null && <span>{tc.wr}%</span>}
                   </div>
                 ))}
               </div>
@@ -603,26 +839,26 @@ export default function PartyLobbyStage({
                 className="party-slot-link"
                 style={{ marginTop: 4 }}
               >
-                Twój profil playaram.gg <ExternalLink size={10} />
+                playaram.gg <ExternalLink size={10} />
               </a>
             )}
 
-            {/* PRIMARY QUEUE / READY-CHECK CTA */}
+            {/* PRIMARY QUEUE / READY-CHECK CTA (WHITE -> RED-GLASS ANULUJ · m:ss, NO EMPTY SQUARE!) */}
             <div className="party-banner-cta">
               {isReadyCheck ? (
                 <div style={{ display: 'flex', gap: 8, width: '100%' }}>
                   <button
                     type="button"
-                    className="btn btn-cyan"
-                    style={{ flex: 1, height: 38, fontWeight: 700 }}
+                    className="btn btn-cyan party-cta-btn"
+                    style={{ flex: 1 }}
                     onClick={onAcceptMatch}
                   >
                     <Check size={15} /> AKCEPTUJ
                   </button>
                   <button
                     type="button"
-                    className="btn btn-danger"
-                    style={{ height: 38 }}
+                    className="btn party-cta-cancel"
+                    style={{ width: 44, padding: 0 }}
                     onClick={onDeclineMatch}
                   >
                     <X size={15} />
@@ -631,27 +867,24 @@ export default function PartyLobbyStage({
               ) : isInQueue ? (
                 <button
                   type="button"
-                  className="btn btn-danger"
-                  style={{ width: '100%', height: 38, fontWeight: 700 }}
+                  className="btn party-cta-btn party-cta-cancel"
                   onClick={() => onToggleQueue && onToggleQueue(false)}
                 >
-                  <Square size={12} /> ANULUJ ({formatQueueTime(leagueStatus.queueTime)})
+                  <X size={14} /> ANULUJ · {formatQueueTime(leagueStatus.queueTime)}
                 </button>
               ) : party ? (
                 <button
                   type="button"
-                  className="btn btn-cyan"
-                  style={{ width: '100%', height: 38, fontSize: 12, fontWeight: 800, letterSpacing: '0.03em', whiteSpace: 'nowrap' }}
+                  className="btn btn-cyan party-cta-btn"
                   disabled={!isConnected}
                   onClick={() => onToggleQueue && onToggleQueue(true)}
                 >
-                  <Play size={13} /> SZUKAJ ROZGRYWKI
+                  <Play size={13} fill="currentColor" /> SZUKAJ ROZGRYWKI
                 </button>
               ) : (
                 <button
                   type="button"
-                  className="btn btn-cyan"
-                  style={{ width: '100%', height: 38, fontSize: 11.5, fontWeight: 800, letterSpacing: '0.02em', whiteSpace: 'nowrap' }}
+                  className="btn btn-cyan party-cta-btn"
                   disabled={!isConnected}
                   onClick={() =>
                     onCreateLobby ? onCreateLobby() : onToggleQueue && onToggleQueue(true)
@@ -667,187 +900,6 @@ export default function PartyLobbyStage({
           <div className="party-flank">
             {rightSlots.map((m, idx) => renderFriendSlot(m, `right-${idx}`))}
           </div>
-        </div>
-
-        {/* SHARED PARTY ROOM ("WSPÓLNY LIDER" — ZERO PII, SUPABASE RPC) */}
-        <div className="shared-leader-card">
-          <div className="shared-leader-head">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-              <Radio size={13} color="var(--cyan)" />
-              <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-1)' }}>
-                Wspólny Lider
-              </span>
-              {sharedRoom ? (
-                <>
-                  <button
-                    type="button"
-                    className="shared-room-code-pill"
-                    title="Kliknij, aby skopiować kod pokoju"
-                    onClick={() => {
-                      navigator.clipboard?.writeText(sharedRoom.code).catch(() => {});
-                      onToast && onToast(`Skopiowano kod pokoju: ${sharedRoom.code}`);
-                    }}
-                  >
-                    <span>{sharedRoom.code}</span>
-                    <Copy size={11} />
-                  </button>
-                  <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
-                    {sharedRoom.members.length}/{sharedRoom.maxSlots} slotów
-                    {sharedRoom.locked ? ' · Zablokowany' : ''}
-                  </span>
-                </>
-              ) : (
-                <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
-                  Wspólne odpalanie kolejki ze znajomymi (kod 6 znaków)
-                </span>
-              )}
-            </div>
-
-            {sharedRoom ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className={`pill-btn ${myRoomReady ? 'active' : ''}`}
-                  style={{ fontSize: 11, padding: '3px 8px' }}
-                  onClick={handleToggleSharedReady}
-                >
-                  <Check size={11} /> {myRoomReady ? 'Gotowy' : 'Nie gotowy'}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-xs"
-                  onClick={() => handleSharedRoomAction('ping')}
-                  title="Wyślij Ping do wszystkich w pokoju"
-                >
-                  <Bell size={11} /> Ping
-                </button>
-                {sharedRoom.canStart && (
-                  <button
-                    type="button"
-                    className="btn btn-xs btn-cyan"
-                    onClick={() => handleSharedRoomAction(isInQueue ? 'stop_queue' : 'start_queue')}
-                    title="Wyślij polecenie startu/stopu kolejki do lidera lobby LoL"
-                  >
-                    {isInQueue ? <Square size={10} /> : <Play size={10} />}
-                    {isInQueue ? 'Stop kolejki' : 'Startuj mecz'}
-                  </button>
-                )}
-                {sharedRoom.isLeader && (
-                  <button
-                    type="button"
-                    className="icon-btn-sm"
-                    onClick={() => handleSharedRoomAction(sharedRoom.locked ? 'unlock' : 'lock')}
-                    title={sharedRoom.locked ? 'Odblokuj dołączanie' : 'Zablokuj pokój'}
-                  >
-                    {sharedRoom.locked ? <Lock size={12} /> : <Unlock size={12} />}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="icon-btn-sm"
-                  onClick={handleLeaveSharedRoom}
-                  title="Opuść pokój Wspólnego Lidera"
-                >
-                  <LogOut size={12} />
-                </button>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <select
-                  className="clean-select"
-                  style={{ height: 26, fontSize: 11, padding: '0 6px' }}
-                  value={roomMaxSlots}
-                  onChange={(e) => setRoomMaxSlots(Number(e.target.value))}
-                  title="Limit miejsc w pokoju"
-                >
-                  {[2, 3, 4, 5].map((n) => (
-                    <option key={n} value={n}>
-                      Limit {n}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  className={`pill-btn ${roomEveryoneStart ? 'active' : ''}`}
-                  style={{ fontSize: 11, padding: '3px 8px' }}
-                  onClick={() => setRoomEveryoneStart((v) => !v)}
-                  title="Pozwól każdemu w pokoju wystartować wyszukiwanie meczu"
-                >
-                  Każdy może startować
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-xs btn-cyan"
-                  disabled={roomBusy}
-                  onClick={handleCreateSharedRoom}
-                >
-                  Utwórz pokój
-                </button>
-                <form onSubmit={handleJoinSharedRoom} style={{ display: 'inline-flex', gap: 4 }}>
-                  <input
-                    type="text"
-                    className="search-input"
-                    style={{ width: 84, height: 26, paddingLeft: 8, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em' }}
-                    placeholder="KOD..."
-                    maxLength={6}
-                    value={joinCodeInput}
-                    onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
-                  />
-                  <button type="submit" className="btn btn-xs" disabled={roomBusy || joinCodeInput.trim().length < 6}>
-                    Dołącz
-                  </button>
-                </form>
-              </div>
-            )}
-          </div>
-
-          {sharedRoom && (
-            <div className="shared-leader-members">
-              {sharedRoom.members.map((m) => {
-                const onWl = (sharedRoom.leaderWhitelist || []).includes(m.label);
-                return (
-                  <div
-                    key={m.slot}
-                    className={`shared-room-member-pill ${m.isSelf ? 'self' : ''} ${m.ready ? 'ready' : ''}`}
-                  >
-                    <span className={`party-ready-dot ${m.ready ? 'ready' : ''}`} style={{ position: 'static' }} />
-                    {m.isLeader && <Crown size={11} color="#fbbf24" />}
-                    <span>
-                      #{m.slot} {m.label}
-                    </span>
-                    {sharedRoom.isLeader && !m.isLeader && !sharedRoom.everyoneCanStart && (
-                      <button
-                        type="button"
-                        className={`pill-btn ${onWl ? 'active' : ''}`}
-                        style={{ fontSize: 10, padding: '1px 5px' }}
-                        title={onWl ? 'Odbierz prawo startu' : 'Dodaj do whitelisty liderów'}
-                        onClick={() => {
-                          const cur = sharedRoom.leaderWhitelist || [];
-                          const next = onWl ? cur.filter((x) => x !== m.label) : [...cur, m.label];
-                          handleConfigureSharedRoom({ leaderWhitelist: next });
-                        }}
-                      >
-                        {onWl ? 'Lider ✓' : '+Lider'}
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-
-              {sharedRoom.isLeader && (
-                <button
-                  type="button"
-                  className={`pill-btn ${sharedRoom.everyoneCanStart ? 'active' : ''}`}
-                  style={{ fontSize: 10.5, padding: '2px 8px', marginLeft: 'auto' }}
-                  onClick={() =>
-                    handleConfigureSharedRoom({ everyoneCanStart: !sharedRoom.everyoneCanStart })
-                  }
-                >
-                  Każdy może startować: {sharedRoom.everyoneCanStart ? 'TAK' : 'NIE'}
-                </button>
-              )}
-            </div>
-          )}
         </div>
 
         {/* CLEAN LOBBY CHAT BAR (ONLY WHEN IN AN ACTIVE PARTY ROOM) */}

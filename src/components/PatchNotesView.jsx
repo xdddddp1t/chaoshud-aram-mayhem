@@ -236,17 +236,19 @@ function PatchNotesView({ clientPatch }) {
 
   return (
     <div className="tab-view-enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      {/* COMPACT 1-LINE HEADER (NO SUBTITLE) */}
-      <div className="card-surface patch-header-1line">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
-          <Flame size={17} color="var(--cyan)" style={{ flexShrink: 0 }} />
-          <h1 className="vodka-page-title" style={{ fontSize: 15.5 }}>
+      {/* COMPACT 1-LINE HEADER (VARIANT B) */}
+      <div className="v31-card v31-row-between" style={{ padding: '12px 16px', flexWrap: 'wrap', gap: 10 }}>
+        <div className="v31-row" style={{ gap: 9, minWidth: 0 }}>
+          <Flame size={16} color="var(--accent, #f2f3f5)" style={{ flexShrink: 0 }} />
+          <h1 className="v31-title" style={{ fontSize: 15.5, margin: 0 }}>
             Patch Notes · ARAM &amp; Mayhem
           </h1>
-          <span className="party-region-pill">{clientPatch || ARAM_PATCH_NOTES.patch}</span>
+          <span className="v31-chip" style={{ height: 24, fontSize: 11.5 }}>
+            {clientPatch || ARAM_PATCH_NOTES.patch}
+          </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <div className="v31-row" style={{ gap: 6, flexWrap: 'wrap' }}>
           {[
             { id: 'all', label: 'Wszystko' },
             { id: 'augments', label: 'Karty' },
@@ -256,8 +258,8 @@ function PatchNotesView({ clientPatch }) {
             <button
               key={f.id}
               type="button"
-              className={`pill-btn ${filter === f.id ? 'active' : ''}`}
-              style={{ fontSize: 12, padding: '5px 11px' }}
+              className={`v31-chip ${filter === f.id ? 'active' : ''}`}
+              style={{ height: 28, fontSize: 12 }}
               onClick={() => setFilter(f.id)}
             >
               {f.label}
@@ -265,8 +267,8 @@ function PatchNotesView({ clientPatch }) {
           ))}
           <button
             type="button"
-            className="btn btn-xs btn-cyan"
-            style={{ height: 30, fontSize: 12 }}
+            className="v31-btn primary"
+            style={{ height: 28, fontSize: 12 }}
             onClick={() => rustBridge.openExternalUrl(ARAM_PATCH_NOTES.riotUrl)}
           >
             Riot <ExternalLink size={12} />
@@ -278,17 +280,17 @@ function PatchNotesView({ clientPatch }) {
         const IconComp = sec.icon === 'sparkles' ? Sparkles : sec.icon === 'swords' ? Swords : Shield;
         return (
           <section key={sec.id} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div className="patch-section-heading">
-              <IconComp size={15} color="var(--cyan)" />
+            <div className="v31-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <IconComp size={14} color="var(--accent, #f2f3f5)" />
               <span>{sec.title}</span>
             </div>
-            <div className="patch-notes-grid-v2">
+            <div className="v31-patch-grid">
               {sec.items.map((item, idx) => (
-                <div key={idx} className="patch-entry-card-v2">
+                <div key={idx} className="v31-patch-card">
                   <div className="patch-card-top">
                     {renderLeadingVisual(item)}
                     <div className="patch-card-head-text">
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <div className="v31-row-between" style={{ gap: 8 }}>
                         <span className="patch-card-title">{item.name}</span>
                         <span className={`patch-tag ${item.kind}`}>{item.badge}</span>
                       </div>

@@ -1,6 +1,7 @@
 import augmentsData from '../data/augments.json';
 import championsData from '../data/champions.json';
 import itemsData from '../data/items.json';
+import mayhemItems22 from '../data/mayhemItems22.json';
 import combosData from '../data/combos.json';
 import { getChampionIconUrl } from '../utils/ddragon';
 
@@ -198,7 +199,15 @@ const ITEM_BY_NUM_ID = Object.fromEntries(
 );
 
 export function getItemByNumericId(numId) {
-  return ITEM_BY_NUM_ID[String(numId)] || null;
+  const key = String(numId);
+  if (ITEM_BY_NUM_ID[key]) return ITEM_BY_NUM_ID[key];
+  if (mayhemItems22[key]) return mayhemItems22[key];
+  const n = Number(numId);
+  if (Number.isFinite(n) && n >= 220000 && n < 230000) {
+    const base = ITEM_BY_NUM_ID[String(n - 220000)];
+    if (base) return base;
+  }
+  return null;
 }
 
 export const MECHANIC_TAG_LABELS = {

@@ -239,15 +239,15 @@ export default function HonorScreenStage({
             : 'Głos wysyła się bezpośrednio do klienta League of Legends przez LCU API.'}
         </span>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div className="v31-row" style={{ gap: 8 }}>
           {isPreview ? (
-            <button type="button" className="btn btn-sm" onClick={onClosePreview}>
+            <button type="button" className="v31-btn" onClick={onClosePreview}>
               <X size={13} /> Zamknij podgląd
             </button>
           ) : (
             <button
               type="button"
-              className={`btn btn-sm ${votesRemaining < votesTotal ? 'btn-cyan' : ''}`}
+              className={`v31-btn ${votesRemaining < votesTotal ? 'primary' : ''}`}
               onClick={() => onSkipHonor && onSkipHonor(ballot.gameId)}
             >
               {votesRemaining < votesTotal ? (

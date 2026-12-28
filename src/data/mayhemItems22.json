@@ -1,0 +1,947 @@
+{
+  "2052": {
+    "id": "2052",
+    "key": "mayhem_2052",
+    "name": "Poro-Snax",
+    "namePl": "Poro-Chrupki",
+    "gold": 0,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2052.png",
+    "plainDesc": "Użycie — Zużyj: · Serwuje przepyszną porcję pobliskiemu Poro, zwiększając jego rozmiary. · Ta pyszna mieszanka avarosańskich kur i organicznych ziół freljordzkich, które po zebraniu są od razu mrożone, zawiera wszystkie składniki potrzebne, by Poro pozostał sp"
+  },
+  "220000": {
+    "id": "220000",
+    "key": "mayhem_220000",
+    "name": "Stat Bonus",
+    "namePl": "Premia do statystyk",
+    "gold": 750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/220000.png",
+    "plainDesc": "Użycie — Zużyj: · Automatycznie otwiera częściowo losowy wybór stałej premii statystyk."
+  },
+  "220001": {
+    "id": "220001",
+    "key": "mayhem_220001",
+    "name": "Legendary Fighter Item",
+    "namePl": "Legendarny przedmiot dla wojowników",
+    "gold": 2250,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/220001.png",
+    "plainDesc": "Użycie — Zużyj: · Automatycznie otwiera częściowo losowy wybór legendarnego przedmiotu dla wojowników."
+  },
+  "220002": {
+    "id": "220002",
+    "key": "mayhem_220002",
+    "name": "Legendary Marksman Item",
+    "namePl": "Legendarny przedmiot dla strzelców",
+    "gold": 2250,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/220002.png",
+    "plainDesc": "Użycie — Zużyj: · Automatycznie otwiera częściowo losowy wybór legendarnego przedmiotu dla strzelców."
+  },
+  "220003": {
+    "id": "220003",
+    "key": "mayhem_220003",
+    "name": "Legendary Assassin Item",
+    "namePl": "Legendarny przedmiot dla zabójców",
+    "gold": 2250,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/220003.png",
+    "plainDesc": "Użycie — Zużyj: · Automatycznie otwiera częściowo losowy wybór legendarnego przedmiotu dla zabójców."
+  },
+  "220004": {
+    "id": "220004",
+    "key": "mayhem_220004",
+    "name": "Legendary Mage Item",
+    "namePl": "Legendarny przedmiot dla magów",
+    "gold": 2250,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/220004.png",
+    "plainDesc": "Użycie — Zużyj: · Automatycznie otwiera częściowo losowy wybór legendarnego przedmiotu dla magów."
+  },
+  "220005": {
+    "id": "220005",
+    "key": "mayhem_220005",
+    "name": "Legendary Tank Item",
+    "namePl": "Legendarny przedmiot dla obrońców",
+    "gold": 2250,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/220005.png",
+    "plainDesc": "Użycie — Zużyj: · Automatycznie otwiera częściowo losowy wybór legendarnego przedmiotu dla obrońców."
+  },
+  "220006": {
+    "id": "220006",
+    "key": "mayhem_220006",
+    "name": "Legendary Support Item",
+    "namePl": "Legendarny przedmiot dla wspierających",
+    "gold": 2250,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/220006.png",
+    "plainDesc": "Użycie — Zużyj: · Automatycznie otwiera częściowo losowy wybór legendarnego przedmiotu dla wspierających."
+  },
+  "220007": {
+    "id": "220007",
+    "key": "mayhem_220007",
+    "name": "Prismatic Item",
+    "namePl": "Pryzmatyczny przedmiot",
+    "gold": 4000,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/220007.png",
+    "plainDesc": "Użycie — Zużyj: · Automatycznie otwiera częściowo losowy wybór przedmiotu pryzmatycznego."
+  },
+  "220008": {
+    "id": "220008",
+    "key": "mayhem_220008",
+    "name": "Anvil Voucher",
+    "namePl": "Kupon na Kowadło",
+    "gold": 750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/220008.png",
+    "plainDesc": "Odbierz podczas fazy zakupów, aby zdobyć Kowadło Statystyk!"
+  },
+  "220009": {
+    "id": "220009",
+    "key": "mayhem_220009",
+    "name": "Gold Stat Anvil Voucher",
+    "namePl": "Kupon na Złote Kowadło Statystyk",
+    "gold": 750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/220009.png",
+    "plainDesc": "Odbierz podczas fazy zakupów, aby zdobyć Kowadło Statystyk!"
+  },
+  "220010": {
+    "id": "220010",
+    "key": "mayhem_220010",
+    "name": "Prismatic Stat Voucher",
+    "namePl": "Kupon na Pryzmatyczne Statystyki",
+    "gold": 750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/220010.png",
+    "plainDesc": "Odbierz podczas fazy zakupów, aby zdobyć Kowadło Statystyk!"
+  },
+  "220011": {
+    "id": "220011",
+    "key": "mayhem_220011",
+    "name": "Bravery Voucher",
+    "namePl": "Kupon Odwagi",
+    "gold": 750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/220011.png",
+    "plainDesc": "Odbierz podczas fazy zakupów, aby zdobyć Kowadło Statystyk i następującą liczbę dodatkowych wymian: 1!"
+  },
+  "220012": {
+    "id": "220012",
+    "key": "mayhem_220012",
+    "name": "Shardblade",
+    "namePl": "Odłamkowe Ostrze",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/220012.png",
+    "plainDesc": "Zwiększ skuteczność odłamków statystyk."
+  },
+  "220013": {
+    "id": "220013",
+    "key": "mayhem_220013",
+    "name": "Poro-Snax",
+    "namePl": "Poro-Chrupki",
+    "gold": 0,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/220013.png",
+    "plainDesc": "Użycie — Zużyj: · Serwuje przepyszną porcję pobliskiemu Poro, zwiększając jego rozmiary. · Ten olśniewający, posypany cukrem smakołyk zawiera wszystkie niezbędne składniki, dzięki którym Poro będzie lśnić. Najlepiej smakuje w blasku reflektorów. Efekty uboczne"
+  },
+  "222022": {
+    "id": "222022",
+    "key": "mayhem_222022",
+    "name": "Glowing Mote",
+    "namePl": "Lśniąca Cząstka",
+    "gold": 250,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/222022.png",
+    "plainDesc": "5 jedn. przyspieszenia umiejętności"
+  },
+  "222141": {
+    "id": "222141",
+    "key": "mayhem_222141",
+    "name": "Cappa Juice",
+    "namePl": "Sok Cappa",
+    "gold": 500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/222141.png",
+    "plainDesc": "Pomaga znaleźć nakrycie głowy. · Użycie — Zużyj: · Ten sok nic nie robi."
+  },
+  "222530": {
+    "id": "222530",
+    "key": "mayhem_222530",
+    "name": "Diadem of Songs",
+    "namePl": "Diadem Pieśni",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/222530.png",
+    "plainDesc": "200 pkt. zdrowia · 8% siły leczenia i tarcz · 1000 pkt. many · 100% podstawowej regeneracji many · Harmonia · Zyskujesz 0% siły leczenia i tarcz. · Konsonans · Gdy ty lub sojusznik, który został przez ciebie uleczony lub osłonięty tarczą w ostatnich 3 sek., zn"
+  },
+  "223001": {
+    "id": "223001",
+    "key": "mayhem_223001",
+    "name": "Evenshroud",
+    "namePl": "Zasłona Równości",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223001.png",
+    "plainDesc": "200 pkt. zdrowia · 30 pkt. pancerza · 30 pkt. odporności na magię · 20 jedn. przyspieszenia umiejętności · Iskrzenie: · Po unieruchomieniu bohaterów lub gdy bohater sam zostanie unieruchomiony , zwiększa obrażenia otrzymywane przez cel i wszystkich pobliskich "
+  },
+  "223002": {
+    "id": "223002",
+    "key": "mayhem_223002",
+    "name": "Trailblazer",
+    "namePl": "Przecieracz Szlaków",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223002.png",
+    "plainDesc": "300 pkt. zdrowia · 45 pkt. pancerza · 6% prędkości ruchu · Prowadź Naprzód · Poruszając się, zyskujesz do 20 jedn. dodatkowej prędkości ruchu . · Przy maksymalnej prędkości :Tworzysz za sobą ścieżkę, która zapewnia sojuszniczym bohaterom prędkość ruchu równą 1"
+  },
+  "223005": {
+    "id": "223005",
+    "key": "mayhem_223005",
+    "name": "Ghostcrawlers",
+    "namePl": "Ghostcrawlers",
+    "gold": 500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223005.png",
+    "plainDesc": "70 jedn. prędkości ruchu · Spacer przez Ścianę · (0 sek.) · Zyskujesz zdolność do przechodzenia przez ściany na 6 sek. Będąc wewnątrz ścian, zyskujesz 300 jedn. prędkości ruchu . Atak lub rzucenie zaklęcia zakończy ten efekt."
+  },
+  "223011": {
+    "id": "223011",
+    "key": "mayhem_223011",
+    "name": "Chemtech Putrifier",
+    "namePl": "Chemtechowy Skaziciel",
+    "gold": 1900,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223011.png",
+    "plainDesc": "35 pkt. mocy umiejętności · 10% siły leczenia i tarcz · 75% podstawowej regeneracji many · 15 jedn. przyspieszenia umiejętności · Gnijąca Toksyna · Zadawanie wrogim bohaterom obrażeń nakłada na nich Głębokie Rany o wartości 40% na 3 sek. · Jeśli wróg uleczy si"
+  },
+  "223026": {
+    "id": "223026",
+    "key": "mayhem_223026",
+    "name": "Guardian Angel",
+    "namePl": "Anioł Stróż",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223026.png",
+    "plainDesc": "55 pkt. obrażeń od ataku · 45 pkt. pancerza · Zbawienie: · Po otrzymaniu śmiertelnych obrażeń przywraca 50% podstawowego zdrowia i 100% maksymalnej many po 4 sek. inercji. Ten efekt odnawia się przez jedną rundę."
+  },
+  "223039": {
+    "id": "223039",
+    "key": "mayhem_223039",
+    "name": "Atma's Reckoning",
+    "namePl": "Osąd Atmy",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223039.png",
+    "plainDesc": "700 pkt. zdrowia · 20% szansy na trafienie krytyczne · Wielkie Dłonie · Zyskujesz 0-30% szansy na trafienie krytyczne. Wartość skaluje się z twoim dodatkowym zdrowiem ."
+  },
+  "223040": {
+    "id": "223040",
+    "key": "mayhem_223040",
+    "name": "Seraph's Embrace",
+    "namePl": "Uścisk Serafina",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223040.png",
+    "plainDesc": "60 pkt. mocy umiejętności · 1200 pkt. many · 25 jedn. przyspieszenia umiejętności · Podziw · Zyskujesz moc umiejętności równą 4% twojej dodatkowej many (0 pkt.). · Linia Życia · Po otrzymaniu obrażeń, które zmniejszyłyby twoje zdrowie do poziomu niższego niż 3"
+  },
+  "223042": {
+    "id": "223042",
+    "key": "mayhem_223042",
+    "name": "Muramana",
+    "namePl": "Muramana",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223042.png",
+    "plainDesc": "40 pkt. obrażeń od ataku · 1000 pkt. many · 15 jedn. przyspieszenia umiejętności · Podziw · Zyskujesz dodatkowe obrażenia od ataku w zależności od many. · Szok · Ataki wymierzone w bohaterów zadają dodatkowe obrażenia fizyczne."
+  },
+  "223069": {
+    "id": "223069",
+    "key": "mayhem_223069",
+    "name": "Void Immolation",
+    "namePl": "Ofiarowanie Pustki",
+    "gold": 6000,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223069.png",
+    "plainDesc": "1000 pkt. zdrowia · 100 pkt. pancerza · 80 pkt. odporności na magię · 25 jedn. przyspieszenia umiejętności · 200% podstawowej regeneracji zdrowia · Pożoga · Po otrzymaniu lub zadaniu obrażeń zadaje 0 pkt. obrażeń magicznych na sekundę pobliskim wrogom przez 5 "
+  },
+  "223105": {
+    "id": "223105",
+    "key": "mayhem_223105",
+    "name": "Aegis of the Legion",
+    "namePl": "Egida Legionu",
+    "gold": 500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223105.png",
+    "plainDesc": "30 pkt. pancerza · 30 pkt. odporności na magię · 10 jedn. przyspieszenia umiejętności"
+  },
+  "223121": {
+    "id": "223121",
+    "key": "mayhem_223121",
+    "name": "Fimbulwinter",
+    "namePl": "Wielka Zima",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223121.png",
+    "plainDesc": "400 pkt. zdrowia · 1000 pkt. many · 15 jedn. przyspieszenia umiejętności · Podziw: · Zyskujesz dodatkowe zdrowie w zależności od many. Nieprzemijalność: · Unieruchomienie lub spowolnienie wrogiego bohatera zapewnia tarczę. Tarcza zostaje wzmocniona, jeśli w po"
+  },
+  "223172": {
+    "id": "223172",
+    "key": "mayhem_223172",
+    "name": "Zephyr",
+    "namePl": "Zefir",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223172.png",
+    "plainDesc": "50% prędkości ataku · 10% prędkości ruchu · 30 jedn. przyspieszenia umiejętności · 20% nieustępliwości · Jak Wiatr · Zyskujesz 5% prędkości ruchu przy trafieniu na 6 sek., kumulującej się do 25% prędkości ruchu."
+  },
+  "223181": {
+    "id": "223181",
+    "key": "mayhem_223181",
+    "name": "Hullbreaker",
+    "namePl": "Kadłubołamacz",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223181.png",
+    "plainDesc": "40 pkt. obrażeń od ataku · 500 pkt. zdrowia · 4% prędkości ruchu · Szyper · Każdy co piąty atak przeciwko bohaterom i potężnym potworom zadaje 0 pkt. dodatkowych obrażeń fizycznych , zwiększonych do 0 pkt. przeciwko budowlom. · Solówka · Jeśli w odległości 150"
+  },
+  "223185": {
+    "id": "223185",
+    "key": "mayhem_223185",
+    "name": "Guardian's Dirk",
+    "namePl": "Sztylet Strażnika",
+    "gold": 500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223185.png",
+    "plainDesc": "25 pkt. obrażeń od ataku · 11 pkt. destrukcji · 10 jedn. przyspieszenia umiejętności · Rolny Żniwiarz · Wzmacnia efekty Kwiatu Mocy o 20% . Zyskujesz 100 jedn. prędkości ruchu przez 3 sek. po zaatakowaniu rośliny."
+  },
+  "223193": {
+    "id": "223193",
+    "key": "mayhem_223193",
+    "name": "Gargoyle Stoneplate",
+    "namePl": "Kamienna Płyta Gargulca",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223193.png",
+    "plainDesc": "60 pkt. pancerza · 60 pkt. odporności na magię · 15 jedn. przyspieszenia umiejętności · Umocnienie: · Otrzymywanie obrażeń od bohaterów zapewnia ładunek 0 pkt. pancerza i 0 pkt. odporności na magię na 6 sek. · Maks. 5 ładunków, 1 ładunek na bohatera. · Użycie "
+  },
+  "224403": {
+    "id": "224403",
+    "key": "mayhem_224403",
+    "name": "The Golden Spatula",
+    "namePl": "Złota Szpatułka",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/224403.png",
+    "plainDesc": "90 pkt. obrażeń od ataku · 125 pkt. mocy umiejętności · 60% prędkości ataku · 25% szansy na trafienie krytyczne · 250 pkt. zdrowia · 30 pkt. pancerza · 30 pkt. odporności na magię · 250 pkt. many · 20 jedn. przyspieszenia umiejętności · 10% prędkości ruchu · 1"
+  },
+  "224636": {
+    "id": "224636",
+    "key": "mayhem_224636",
+    "name": "Night Harvester",
+    "namePl": "Nocny Żniwiarz",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/224636.png",
+    "plainDesc": "90 pkt. mocy umiejętności · 300 pkt. zdrowia · 25 jedn. przyspieszenia umiejętności · Rozerwanie Duszy · Zadanie bohaterowi obrażeń atakami lub umiejętnościami zadaje dodatkowo 0 pkt. obrażeń magicznych i zapewnia ci 25% prędkości ruchu na 1.5 sek. (30(0 sek.)"
+  },
+  "224637": {
+    "id": "224637",
+    "key": "mayhem_224637",
+    "name": "Demonic Embrace",
+    "namePl": "Demoniczny Uścisk",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/224637.png",
+    "plainDesc": "75 pkt. mocy umiejętności · 350 pkt. zdrowia · Spojrzenie Azakana · Zadawanie bohaterom obrażeń za pomocą umiejętności podpala ich, przez co otrzymują oni dodatkowo obrażenia magiczne równe {{ Item_Melee_Ranged_Split }} ich maksymalnego zdrowia co sekundę prze"
+  },
+  "224644": {
+    "id": "224644",
+    "key": "mayhem_224644",
+    "name": "Crown of the Shattered Queen",
+    "namePl": "Korona Roztrzaskanej Królowej",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/224644.png",
+    "plainDesc": "85 pkt. mocy umiejętności · 250 pkt. zdrowia · 600 pkt. many · 20 jedn. przyspieszenia umiejętności · Osłona · Masz Osłonę , która zmniejsza obrażenia otrzymywane od bohaterów o 40%. Osłona utrzymuje się przez 2.5 sek. po otrzymaniu obrażeń od bohaterów. ((0 s"
+  },
+  "226035": {
+    "id": "226035",
+    "key": "mayhem_226035",
+    "name": "Silvermere Dawn",
+    "namePl": "Świt Srebrzystej",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/226035.png",
+    "plainDesc": "40 pkt. obrażeń od ataku · 300 pkt. zdrowia · 40 pkt. odporności na magię · Użycie — · Żywe Srebro: · Usuwa wszystkie efekty kontroli tłumu; zyskujesz nieustępliwość i odporność na spowolnienia."
+  },
+  "226630": {
+    "id": "226630",
+    "key": "mayhem_226630",
+    "name": "Goredrinker",
+    "namePl": "Chłeptacz Posoki",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/226630.png",
+    "plainDesc": "55 pkt. obrażeń od ataku · 400 pkt. zdrowia · 20 jedn. przyspieszenia umiejętności · 10% wszechwampiryzmu · Użycie — · Spragnione Cięcie: · Zadaje obrażenia pobliskim wrogom. Przywracasz sobie zdrowie za każdego trafionego bohatera."
+  },
+  "226632": {
+    "id": "226632",
+    "key": "mayhem_226632",
+    "name": "Divine Sunderer",
+    "namePl": "Boski Łamacz",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/226632.png",
+    "plainDesc": "40 pkt. obrażeń od ataku · 300 pkt. zdrowia · 20 jedn. przyspieszenia umiejętności · Czaroostrze: · Twój następny atak po użyciu umiejętności jest wzmocniony i zadaje dodatkowe obrażenia fizyczne równe 0 + {{ Item_Melee_Ranged_Split_B }} maks. zdrowia celu {{ "
+  },
+  "226656": {
+    "id": "226656",
+    "key": "mayhem_226656",
+    "name": "Everfrost",
+    "namePl": "Wieczna Zmarzlina",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/226656.png",
+    "plainDesc": "70 pkt. mocy umiejętności · 250 pkt. zdrowia · 600 pkt. many · 20 jedn. przyspieszenia umiejętności · UŻYCIE · (0 sek.) · Oblodzenie · Zadaje obrażenia w stożku, spowalniając trafionych wrogów. Wrogowie znajdujący się w centrum stożka zostają unieruchomieni ."
+  },
+  "226667": {
+    "id": "226667",
+    "key": "mayhem_226667",
+    "name": "Radiant Virtue",
+    "namePl": "Świetlista Cnota",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/226667.png",
+    "plainDesc": "350 pkt. zdrowia · 30 pkt. pancerza · 30 pkt. odporności na magię · 10 jedn. przyspieszenia umiejętności · Przewodnie Światło: · Po użyciu superumiejętności zyskujesz Transcendencję, zwiększając swoje maks. zdrowie o 12.5% na 9 sek. Podczas Transcendencji ty i"
+  },
+  "226668": {
+    "id": "226668",
+    "key": "mayhem_226668",
+    "name": "Ultra Hydra",
+    "namePl": "Ultra Hydra",
+    "gold": 6000,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/226668.png",
+    "plainDesc": "200 pkt. obrażeń od ataku · 25 jedn. przyspieszenia umiejętności · 25 pkt. destrukcji · 1000 pkt. zdrowia · 15% wszechwampiryzmu · Ultra Hydra · (0 sek.) · Przy użyciu wzmacnia następny atak podstawowy, który zada obrażenia fizyczne wrogom wokół ciebie i wrogo"
+  },
+  "226671": {
+    "id": "226671",
+    "key": "mayhem_226671",
+    "name": "Galeforce",
+    "namePl": "Potęga Wichury",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/226671.png",
+    "plainDesc": "50 pkt. obrażeń od ataku · 15% prędkości ataku · 20% szansy na trafienie krytyczne · 7% prędkości ruchu · Mityczne bierne: Zapewnia wszystkim pozostałym legendarnym przedmiotom 5 pkt. obrażeń od ataku. · Pocisk zadaje maksymalne obrażenia, gdy wróg ma mniej ni"
+  },
+  "226691": {
+    "id": "226691",
+    "key": "mayhem_226691",
+    "name": "Duskblade of Draktharr",
+    "namePl": "Mroczne Ostrze Draktharru",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/226691.png",
+    "plainDesc": "60 pkt. obrażeń od ataku · 22 pkt. destrukcji · 15 jedn. przyspieszenia umiejętności · Nocny Drapieżca: · Twoje umiejętności zadają maksymalnie do 16% dodatkowych obrażeń zależnie od brakującego zdrowia celu. Gdy zginie bohater, który otrzymał od ciebie obraże"
+  },
+  "226693": {
+    "id": "226693",
+    "key": "mayhem_226693",
+    "name": "Prowler's Claw",
+    "namePl": "Szpon Ciemnego Typa",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/226693.png",
+    "plainDesc": "55 pkt. obrażeń od ataku · 22 pkt. destrukcji · 15 jedn. przyspieszenia umiejętności · Piaskowe Machnięcie · Doskakujesz przez wybranego wroga, zadając mu dodatkowe obrażenia fizyczne równe procentowi jego maksymalnego zdrowia . Przez następne 3 sek. zadajesz "
+  },
+  "226697": {
+    "id": "226697",
+    "key": "mayhem_226697",
+    "name": "Hubris",
+    "namePl": "Pycha",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/226697.png",
+    "plainDesc": "50 pkt. obrażeń od ataku · 18 pkt. destrukcji · 10 jedn. przyspieszenia umiejętności · Eminencja · Gdy zginie bohater, który otrzymał od ciebie obrażenia w ciągu ostatnich 3 sek., zyskujesz 0 pkt. obrażeń od ataku do końca rundy lub do momentu śmierci. Obrażen"
+  },
+  "226701": {
+    "id": "226701",
+    "key": "mayhem_226701",
+    "name": "Opportunity",
+    "namePl": "Okazja",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/226701.png",
+    "plainDesc": "50 pkt. obrażeń od ataku · 15 pkt. destrukcji · Przygotowanie · Gdy pozostaniesz poza walką z bohaterami przez 8 sek., zyskujesz destrukcję . Destrukcja działa przez 3 sek. po zadaniu bohaterom obrażeń. · Ekstrakcja · Gdy bohater zginie w ciągu 3 sek. po zadan"
+  },
+  "228001": {
+    "id": "228001",
+    "key": "mayhem_228001",
+    "name": "Anathema's Chains",
+    "namePl": "Łańcuchy Zguby",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/228001.png",
+    "plainDesc": "650 pkt. zdrowia · 20 jedn. przyspieszenia umiejętności · Wendeta: · Otrzymujesz mniejsze obrażenia od swojego arcywroga. Twój arcywróg ma mniej nieustępliwości, gdy znajduje się w pobliżu ciebie. · Efekt użycia ma globalny zasięg. · „Przysięgła, że poświęci s"
+  },
+  "228002": {
+    "id": "228002",
+    "key": "mayhem_228002",
+    "name": "Wooglet's Witchcap",
+    "namePl": "Wiedźmi Kapelusz Woogleta",
+    "gold": 6000,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/228002.png",
+    "plainDesc": "300 pkt. mocy umiejętności · 50 pkt. pancerza · 20 jedn. przyspieszenia umiejętności · Magiczne Dzieło: · Zwiększa twoją całkowitą moc umiejętności o 50% (0 pkt.) . · Zatrzymanie Czasu · Wchodzisz w stan inercji na 2.5 sek."
+  },
+  "228003": {
+    "id": "228003",
+    "key": "mayhem_228003",
+    "name": "Deathblade",
+    "namePl": "Ostrze Śmierci",
+    "gold": 9000,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/228003.png",
+    "plainDesc": "150 pkt. obrażeń od ataku · 20% szansy na trafienie krytyczne · 45% obrażeń trafienia krytycznego · 20 pkt. destrukcji · Śmierć i Podatki: · Zadawanie obrażeń, które pozostawiają wrogich bohaterów z mniejszym poziomem zdrowia niż 7%, zabija ich. Zabójstwa boha"
+  },
+  "228004": {
+    "id": "228004",
+    "key": "mayhem_228004",
+    "name": "Adaptive Helm",
+    "namePl": "Specjalistyczny Hełm",
+    "gold": 6000,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/228004.png",
+    "plainDesc": "800 pkt. zdrowia · 50 pkt. pancerza · 100 pkt. odporności na magię · Wytrzymałość Dzieci Pustki: · Za każdą sekundę w walce z bohaterami zyskujesz ładunek zapewniający 2 pkt. pancerza i odporności na magię . Maksymalna liczba ładunków: 8. Po osiągnięciu maksym"
+  },
+  "228005": {
+    "id": "228005",
+    "key": "mayhem_228005",
+    "name": "Obsidian Cleaver",
+    "namePl": "Obsydianowy Tasak",
+    "gold": 3000,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/228005.png",
+    "plainDesc": "70 pkt. obrażeń od ataku · 700 pkt. zdrowia · 40 jedn. przyspieszenia umiejętności · Drążenie · Zadawanie obrażeń fizycznych bohaterom zmniejsza pancerz celu o 6% na 6 sek. (kumuluje się 5 razy). · Ferwor · Zadawanie obrażeń fizycznych zapewnia 0 jedn. prędkoś"
+  },
+  "228006": {
+    "id": "228006",
+    "key": "mayhem_228006",
+    "name": "Sanguine Blade",
+    "namePl": "Krwawe Ostrze",
+    "gold": 3000,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/228006.png",
+    "plainDesc": "130 pkt. obrażeń od ataku · 40% prędkości ataku · 15 jedn. przyspieszenia umiejętności · 30% kradzieży życia · Rozpłatanie · Ataki zadają obrażenia fizyczne pobliskim wrogom. Krwiożerczy Półksiężyc · Zadaje obrażenia fizyczne wrogom dookoła ciebie. · Twoja kra"
+  },
+  "228008": {
+    "id": "228008",
+    "key": "mayhem_228008",
+    "name": "Runeglaive",
+    "namePl": "Runiczna Glewia",
+    "gold": 9000,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/228008.png",
+    "plainDesc": "65 pkt. obrażeń od ataku · 85 pkt. mocy umiejętności · 30% prędkości ataku · 25 jedn. przyspieszenia umiejętności · 600 pkt. zdrowia · 50 pkt. pancerza · 10% prędkości ruchu · 20% szansy na trafienie krytyczne"
+  },
+  "228009": {
+    "id": "228009",
+    "key": "mayhem_228009",
+    "name": "Multitool",
+    "namePl": "Narzędzie wielofunkcyjne",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/228009.png",
+    "plainDesc": "Przemienia się w inny przedmiot w każdej fazie zakupów."
+  },
+  "443054": {
+    "id": "443054",
+    "key": "mayhem_443054",
+    "name": "Darksteel Talons",
+    "namePl": "Szpony z Ciemnostali",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443054.png",
+    "plainDesc": "50% prędkości ataku · 55 pkt. pancerza · 5% prędkości ruchu · Szrama · Ataki nakładają obrażenia nieuchronne przy trafieniu."
+  },
+  "443055": {
+    "id": "443055",
+    "key": "mayhem_443055",
+    "name": "Fulmination",
+    "namePl": "Zagrzmienie",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443055.png",
+    "plainDesc": "55 pkt. obrażeń od ataku · 45% prędkości ataku · 15% prędkości ruchu · Biegunowość · Przy ataku, jeśli cel jest inny niż cel, który otrzymał twój poprzedni Naładowany atak , przygotuj Naładowanie. · Dynamo · Naładowane ataki zadają dodatkowe obrażenia magiczne"
+  },
+  "443056": {
+    "id": "443056",
+    "key": "mayhem_443056",
+    "name": "Demon King's Crown",
+    "namePl": "Korona Demonicznego Króla",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443056.png",
+    "plainDesc": "Supremacja · Zwiększa twoje zdrowie , pancerz , odporność na magię , obrażenia od ataku , moc umiejętności i prędkość ataku o %. Wartość wzrasta o 0% za każdą wygraną rundę oraz o -3% za każdą przegraną rundę, licząc od momentu zakupienia tego przedmiotu."
+  },
+  "443058": {
+    "id": "443058",
+    "key": "mayhem_443058",
+    "name": "Shield of Molten Stone",
+    "namePl": "Tarcza Płynnego Kamienia",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443058.png",
+    "plainDesc": "300 pkt. zdrowia · 100 pkt. pancerza · Niewzruszoność Ziemi · Zwiększa twój pancerz o 20%. Zyskujesz szansę na zablokowanie zależną od twojego pancerza."
+  },
+  "443059": {
+    "id": "443059",
+    "key": "mayhem_443059",
+    "name": "Cloak of Starry Night",
+    "namePl": "Peleryna Gwieździstej Nocy",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443059.png",
+    "plainDesc": "300 pkt. zdrowia · 100 pkt. odporności na magię · Bezkresność Gwiazd · Zwiększa twoją odporność na magię o 20%. Zmniejsza wszystkie obrażenia pochodzące ze źródeł innych niż ataki podstawowe o pewną wartość procentową. Wartość skaluje się z twoją odpornością n"
+  },
+  "443060": {
+    "id": "443060",
+    "key": "mayhem_443060",
+    "name": "Sword of the Divine",
+    "namePl": "Boski Miecz",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443060.png",
+    "plainDesc": "110 pkt. siły adaptacyjnej · 50% szansy na trafienie krytyczne · Obdarcie ze Skóry · Każde trafienie krytyczne zadaje losowe dodatkowe obrażenia trafienia krytycznego , które skalują się do 50% twojej szansy na trafienie krytyczne."
+  },
+  "443061": {
+    "id": "443061",
+    "key": "mayhem_443061",
+    "name": "Force Of Entropy",
+    "namePl": "Siła Entropii",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443061.png",
+    "plainDesc": "900 pkt. zdrowia · 30 jedn. przyspieszenia umiejętności · 25% szansy na trafienie krytyczne · Atrofia · Gdy unieruchamiasz cel, wykonujesz rzut na szansę na trafienie krytyczne , aby wydłużyć czas działania efektu o 0.25 + 33% sek."
+  },
+  "443062": {
+    "id": "443062",
+    "key": "mayhem_443062",
+    "name": "Sanguine Gift",
+    "namePl": "Krwisty Prezent",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443062.png",
+    "plainDesc": "80 pkt. mocy umiejętności · 20 jedn. przyspieszenia umiejętności · 15% siły leczenia i tarcz · Patronat · Przechowuje 15% całkowitych obrażeń zadanych wrogom. Za każdym razem, gdy wartość ta przekroczy 333, jest ona zużywana, aby uleczyć ciebie i twojego najbl"
+  },
+  "443063": {
+    "id": "443063",
+    "key": "mayhem_443063",
+    "name": "Eleisa's Miracle",
+    "namePl": "Cud Eleisy",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443063.png",
+    "plainDesc": "50 pkt. pancerza · 50 pkt. odporności na magię · 25 jedn. przyspieszenia umiejętności · Zahartowana Żywotność · Zyskujesz +2.5% siły leczenia i tarcz za każde 100 pkt. brakującego zdrowia , maksymalnie 60%."
+  },
+  "443064": {
+    "id": "443064",
+    "key": "mayhem_443064",
+    "name": "Talisman Of Ascension",
+    "namePl": "Talizman Wstąpienia",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443064.png",
+    "plainDesc": "? Obrażenia od ataku · ? Prędkość ataku · ? Szansa na trafienie krytyczne · ? Obrażenia trafienia krytycznego · ? Moc umiejętności · ? Przyspieszenie umiejętności · ? Zdrowie · ?% Podstawowa regeneracja zdrowia · ? Mana · ?% Podstawowa regeneracja many · ? Pan"
+  },
+  "443069": {
+    "id": "443069",
+    "key": "mayhem_443069",
+    "name": "Hamstringer",
+    "namePl": "Ścięgnopruj",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443069.png",
+    "plainDesc": "45 pkt. obrażeń od ataku · 40% prędkości ataku · 25% szansy na trafienie krytyczne · Przeczesanie · Przy trafieniu krytycznym: Nakłada krwawienie, które zadaje 25% zadanych obrażeń + 0 pkt. obrażeń fizycznych przy trafieniu w ciągu 2 sek. Efekt może się kumulo"
+  },
+  "443079": {
+    "id": "443079",
+    "key": "mayhem_443079",
+    "name": "Turbo Chemtank",
+    "namePl": "Turbochemiczny Pojemnik",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443079.png",
+    "plainDesc": "600 pkt. zdrowia · 80 pkt. siły adaptacyjnej · Zignoruj następne unieruchomienie , upuszczając w pobliżu pojemnik z chemikaliami (czas odnowienia: 0 sek.). Podniesienie kanistra skraca czas odnowienia o 15 sek. i przywraca 16% maks. zdrowia . Wrogowie, którzy "
+  },
+  "443080": {
+    "id": "443080",
+    "key": "mayhem_443080",
+    "name": "Twin Mask",
+    "namePl": "Bliźniacza Maska",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443080.png",
+    "plainDesc": "Jednomyślność · Zyskujesz określony procent zdrowia , pancerza , odporności na magię , obrażeń od ataku , mocy umiejętności , prędkości ataku i przyspieszenia umiejętności swojego współgracza. Efekt znacząco wzrasta, jeśli współgracz również posiada Bliźniaczą"
+  },
+  "443081": {
+    "id": "443081",
+    "key": "mayhem_443081",
+    "name": "Hexbolt Companion",
+    "namePl": "Hexpiorunujący Towarzysz",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443081.png",
+    "plainDesc": "70 pkt. obrażeń od ataku · 50% prędkości ataku · 6% prędkości ruchu · Ogień Osłonowy · Co 10 sek. automatycznie wystrzeliwuje pocisk w kierunku pobliskiego celu, zadając 0 pkt. obrażeń fizycznych i nakładając efekty przy trafieniu . · Naładowanie · Poruszanie "
+  },
+  "443083": {
+    "id": "443083",
+    "key": "mayhem_443083",
+    "name": "Warmog's Armor",
+    "namePl": "Plemienna Zbroja",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443083.png",
+    "plainDesc": "1100 pkt. zdrowia · 4% prędkości ruchu · Serce Plemienia · Wymaga 1350 pkt. dodatkowego zdrowia . · Przywraca 0 pkt. zdrowia co sekundę. Jeśli przez 4 sek. nie zadano ci obrażeń, odzyskujesz dodatkowo 0 pkt. zdrowia co sekundę."
+  },
+  "443090": {
+    "id": "443090",
+    "key": "mayhem_443090",
+    "name": "Reaper's Toll",
+    "namePl": "Zapłata Żniwiarza",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443090.png",
+    "plainDesc": "40 pkt. siły adaptacyjnej · 50% prędkości ataku · 5% prędkości ruchu · Wysiew · Zwiększa twoją prędkość ataku ze wszystkich źródeł o 15%. · Skoszenie · przy trafieniu zadaje obrażenia nieuchronne zależne od maksymalnego zdrowia i do końca rundy zmniejsza maksy"
+  },
+  "443193": {
+    "id": "443193",
+    "key": "mayhem_443193",
+    "name": "Gargoyle Stoneplate",
+    "namePl": "Kamienna Płyta Gargulca",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443193.png",
+    "plainDesc": "65 pkt. pancerza · 65 pkt. odporności na magię · 15 jedn. przyspieszenia umiejętności · 10% prędkości ruchu · Użycie — · Niezłomność: · Zyskujesz zanikającą tarczę i zwiększasz swój rozmiar."
+  },
+  "444636": {
+    "id": "444636",
+    "key": "mayhem_444636",
+    "name": "Night Harvester",
+    "namePl": "Nocny Żniwiarz",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/444636.png",
+    "plainDesc": "90 pkt. mocy umiejętności · 300 pkt. zdrowia · 25 jedn. przyspieszenia umiejętności · Rozerwanie Duszy · (0 sek.) na bohatera · Zadanie bohaterowi obrażeń atakami lub umiejętnościami zadaje dodatkowo 0 pkt. obrażeń magicznych i zapewnia ci 60% prędkości ruchu "
+  },
+  "444637": {
+    "id": "444637",
+    "key": "mayhem_444637",
+    "name": "Demonic Embrace",
+    "namePl": "Demoniczny Uścisk",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/444637.png",
+    "plainDesc": "80 pkt. mocy umiejętności · 700 pkt. zdrowia · Złowrogi Pakt · Zyskujesz +1.5% mocy umiejętności i 1.5% prędkości ruchu za każde 100 pkt. brakującego zdrowia , maks. 45%."
+  },
+  "444644": {
+    "id": "444644",
+    "key": "mayhem_444644",
+    "name": "Crown of the Shattered Queen",
+    "namePl": "Korona Roztrzaskanej Królowej",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/444644.png",
+    "plainDesc": "85 pkt. mocy umiejętności · 350 pkt. zdrowia · 600 pkt. many · 25 jedn. przyspieszenia umiejętności · Osłona · Masz Osłonę , która zmniejsza obrażenia otrzymywane od bohaterów o 90%. Osłona utrzymuje się przez 1.25 sek. po otrzymaniu obrażeń od bohaterów. (0 s"
+  },
+  "446632": {
+    "id": "446632",
+    "key": "mayhem_446632",
+    "name": "Divine Sunderer",
+    "namePl": "Boski Łamacz",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/446632.png",
+    "plainDesc": "55 pkt. obrażeń od ataku · 350 pkt. zdrowia · 20 jedn. przyspieszenia umiejętności · Czaroostrze · Twój następny atak po użyciu umiejętności jest wzmocniony i zadaje dodatkowe obrażenia. Jeśli cel jest bohaterem, uleczysz się ."
+  },
+  "446656": {
+    "id": "446656",
+    "key": "mayhem_446656",
+    "name": "Everfrost",
+    "namePl": "Wieczna Zmarzlina",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/446656.png",
+    "plainDesc": "100 pkt. mocy umiejętności · 250 pkt. zdrowia · 600 pkt. many · 25 jedn. przyspieszenia umiejętności · UŻYCIE · (0 sek.) · Oblodzenie · Zadaje obrażenia w stożku, spowalniając trafionych wrogów. Wrogowie znajdujący się w centrum stożka zostają unieruchomieni ."
+  },
+  "446667": {
+    "id": "446667",
+    "key": "mayhem_446667",
+    "name": "Radiant Virtue",
+    "namePl": "Świetlista Cnota",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/446667.png",
+    "plainDesc": "400 pkt. zdrowia · 35 pkt. pancerza · 35 pkt. odporności na magię · 12% siły leczenia i tarcz · Osąd · Zyskujesz 30 jedn. przyspieszenia superumiejętności. · Przewodnie Światło · Po użyciu superumiejętności zyskujesz Transcendencję , zwiększając swoje maksymal"
+  },
+  "446671": {
+    "id": "446671",
+    "key": "mayhem_446671",
+    "name": "Galeforce",
+    "namePl": "Potęga Wichury",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/446671.png",
+    "plainDesc": "65 pkt. obrażeń od ataku · 30% prędkości ataku · 25% szansy na trafienie krytyczne · 6% prędkości ruchu · Urwanie Chmury II · Doskakujesz w wybranym kierunku nad przeszkodami terenowymi, wystrzeliwując 3 pociski w stronę wroga o najniższym poziomie zdrowia w p"
+  },
+  "446691": {
+    "id": "446691",
+    "key": "mayhem_446691",
+    "name": "Duskblade of Draktharr",
+    "namePl": "Mroczne Ostrze Draktharru",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/446691.png",
+    "plainDesc": "50 pkt. obrażeń od ataku · 20 pkt. destrukcji · 20 jedn. przyspieszenia umiejętności · Nocny Drapieżca · Twoje umiejętności zadają dodatkową wartość procentową obrażeń zależną od brakującego zdrowia celu. Gdy zginie bohater, który otrzymał od ciebie obrażenia "
+  },
+  "446693": {
+    "id": "446693",
+    "key": "mayhem_446693",
+    "name": "Prowler's Claw",
+    "namePl": "Szpon Ciemnego Typa",
+    "gold": 1000,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/446693.png",
+    "plainDesc": "60 pkt. obrażeń od ataku · 20 pkt. destrukcji · 20 jedn. przyspieszenia umiejętności · Piaskowe Machnięcie · Doskakujesz przez wybranego wroga, zadając mu dodatkowe obrażenia fizyczne równe procentowi jego maksymalnego zdrowia . Przez następne 3 sek. zadajesz "
+  },
+  "447100": {
+    "id": "447100",
+    "key": "mayhem_447100",
+    "name": "Mirage Blade",
+    "namePl": "Ostrze Mirażu",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447100.png",
+    "plainDesc": "65 pkt. siły adaptacyjnej · 60% prędkości ataku · 6% prędkości ruchu · Rozmycie · przy trafieniu skraca pozostały czas odnowienia umiejętności z doskokiem i mignięciem o 15% (do 5% w przypadku superumiejętności)."
+  },
+  "447101": {
+    "id": "447101",
+    "key": "mayhem_447101",
+    "name": "Gambler's Blade",
+    "namePl": "Ostrze Hazardzisty",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447101.png",
+    "plainDesc": "70% prędkości ataku · 40 jedn. przyspieszenia umiejętności · 8% prędkości ruchu · Kasa na Koncie · Twoje ataki i umiejętności przy każdym trafieniu wroga mają 12% szansy na zachowanie od 30 do 245 szt. złota . Po wygranej rundzie złoto jest wypłacane. Po przeg"
+  },
+  "447102": {
+    "id": "447102",
+    "key": "mayhem_447102",
+    "name": "Reality Fracture",
+    "namePl": "Rozłam Rzeczywistości",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447102.png",
+    "plainDesc": "80 pkt. mocy umiejętności · 40% prędkości ataku · 300 pkt. zdrowia · Zz'Rot · (0 sek.) · Przy ataku lub zadaniu wrogowi obrażeń za pomocą umiejętności przywołuje następującą liczbę Czerwi Pustki: 8, które atakują cel. Czerwie Pustki zadają 0 pkt. obrażeń magic"
+  },
+  "447103": {
+    "id": "447103",
+    "key": "mayhem_447103",
+    "name": "Hemomancer's Helm",
+    "namePl": "Hełm Hemomanty",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447103.png",
+    "plainDesc": "70 pkt. obrażeń od ataku · 30 jedn. przyspieszenia umiejętności · 15% wszechwampiryzmu · Szkarłatny Hołd · Próg 30% kradzieży życia / wszechwampiryzmu : Zyskujesz 500 pkt. maksymalnego zdrowia . Czerpiesz 10% wszystkich obrażeń otrzymywanych przez pobliskich w"
+  },
+  "447104": {
+    "id": "447104",
+    "key": "mayhem_447104",
+    "name": "Innervating Locket",
+    "namePl": "Wzmacniający Medalion",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447104.png",
+    "plainDesc": "70 pkt. mocy umiejętności · 20 jedn. przyspieszenia umiejętności · 200 pkt. zdrowia · Napełnienie Duszy · Każda umiejętność użyta w obrębie 800 jedn. zapewnia ładunek. · Przy 30 ładunkach zyskujesz tarczę o wytrzymałości 0 pkt. , 0 pkt. mocy umiejętności i 0 j"
+  },
+  "447105": {
+    "id": "447105",
+    "key": "mayhem_447105",
+    "name": "Empyrean Promise",
+    "namePl": "Empirejska Obietnica",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447105.png",
+    "plainDesc": "70 pkt. mocy umiejętności · 18% siły leczenia i tarcz · 30 jedn. przyspieszenia umiejętności · 125% podstawowej regeneracji many · UŻYCIE · (0 sek.) · Czujność · Teleportujesz się do sojusznika i przyznajesz mu tarczę o wytrzymałości 0 pkt. na 5 sek. przy lądo"
+  },
+  "447106": {
+    "id": "447106",
+    "key": "mayhem_447106",
+    "name": "Dragonheart",
+    "namePl": "Smocze Serce",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447106.png",
+    "plainDesc": "Wewnętrzny Płomień · Zwiększa twoje zdrowie , pancerz , odporność na magię , obrażenia od ataku , moc umiejętności , prędkość ataku i przyspieszenie umiejętności o 4% za każdą posiadaną Duszę Smoka. · Co 2 rundy zyskujesz Duszę Smoka. · Jeśli posiadasz już dus"
+  },
+  "447107": {
+    "id": "447107",
+    "key": "mayhem_447107",
+    "name": "Decapitator",
+    "namePl": "Dekapitator",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447107.png",
+    "plainDesc": "80 pkt. siły adaptacyjnej · 50% prędkości ataku · 8% prędkości ruchu · Ataki i zwykłe umiejętności zapewniają ładunki. Twoja superumiejętność zyskuje obrażenia i przyspieszenie superumiejętności za każdy ładunek."
+  },
+  "447108": {
+    "id": "447108",
+    "key": "mayhem_447108",
+    "name": "Runecarver",
+    "namePl": "Strugacz Run",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447108.png",
+    "plainDesc": "80 pkt. mocy umiejętności · 20 jedn. przyspieszenia umiejętności · 4% prędkości ruchu · Helisa · Poruszanie się, atakowanie i zadawanie obrażeń za pomocą umiejętności zapewnia następującą liczbę ładunków naładowania: 30 i aktywuje naładowane działania , jeśli "
+  },
+  "447109": {
+    "id": "447109",
+    "key": "mayhem_447109",
+    "name": "Cruelty",
+    "namePl": "Okrucieństwo",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447109.png",
+    "plainDesc": "80 pkt. mocy umiejętności · 30 pkt. pancerza · 30 pkt. odporności na magię · Podziwiaj Ich Upadek · Przy unieruchomieniu lub uziemieniu wrogiego bohatera przywołujesz nad nim kometę. Kometa ląduje po 1 sek., zadając dodatkowo 0 pkt. obrażeń magicznych na danym"
+  },
+  "447110": {
+    "id": "447110",
+    "key": "mayhem_447110",
+    "name": "Moonflair Spellblade",
+    "namePl": "Księżycowe Czaroostrze",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447110.png",
+    "plainDesc": "85 pkt. mocy umiejętności · 400 pkt. zdrowia · 30% nieustępliwości · Bezwzględność · : Użycie umiejętności resetuje czas ataku podstawowego i przyznaje ci 90% prędkości ataku na kolejne ataki (3). · Gdy atakujesz, skróć czasy odnowienia swoich umiejętności, kt"
+  },
+  "447111": {
+    "id": "447111",
+    "key": "mayhem_447111",
+    "name": "Overlord's Bloodmail",
+    "namePl": "Krwawa Kolczuga Władcy",
+    "gold": 2500,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447111.png",
+    "plainDesc": "40 pkt. obrażeń od ataku · 400 pkt. zdrowia · Tyrania · Zyskujesz 0 pkt. obrażeń od ataku , co równa się 3% dodatkowego zdrowia . · Odkupienie · Zyskujesz do 17.5% zwiększonych obrażeń od ataku w zależności od procenta brakującego zdrowia."
+  },
+  "447112": {
+    "id": "447112",
+    "key": "mayhem_447112",
+    "name": "Flesheater",
+    "namePl": "Mięsożerca",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447112.png",
+    "plainDesc": "70 pkt. siły adaptacyjnej · 500 pkt. zdrowia · 20 jedn. przyspieszenia umiejętności · Siekać Mięso · Zadawanie obrażeń osłabia pancerz i odporność na magię o 3 pkt. na 5 sek. Efekt kumuluje się do 10 razy. Nakładanie ładunków ma 1 sek. czasu odnowienia na każd"
+  },
+  "447113": {
+    "id": "447113",
+    "key": "mayhem_447113",
+    "name": "Detonation Orb",
+    "namePl": "Kula Detonacji",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447113.png",
+    "plainDesc": "90 pkt. mocy umiejętności · 12 pkt. przebicia odporności na magię · 600 pkt. many · 20 jedn. przyspieszenia umiejętności · Bomba · Obrażenia od umiejętności oznaczają cel. Oznaczenie przechowuje 20% zadanych obrażeń (zwiększone do 25% w przypadku unieruchomion"
+  },
+  "447114": {
+    "id": "447114",
+    "key": "mayhem_447114",
+    "name": "Reverberation",
+    "namePl": "Pogłos",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447114.png",
+    "plainDesc": "35 pkt. pancerza · 35 pkt. odporności na magię · 40% prędkości ataku · Pogłos · Na początku walki zyskujesz 50 pkt. maksymalnego zdrowia za każde 10% dodatkowej prędkości ataku . · Rezonans · Ataki zadają 0 pkt. obrażeń magicznych przy trafieniu . · Grzmot · U"
+  },
+  "447115": {
+    "id": "447115",
+    "key": "mayhem_447115",
+    "name": "Regicide",
+    "namePl": "Królobójstwo",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447115.png",
+    "plainDesc": "60 pkt. obrażeń od ataku · 15 pkt. destrukcji · 8% prędkości ruchu · Ostatni z Rodu · Na początku każdej rundy mianuj Regentem wroga o najniższym poziomie zdrowia. Udział w zabójstwie Regenta na stałe zapewnia ci 15 pkt. obrażeń od ataku i odświeża czas odnowi"
+  },
+  "447116": {
+    "id": "447116",
+    "key": "mayhem_447116",
+    "name": "Kinkou Jitte",
+    "namePl": "Kinkou Jitte",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447116.png",
+    "plainDesc": "85 pkt. siły adaptacyjnej · 400 pkt. zdrowia · 30 jedn. przyspieszenia umiejętności · Między Żebra · Widzisz słabe punkty pobliskich wrogich bohaterów. Zadanie obrażeń poprzez trafienie słabych punktów zadaje dodatkowe obrażenia nieuchronne równe 0 pkt. maksym"
+  },
+  "447118": {
+    "id": "447118",
+    "key": "mayhem_447118",
+    "name": "Pyromancer's Cloak",
+    "namePl": "Płaszcz Piromanty",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447118.png",
+    "plainDesc": "85 pkt. siły adaptacyjnej · 400 pkt. zdrowia · 15 jedn. przyspieszenia umiejętności · Iskra · (5 sek.) czasu odnowienia · Trafienie wrogiego bohatera atakiem lub umiejętnością podpala go, zadając 0 pkt. obrażeń magicznych w ciągu 3 sek. · Oczyszczający Płomień"
+  },
+  "447119": {
+    "id": "447119",
+    "key": "mayhem_447119",
+    "name": "Lightning Rod",
+    "namePl": "Piorunochron",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447119.png",
+    "plainDesc": "500 pkt. zdrowia · 30 pkt. pancerza · 30 pkt. odporności na magię · 20 jedn. przyspieszenia umiejętności · Wezwanie Błyskawicy · Co 16 sek. automatycznie przywołujesz nad sobą burzową chmurę, która po krótkim czasie uderza błyskawicą, zadając obrażenia magiczn"
+  },
+  "447120": {
+    "id": "447120",
+    "key": "mayhem_447120",
+    "name": "Diamond-Tipped Spear",
+    "namePl": "Włócznia o Diamentowym Grocie",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447120.png",
+    "plainDesc": "75 pkt. siły adaptacyjnej · 40% prędkości ataku · Broń Zasięgowa · Zwiększ swój zasięg ataku o 75 jedn. · Złoty Środek · Zadawaj do 30% obrażeń więcej za pomocą ataków oraz 50% za pomocą umiejętności w zależności od dystansu, który dzieli cię od celu. Maksymal"
+  },
+  "447121": {
+    "id": "447121",
+    "key": "mayhem_447121",
+    "name": "Twilight's Edge",
+    "namePl": "Krawędź Zmierzchu",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447121.png",
+    "plainDesc": "70 pkt. obrażeń od ataku · 100 pkt. mocy umiejętności · Ścieżka Pomiędzy · Próg 100 pkt. dodatkowych obrażeń od ataku i 140 pkt. mocy umiejętności: Wokół ciebie orbitują Czakramy, które zadają ciągłe obrażenia wrogom, których trafią. · Świat Duchów : Zyskujesz"
+  },
+  "447122": {
+    "id": "447122",
+    "key": "mayhem_447122",
+    "name": "Black Hole Gauntlet",
+    "namePl": "Rękawica Czarnej Dziury",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447122.png",
+    "plainDesc": "900 pkt. zdrowia · 25 jedn. przyspieszenia umiejętności · Narastanie · Zyskujesz 1 ładunek Narastania przy trafieniu oraz następującą liczbę ładunków: 5 za unieruchomienie wrogiego bohatera. Ładunki utrzymują się do końca rundy. Maksymalnie można zgromadzić ic"
+  },
+  "447123": {
+    "id": "447123",
+    "key": "mayhem_447123",
+    "name": "Puppeteer",
+    "namePl": "Władca Marionetek",
+    "gold": 2750,
+    "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447123.png",
+    "plainDesc": "30% prędkości ataku · 15% siły leczenia i tarcz · 40 jedn. przyspieszenia umiejętności · 150% podstawowej regeneracji many · Manipulacja · (0 sek.) · Atakowanie bohatera dodaje ładunek trwający 15 sek. Po zgromadzeniu 4 ładunków nakładasz na niego stan Berserk"
+  }
+}

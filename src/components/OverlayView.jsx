@@ -97,6 +97,7 @@ export default function OverlayView({
   const [activeSpikeAlert, setActiveSpikeAlert] = useState(null);
   const [liveXpPct, setLiveXpPct] = useState(null);
   const [minimapRelics, setMinimapRelics] = useState([]);
+  const relicSyncMsRef = useRef(0);
   const [hoverSync, setHoverSync] = useState({ active: false, remainingSec: 0 });
   const [lastHoverAdded, setLastHoverAdded] = useState(null);
   const prevPickedCountRef = useRef((pickedAugmentIds || []).length);
@@ -258,9 +259,17 @@ export default function OverlayView({
   // Lightweight local clock tick ONLY while in-game AND overlay is actually visible (0 timers when hidden!)
   useEffect(() => {
     if (!inGame || !overlayStatus?.visible) return;
-    const id = setInterval(() => setClockTick((t) => (t + 1) % 100000), 1200);
+    const id = setInterval(() => setClockTick((t) => (t + 1) % 100000), 1000);
     return () => clearInterval(id);
   }, [inGame, overlayStatus?.visible]);
+
+  // Clear stale minimap Health Relic timers immediately when exiting a match
+  useEffect(() => {
+    if (!inGame) {
+      setMinimapRelics([]);
+      relicSyncMsRef.current = 0;
+    }
+  }, [inGame]);
 
   const elapsedSinceSync = inGame
     ? Math.max(0, (Date.now() - syncAnchorRef.current.wallMs) / 1000)
@@ -623,6 +632,7 @@ export default function OverlayView({
       setLiveXpPct(typeof pct === 'number' ? pct : null);
     });
     const offMinimapRelics = rustBridge.onMinimapRelics((arr) => {
+      relicSyncMsRef.current = Date.now();
       setMinimapRelics(Array.isArray(arr) ? arr : []);
     });
     return () => {
@@ -825,11 +835,21 @@ export default function OverlayView({
   const slotCenterX = Number(((cfg.skillSlotCenterXPct ?? 46.3) + nudgeX).toFixed(2));
   const slotBottom = Number(((cfg.skillSlotBottomPct ?? 5.2) + nudgeY).toFixed(2));
 
-  // 4 independent Health Relic timers directly over the ARAM minimap (replaces old single top-bar Relic pill!)
+  // 4 independent Health Relic timers directly over the ARAM minimap (smooth 1s countdown between Rust ticks)
   const visibleMinimapRelics = useMemo(() => {
+    void clockTick;
     if (cfg.showHealthRelicTimer === false) return [];
     if (inGame && minimapRelics.length > 0) {
-      return minimapRelics.filter((r) => r.state !== 'ready' && r.remainingSec > 0);
+      const elapsedSec =
+        relicSyncMsRef.current > 0
+          ? Math.min(4, Math.max(0, Math.floor((Date.now() - relicSyncMsRef.current) / 1000)))
+          : 0;
+      return minimapRelics
+        .map((r) => ({
+          ...r,
+          remainingSec: Math.max(0, Math.round(Number(r.remainingSec || 0)) - elapsedSec)
+        }))
+        .filter((r) => r.state !== 'ready' && r.remainingSec > 0);
     }
     if (isPreview) {
       return [
@@ -840,7 +860,7 @@ export default function OverlayView({
       ];
     }
     return [];
-  }, [cfg.showHealthRelicTimer, inGame, minimapRelics, isPreview]);
+  }, [cfg.showHealthRelicTimer, inGame, minimapRelics, isPreview, clockTick]);
 
   const formatRelicClock = (sec) => {
     const s = Math.max(0, Math.floor(Number(sec || 0)));
@@ -1152,11 +1172,8 @@ export default function OverlayView({
               >
                 <div className="hud-xp-text">
                   <span>
-                    {levelProgress.waitForMilestone
-                      ? `${levelProgress.isExactPixel ? '' : '~'}${levelProgress.pct}%→${levelProgress.nextLevel}!`
-                      : levelProgress.isApproachingMilestone
-                      ? `${levelProgress.isExactPixel ? '' : '~'}${levelProgress.pct}%→${levelProgress.nextLevel}`
-                      : `Lv${levelProgress.level}·${levelProgress.pct}%`}
+                    {levelProgress.isExactPixel ? '' : '~'}
+                    {levelProgress.pct}% do Poz. {levelProgress.nextLevel}
                   </span>
                 </div>
                 <div className="hud-xp-bar">
@@ -1170,26 +1187,28 @@ export default function OverlayView({
             <>
               <div className="hud-divider" />
               <button
-                className={`hud-btn ${nextBuy.canAffordNow ? 'buy-ready' : ''}`}
+                className={`hud-btn hud-next-buy-btn ${nextBuy.canAffordNow ? 'buy-ready' : ''}`}
                 onClick={() => {
                   playSoftTap(cfg.soundEffects, cfg.soundVolume);
                   setDrawerTab('items');
                   setOpenMenu(openMenu === 'drawer' && drawerTab === 'items' ? null : 'drawer');
                 }}
+                title={`${nextBuy.nextItem.namePl || nextBuy.nextItem.name} (${nextBuy.nextItem.gold || 0}g)`}
               >
+                <span className="hud-gold-now">{nextBuy.gold}g</span>
                 <img
                   src={nextBuy.nextItem.icon}
                   alt=""
-                  style={{ width: 16, height: 16, borderRadius: 4 }}
+                  style={{ width: 18, height: 18, borderRadius: 5 }}
                 />
                 <span
                   style={{
-                    color: nextBuy.canAffordNow ? '#34d399' : '#d4d4d8',
-                    fontWeight: nextBuy.canAffordNow ? 700 : 600,
+                    color: nextBuy.canAffordNow ? '#6ee7b7' : '#fca5a5',
+                    fontWeight: 700,
                     fontVariantNumeric: 'tabular-nums'
                   }}
                 >
-                  {nextBuy.canAffordNow ? 'KUP!' : `${nextBuy.gold}g`}
+                  {nextBuy.canAffordNow ? 'Kup teraz ✓' : `brakuje ${nextBuy.goldMissing}g`}
                 </span>
               </button>
             </>
@@ -1699,7 +1718,7 @@ export default function OverlayView({
 
                     <div className="hud-tac-items">
                       {(p.items || [])
-                        .filter((id) => id > 0 && id !== 2052)
+                        .filter((id) => id > 0 && id !== 2052 && id !== 220013)
                         .slice(0, 6)
                         .map((iid, i2) => (
                           <img
@@ -1875,22 +1894,38 @@ export default function OverlayView({
 
               <div className="crest-inner">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 7 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flex: 1 }}>
-                    <span className={`tier-badge tier-${tierCssKey}`} style={{ flexShrink: 0 }}>
-                      {aug.dynamicTier === 'MUST HAVE' ? 'S+' : aug.dynamicTier}
-                    </span>
-                    <span
-                      style={{
-                        fontSize: 12.5,
-                        fontWeight: 600,
-                        color: '#fafafa',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis'
-                      }}
-                    >
-                      {dispName}
-                    </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0, flex: 1 }}>
+                    {aug.icon && (
+                      <img
+                        src={aug.icon}
+                        alt=""
+                        className="crest-aug-ico"
+                      />
+                    )}
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                        <span className={`tier-badge tier-${tierCssKey}`} style={{ flexShrink: 0 }}>
+                          {aug.dynamicTier === 'MUST HAVE' || aug.dynamicTier === 'S+'
+                            ? isBest
+                              ? '★ S+ · WYBIERZ'
+                              : 'S+'
+                            : aug.dynamicTier}
+                        </span>
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 12.5,
+                          fontWeight: 700,
+                          color: '#f2f3f5',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          marginTop: 2
+                        }}
+                      >
+                        {dispName}
+                      </div>
+                    </div>
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>

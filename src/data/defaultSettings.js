@@ -57,24 +57,28 @@ export const DEFAULT_SETTINGS = {
   discordShowChampion: true,
   discordShowKda: true,
   discordUser: null, // { id, username, globalName, avatarUrl } | null
-  // Window preset (1024x576 | 1280x720 | 1320x840 | 1600x900 | 1920x1080)
+  // Window preset (ONLY 2 clean 16:9 sizes: 1280x720 HD | 1152x648 Klasyczny)
   windowSize: '1280x720',
   onboardingDone: false,
   // Personal 1-line champion notes { [championId]: string }
   championNotes: {},
-  // Hidden Developer Mode (unlocked via 5x click on version pill)
+  // Hidden Developer Mode (unlocked via 5x click on status dot)
   developerMode: false,
-  // ChaosHub Elevated Slate Theme & Full User Color Customization
+  // ChaosHub v0.31 Variant B (Discord x Cinematic Art) Theme & Appearance Tokens
   uiSkin: 'obsidian',
-  surfacePreset: 'elevated_slate', // 'elevated_slate' | 'graphite' | 'midnight' | 'oled_black' | 'custom'
-  surfaceStyle: 'obsidian_glow', // 'obsidian_pure' | 'obsidian_glow' | 'obsidian_grid'
-  customCanvasHex: '#13161d',
-  customCardHex: '#1b1f29',
+  surfacePreset: 'cinematic', // 'cinematic' | 'oled_black' | 'elevated_slate' | 'outbound' | 'custom'
+  surfaceStyle: 'obsidian_pure', // 'obsidian_pure' | 'obsidian_glow' | 'obsidian_grid'
+  customCanvasHex: '#111214',
+  customCardHex: '#1e1f22',
   toneBrightness: 100, // 85..115
   toneContrast: 100, // 90..115
+  borderStyle: 'hairline', // 'hairline' | 'soft' | 'strong'
+  uiRadius: 'balanced', // 'sharp' | 'balanced' | 'soft'
   uiDensity: 'comfortable', // 'comfortable' | 'compact'
-  accentTheme: 'champion', // 'champion' | 'argb' | 'titanium' | 'emerald' | 'crimson' | 'hextech' | 'amethyst' | 'sky' | 'custom'
-  customAccentHex: '#8b5cf6',
+  uiScale: 100, // 90 | 100 | 110
+  animationLevel: 'full', // 'full' | 'subtle' | 'eco'
+  accentTheme: 'white', // 'white' | 'champion' | 'amethyst' | 'emerald' | 'sky' | 'hextech' | 'crimson' | 'custom'
+  customAccentHex: '#f2f3f5',
   customBuilds: {}, // { [championId]: [{ id, name, starter, boots, core, situational }] }
   perfMode: 'eco_30', // 'eco_30' | 'ultra_eco' | 'smooth_60'
   enableUiAnimations: true,
@@ -82,5 +86,5 @@ export const DEFAULT_SETTINGS = {
   soundVolume: 65,
   languageMode: 'pl_dual',
   lolInstallPath: '',
-  themeMigrationVersion: 13
+  themeMigrationVersion: 14
 };

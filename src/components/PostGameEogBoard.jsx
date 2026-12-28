@@ -151,11 +151,11 @@ export default function PostGameEogBoard({
               <button
                 key={m.id}
                 type="button"
-                className={`pill-btn ${metric === m.id ? 'active' : ''}`}
-                style={{ fontSize: 10.5, padding: '2px 8px', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                className={`v31-chip ${metric === m.id ? 'active' : ''}`}
+                style={{ height: 26, fontSize: 11, padding: '0 9px' }}
                 onClick={() => setMetric(m.id)}
               >
-                <Icon size={10.5} /> {m.label}
+                <Icon size={11} /> {m.label}
               </button>
             );
           })}

@@ -76,9 +76,9 @@ export const rustBridge = {
     isTauri
       ? invoke('lobby_toggle_queue', { start: !!start })
       : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
-  lobbyPlayAgain: () =>
+  lobbyPlayAgain: (autoStartQueue = false) =>
     isTauri
-      ? invoke('lobby_play_again')
+      ? invoke('lobby_play_again', { autoStartQueue: !!autoStartQueue })
       : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
   getLolHudConfig: () =>
     isTauri

@@ -116,29 +116,29 @@ export default function BuildEditorModal({
 
   return createPortal(
     <div
-      className="champ-modal-backdrop"
+      className="v31-modal-backdrop"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="champ-modal build-editor-modal">
-        <div className="champ-modal-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div className="v31-modal lg build-editor-modal">
+        <div className="v31-modal-head">
+          <div className="v31-row" style={{ gap: 10 }}>
             <img
               src={champion.icon}
               alt={champion.name}
               style={{ width: 32, height: 32, borderRadius: 8 }}
             />
             <div>
-              <div style={{ fontSize: 15, fontWeight: 700 }}>
+              <div style={{ fontSize: 15, fontWeight: 750 }}>
                 Edytor Builda — {champion.name}
               </div>
-              <div style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
+              <div className="v31-muted">
                 Zapisuje się w ustawieniach i automatycznie eksportuje do ZESTAWÓW w sklepie LoL.
               </div>
             </div>
           </div>
-          <button type="button" className="btn btn-xs" onClick={onClose}>
+          <button type="button" className="v31-btn" style={{ height: 30 }} onClick={onClose}>
             <X size={13} /> Zamknij
           </button>
         </div>
@@ -243,24 +243,23 @@ export default function BuildEditorModal({
 
           {/* RIGHT: SEARCHABLE ITEM CATALOG */}
           <div className="build-editor-right">
-            <div className="search-wrap">
-              <Search size={13} className="search-icon" />
+            <div className="v31-search">
+              <Search size={13} className="v31-search-ico" />
               <input
                 type="text"
-                className="search-input"
                 placeholder="Szukaj przedmiotu (PL lub EN)..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
 
-            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+            <div className="v31-row" style={{ gap: 5, flexWrap: 'wrap' }}>
               {CAT_FILTERS.map((c) => (
                 <button
                   key={c.id}
                   type="button"
-                  className={`pill-btn ${cat === c.id ? 'active' : ''}`}
-                  style={{ fontSize: 11, padding: '3px 8px' }}
+                  className={`v31-chip ${cat === c.id ? 'active' : ''}`}
+                  style={{ height: 26, fontSize: 11, padding: '0 9px' }}
                   onClick={() => setCat(c.id)}
                 >
                   {c.label}
@@ -294,12 +293,12 @@ export default function BuildEditorModal({
           </div>
         </div>
 
-        <div className="build-editor-footer">
-          <div style={{ display: 'flex', gap: 7 }}>
+        <div className="v31-modal-foot">
+          <div className="v31-row" style={{ gap: 7 }}>
             {baseBuild?.isCustom && onDelete && (
               <button
                 type="button"
-                className="btn btn-xs btn-danger"
+                className="v31-btn danger"
                 onClick={() => onDelete(baseBuild.id)}
               >
                 <Trash2 size={12} /> Usuń własny build
@@ -307,7 +306,7 @@ export default function BuildEditorModal({
             )}
             <button
               type="button"
-              className="btn btn-xs"
+              className="v31-btn"
               onClick={() =>
                 setDraft({
                   starter: [...(baseBuild?.starter || [])],
@@ -321,13 +320,13 @@ export default function BuildEditorModal({
             </button>
           </div>
 
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button type="button" className="btn btn-xs" onClick={onClose}>
+          <div className="v31-row" style={{ gap: 8 }}>
+            <button type="button" className="v31-btn" onClick={onClose}>
               Anuluj
             </button>
             <button
               type="button"
-              className="btn btn-xs btn-cyan"
+              className="v31-btn primary"
               disabled={draft.core.length === 0}
               onClick={handleSave}
             >

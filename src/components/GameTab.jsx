@@ -1,27 +1,22 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Play,
-  Square,
   Check,
   X,
+  Plus,
   Zap,
   Search,
   Coins,
   ShieldAlert,
-  ChevronDown,
-  ChevronUp,
   Star,
   Sparkles,
   Users,
   Swords,
-  Eye,
   Brain,
   Skull,
   ExternalLink,
   Pencil,
-  Clock,
   Crown,
-  Heart,
   Flame,
   Camera
 } from 'lucide-react';
@@ -36,14 +31,14 @@ import {
   getRerollVerdict,
   formatDuration,
   analyzeLiveMatchState,
-  TIER2_BOOTS_IDS
+  TIER2_BOOTS_IDS,
+  detectAdaptiveBuild
 } from '../engine/matchHelpers';
 import LobbyControlsPanel from './LobbyControlsPanel';
 import PartyLobbyStage from './PartyLobbyStage';
 import HonorScreenStage from './HonorScreenStage';
 import PostGameEogBoard from './PostGameEogBoard';
 import ChampionBuildsModal from './ChampionBuildsModal';
-import ScoutingPanel from './ScoutingPanel';
 import AugmentCard from './AugmentCard';
 import LolStatIcon from './LolStatIcon';
 import { getItemIconUrl, getSpellIconUrl, onIconError } from '../utils/ddragon';
@@ -216,14 +211,28 @@ const GameTab = React.memo(function GameTab({
   onSelectSkin,
   onSetSpells,
   onOpenTab,
-  onInspectChampion
+  onInspectChampion,
+  lobbyResetSeq = 0
 }) {
   const [previewMatchLayout, setPreviewMatchLayout] = useState(false);
+  const [previewChampSelect, setPreviewChampSelect] = useState(false);
   const [previewHonor, setPreviewHonor] = useState(false);
+  const [liveTab, setLiveTab] = useState('match'); // 'match' | 'teams'
+  const [flippedCardKey, setFlippedCardKey] = useState(null);
+  const [scoutPlayers, setScoutPlayers] = useState([]);
+  const [scoutFetchedKey, setScoutFetchedKey] = useState('');
   const [quickSearch, setQuickSearch] = useState('');
-  const [expandedEnemyKey, setExpandedEnemyKey] = useState(null);
   const [inspectedPlayer, setInspectedPlayer] = useState(null);
-  const [showAllStats, setShowAllStats] = useState(false);
+
+  // Clicking the Gra rail button while in preview cleanly returns to Lobby!
+  useEffect(() => {
+    if (lobbyResetSeq > 0) {
+      setPreviewMatchLayout(false);
+      setPreviewChampSelect(false);
+      setPreviewHonor(false);
+      setFlippedCardKey(null);
+    }
+  }, [lobbyResetSeq]);
 
   const phase = leagueStatus.phase || 'offline';
   const isInGame = phase === 'in_game';
@@ -232,7 +241,30 @@ const GameTab = React.memo(function GameTab({
   const isReadyCheck = Boolean(leagueStatus.readyCheckActive);
   const isInQueue = Boolean(leagueStatus.inQueue);
   const showMatchCockpit = isLivePhase || previewMatchLayout;
-  const activeHonorBallot = !isLivePhase && !isChampSelect ? leagueStatus.honorBallot || (previewHonor ? MOCK_HONOR_BALLOT : null) : null;
+  const showChampSelect = isChampSelect || previewChampSelect;
+  const activeHonorBallot = !isLivePhase && !showChampSelect ? leagueStatus.honorBallot || (previewHonor ? MOCK_HONOR_BALLOT : null) : null;
+
+  const liveScoutKey = `${phase}_${leagueStatus?.gameId || 0}_${(leagueStatus?.liveRoster || []).length}`;
+  useEffect(() => {
+    if (!rustBridge.isDesktop || !isLivePhase) return;
+    if (scoutFetchedKey === liveScoutKey) return;
+    setScoutFetchedKey(liveScoutKey);
+    rustBridge
+      .fetchMatchScouting()
+      .then((res) => {
+        if (Array.isArray(res?.players)) setScoutPlayers(res.players);
+      })
+      .catch(() => {});
+  }, [isLivePhase, liveScoutKey, scoutFetchedKey]);
+
+  const scoutByName = useMemo(() => {
+    const map = new Map();
+    for (const sp of scoutPlayers) {
+      if (sp.riotId) map.set(String(sp.riotId).toLowerCase(), sp);
+      if (sp.summonerName) map.set(String(sp.summonerName).toLowerCase(), sp);
+    }
+    return map;
+  }, [scoutPlayers]);
 
   const pickedAugObjects = useMemo(
     () =>
@@ -281,35 +313,44 @@ const GameTab = React.memo(function GameTab({
         summonerName: 'Ty',
         isAlly: true,
         isMe: true,
-        level: skillRec.level || 7,
-        kills: leagueStatus.liveStats?.kills ?? 4,
-        deaths: leagueStatus.liveStats?.deaths ?? 2,
-        assists: leagueStatus.liveStats?.assists ?? 9,
-        creepScore: 34,
+        level: skillRec.level || 14,
+        kills: leagueStatus.liveStats?.kills ?? 6,
+        deaths: leagueStatus.liveStats?.deaths ?? 3,
+        assists: leagueStatus.liveStats?.assists ?? 19,
+        creepScore: 48,
         isDead: false,
-        items: leagueStatus.playerItems || []
-      }
+        items:
+          (leagueStatus.playerItems || []).length > 0
+            ? leagueStatus.playerItems
+            : [2503, 3020, 3157]
+      },
+      { championName: 'Vladimir', summonerName: 'BloodLord', isAlly: true, isMe: false, level: 14, kills: 11, deaths: 6, assists: 14, creepScore: 52, isDead: false, items: [3157, 6653, 3020] },
+      { championName: 'Vi', summonerName: 'PiltoverPunch', isAlly: true, isMe: false, level: 13, kills: 9, deaths: 8, assists: 17, creepScore: 44, isDead: false, items: [3075, 3071, 3111] },
+      { championName: 'Xerath', summonerName: 'ArcaneBolt', isAlly: true, isMe: false, level: 14, kills: 12, deaths: 5, assists: 18, creepScore: 66, isDead: false, items: [2503, 4645, 3020] },
+      { championName: 'Sona', summonerName: 'ChordFlow', isAlly: true, isMe: false, level: 13, kills: 3, deaths: 5, assists: 29, creepScore: 19, isDead: false, items: [3158, 6617, 3003] }
     ];
-    const mockEnemies = (enemyIds || []).map((eid, idx) => {
+    const previewEnemyIds =
+      (enemyIds || []).length > 0 ? enemyIds : ['Ambessa', 'Gangplank', 'Lux', 'Poppy', 'Ashe'];
+    const mockEnemies = previewEnemyIds.map((eid, idx) => {
       const ec = getChampionById(eid);
       const mockPresets = [
-        { k: 8, d: 2, a: 7, items: [6655, 4645, 3020] },
-        { k: 3, d: 4, a: 11, items: [3084, 3075, 3047] },
-        { k: 5, d: 3, a: 6, items: [3031, 3032, 3006] },
-        { k: 2, d: 5, a: 9, items: [6653, 2503, 3158] },
-        { k: 4, d: 4, a: 5, items: [6697, 3142, 3158] }
+        { nick: 'IronFang', k: 7, d: 5, a: 14, items: [3075, 3071, 3047] },
+        { nick: 'Redmamfis', k: 18, d: 6, a: 11, items: [3031, 3508, 3006, 3036] },
+        { nick: 'StarBeam', k: 9, d: 6, a: 18, items: [2503, 3137, 3020] },
+        { nick: 'HammerWall', k: 3, d: 8, a: 22, items: [3084, 3075, 3111] },
+        { nick: 'FrostArrow', k: 5, d: 4, a: 24, items: [3158, 6672, 3085] }
       ];
       const mp = mockPresets[idx % mockPresets.length];
       return {
         championName: ec ? ec.name : eid,
-        summonerName: `Wróg #${idx + 1}`,
+        summonerName: mp.nick,
         isAlly: false,
         isMe: false,
-        level: skillRec.level || 9,
+        level: skillRec.level || 14,
         kills: mp.k,
         deaths: mp.d,
         assists: mp.a,
-        creepScore: 28 + idx * 7,
+        creepScore: 29 + idx * 11,
         isDead: false,
         items: mp.items
       };
@@ -358,6 +399,32 @@ const GameTab = React.memo(function GameTab({
     return { augHits };
   }, [quickSearch, rankedAugments]);
 
+  // Dynamic core list (5 icons for clean 50x50 row; placed BEFORE any early return to satisfy Rules of Hooks!)
+  const coreIconItems = useMemo(() => {
+    const rawKeys = [
+      ...(selectedBuild?.core || []).slice(0, 1),
+      ...(selectedBuild?.boots || []).slice(0, 1),
+      ...(selectedBuild?.core || []).slice(1),
+      ...(selectedBuild?.situational || []).slice(0, 2)
+    ];
+    const seen = new Set();
+    const out = [];
+    for (const k of rawKeys) {
+      const it = getItem(k);
+      if (!it || seen.has(it.key)) continue;
+      seen.add(it.key);
+      out.push(it);
+      if (out.length >= 5) break;
+    }
+    return out;
+  }, [selectedBuild]);
+
+  // Adaptive build direction detection from currently owned items (BEFORE any early return!)
+  const adaptiveSuggestedBuild = useMemo(
+    () => detectAdaptiveBuild(preferredBuilds, selectedBuild, leagueStatus.playerItems || []),
+    [leagueStatus.playerItems, preferredBuilds, selectedBuild]
+  );
+
   // =========================================================================
   // PHASE A0: 1:1 POST-GAME HONOR SCREEN (AUTOMATIC RIGHT AFTER MATCH!)
   // =========================================================================
@@ -378,7 +445,7 @@ const GameTab = React.memo(function GameTab({
   // =========================================================================
   // PHASE A: SEARCHING / QUEUE / READY-CHECK / CLIENT LOBBY
   // =========================================================================
-  if (!isChampSelect && !showMatchCockpit) {
+  if (!showChampSelect && !showMatchCockpit) {
     const pgChamp = postGameSummary ? getChampionById(postGameSummary.championId) : null;
     const pgLearned =
       postGameSummary && personalProfile?.byChampion?.[postGameSummary.championId]
@@ -529,6 +596,7 @@ const GameTab = React.memo(function GameTab({
           onCreateLobby={onCreateLobby}
           onSendChat={onSendChat}
           onPreviewMatchLayout={() => setPreviewMatchLayout(true)}
+          onPreviewChampSelect={() => setPreviewChampSelect(true)}
           onPreviewHonor={() => setPreviewHonor(true)}
           onToast={onToast}
         />
@@ -537,139 +605,79 @@ const GameTab = React.memo(function GameTab({
   }
 
   // =========================================================================
-  // PHASE B: CHAMP SELECT (LOBBY)
+  // PHASE B: CHAMP SELECT (REWRITTEN 2-COLUMN VARIANT B)
   // =========================================================================
-  if (isChampSelect && !previewMatchLayout) {
-    const equippedSkin = (leagueStatus.ownedSkins || []).find(
-      (sk) => Number(sk.id) === Number(leagueStatus.selectedSkinId)
-    );
-    const splashSkinNum = equippedSkin ? equippedSkin.skinNum : 0;
-    const lobbySplashUrl = `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${champion.id}_${splashSkinNum}.jpg`;
+  if (showChampSelect && !previewMatchLayout) {
+    const csIsPreview = !isChampSelect && previewChampSelect;
+    const csStatus = csIsPreview
+      ? {
+          ...leagueStatus,
+          phase: 'champ_select',
+          connected: true,
+          championKey: Number(champion?.key || 54),
+          benchEnabled: true,
+          rerollsRemaining: 1,
+          offeredChampions: [202, 99],
+          benchChampions: [63, 21, 516],
+          spell1Id: 32,
+          spell2Id: 4,
+          selectedSkinId: Number(champion?.key || 54) * 1000 + 2,
+          ownedSkins: [
+            { id: Number(champion?.key || 54) * 1000, skinNum: 0, name: `${champion.name} (Bazowa)`, isChroma: false, colors: [] },
+            { id: Number(champion?.key || 54) * 1000 + 1, skinNum: 1, name: `${champion.name} · Edycja II`, isChroma: false, colors: [] },
+            { id: Number(champion?.key || 54) * 1000 + 101, skinNum: 1, name: 'Rubinowa', isChroma: true, colors: ['#ef4444', '#7f1d1d'] },
+            { id: Number(champion?.key || 54) * 1000 + 102, skinNum: 1, name: 'Ametystowa', isChroma: true, colors: ['#a855f7', '#581c87'] },
+            { id: Number(champion?.key || 54) * 1000 + 2, skinNum: 2, name: `${champion.name} · Edycja III`, isChroma: false, colors: [] },
+            { id: Number(champion?.key || 54) * 1000 + 201, skinNum: 2, name: 'Szmaragdowa', isChroma: true, colors: ['#34d399'] },
+            { id: Number(champion?.key || 54) * 1000 + 202, skinNum: 2, name: 'Szafirowa', isChroma: true, colors: ['#3b82f6'] },
+            { id: Number(champion?.key || 54) * 1000 + 203, skinNum: 2, name: 'Obsydianowa', isChroma: true, colors: ['#c084fc', '#1e1b4b'] }
+          ],
+          trades: [
+            { cellId: 1, summonerName: 'urmog', championKey: 82, tradeId: 11, tradeState: 'AVAILABLE' },
+            { cellId: 2, summonerName: 'burzyn', championKey: 25, tradeId: 12, tradeState: 'RECEIVED' },
+            { cellId: 3, summonerName: '3en9', championKey: 222, tradeId: 13, tradeState: 'AVAILABLE' },
+            { cellId: 4, summonerName: 'kamil', championKey: 81, tradeId: 14, tradeState: 'SENT' }
+          ],
+          previewChat: [
+            { id: 'p1', sender: 'urmog', body: 'bierz morde' },
+            { id: 'p2', sender: 'burzyn', body: 'mam morgane' },
+            { id: 'p3', sender: '3en9', body: 'lecimy' }
+          ]
+        }
+      : leagueStatus;
 
     return (
-      <div className="tab-view-enter cs-two-col">
-        {/* LEFT COLUMN: COMPACT HERO (~110PX) + UNIFIED BENCH/TRADES/CHAT */}
-        <div className="cs-left-col">
-          <div className="champ-hero-banner compact-hero cs-hero-110">
-            <div
-              className="champ-hero-bg"
-              style={{ backgroundImage: `url(${lobbySplashUrl})` }}
-            />
-            <div className="champ-hero-scrim" />
-            <div className="champ-hero-content">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-                <img src={champion.icon} alt={champion.name} className="champ-hero-avatar" />
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <span className="champ-hero-name">{champion.name}</span>
-                    {champion.aramkit && (
-                      <span className="ak-tier-pill">
-                        Tier {champion.aramkit.tier}
-                      </span>
-                    )}
-                    {equippedSkin && equippedSkin.skinNum > 0 && (
-                      <span style={{ fontSize: 12, color: 'var(--text-2)' }}>· {equippedSkin.name}</span>
-                    )}
-                  </div>
-                  <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 2 }}>
-                    Build: <strong style={{ color: 'var(--text-1)' }}>{selectedBuild.name}</strong>
-                    {' · '}Max: <strong style={{ color: 'var(--cyan)' }}>{skillRec.priority.join(' › ')}</strong>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <LobbyControlsPanel
-            champion={champion}
-            selectedBuild={selectedBuild}
-            settings={settings}
-            leagueStatus={leagueStatus}
-            region={region}
-            autoAccept={Boolean(settings.autoAcceptMatch)}
-            autoPickFavorites={Boolean(settings.autoPickFavorites)}
-            favoriteChampionKeys={settings.favoriteChampionKeys || []}
-            onToggleAutoAccept={(v) =>
-              onToggleRiskAutomation
-                ? onToggleRiskAutomation('autoAcceptMatch', v)
-                : onUpdateSettings({ ...settings, autoAcceptMatch: v })
-            }
-            onAcceptMatch={onAcceptMatch}
-            onDeclineMatch={onDeclineMatch}
-            onToggleQueue={onToggleQueue}
-            onBenchSwap={onBenchSwap}
-            onPickOffered={onPickOffered}
-            onTradeAction={onTradeAction}
-            onReroll={onReroll}
-            onSelectSkin={onSelectSkin}
-            onSetSpells={onSetSpells}
-            onSendChat={onSendChat}
-          />
-        </div>
-
-        {/* RIGHT COLUMN: CLEARLY VISIBLE STICKY BUILD SELECTOR */}
-        <aside className="card-surface cs-build-col">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <span style={{ fontSize: 13.5, fontWeight: 750 }}>
-              Build · {champion.name}
-            </span>
-            {onOpenBuildEditor && (
-              <button type="button" className="btn btn-xs" onClick={onOpenBuildEditor}>
-                <Pencil size={12} /> Edytuj
-              </button>
-            )}
-          </div>
-
-          {learnedBuildInfo && (
-            <span className="learned-pill">
-              <Brain size={12} /> Twój styl: {learnedBuildInfo.build.name} (
-              {learnedBuildInfo.games >= 5 && learnedBuildInfo.winrate != null
-                ? `${learnedBuildInfo.winrate}% WR`
-                : `${learnedBuildInfo.games}G`}
-              )
-            </span>
-          )}
-
-          <div className="cs-build-list">
-            {preferredBuilds.map((b, idx) => {
-              const active = b.id === selectedBuild.id;
-              const isLearned = learnedBuildInfo && learnedBuildInfo.build.id === b.id;
-              return (
-                <button
-                  key={b.id}
-                  type="button"
-                  className={`vodka-preset-tile ${active ? 'active' : ''}`}
-                  onClick={(ev) => onSelectBuild(b.id, ev)}
-                >
-                  <span className="vodka-preset-wm" aria-hidden="true">0{idx + 1}</span>
-                  <span className="vodka-preset-name">
-                    {isLearned ? '★ ' : ''}
-                    {b.name}
-                  </span>
-                  <span className="vodka-preset-badge">{b.badge || b.damageType}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="cs-build-core">
-            <div className="cs-section-label">
-              Core · Max <strong style={{ color: 'var(--cyan)' }}>{skillRec.priority.join(' › ')}</strong>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-              {[...(selectedBuild.core || []).slice(0, 1), ...(selectedBuild.boots || []).slice(0, 1), ...(selectedBuild.core || []).slice(1)]
-                .map((k) => getItem(k))
-                .filter(Boolean)
-                .map((it) => (
-                  <div key={it.key} className="item-chip-compact">
-                    <img src={it.icon} alt="" />
-                    <span>{settings.languageMode === 'en_only' ? it.name : it.namePl || it.name}</span>
-                  </div>
-                ))}
-            </div>
-          </div>
-        </aside>
-      </div>
+      <LobbyControlsPanel
+        champion={champion}
+        selectedBuild={selectedBuild}
+        settings={settings}
+        leagueStatus={csStatus}
+        region={region}
+        autoAccept={Boolean(settings.autoAcceptMatch)}
+        autoPickFavorites={Boolean(settings.autoPickFavorites)}
+        favoriteChampionKeys={settings.favoriteChampionKeys || []}
+        onToggleAutoAccept={(v) =>
+          onToggleRiskAutomation
+            ? onToggleRiskAutomation('autoAcceptMatch', v)
+            : onUpdateSettings({ ...settings, autoAcceptMatch: v })
+        }
+        onAcceptMatch={onAcceptMatch}
+        onDeclineMatch={onDeclineMatch}
+        onToggleQueue={onToggleQueue}
+        onBenchSwap={onBenchSwap}
+        onPickOffered={onPickOffered}
+        onTradeAction={onTradeAction}
+        onReroll={onReroll}
+        onSelectSkin={onSelectSkin}
+        onSetSpells={onSetSpells}
+        onSendChat={onSendChat}
+        preferredBuilds={preferredBuilds}
+        learnedBuildInfo={learnedBuildInfo}
+        onSelectBuild={onSelectBuild}
+        onOpenBuildEditor={onOpenBuildEditor}
+        isPreview={csIsPreview}
+        onExitPreview={() => setPreviewChampSelect(false)}
+      />
     );
   }
 
@@ -684,67 +692,244 @@ const GameTab = React.memo(function GameTab({
       ? matchIntel.dominatingEnemy
       : null;
 
-  return (
-    <div className="tab-view-enter" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      {/* SINGLE COMPACT COMMAND STRIP: CLOCK + SCORE + REAL THREAT (ONLY >=3 KILLS) + QUICK SEARCH */}
-      <div className="card-surface live-cmd-bar">
-        <div className="live-cmd-left">
-          <div className="live-clock-pill">
-            <Clock size={13} color="var(--cyan)" />
-            <span className="live-clock-val">{matchIntel.matchTimeFormatted}</span>
-            <span className="live-clock-tag">
-              {isInGame ? 'LIVE' : isLoadingMatch ? 'ŁADOWANIE' : 'PODGLĄD'}
-            </span>
-          </div>
+  const topSignalLabel =
+    (quickCounters || [])[0]?.title ||
+    (realThreat ? `Uwaga: ${realThreat.champ?.name || realThreat.championName}` : 'Skład 5v5');
+  const nextItemName = nextBuyInfo?.nextItem
+    ? settings.languageMode === 'en_only'
+      ? nextBuyInfo.nextItem.name
+      : nextBuyInfo.nextItem.namePl || nextBuyInfo.nextItem.name
+    : null;
 
+  const formatAramModBadge = (ch) => {
+    const m = ch?.aramModifiers;
+    if (!m) return null;
+    const parts = [];
+    const dealt = m.dmg_dealt ?? m.dmgDealt;
+    if (dealt && dealt !== 1 && dealt !== 100) {
+      const pct = dealt > 10 ? Math.round(dealt - 100) : Math.round((dealt - 1) * 100);
+      if (pct !== 0) parts.push(`${pct > 0 ? '+' : ''}${pct}% dmg`);
+    }
+    const taken = m.dmg_taken ?? m.dmgTaken;
+    if (taken && taken !== 1 && taken !== 100) {
+      const pct = taken > 10 ? Math.round(taken - 100) : Math.round((taken - 1) * 100);
+      if (pct !== 0) parts.push(`${pct > 0 ? '+' : ''}${pct}% otrzym.`);
+    }
+    return parts.length > 0 ? parts.join(' · ') : null;
+  };
+
+  const renderTeamSplashCard = (p, idx, isEnemy) => {
+    const ch = findChampionByName(p.championName) || getChampionById(p.championName);
+    const weak = isEnemy && ch ? getEnemyWeaknessProfile(ch, p.items || [], selectedBuild) : null;
+    const aramUrl = buildPlayAramUrl(p.riotId, region);
+    const scout =
+      scoutByName.get(String(p.riotId || '').toLowerCase()) ||
+      scoutByName.get(String(p.summonerName || '').toLowerCase()) ||
+      null;
+    const rankLabel =
+      scout && scout.soloTier && scout.soloTier !== 'UNRANKED'
+        ? `${scout.soloTier.charAt(0) + scout.soloTier.slice(1).toLowerCase()}${scout.soloDivision ? ` ${scout.soloDivision}` : ''}`
+        : null;
+    const cardKey = `${isEnemy ? 'e' : 'a'}-${p.championName}-${idx}`;
+    const isFlipped = flippedCardKey === cardKey;
+    const splashUrl = ch
+      ? `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${ch.id}_0.jpg`
+      : null;
+    const respawnLeft = p.isDead
+      ? Math.max(0, Math.ceil(Number(p.respawnTimer || 0) - elapsedSinceSync))
+      : 0;
+    const aramModText = formatAramModBadge(ch);
+    const primaryTag =
+      p.isMe
+        ? 'TY'
+        : weak?.liveBuild?.label ||
+          (scout?.tags?.[0]?.label) ||
+          (Number(p.kills || 0) >= 5 && Number(p.kills || 0) > Number(p.deaths || 0) * 1.5 ? 'MVP' : null);
+
+    return (
+      <div
+        key={cardKey}
+        className={`live-team-card ${isEnemy ? 'enemy' : 'ally'} ${p.isMe ? 'is-me' : ''} ${p.isDead ? 'is-dead' : ''} ${isFlipped ? 'flipped' : ''}`}
+        onClick={() => setFlippedCardKey(isFlipped ? null : cardKey)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setFlippedCardKey(isFlipped ? null : cardKey);
+          }
+        }}
+      >
+        {splashUrl && (
           <div
-            className="live-cmd-score"
-            title={`Żywi: Sojusznicy ${matchIntel.alliesAlive}/5 · Przeciwnicy ${matchIntel.enemiesAlive}/5`}
-          >
-            <span className="score-ally">{matchIntel.allyKills}</span>
-            <span className="score-sep">:</span>
-            <span className="score-enemy">{matchIntel.enemyKills}</span>
-            {matchIntel.killDiff !== 0 && (
-              <span className={`live-diff-pill ${matchIntel.killDiff > 0 ? 'pos' : 'neg'}`}>
-                {matchIntel.killDiff > 0 ? `+${matchIntel.killDiff}` : matchIntel.killDiff}
-              </span>
-            )}
-          </div>
+            className="live-team-splash"
+            style={{ backgroundImage: `url(${splashUrl})` }}
+          />
+        )}
+        <div className="live-team-scrim" />
 
-          {realThreat && (
-            <div
-              className="live-cmd-threat"
-              title={`${realThreat.liveBuild.howToBeat}`}
-            >
-              <Flame size={12} color="#f87171" />
-              {realThreat.champ && (
-                <img src={realThreat.champ.icon} alt="" className="live-mvp-mini-ava" />
-              )}
-              <span>
-                <strong>{realThreat.champ?.name || realThreat.championName}</strong>{' '}
-                <span style={{ color: '#fca5a5', fontVariantNumeric: 'tabular-nums' }}>
-                  {realThreat.kills}/{realThreat.deaths}/{realThreat.assists}
-                </span>
-              </span>
-              {realThreat.weakness?.counterItems?.[0] && (
+        {/* TOP BADGE ROW */}
+        <div className="live-team-top">
+          <span className="live-team-lv">{p.level || 1}</span>
+          {p.isDead ? (
+            <span className="live-team-tag dead">
+              <Skull size={10} /> {respawnLeft > 0 ? `${respawnLeft}s` : 'Martwy'}
+            </span>
+          ) : primaryTag ? (
+            <span className={`live-team-tag ${p.isMe ? 'me' : ''}`}>{primaryTag}</span>
+          ) : null}
+        </div>
+
+        {/* BOTTOM INFO */}
+        <div className="live-team-foot">
+          <div className="live-team-champ">{ch ? ch.name : p.championName}</div>
+          <div className="live-team-nick" title={p.riotId || p.summonerName}>
+            {p.summonerName || p.riotId?.split('#')[0] || 'Gracz'}
+          </div>
+          <div className="live-team-stats">
+            <span className="live-team-kda">
+              {p.kills}/<span className="d">{p.deaths}</span>/{p.assists}
+            </span>
+            {rankLabel && <span className="live-team-rank">{rankLabel}</span>}
+            {p.creepScore != null && <span className="live-team-cs">{p.creepScore} CS</span>}
+          </div>
+          <div className="live-team-items">
+            {[0, 1, 2, 3, 4, 5].map((slot) => {
+              const iid = (p.items || []).filter((id) => Number(id) > 0 && Number(id) !== 2052 && Number(id) !== 220013)[slot];
+              return iid ? (
                 <img
-                  src={realThreat.weakness.counterItems[0].icon}
+                  key={slot}
+                  src={itemIconUrl(iid)}
                   alt=""
-                  title={`Kontra: ${realThreat.weakness.counterItems[0].namePl || realThreat.weakness.counterItems[0].name}`}
-                  style={{ width: 18, height: 18, borderRadius: 4, border: '1px solid rgba(248,113,113,0.4)' }}
+                  title={itemLabel(iid, settings.languageMode)}
                 />
-              )}
+              ) : (
+                <span key={slot} className="live-item-empty" />
+              );
+            })}
+          </div>
+        </div>
+
+        {/* IN-PLACE BLURRED OVERLAY ON CLICK (NO SIDE DRAWER, NO TRIVIAL BOT TIPS!) */}
+        {isFlipped && (
+          <div
+            className="live-card-overlay"
+            onClick={(e) => {
+              e.stopPropagation();
+              setFlippedCardKey(null);
+            }}
+          >
+            <div className="live-overlay-head">
+              {ch && <img src={ch.icon} alt={ch.name} className="live-overlay-ava" />}
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div className="live-overlay-name">{p.summonerName || ch?.name}</div>
+                <div className="live-overlay-sub">
+                  {rankLabel || (ch ? ch.name : p.championName)}
+                </div>
+              </div>
             </div>
+
+            <div className="live-overlay-tags">
+              {weak?.liveBuild?.label && (
+                <span className="live-ov-pill warn">{weak.liveBuild.label}</span>
+              )}
+              {(weak?.weaknesses || []).slice(0, 2).map((w, wi) => (
+                <span key={wi} className="live-ov-pill">{w.tag}</span>
+              ))}
+              {aramModText && <span className="live-ov-pill">{aramModText}</span>}
+              {!isEnemy && (scout?.tags || []).slice(0, 2).map((t, ti) => (
+                <span key={ti} className="live-ov-pill">{t.label}</span>
+              ))}
+            </div>
+
+            {isEnemy && weak?.counterItems?.length > 0 && (
+              <div className="live-overlay-counters">
+                <span className="live-ov-lbl">Kontry</span>
+                <div className="live-ov-items">
+                  {weak.counterItems.slice(0, 3).map((it) => (
+                    <img
+                      key={it.key}
+                      src={it.icon}
+                      alt={it.name}
+                      title={settings.languageMode === 'en_only' ? it.name : it.namePl || it.name}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="live-overlay-actions" onClick={(e) => e.stopPropagation()}>
+              {aramUrl && (
+                <button
+                  type="button"
+                  className="live-ov-link"
+                  onClick={() => rustBridge.openExternalUrl(aramUrl)}
+                >
+                  playaram.gg <ExternalLink size={10} />
+                </button>
+              )}
+              <button
+                type="button"
+                className="live-ov-link"
+                onClick={() => {
+                  setFlippedCardKey(null);
+                  setInspectedPlayer(p);
+                }}
+              >
+                Build ↗
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div key="phase-live" className="ch-phase-stage live-v2-root v31-live-root">
+      {/* SINGLE 54PX TOP BAR: MECZ | DRUŻYNY (+ ‹ WRÓĆ DO LOBBY IN DEMO PREVIEW) + SEARCH */}
+      <div className="live-topbar-54">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div className="live-seg-switch" role="tablist" aria-label="Widok meczu">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={liveTab === 'match'}
+              className={`live-seg-btn ${liveTab === 'match' ? 'active' : ''}`}
+              onClick={() => setLiveTab('match')}
+            >
+              Mecz
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={liveTab === 'teams'}
+              className={`live-seg-btn ${liveTab === 'teams' ? 'active' : ''}`}
+              onClick={() => setLiveTab('teams')}
+            >
+              Drużyny
+            </button>
+          </div>
+          {!isInGame && previewMatchLayout && (
+            <button
+              type="button"
+              className="btn btn-xs"
+              style={{ height: 30, padding: '0 10px', fontWeight: 700 }}
+              onClick={() => setPreviewMatchLayout(false)}
+              title="Wyjdź z trybu podglądu meczu i wróć do Lobby"
+            >
+              ‹ Wróć do Lobby
+            </button>
           )}
         </div>
 
-        <div className="live-cmd-right">
-          <div className="search-wrap" style={{ width: 250, maxWidth: '100%' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div className="search-wrap" style={{ width: 206 }}>
             <Search size={13} className="search-icon" />
             <input
               className="search-input"
               style={{ height: 32, fontSize: 12 }}
-              placeholder="Szukaj karty w meczu..."
+              placeholder="Szukaj karty..."
               value={quickSearch}
               onChange={(e) => setQuickSearch(e.target.value)}
               onKeyDown={(e) => e.key === 'Escape' && setQuickSearch('')}
@@ -760,33 +945,10 @@ const GameTab = React.memo(function GameTab({
               </button>
             )}
           </div>
-
-          {!isInGame && previewMatchLayout && (
-            <button
-              type="button"
-              className="btn btn-xs"
-              onClick={() => setPreviewMatchLayout(false)}
-            >
-              <X size={12} /> Poczekalnia
-            </button>
-          )}
         </div>
       </div>
 
-      {/* AUTOMATIC SCOUTING 5v5 + COUNTERS RIGHT ABOVE LIVE BUILD */}
-      {isLivePhase && (
-        <ScoutingPanel
-          leagueStatus={leagueStatus}
-          selectedBuild={selectedBuild}
-          languageMode={settings.languageMode}
-          region={region}
-          developerMode={Boolean(settings.developerMode)}
-          embedded
-          onInspectChampion={onInspectChampion}
-        />
-      )}
-
-      {/* INSTANT QUICK SEARCH RESULTS OVERLAY PANEL */}
+      {/* INSTANT QUICK SEARCH RESULTS OVERLAY */}
       {quickSearchResults && (
         <div className="card-surface" style={{ borderColor: 'var(--border-3)' }}>
           <div className="section-head" style={{ marginBottom: 10 }}>
@@ -817,622 +979,308 @@ const GameTab = React.memo(function GameTab({
         </div>
       )}
 
-      {/* LIVE SCANNED CARDS ON SCREEN RIGHT NOW (CLUTCH FOR 2-MONITOR PLAY!) */}
-      {liveScannedAugments.length >= 2 && (
-        <div className="card-surface live-scanned-panel">
-          <div className="section-head" style={{ marginBottom: 10 }}>
-            <span className="section-title">
-              <Sparkles size={14} color="#fbbf24" />
-              Karty otwarte teraz w grze ({liveScannedAugments.length}) — szybki werdykt:
-            </span>
+      {/* TAB 1: MECZ — 3 SUMMARY CARDS (74PX) + CINEMATIC HERO BUILD */}
+      {liveTab === 'match' && (
+        <div className="v31-live-match-col">
+          {/* 3 EQUAL 74PX SUMMARY CARDS: TY | NASTĘPNY ZAKUP | SYGNAŁ */}
+          <div className="live-summary-3">
+            <div className="card-surface live-sum-card">
+              <span className="live-sum-label">Ty</span>
+              <div className="live-sum-main">
+                <span>
+                  {st.kills ?? 0} / <span style={{ color: '#f87171' }}>{st.deaths ?? 0}</span> / {st.assists ?? 0}
+                </span>
+                <span className="live-sum-gold">{nextBuyInfo?.gold ?? Math.round(st.currentGold || 0)}g</span>
+              </div>
+              <span className="live-sum-sub">Poz. {skillRec.level || 1}</span>
+            </div>
+
+            <div className="card-surface live-sum-card">
+              <span className="live-sum-label">Następny zakup</span>
+              {nextBuyInfo?.nextItem ? (
+                <div className="live-sum-next">
+                  <img src={nextBuyInfo.nextItem.icon} alt="" className="live-sum-item-ico" />
+                  <div style={{ minWidth: 0 }}>
+                    <div className="live-sum-item-name">{nextItemName}</div>
+                    <div
+                      className="live-sum-sub"
+                      style={{ color: nextBuyInfo.canAffordNow ? '#6ee7b7' : '#f87171', fontWeight: 700 }}
+                    >
+                      {nextBuyInfo.canAffordNow ? 'Kup teraz ✓' : `−${nextBuyInfo.goldMissing}g`}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="live-sum-main" style={{ color: 'var(--text-2)', fontSize: 13.5 }}>
+                  Pełny Core Build ✓
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="card-surface live-sum-card live-sum-clickable"
+              onClick={() => setLiveTab('teams')}
+              title="Przejdź do widoku Drużyny i Kontr"
+            >
+              <span className="live-sum-label">Sygnał</span>
+              <div className="live-sum-main" style={{ fontSize: 14.5 }}>
+                <ShieldAlert size={15} color="#f87171" style={{ flexShrink: 0 }} />
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {topSignalLabel}
+                </span>
+              </div>
+              <span className="live-sum-sub">Zobacz Drużyny →</span>
+            </button>
           </div>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: `repeat(${Math.min(4, liveScannedAugments.length)}, 1fr)`,
-              gap: 10
-            }}
-          >
-            {liveScannedAugments.map((aug) => {
-              const verdict = getRerollVerdict(
-                aug,
-                liveScannedAugments.map((x) => ({ augment: x }))
-              );
-              return (
-                <AugmentCard
-                  key={aug.id}
-                  augment={aug}
-                  highlightBest={verdict?.code === 'BEST' || verdict?.code === 'COMBO'}
-                  onTogglePick={onTogglePick}
-                  onToggleFavorite={onToggleFavorite}
-                  languageMode={settings.languageMode}
-                  itemSynergyMode="always"
-                  compact
-                />
-              );
-            })}
+
+          {/* LIVE SCANNED CARDS ON SCREEN RIGHT NOW */}
+          {liveScannedAugments.length >= 2 && (
+            <div className="card-surface live-scanned-panel">
+              <div className="section-head" style={{ marginBottom: 10 }}>
+                <span className="section-title">
+                  <Sparkles size={14} color="#fbbf24" />
+                  Wybór kart na ekranie ({liveScannedAugments.length})
+                </span>
+              </div>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: `repeat(${Math.min(4, liveScannedAugments.length)}, 1fr)`,
+                  gap: 10
+                }}
+              >
+                {liveScannedAugments.map((aug) => {
+                  const verdict = getRerollVerdict(
+                    aug,
+                    liveScannedAugments.map((x) => ({ augment: x }))
+                  );
+                  return (
+                    <AugmentCard
+                      key={aug.id}
+                      augment={aug}
+                      highlightBest={verdict?.code === 'BEST' || verdict?.code === 'COMBO'}
+                      onTogglePick={onTogglePick}
+                      onToggleFavorite={onToggleFavorite}
+                      languageMode={settings.languageMode}
+                      itemSynergyMode="always"
+                      compact
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* CINEMATIC HERO BUILD — EXPOSED SPLASH, NO SKIN NAME, NO MAX QWER, ICON-ONLY KARTY */}
+          <div className="card-surface live-hero-build">
+            <div
+              className="live-hero-splash"
+              aria-hidden="true"
+              style={{
+                backgroundImage: `url(https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${champion.id}_0.jpg)`
+              }}
+            />
+            <div className="live-hero-content">
+              <div className="live-hero-top">
+                <img src={champion.icon} alt={champion.name} className="live-hero-portrait" />
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div className="live-hero-name">{champion.name}</div>
+                  <div className="live-hero-stats-line">
+                    {(st.abilityPower ?? 0) >= (st.attackDamage ?? 0) ? (
+                      <span>{st.abilityPower ?? 0} AP</span>
+                    ) : (
+                      <span>{st.attackDamage ?? 0} AD</span>
+                    )}
+                    <span>·</span>
+                    <span>{st.abilityHaste ?? 0} AH</span>
+                    <span>·</span>
+                    <span>{st.maxHealth ?? 0} HP</span>
+                  </div>
+                  <div className="live-hero-styles">
+                    {preferredBuilds.map((b) => {
+                      const active = b.id === selectedBuild.id;
+                      const isLearned = learnedBuildInfo && learnedBuildInfo.build.id === b.id;
+                      return (
+                        <button
+                          key={b.id}
+                          type="button"
+                          className={`pill-btn ${active ? 'active' : ''}`}
+                          style={{ padding: '4px 11px', fontSize: 12 }}
+                          onClick={(ev) => onSelectBuild(b.id, ev)}
+                        >
+                          {isLearned ? '★ ' : ''}
+                          {b.name}
+                        </button>
+                      );
+                    })}
+                    {adaptiveSuggestedBuild && adaptiveSuggestedBuild.id !== selectedBuild.id && (
+                      <button
+                        type="button"
+                        className="pill-btn"
+                        style={{ padding: '4px 11px', fontSize: 12, borderColor: '#fcd34d', color: '#fde68a' }}
+                        onClick={(ev) => onSelectBuild(adaptiveSuggestedBuild.id, ev)}
+                        title="Wykryto inny kierunek z kupionych przedmiotów — kliknij, aby dostosować build"
+                      >
+                        Adaptuj → {adaptiveSuggestedBuild.name}
+                      </button>
+                    )}
+                    {onOpenBuildEditor && (
+                      <button
+                        type="button"
+                        className="pill-btn"
+                        style={{ padding: '4px 10px', fontSize: 12 }}
+                        onClick={onOpenBuildEditor}
+                      >
+                        <Pencil size={11} style={{ marginRight: 4 }} /> Edytuj
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* BOTTOM ROW: CORE BUILD (50PX ICONS) + KARTY (50PX ICON-ONLY SLOTS + 5TH BONUS NODE) */}
+              <div className="live-hero-bottom">
+                <div className="live-hero-section">
+                  <div className="live-hero-sec-title">CORE BUILD</div>
+                  <div className="live-icon-strip">
+                    {coreIconItems.map((it) => {
+                      const isBoot = TIER2_BOOTS_IDS.has(String(it.id));
+                      const owned = ownedSet.has(String(it.id)) || (isBoot && hasAnyTier2Boots);
+                      const isNext = !owned && nextBuyInfo?.nextItem?.key === it.key;
+                      const nm = settings.languageMode === 'en_only' ? it.name : it.namePl || it.name;
+                      return (
+                        <div
+                          key={it.key}
+                          className={`live-core-slot ${owned ? 'owned' : isNext ? 'next' : ''}`}
+                          title={`${nm} (${it.gold || 0}g)${owned ? ' · Kupiony' : isNext ? ' · Następny zakup' : ''}`}
+                        >
+                          <img src={it.icon} alt={nm} />
+                          {owned && (
+                            <span className="live-slot-check">
+                              <Check size={10} />
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="live-hero-section">
+                  <div className="live-hero-sec-title">KARTY</div>
+                  <div className="live-icon-strip">
+                    {(() => {
+                      const uniqueCards = [];
+                      const seenCardIds = new Set();
+                      for (const c of pickedAugObjects || []) {
+                        if (c && c.id && !seenCardIds.has(c.id)) {
+                          seenCardIds.add(c.id);
+                          uniqueCards.push(c);
+                        }
+                      }
+                      const iconCounts = new Map();
+                      for (const c of uniqueCards) {
+                        if (c.icon) iconCounts.set(c.icon, (iconCounts.get(c.icon) || 0) + 1);
+                      }
+                      const makeMono = (name) => {
+                        const words = String(name || '')
+                          .replace(/[^a-zA-Z0-9ąćęłńóśźżĄĆĘŁŃÓŚŹŻ ]/g, ' ')
+                          .trim()
+                          .split(/\s+/)
+                          .filter(Boolean);
+                        if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+                        return (words[0] || '?').slice(0, 2).toUpperCase();
+                      };
+                      return [3, 7, 11, 15, 'Bonus'].map((reqLv, idx) => {
+                        const card = uniqueCards[idx];
+                        const isBonus = reqLv === 'Bonus';
+                        const cardName = card ? card.namePl || card.name : '';
+                        const sharedIcon = Boolean(card && card.icon && (iconCounts.get(card.icon) || 0) > 1);
+                        const tip = card
+                          ? `${cardName} (${isBonus ? 'Bonus #5' : `Poz. ${reqLv}`}) — kliknij, aby zmienić w Kartach`
+                          : isBonus
+                          ? 'Dodaj 5. kartę Bonus (kliknij → Baza → Karty)'
+                          : `Karta na Poz. ${reqLv} (kliknij → Baza → Karty)`;
+                        return (
+                          <button
+                            key={String(reqLv)}
+                            type="button"
+                            className={`live-aug-slot ${card ? 'filled' : ''} ${isBonus && !card ? 'bonus-empty' : ''}`}
+                            data-rarity={card?.tier || undefined}
+                            title={tip}
+                            onClick={() => onOpenTab && onOpenTab('cards')}
+                          >
+                            {card ? (
+                              <>
+                                <img
+                                  src={card.icon}
+                                  alt={cardName}
+                                  loading="lazy"
+                                  onError={onIconError}
+                                />
+                                {sharedIcon && (
+                                  <span
+                                    style={{
+                                      position: 'absolute',
+                                      top: 2,
+                                      left: 2,
+                                      padding: '0 3px',
+                                      borderRadius: 4,
+                                      background: 'rgba(11, 12, 16, 0.88)',
+                                      color: '#f2f3f5',
+                                      fontSize: 8.5,
+                                      fontWeight: 800,
+                                      lineHeight: '13px',
+                                      letterSpacing: '0.02em',
+                                      pointerEvents: 'none'
+                                    }}
+                                  >
+                                    {makeMono(cardName)}
+                                  </span>
+                                )}
+                              </>
+                            ) : (
+                              <Plus size={16} />
+                            )}
+                            <span className="live-aug-lv">{isBonus ? '5' : reqLv}</span>
+                          </button>
+                        );
+                      });
+                    })()}
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}
 
-      {/* CLEAN 2-COLUMN LIVE OVERVIEW: BUILD & NEXT BUY | 4 AUGMENT MILESTONES + MINIMAL COUNTERS */}
-      <div className="gra-overview-grid">
-        {/* LEFT: CHAMPION + BUILD TABS + GOLD/NEXT BUY + CORE ITEMS */}
-        <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-              <img src={champion.icon} alt="" style={{ width: 34, height: 34, borderRadius: 8 }} />
-              <div>
-                <div style={{ fontSize: 14, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 7 }}>
-                  {champion.name}
-                  <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-2)' }}>
-                    Poz. {skillRec.level || 1}
-                  </span>
-                </div>
-                <div style={{ display: 'flex', gap: 5, marginTop: 4, flexWrap: 'wrap' }}>
-                  {preferredBuilds.map((b) => {
-                    const active = b.id === selectedBuild.id;
-                    const isLearned = learnedBuildInfo && learnedBuildInfo.build.id === b.id;
-                    return (
-                      <button
-                        key={b.id}
-                        type="button"
-                        className={`pill-btn ${active ? 'active' : ''}`}
-                        style={{ padding: '2px 9px', fontSize: 11 }}
-                        onClick={(ev) => onSelectBuild(b.id, ev)}
-                      >
-                        {isLearned ? '★ ' : ''}
-                        {b.name}
-                      </button>
-                    );
-                  })}
-                  {onOpenBuildEditor && (
-                    <button
-                      type="button"
-                      className="pill-btn"
-                      style={{ padding: '2px 8px', fontSize: 11 }}
-                      onClick={onOpenBuildEditor}
-                      title="Edytuj przedmioty w buildzie lub stwórz własny"
-                    >
-                      <Pencil size={10} style={{ display: 'inline', verticalAlign: '-1px', marginRight: 3 }} />
-                      Edytuj
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {nextBuyInfo && (
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 13.5, fontWeight: 800, color: '#fbbf24' }}>
-                  <Coins size={14} /> {nextBuyInfo.gold}g
-                </div>
-                {nextBuyInfo.nextItem && (
-                  <div style={{ fontSize: 11, color: nextBuyInfo.canAffordNow ? '#34d399' : 'var(--text-2)', fontWeight: 600 }}>
-                    {nextBuyInfo.canAffordNow
-                      ? `Kup: ${settings.languageMode === 'en_only' ? nextBuyInfo.nextItem.name : nextBuyInfo.nextItem.namePl || nextBuyInfo.nextItem.name}`
-                      : `-${nextBuyInfo.goldMissing}g do ${settings.languageMode === 'en_only' ? nextBuyInfo.nextItem.name : nextBuyInfo.nextItem.namePl || nextBuyInfo.nextItem.name}`}
-                  </div>
-                )}
-              </div>
-            )}
+      {/* TAB 2: DRUŻYNY — 10 TALL SPLASH CARDS (5 ENEMIES | CENTER CLOCK+SCORE | 5 ALLIES) + IN-PLACE CLICK OVERLAY */}
+      {liveTab === 'teams' && (
+        <div className="live-teams-wrap">
+          <div className="live-teams-grid-5">
+            {enemyRoster.map((p, idx) => renderTeamSplashCard(p, idx, true))}
           </div>
 
-          {/* COMPACT KEY STATS + COLLAPSIBLE FULL COMBAT STATS WITH OFFICIAL LOL STAT ICONS */}
-          <div className="gra-stat-pills">
-            <span>
-              KDA <strong>{st.kills ?? 0}/{st.deaths ?? 0}/{st.assists ?? 0}</strong>
-            </span>
-            {(st.abilityPower ?? 0) >= (st.attackDamage ?? 0) ? (
-              <span><LolStatIcon stat="ap" size={13} /> AP <strong>{st.abilityPower ?? 0}</strong></span>
-            ) : (
-              <span><LolStatIcon stat="ad" size={13} /> AD <strong>{st.attackDamage ?? 0}</strong></span>
-            )}
-            <span><LolStatIcon stat="ah" size={13} /> AH <strong>{st.abilityHaste ?? 0}</strong></span>
-            <span><LolStatIcon stat="hp" size={13} /> HP <strong>{st.maxHealth ?? 0}</strong></span>
-            <button
-              type="button"
-              className="stat-toggle-btn"
-              onClick={() => setShowAllStats((v) => !v)}
-            >
-              {showAllStats ? 'Mniej ▴' : 'Więcej statystyk ▾'}
-            </button>
-
-            {showAllStats && (
-              <>
-                {(st.abilityPower ?? 0) >= (st.attackDamage ?? 0) ? (
-                  <span><LolStatIcon stat="ad" size={13} /> AD <strong>{st.attackDamage ?? 0}</strong></span>
-                ) : (
-                  <span><LolStatIcon stat="ap" size={13} /> AP <strong>{st.abilityPower ?? 0}</strong></span>
-                )}
-                <span><LolStatIcon stat="as" size={13} /> AS <strong>{((st.attackSpeedX100 ?? 0) / 100).toFixed(2)}</strong></span>
-                <span><LolStatIcon stat="crit" size={13} /> Crit <strong>{st.critChance ?? 0}%</strong></span>
-                <span><LolStatIcon stat="armor" size={13} /> Arm <strong>{st.armor ?? 0}</strong></span>
-                <span><LolStatIcon stat="mr" size={13} /> MR <strong>{st.magicResist ?? 0}</strong></span>
-                {((st.magicPenFlat ?? 0) > 0 || (st.magicPenPct ?? 0) > 0) && (
-                  <span><LolStatIcon stat="mpen" size={13} /> MPen <strong>{st.magicPenFlat ?? 0} / {st.magicPenPct ?? 0}%</strong></span>
-                )}
-                {((st.armorPenFlat ?? 0) > 0 || (st.armorPenPct ?? 0) > 0) && (
-                  <span><LolStatIcon stat="lethality" size={13} /> Leth/Pen <strong>{st.armorPenFlat ?? 0} / {st.armorPenPct ?? 0}%</strong></span>
-                )}
-                {((st.omnivamp ?? 0) > 0 || (st.lifesteal ?? 0) > 0) && (
-                  <span><LolStatIcon stat="lifesteal" size={13} /> Vamp/LS <strong>{st.omnivamp ?? 0}% / {st.lifesteal ?? 0}%</strong></span>
-                )}
-                <span><LolStatIcon stat="tenacity" size={13} /> Ten <strong>{st.tenacity ?? 0}%</strong></span>
-                <span><LolStatIcon stat="ms" size={13} /> MS <strong>{st.moveSpeed ?? 0}</strong></span>
-                {(st.attackRange ?? 0) > 0 && (
-                  <span><LolStatIcon stat="range" size={13} /> Zasięg <strong>{st.attackRange}</strong></span>
-                )}
-              </>
-            )}
+          <div className="live-teams-center-strip">
+            <span className="live-strip-side enemy">PRZECIWNICY ({enemyRoster.length})</span>
+            <div className="live-strip-score">
+              <span className="live-strip-dot" />
+              <span className="live-strip-time">{matchIntel.matchTimeFormatted}</span>
+              <span className="live-strip-sep">·</span>
+              <span className="live-strip-ally">{matchIntel.allyKills}</span>
+              <span className="live-strip-colon">:</span>
+              <span className="live-strip-enemy">{matchIntel.enemyKills}</span>
+            </div>
+            <span className="live-strip-side ally">TWOJA DRUŻYNA ({allyRoster.length})</span>
           </div>
 
-          {/* OWNED / ADAPTED / CORE ITEMS */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {(leagueStatus.playerItems || []).filter((id) => id > 0 && id !== 2052).length > 0 && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-3)', width: 58 }}>
-                  Masz:
-                </span>
-                {(leagueStatus.playerItems || [])
-                  .filter((id) => id > 0 && id !== 2052)
-                  .map((iid, idx) => (
-                    <div
-                      key={`${iid}-${idx}`}
-                      className="item-chip-compact owned"
-                      title={itemLabel(iid, settings.languageMode)}
-                    >
-                      <img src={itemIconUrl(iid)} alt="" />
-                      <span>{itemLabel(iid, settings.languageMode)}</span>
-                    </div>
-                  ))}
-              </div>
-            )}
-
-            {adaptedItems.length > 0 && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 10.5, fontWeight: 700, color: '#fbbf24', width: 58 }}>
-                  Karty:
-                </span>
-                {adaptedItems.slice(0, 4).map((rec) => {
-                  const it = rec.item;
-                  const owned = ownedSet.has(String(it.id));
-                  return (
-                    <div
-                      key={it.key}
-                      className={`item-chip-compact adapted ${owned ? 'owned' : ''}`}
-                      title={`${rec.augmentNames.join(' + ')} — ${rec.reason}`}
-                    >
-                      <img src={it.icon} alt="" />
-                      <span>{settings.languageMode === 'en_only' ? it.name : it.namePl || it.name}</span>
-                      {owned && <Check size={10} color="#34d399" />}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-3)', width: 58 }}>
-                Core:
-              </span>
-              {[...(selectedBuild.core || []).slice(0, 1), ...(selectedBuild.boots || []).slice(0, 1), ...(selectedBuild.core || []).slice(1)]
-                .map((k) => getItem(k))
-                .filter(Boolean)
-                .map((it) => {
-                  const isBoot = TIER2_BOOTS_IDS.has(String(it.id));
-                  const owned = ownedSet.has(String(it.id)) || (isBoot && hasAnyTier2Boots);
-                  return (
-                    <div key={it.key} className={`item-chip-compact ${owned ? 'owned' : ''}`}>
-                      <img src={it.icon} alt="" />
-                      <span>{settings.languageMode === 'en_only' ? it.name : it.namePl || it.name}</span>
-                      {owned && <Check size={10} color="#34d399" />}
-                    </div>
-                  );
-                })}
-            </div>
+          <div className="live-teams-grid-5">
+            {allyRoster.map((p, idx) => renderTeamSplashCard(p, idx, false))}
           </div>
         </div>
-
-        {/* RIGHT: AUGMENT MILESTONES (DYNAMIC 4 OR 5 SLOTS!) + QWER + LIVE COUNTERS */}
-        <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <span className="section-title">
-              Karty ({pickedAugObjects.length >= 5 ? '5/5' : 'Poz. 3 / 7 / 11 / 15'})
-            </span>
-            <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
-              Max: <strong style={{ color: 'var(--text-1)' }}>{skillRec.priority.join(' › ')}</strong>
-              {skillRec.unspentPoints > 0 && skillRec.nextSkill && (
-                <span style={{ color: '#4ade80', fontWeight: 800, marginLeft: 7 }}>
-                  ▲ CTRL+{skillRec.nextSkill}
-                </span>
-              )}
-            </span>
-          </div>
-
-          <div className="milestone-slot-grid">
-            {(pickedAugObjects.length >= 5 ? [...AUG_MILESTONE_LEVELS, 'Bonus'] : AUG_MILESTONE_LEVELS).map((reqLv, idx) => {
-              const card = pickedAugObjects[idx];
-              const isBonusSlot = reqLv === 'Bonus';
-              const unlocked = isBonusSlot ? Boolean(card) : (skillRec.level || 0) >= reqLv;
-              const isAvailableNow = !isBonusSlot && unlocked && !card;
-              const fullCardName = card ? card.namePl || card.name : '';
-              return (
-                <div
-                  key={String(reqLv)}
-                  className={`milestone-card-slot ${
-                    card ? 'picked' : isAvailableNow ? 'available' : ''
-                  }`}
-                  onClick={() => {
-                    try {
-                      if (card && typeof onTogglePick === 'function') onTogglePick(card.id);
-                    } catch (err) {
-                      console.error('[ChaosHub] milestone card click error', err);
-                    }
-                  }}
-                  title={
-                    card
-                      ? `${fullCardName} — kliknij, aby usunąć`
-                      : isAvailableNow
-                      ? `Odblokowano na poziomie ${reqLv} — wybierz kartę w bazie!`
-                      : `Odblokuje się na poziomie ${reqLv}`
-                  }
-                >
-                  <div className="milestone-lv-tag">
-                    {isBonusSlot ? 'Bonus #5' : `Poz. ${reqLv}`} {card ? '✓' : isAvailableNow ? '🔓' : ''}
-                  </div>
-                  {card ? (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
-                      {card.icon && (
-                        <img
-                          src={card.icon}
-                          alt={fullCardName}
-                          loading="lazy"
-                          onError={onIconError}
-                          style={{ width: 20, height: 20, borderRadius: 4, flexShrink: 0 }}
-                        />
-                      )}
-                      <span className="milestone-card-name" title={fullCardName}>
-                        {fullCardName}
-                      </span>
-                    </div>
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                      <div
-                        style={{
-                          fontSize: 11,
-                          fontWeight: isAvailableNow || (levelProgress?.isApproachingMilestone && levelProgress?.nextMilestone === reqLv) ? 700 : 500,
-                          color: isAvailableNow
-                            ? '#fde68a'
-                            : levelProgress?.waitForMilestone && levelProgress?.nextMilestone === reqLv
-                            ? '#fbbf24'
-                            : 'var(--text-3)'
-                        }}
-                      >
-                        {isAvailableNow
-                          ? 'DO WYBORU!'
-                          : levelProgress && levelProgress.isApproachingMilestone && levelProgress.nextMilestone === reqLv
-                          ? levelProgress.isExactPixel
-                            ? `${levelProgress.pct}% XP`
-                            : `~${levelProgress.pct}% (~${levelProgress.etaSeconds}s)`
-                          : `Za ${Math.max(1, reqLv - (skillRec.level || 0))} poz.`}
-                      </div>
-                      {!isAvailableNow &&
-                        levelProgress &&
-                        levelProgress.isApproachingMilestone &&
-                        levelProgress.nextMilestone === reqLv && (
-                          <div className="milestone-xp-mini-bar">
-                            <div
-                              className="milestone-xp-mini-fill"
-                              style={{ width: `${levelProgress.pct}%` }}
-                            />
-                          </div>
-                        )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {augmentMilestone?.statAlerts?.length > 0 && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {augmentMilestone.statAlerts.map((al, i) => (
-                <span key={i} className={`milestone-pill ${al.tone === 'warn' ? 'alert' : 'done'}`}>
-                  {al.text}
-                </span>
-              ))}
-            </div>
-          )}
-
-          {/* LIVE COUNTERS STRIP (SHORT ACTIONABLE TAGS + MAX 3 COUNTER ITEMS) */}
-          {minimalCounterItems.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 7, borderTop: '1px solid var(--border-1)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <ShieldAlert size={12} color="#f87171" />
-                <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-3)' }}>Kontry LIVE:</span>
-                {(quickCounters || []).slice(0, 3).map((grp, gi) => (
-                  <span key={gi} className={`tactical-tag-chip ${gi === 0 ? 'warn' : ''}`}>
-                    {grp.title}
-                  </span>
-                ))}
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                {minimalCounterItems.map(({ item: it, reason }) => {
-                  const owned = ownedSet.has(String(it.id));
-                  return (
-                    <div
-                      key={it.key}
-                      className={`item-chip-compact ${owned ? 'owned' : ''}`}
-                      title={reason}
-                    >
-                      <img src={it.icon} alt="" />
-                      <span>{settings.languageMode === 'en_only' ? it.name : it.namePl || it.name}</span>
-                      {owned && <Check size={10} color="#34d399" />}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* SYMMETRIC 5v5 LIVE MATCH BOARD — ALLIES (LEFT) & ENEMIES (RIGHT) */}
-      <div className="gra-roster-grid">
-        {/* ALLY TEAM */}
-        <div className="card-surface roster-panel-v2">
-          <div className="roster-panel-head">
-            <span className="section-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Users size={13} color="var(--cyan)" /> Sojusznicy ({allyRoster.length})
-            </span>
-            {teamCompAnalysis && (
-              <span style={{ fontSize: 11, color: 'var(--text-3)', fontWeight: 600 }}>
-                {teamCompAnalysis.apCount} AP · {teamCompAnalysis.adCount} AD · {teamCompAnalysis.tankCount} Tank
-              </span>
-            )}
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {allyRoster.map((p, idx) => {
-              const ch = findChampionByName(p.championName) || getChampionById(p.championName);
-              const aramUrl = buildPlayAramUrl(p.riotId, region);
-              const respawnLeft = p.isDead
-                ? Math.max(0, Math.ceil(Number(p.respawnTimer || 0) - elapsedSinceSync))
-                : 0;
-              return (
-                <div
-                  key={`${p.championName}-${idx}`}
-                  className={`roster-row-v2 clickable ${p.isMe ? 'is-me' : ''} ${p.isDead ? 'is-dead' : ''}`}
-                  onClick={() => setInspectedPlayer(p)}
-                  title={`Kliknij, aby zobaczyć buildy dla ${ch ? ch.name : p.championName}`}
-                >
-                  <div className="roster-left-cluster">
-                    <div style={{ position: 'relative', flexShrink: 0 }}>
-                      {ch ? (
-                        <img
-                          src={ch.icon}
-                          alt=""
-                          style={{ width: 34, height: 34, borderRadius: 8, border: '1px solid var(--border-2)', display: 'block' }}
-                        />
-                      ) : (
-                        <div style={{ width: 34, height: 34, borderRadius: 8, background: 'var(--bg-0)' }} />
-                      )}
-                      <span className="roster-lv-badge">{p.level}</span>
-                    </div>
-
-                    {(p.summonerSpell1 || p.summonerSpell2) && (
-                      <div className="roster-spell-stack">
-                        {renderSpellBadge(p.summonerSpell1, 's1')}
-                        {renderSpellBadge(p.summonerSpell2, 's2')}
-                      </div>
-                    )}
-
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontSize: 12.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                        <span style={{ color: 'var(--text-1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {ch ? ch.name : p.championName}
-                        </span>
-                        {p.isMe && <span className="roster-me-tag">TY</span>}
-                        {p.isDead && (
-                          <span className="roster-respawn-pill" title="Czas do odrodzenia">
-                            <Skull size={10} /> {respawnLeft > 0 ? `${respawnLeft}s` : 'Martwy'}
-                          </span>
-                        )}
-                      </div>
-                      <div style={{ fontSize: 11, color: 'var(--text-3)', display: 'flex', alignItems: 'center', gap: 7, marginTop: 1 }}>
-                        <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 700, color: 'var(--text-2)' }}>
-                          {p.kills}/<span style={{ color: 'var(--danger)' }}>{p.deaths}</span>/{p.assists}
-                        </span>
-                        {aramUrl && (
-                          <button
-                            type="button"
-                            className="roster-aram-link"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              rustBridge.openExternalUrl(aramUrl);
-                            }}
-                            title={`Otwórz profil ${p.riotId} na playaram.gg`}
-                          >
-                            <span>{p.riotId}</span>
-                            <ExternalLink size={9.5} />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {renderSixItemSlots(p.items, settings.languageMode)}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* ENEMY TEAM — SYMMETRIC MATCHING HEIGHT, SPELL ICONS & ACCURATE BUILD CHIP */}
-        <div className="card-surface roster-panel-v2">
-          <div className="roster-panel-head">
-            <span className="section-title" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Swords size={13} color="var(--danger)" /> Przeciwnicy ({enemyRoster.length})
-            </span>
-            <span style={{ fontSize: 10.5, color: 'var(--text-3)' }}>
-              Kliknij wiersz → jak pokonać · nick → playaram.gg
-            </span>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {enemyRoster.map((p, idx) => {
-              const ch = findChampionByName(p.championName) || getChampionById(p.championName);
-              const weak = ch ? getEnemyWeaknessProfile(ch, p.items || [], selectedBuild) : null;
-              const aramUrl = buildPlayAramUrl(p.riotId, region);
-              const rowKey = `${p.championName}-${idx}`;
-              const isOpen = expandedEnemyKey === rowKey;
-              const respawnLeft = p.isDead
-                ? Math.max(0, Math.ceil(Number(p.respawnTimer || 0) - elapsedSinceSync))
-                : 0;
-
-              return (
-                <div key={rowKey} style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                  <div
-                    className={`roster-row-v2 clickable ${p.isDead ? 'is-dead' : ''}`}
-                    style={{
-                      borderColor: isOpen ? 'var(--cyan-border)' : undefined
-                    }}
-                    onClick={() => setExpandedEnemyKey(isOpen ? null : rowKey)}
-                  >
-                    <div className="roster-left-cluster">
-                      <div style={{ position: 'relative', flexShrink: 0 }}>
-                        {ch ? (
-                          <img
-                            src={ch.icon}
-                            alt=""
-                            style={{ width: 34, height: 34, borderRadius: 8, border: '1px solid var(--border-2)', display: 'block' }}
-                          />
-                        ) : (
-                          <div style={{ width: 34, height: 34, borderRadius: 8, background: 'var(--bg-0)' }} />
-                        )}
-                        <span className="roster-lv-badge">{p.level}</span>
-                      </div>
-
-                      {(p.summonerSpell1 || p.summonerSpell2) && (
-                        <div className="roster-spell-stack">
-                          {renderSpellBadge(p.summonerSpell1, 's1')}
-                          {renderSpellBadge(p.summonerSpell2, 's2')}
-                        </div>
-                      )}
-
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontSize: 12.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                          <span style={{ color: 'var(--text-1)' }}>{ch ? ch.name : p.championName}</span>
-                          {weak?.liveBuild && (
-                            <span
-                              className={`roster-build-chip tone-${weak.liveBuild.tone}`}
-                              title={
-                                weak.liveBuild.isOffMeta
-                                  ? `Nietypowy build wykryty z przedmiotów: ${weak.liveBuild.label}`
-                                  : `Wykryty styl: ${weak.liveBuild.label}`
-                              }
-                            >
-                              {weak.liveBuild.isOffMeta && <span className="roster-offmeta-dot" />}
-                              {weak.liveBuild.label}
-                            </span>
-                          )}
-                          {p.isDead && (
-                            <span className="roster-respawn-pill" title="Czas do odrodzenia">
-                              <Skull size={10} /> {respawnLeft > 0 ? `${respawnLeft}s` : 'Martwy'}
-                            </span>
-                          )}
-                        </div>
-                        <div style={{ fontSize: 11, color: 'var(--text-3)', display: 'flex', alignItems: 'center', gap: 7, marginTop: 1 }}>
-                          <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 700, color: 'var(--text-2)' }}>
-                            {p.kills}/<span style={{ color: 'var(--danger)' }}>{p.deaths}</span>/{p.assists}
-                          </span>
-                          {aramUrl && (
-                            <button
-                              type="button"
-                              className="roster-aram-link"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                rustBridge.openExternalUrl(aramUrl);
-                              }}
-                              title={`Otwórz profil ${p.riotId} na playaram.gg`}
-                            >
-                              <span>{p.riotId}</span>
-                              <ExternalLink size={9.5} />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                      {renderSixItemSlots(p.items, settings.languageMode)}
-                      <span style={{ color: 'var(--text-3)', display: 'inline-flex' }}>
-                        {isOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* EXPANDED ENEMY TACTICAL DRAWER — MAX 3 CRISP ACTIONABLE TAGS + COUNTER ITEMS */}
-                  {isOpen && weak && (
-                    <div className="enemy-weakness-drawer">
-                      <div className="tactical-tags-row">
-                        {[
-                          weak.liveBuild?.label,
-                          ...(weak.weaknesses || []).map((w) => w.tag)
-                        ]
-                          .filter(Boolean)
-                          .filter((v, idx, arr) => arr.indexOf(v) === idx)
-                          .slice(0, 3)
-                          .map((tagText, ti) => (
-                            <span
-                              key={ti}
-                              className={`tactical-tag-chip ${ti === 0 ? 'warn' : ti === 1 ? 'gold' : ''}`}
-                              title={
-                                ti === 0
-                                  ? weak.liveBuild?.howToBeat || tagText
-                                  : weak.weaknesses?.find((w) => w.tag === tagText)?.detail || tagText
-                              }
-                            >
-                              {tagText}
-                            </span>
-                          ))}
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginTop: 7, paddingTop: 7, borderTop: '1px solid var(--border-1)' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                          {weak.counterItems.length > 0 && (
-                            <>
-                              <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-3)' }}>Kontra:</span>
-                              {weak.counterItems.slice(0, 3).map((it) => (
-                                <div key={it.key} className="item-chip-compact">
-                                  <img src={it.icon} alt="" />
-                                  <span>{settings.languageMode === 'en_only' ? it.name : it.namePl || it.name}</span>
-                                </div>
-                              ))}
-                            </>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          className="btn btn-xs"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setInspectedPlayer(p);
-                          }}
-                        >
-                          Sprawdź buildy ({ch ? ch.name : p.championName}) →
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
+      )}
 
       {/* CLICK-ANY-PLAYER CHAMPION BUILDS INSPECTOR MODAL */}
       {inspectedPlayer && (

@@ -9,7 +9,7 @@ import OverlayView from './components/OverlayView';
 import { DEFAULT_SETTINGS } from './data/defaultSettings';
 import { rustBridge } from './bridge';
 import { playSoftTap } from './engine/sfx';
-import { applyArgbStepToDocument, applyThemeToDocument } from './engine/themeAccents';
+import { applyThemeToDocument } from './engine/themeAccents';
 import { setDdragonVersion } from './utils/ddragon';
 
 /**
@@ -116,22 +116,6 @@ export default function OverlayRoot() {
     overlayStatus?.visible
   ]);
 
-  // Smooth ARGB cycle on overlay window ONLY when user explicitly chose accentTheme === 'argb'
-  useEffect(() => {
-    if (
-      (settings.accentTheme || 'champion') !== 'argb' ||
-      !overlayStatus?.visible ||
-      settings.perfMode === 'ultra_eco'
-    ) {
-      return;
-    }
-    let step = 0;
-    const id = setInterval(() => {
-      step = (step + 1) % 5;
-      applyArgbStepToDocument(step);
-    }, 3500);
-    return () => clearInterval(id);
-  }, [settings.accentTheme, settings.perfMode, overlayStatus?.visible]);
   const selectedBuild = useMemo(
     () => resolveSelectedBuild(champion, buildId, settings.customBuilds),
     [champion, buildId, settings.customBuilds]

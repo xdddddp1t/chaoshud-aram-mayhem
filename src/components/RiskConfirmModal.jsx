@@ -7,32 +7,36 @@ export default function RiskConfirmModal({ featureLabel, onConfirm, onCancel }) 
 
   return createPortal(
     <div
-      className="champ-modal-backdrop"
+      className="v31-modal-backdrop"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onCancel();
       }}
     >
-      <div className="champ-modal risk-confirm-modal">
-        <div className="champ-modal-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div className="v31-modal sm">
+        <div className="v31-modal-head">
+          <div className="v31-row" style={{ gap: 10 }}>
             <div className="risk-icon-circle">
               <ShieldAlert size={18} color="#fbbf24" />
             </div>
             <div>
-              <div style={{ fontSize: 15, fontWeight: 800 }}>
+              <div style={{ fontSize: 14.5, fontWeight: 800 }}>
                 Funkcja na własną odpowiedzialność
               </div>
-              <div style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
-                {featureLabel}
-              </div>
+              <div className="v31-muted">{featureLabel}</div>
             </div>
           </div>
-          <button type="button" className="icon-btn-sm" onClick={onCancel}>
+          <button
+            type="button"
+            className="v31-cs-swap-btn"
+            style={{ width: 28, height: 28 }}
+            onClick={onCancel}
+            aria-label="Zamknij"
+          >
             <X size={14} />
           </button>
         </div>
 
-        <div className="risk-modal-body">
+        <div className="v31-modal-body risk-modal-body">
           <p>
             Opcje <strong>Auto-Wybór ulubionych postaci</strong> oraz{' '}
             <strong>Auto-Akceptuj Mecz</strong> wysyłają zautomatyzowane żądania do lokalnego klienta League of Legends (LCU API).
@@ -53,13 +57,13 @@ export default function RiskConfirmModal({ featureLabel, onConfirm, onCancel }) 
           </label>
         </div>
 
-        <div className="build-editor-footer">
-          <button type="button" className="btn btn-sm" onClick={onCancel}>
+        <div className="v31-modal-foot" style={{ justifyContent: 'flex-end' }}>
+          <button type="button" className="v31-btn" onClick={onCancel}>
             Anuluj
           </button>
           <button
             type="button"
-            className="btn btn-sm btn-cyan"
+            className="v31-btn primary"
             disabled={!checked}
             onClick={onConfirm}
           >

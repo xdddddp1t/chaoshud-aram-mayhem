@@ -1,31 +1,24 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Check,
   X,
   Dices,
   Play,
   Square,
-  Zap,
   Star,
   ArrowLeftRight,
   Wand2,
-  AlertTriangle,
-  Users,
-  ExternalLink,
-  MessageSquare,
   Send,
-  StickyNote
+  Pencil,
+  RefreshCw,
+  ChevronLeft
 } from 'lucide-react';
 import { getChampionByKey } from '../engine/recommender';
-import {
-  analyzeTeamComposition,
-  getLobbyCandidateTag,
-  getRecommendedLobbySpells
-} from '../engine/matchHelpers';
+import { getRecommendedLobbySpells } from '../engine/matchHelpers';
 import { getSpellIconUrl } from '../utils/ddragon';
 import { rustBridge } from '../bridge';
 
-// ARAM: Mayhem Summoner Spells (Flash is mandatory, Exhaust is disabled in ARAM: Mayhem!)
+// ARAM: Mayhem Summoner Spells (Flash is mandatory; Exhaust disabled in ARAM: Mayhem)
 const ARAM_SPELLS = [
   { id: 4, name: 'Błysk', icon: 'SummonerFlash' },
   { id: 32, name: 'Śnieżka', icon: 'SummonerSnowball' },
@@ -37,19 +30,19 @@ const ARAM_SPELLS = [
   { id: 14, name: 'Podpalenie', icon: 'SummonerDot' }
 ];
 
+const CHROMA_FALLBACK_SWATCHES = [
+  '#f43f5e',
+  '#38bdf8',
+  '#a78bfa',
+  '#34d399',
+  '#fbbf24',
+  '#f97316',
+  '#ec4899',
+  '#94a3b8'
+];
+
 function getSpellMeta(id) {
   return ARAM_SPELLS.find((s) => s.id === Number(id)) || ARAM_SPELLS[0];
-}
-
-function buildLobbyPlayAramUrl(riotId, region = 'eune') {
-  const raw = String(riotId || '').trim();
-  const hashIdx = raw.indexOf('#');
-  if (hashIdx <= 0 || hashIdx >= raw.length - 1) return null;
-  const gameName = raw.slice(0, hashIdx).trim();
-  const tagLine = raw.slice(hashIdx + 1).trim();
-  if (!gameName || !tagLine) return null;
-  const reg = String(region || 'eune').toLowerCase();
-  return `https://playaram.gg/en/profile/${encodeURIComponent(reg)}/${encodeURIComponent(gameName)}%23${encodeURIComponent(tagLine)}`;
 }
 
 export default function LobbyControlsPanel({
@@ -72,19 +65,31 @@ export default function LobbyControlsPanel({
   onSelectSkin,
   onSetSpells,
   onSendChat,
-  onSaveChampionNote
+  onSaveChampionNote,
+  preferredBuilds = [],
+  learnedBuildInfo = null,
+  onSelectBuild = null,
+  onOpenBuildEditor = null,
+  isPreview = false,
+  onExitPreview = null
 }) {
+  // ALL HOOKS UNCONDITIONALLY AT TOP (never after conditional return — prevents React #310)
   const [editingSpellSlot, setEditingSpellSlot] = useState(null);
   const [chatMessages, setChatMessages] = useState([]);
   const [chatInput, setChatInput] = useState('');
   const [sendingChat, setSendingChat] = useState(false);
+  const chatEndRef = useRef(null);
 
-  const isReadyCheck = leagueStatus.readyCheckActive;
-  const isInQueue = leagueStatus.inQueue;
-  const isChampSelect = leagueStatus.phase === 'champ_select';
-  const isConnected = leagueStatus.connected;
+  const isReadyCheck = Boolean(leagueStatus?.readyCheckActive);
+  const isInQueue = Boolean(leagueStatus?.inQueue);
+  const isChampSelect = leagueStatus?.phase === 'champ_select';
+  const isConnected = Boolean(leagueStatus?.connected);
 
   useEffect(() => {
+    if (isPreview && Array.isArray(leagueStatus?.previewChat)) {
+      setChatMessages(leagueStatus.previewChat);
+      return;
+    }
     if (!isChampSelect || !rustBridge.isDesktop) {
       setChatMessages([]);
       return;
@@ -101,9 +106,143 @@ export default function LobbyControlsPanel({
       alive = false;
       clearInterval(id);
     };
-  }, [isChampSelect]);
+  }, [isChampSelect, isPreview, leagueStatus?.previewChat]);
 
-  const handleSendTeamChat = async (e) => {
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [chatMessages.length]);
+
+  const favSet = useMemo(
+    () => new Set((favoriteChampionKeys || []).map((k) => Number(k))),
+    [favoriteChampionKeys]
+  );
+
+  const recSpells = useMemo(
+    () => getRecommendedLobbySpells(champion, selectedBuild, settings),
+    [champion, selectedBuild, settings]
+  );
+
+  const curChampKey = Number(leagueStatus?.championKey || champion?.key || 0);
+  const isCurrentFav = curChampKey > 0 && favSet.has(curChampKey);
+
+  // Build unified bench pool (offered cards + bench champions, deduplicated, excluding self)
+  const benchItems = useMemo(() => {
+    const out = [];
+    const seen = new Set();
+    const offered = Array.isArray(leagueStatus?.offeredChampions) ? leagueStatus.offeredChampions : [];
+    const bench = Array.isArray(leagueStatus?.benchChampions) ? leagueStatus.benchChampions : [];
+
+    for (const rawKey of offered) {
+      const k = Number(rawKey);
+      if (k <= 0 || k === curChampKey || seen.has(k)) continue;
+      seen.add(k);
+      out.push({ key: k, source: 'offered', champ: getChampionByKey(k) });
+    }
+    if (leagueStatus?.benchEnabled !== false) {
+      for (const rawKey of bench) {
+        const k = Number(rawKey);
+        if (k <= 0 || k === curChampKey || seen.has(k)) continue;
+        seen.add(k);
+        out.push({ key: k, source: 'bench', champ: getChampionByKey(k) });
+      }
+    }
+    return out;
+  }, [leagueStatus?.offeredChampions, leagueStatus?.benchChampions, leagueStatus?.benchEnabled, curChampKey]);
+
+  // Random pick pool (offered + bench keys !== curChampKey)
+  const randomPool = useMemo(() => {
+    const pool = [];
+    const seen = new Set();
+    for (const k of leagueStatus?.offeredChampions || []) {
+      const n = Number(k);
+      if (n > 0 && n !== curChampKey && !seen.has(n)) {
+        seen.add(n);
+        pool.push({ key: n, source: 'offered' });
+      }
+    }
+    for (const k of leagueStatus?.benchChampions || []) {
+      const n = Number(k);
+      if (n > 0 && n !== curChampKey && !seen.has(n)) {
+        seen.add(n);
+        pool.push({ key: n, source: 'bench' });
+      }
+    }
+    return pool;
+  }, [leagueStatus?.offeredChampions, leagueStatus?.benchChampions, curChampKey]);
+
+  // Group flattened ownedSkins into 1 card per base skinNum + its child chromas
+  const skinGroups = useMemo(() => {
+    const raw = Array.isArray(leagueStatus?.ownedSkins) ? leagueStatus.ownedSkins : [];
+    const map = new Map();
+    for (const sk of raw) {
+      const num = Number(sk.skinNum || 0);
+      if (!map.has(num)) map.set(num, { skinNum: num, base: null, chromas: [] });
+      const grp = map.get(num);
+      if (sk.isChroma) {
+        grp.chromas.push(sk);
+      } else if (!grp.base) {
+        grp.base = sk;
+      } else {
+        grp.chromas.push(sk);
+      }
+    }
+    const list = [];
+    for (const grp of map.values()) {
+      if (!grp.base && grp.chromas.length > 0) {
+        grp.base = grp.chromas[0];
+        grp.chromas = grp.chromas.slice(1);
+      }
+      if (grp.base) list.push(grp);
+    }
+    return list;
+  }, [leagueStatus?.ownedSkins]);
+
+  const selectedSkinId = Number(leagueStatus?.selectedSkinId || 0);
+  const equippedSkin = useMemo(
+    () => (leagueStatus?.ownedSkins || []).find((sk) => Number(sk.id) === selectedSkinId) || null,
+    [leagueStatus?.ownedSkins, selectedSkinId]
+  );
+
+  // Team roster for left column (self + teammates with trades)
+  const teamRows = useMemo(() => {
+    const trades = Array.isArray(leagueStatus?.trades) ? leagueStatus.trades : [];
+    const meName =
+      leagueStatus?.summonerProfile?.gameName ||
+      settings?.discordUser?.globalName ||
+      'Ty';
+    const rows = [
+      {
+        id: 'self',
+        isMe: true,
+        name: meName,
+        championKey: curChampKey,
+        champ: champion,
+        tradeId: null,
+        tradeState: null
+      }
+    ];
+    for (const tr of trades) {
+      const ck = Number(tr.championKey || 0);
+      const ch = ck > 0 ? getChampionByKey(ck) : null;
+      rows.push({
+        id: `ally-${tr.cellId ?? tr.tradeId ?? rows.length}`,
+        isMe: false,
+        name: tr.summonerName || ch?.name || 'Sojusznik',
+        championKey: ck,
+        champ: ch,
+        tradeId: tr.tradeId ?? null,
+        tradeState: tr.tradeState || null
+      });
+    }
+    return rows;
+  }, [leagueStatus?.trades, leagueStatus?.summonerProfile?.gameName, settings?.discordUser?.globalName, curChampKey, champion]);
+
+  const spell1Id = Number(leagueStatus?.spell1Id || 32);
+  const spell2Id = Number(leagueStatus?.spell2Id || 4);
+  const spell1 = getSpellMeta(spell1Id);
+  const spell2 = getSpellMeta(spell2Id);
+
+  const handleSendChat = async (e) => {
     e.preventDefault();
     const txt = chatInput.trim();
     if (!txt || sendingChat || !onSendChat) return;
@@ -111,617 +250,530 @@ export default function LobbyControlsPanel({
     try {
       await onSendChat(txt);
       setChatInput('');
-      setTimeout(() => {
-        rustBridge.getChampSelectChat().then((msgs) => {
-          if (Array.isArray(msgs)) setChatMessages(msgs);
-        });
-      }, 300);
+      if (isPreview) {
+        setChatMessages((prev) => [
+          ...prev,
+          { id: `local-${Date.now()}`, sender: 'Ty', body: txt }
+        ]);
+      } else if (rustBridge.isDesktop) {
+        setTimeout(() => {
+          rustBridge.getChampSelectChat().then((msgs) => {
+            if (Array.isArray(msgs)) setChatMessages(msgs);
+          });
+        }, 300);
+      }
     } finally {
       setSendingChat(false);
     }
   };
 
-  const formatTime = (sec) => {
-    const m = Math.floor((sec || 0) / 60);
-    const s = (sec || 0) % 60;
-    return `${m}:${s < 10 ? '0' : ''}${s}`;
+  const handleRandomRoll = () => {
+    if (randomPool.length === 0) return;
+    const pick = randomPool[Math.floor(Math.random() * randomPool.length)];
+    if (pick.source === 'bench') onBenchSwap && onBenchSwap(pick.key);
+    else onPickOffered && onPickOffered(pick.key);
   };
 
-  const s1 = leagueStatus.spell1Id || 32;
-  const s2 = leagueStatus.spell2Id || 4;
-  const ownedSkins = leagueStatus.ownedSkins || [];
-  const offeredKeys = leagueStatus.offeredChampionKeys || [];
-  const benchKeys = leagueStatus.benchChampionKeys || [];
-  const teammates = leagueStatus.teammates || [];
-  const incomingTrade = teammates.find((t) => t.tradeState === 'RECEIVED' && t.tradeId != null);
-  const favSet = useMemo(() => new Set(favoriteChampionKeys.map(Number)), [favoriteChampionKeys]);
-  const curChampKey = Number(leagueStatus.championKey || 0);
-  const availableFavChamps = useMemo(() => {
-    const seen = new Set();
-    const out = [];
-    for (const k of [...offeredKeys, ...benchKeys]) {
-      const nk = Number(k);
-      if (nk > 0 && nk !== curChampKey && favSet.has(nk) && !seen.has(nk)) {
-        seen.add(nk);
-        const ch = getChampionByKey(nk);
-        if (ch) out.push(ch);
-      }
+  const handlePickSpell = (slot, spId) => {
+    if (!onSetSpells) return;
+    if (slot === 'D') {
+      if (spId === spell2Id) onSetSpells(spId, spell1Id);
+      else onSetSpells(spId, spell2Id);
+    } else {
+      if (spId === spell1Id) onSetSpells(spell2Id, spId);
+      else onSetSpells(spell1Id, spId);
     }
-    return out;
-  }, [offeredKeys, benchKeys, curChampKey, favSet]);
-
-  const teamComp = useMemo(
-    () => analyzeTeamComposition(leagueStatus.allyChampionKeys || [], champion, []),
-    [leagueStatus.allyChampionKeys, champion]
-  );
-
-  const recSpells = useMemo(
-    () => getRecommendedLobbySpells(champion, selectedBuild, settings),
-    [champion, selectedBuild, settings]
-  );
-  const spellsAlreadyOptimal =
-    recSpells &&
-    Number(s1) === recSpells.spell1Id &&
-    Number(s2) === recSpells.spell2Id;
-
-  const formatQuickBuff = (c) => {
-    const m = c?.aramModifiers;
-    if (!m) return null;
-    if (m.dmg_dealt && m.dmg_dealt !== 1) {
-      const p = Math.round((m.dmg_dealt - 1) * 100);
-      return { text: `${p > 0 ? '+' : ''}${p}%`, pos: p > 0 };
-    }
-    if (m.dmg_taken && m.dmg_taken !== 1) {
-      const p = Math.round((m.dmg_taken - 1) * 100);
-      return { text: `${p > 0 ? '+' : ''}${p}% obr`, pos: p < 0 };
-    }
-    return null;
+    setEditingSpellSlot(null);
   };
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      {/* READY CHECK */}
-      {isReadyCheck && (
-        <div
-          className="card-surface"
-          style={{
-            borderColor: 'var(--cyan-border)',
-            background: 'var(--cyan-soft)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 14,
-            padding: '12px 16px'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Zap size={18} color="var(--cyan)" />
-            <div>
-              <div style={{ fontSize: 14, fontWeight: 700 }}>Znaleziono mecz!</div>
-              <div style={{ fontSize: 12, color: 'var(--text-2)' }}>
-                {leagueStatus.readyCheckResponse === 'Accepted'
-                  ? 'Zaakceptowano — oczekiwanie na graczy...'
-                  : 'Potwierdź gotowość:'}
-              </div>
-            </div>
-          </div>
-          {leagueStatus.readyCheckResponse !== 'Accepted' && (
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button className="btn btn-cyan" onClick={onAcceptMatch}>
+  // Fallback compact bar if ever rendered outside champ_select (e.g. readyCheck / queue)
+  if (!isChampSelect) {
+    if (!isConnected && !isReadyCheck && !isInQueue) return null;
+    return (
+      <div className="v31-card v31-row-between" style={{ gap: 12 }}>
+        {isReadyCheck ? (
+          <>
+            <strong style={{ fontSize: 13.5, color: '#6ee7b7' }}>Znaleziono mecz!</strong>
+            <div className="v31-row">
+              <button type="button" className="v31-btn primary" onClick={onAcceptMatch}>
                 <Check size={14} /> Akceptuj
               </button>
-              <button className="btn btn-danger" onClick={onDeclineMatch}>
+              <button type="button" className="v31-btn danger" onClick={onDeclineMatch}>
                 <X size={14} /> Odrzuć
               </button>
             </div>
+          </>
+        ) : (
+          <>
+            <span className="v31-muted">
+              {isInQueue ? 'Szukanie meczu...' : 'Poczekalnia LoL'}
+              {autoPickFavorites && favoriteChampionKeys.length > 0
+                ? ` · Auto-Pick (${favoriteChampionKeys.length})`
+                : ''}
+            </span>
+            {onToggleQueue && (
+              <button
+                type="button"
+                className={`v31-btn ${isInQueue ? 'danger' : 'primary'}`}
+                onClick={() => onToggleQueue(!isInQueue)}
+              >
+                {isInQueue ? <Square size={12} /> : <Play size={12} />}
+                {isInQueue ? 'Anuluj' : 'Szukaj meczu'}
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    );
+  }
+
+  const splashSkinNum = equippedSkin ? equippedSkin.skinNum : 0;
+  const heroSplashUrl = `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${champion.id}_${splashSkinNum}.jpg`;
+
+  return (
+    <div className="v31-cs tab-view-enter">
+      {/* LEFT COLUMN (280px): TEAM + TRADES + 158px CHAT */}
+      <aside className="v31-cs-left">
+        <div className="v31-row-between">
+          <span className="v31-cs-lbl">Drużyna i wymiany</span>
+          {isPreview && onExitPreview && (
+            <button
+              type="button"
+              className="v31-btn"
+              style={{ height: 24, padding: '0 8px', fontSize: 11 }}
+              onClick={onExitPreview}
+            >
+              <ChevronLeft size={12} /> Lobby
+            </button>
           )}
         </div>
-      )}
 
-      {/* QUEUE BAR */}
-      {isConnected &&
-        leagueStatus.phase !== 'in_game' &&
-        leagueStatus.phase !== 'loading' &&
-        leagueStatus.phase !== 'game_start' &&
-        !isChampSelect && (
-        <div
-          className="card-surface"
-          style={{
-            padding: '10px 14px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-            <span className={`dot ${isInQueue ? 'live' : 'lobby'}`} />
-            <span style={{ fontSize: 12.5, fontWeight: 500 }}>
-              {isInQueue
-                ? `Szukanie meczu (${formatTime(leagueStatus.queueTime)})`
-                : leagueStatus.phase === 'end_of_game'
-                ? 'Ekran po meczu'
-                : leagueStatus.phase === 'reconnect'
-                ? 'Mecz w toku (Reconnect)'
-                : leagueStatus.phase === 'lobby'
-                ? 'Poczekalnia gry'
-                : 'Połączono z klientem gry (Menu)'}
-            </span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-            {isInQueue ? (
-              <button className="btn btn-xs btn-danger" onClick={() => onToggleQueue(false)}>
-                <Square size={10} /> Anuluj
-              </button>
+        <div className="v31-cs-team">
+          {teamRows.map((row) => {
+            const incoming = row.tradeState === 'RECEIVED' && row.tradeId != null;
+            const sent = row.tradeState === 'SENT' && row.tradeId != null;
+            const canReq = row.tradeState === 'AVAILABLE' && row.tradeId != null;
+            const isRowFav = row.championKey > 0 && favSet.has(row.championKey);
+
+            return (
+              <div
+                key={row.id}
+                className={`v31-cs-ally ${row.isMe ? 'me' : ''} ${incoming ? 'incoming' : ''}`}
+              >
+                <div className="v31-cs-ally-l">
+                  {row.champ?.icon ? (
+                    <img src={row.champ.icon} alt={row.champ.name} className="v31-cs-ally-ava" />
+                  ) : (
+                    <div className="v31-cs-ally-ava" />
+                  )}
+                  <div style={{ minWidth: 0 }}>
+                    <div className="v31-cs-ally-name">
+                      {row.isMe ? `${row.champ?.name || 'Ty'} (Ty)` : row.champ?.name || row.name}
+                      {isRowFav && !row.isMe && (
+                        <Star
+                          size={10}
+                          fill="#fbbf24"
+                          color="#fbbf24"
+                          style={{ marginLeft: 4, verticalAlign: 'middle' }}
+                        />
+                      )}
+                    </div>
+                    <div className="v31-cs-ally-sub">
+                      {incoming
+                        ? 'Prosi o wymianę!'
+                        : sent
+                        ? 'Wysłano prośbę...'
+                        : row.isMe
+                        ? selectedBuild?.name || 'ARAM: Mayhem'
+                        : row.name}
+                    </div>
+                  </div>
+                </div>
+
+                {incoming && onTradeAction && (
+                  <div className="v31-row" style={{ gap: 4 }}>
+                    <button
+                      type="button"
+                      className="v31-cs-swap-btn ok"
+                      title="Akceptuj wymianę"
+                      onClick={() => onTradeAction(row.tradeId, 'accept')}
+                    >
+                      <Check size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className="v31-cs-swap-btn danger"
+                      title="Odrzuć wymianę"
+                      onClick={() => onTradeAction(row.tradeId, 'decline')}
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                )}
+
+                {sent && onTradeAction && (
+                  <button
+                    type="button"
+                    className="v31-cs-swap-btn danger"
+                    title="Anuluj prośbę o wymianę"
+                    onClick={() => onTradeAction(row.tradeId, 'cancel')}
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+
+                {canReq && onTradeAction && (
+                  <button
+                    type="button"
+                    className="v31-cs-swap-btn"
+                    title={`Zaproponuj wymianę (${row.champ?.name || ''})`}
+                    onClick={() => onTradeAction(row.tradeId, 'request')}
+                  >
+                    <ArrowLeftRight size={13} />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* 158px PINNED LOBBY CHAT */}
+        <div className="v31-cs-chat">
+          <div className="v31-cs-chat-list">
+            {chatMessages.length === 0 ? (
+              <div className="v31-cs-chat-msg sys">Czat lobby jest pusty.</div>
             ) : (
-              <button className="btn btn-xs btn-cyan" onClick={() => onToggleQueue(true)}>
-                <Play size={11} /> Szukaj meczu
+              chatMessages.map((m, idx) => (
+                <div key={m.id || idx} className={`v31-cs-chat-msg ${m.isSystem ? 'sys' : ''}`}>
+                  {!m.isSystem && m.sender && <b>{m.sender}:</b>}
+                  <span>{m.body}</span>
+                </div>
+              ))
+            )}
+            <div ref={chatEndRef} />
+          </div>
+
+          {onSendChat && (
+            <form className="v31-cs-chat-form" onSubmit={handleSendChat}>
+              <input
+                type="text"
+                className="v31-cs-chat-input"
+                maxLength={160}
+                placeholder="Napisz na czacie lobby..."
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                disabled={sendingChat}
+              />
+              <button
+                type="submit"
+                className="v31-cs-swap-btn"
+                style={{ width: 28, height: 28 }}
+                disabled={sendingChat || !chatInput.trim()}
+                title="Wyślij wiadomość"
+              >
+                <Send size={12} />
+              </button>
+            </form>
+          )}
+        </div>
+      </aside>
+
+      {/* RIGHT COLUMN: BENCH (48px) + HERO BUILD BANNER + SKINS (1 CARD/BASE + CHROMA DOTS) + SPELLS */}
+      <div className="v31-cs-right">
+        {/* BENCH BAR */}
+        <div className="v31-cs-bench-bar">
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div className="v31-cs-lbl" style={{ marginBottom: 6 }}>
+              Ławka ({benchItems.length}) — kliknij, aby wziąć
+            </div>
+            <div className="v31-cs-bench-icons">
+              {benchItems.length === 0 ? (
+                <span className="v31-muted" style={{ fontSize: 12 }}>
+                  Brak wolnych postaci na ławce.
+                </span>
+              ) : (
+                benchItems.map(({ key, source, champ }) => {
+                  const isFav = favSet.has(key);
+                  const tier = champ?.aramkit?.tier || null;
+                  return (
+                    <button
+                      key={`${source}-${key}`}
+                      type="button"
+                      className={`v31-cs-b-slot ${isFav ? 'fav' : ''}`}
+                      title={`${champ?.name || `#${key}`}${tier ? ` · Tier ${tier}` : ''}`}
+                      onClick={() =>
+                        source === 'bench'
+                          ? onBenchSwap && onBenchSwap(key)
+                          : onPickOffered && onPickOffered(key)
+                      }
+                    >
+                      {champ?.icon && <img src={champ.icon} alt={champ.name} />}
+                      {isFav && (
+                        <span className="v31-cs-b-fav">
+                          <Star size={9} fill="#fbbf24" color="#fbbf24" />
+                        </span>
+                      )}
+                      {tier && <span className="v31-cs-b-tier">{tier}</span>}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          <div className="v31-row" style={{ flexShrink: 0 }}>
+            {leagueStatus?.benchEnabled && Number(leagueStatus?.rerollsRemaining || 0) > 0 && onReroll && (
+              <button
+                type="button"
+                className="v31-btn"
+                onClick={onReroll}
+                title="Reroll (wymień postać w ARAM)"
+              >
+                <RefreshCw size={13} /> Reroll ({leagueStatus.rerollsRemaining})
+              </button>
+            )}
+            {randomPool.length > 0 && (
+              <button
+                type="button"
+                className="v31-btn"
+                onClick={handleRandomRoll}
+                title="Wylosuj postać z dostępnej ławki"
+              >
+                <Dices size={14} /> Losuj postać
               </button>
             )}
           </div>
         </div>
-      )}
 
-      {/* CHAMP SELECT LIVE PANEL */}
-      {isChampSelect && (
-        <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 10
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span className="section-title">
-                Lobby — {leagueStatus.gameMode || 'Wybór bohatera'}
-              </span>
-              {autoPickFavorites && favoriteChampionKeys.length > 0 && (
-                leagueStatus.queueId === 2400 ? (
-                  <span className="cyan-chip">
-                    <Zap size={10} /> Auto-Wybór ulubionych aktywny ({favoriteChampionKeys.length})
-                  </span>
-                ) : (
-                  <span
-                    className="pill-tag"
-                    title="Auto-Pick działa wyłącznie w kolejce ARAM: Mayhem (2400), żeby nie lockować postaci na Rankedach ani innych trybach"
-                  >
-                    Auto-Pick wstrzymany ({leagueStatus.gameMode || 'inna kolejka'})
-                  </span>
-                )
-              )}
+        {/* HERO BANNER WITH EXPOSED SPLASH + BUILD STYLE PICKER */}
+        <div className="v31-cs-hero">
+          <img src={heroSplashUrl} alt={champion.name} className="v31-cs-hero-sp" />
+          <div className="v31-cs-hero-scrim" aria-hidden="true" />
+
+          <div className="v31-cs-hero-top">
+            <div>
+              <div className="v31-cs-hero-name">{champion.name}</div>
+              <div className="v31-cs-hero-sub">Wybierz styl builda na ten mecz:</div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  background: 'var(--bg-2)',
-                  border: '1px solid var(--border-1)',
-                  borderRadius: 8,
-                  padding: '2px 6px'
-                }}
-              >
-                {[
-                  [1, s1],
-                  [2, s2]
-                ].map(([slot, sid]) => {
-                  const sm = getSpellMeta(sid);
-                  return (
-                    <button
-                      key={slot}
-                      type="button"
-                      onClick={() => setEditingSpellSlot(editingSpellSlot === slot ? null : slot)}
-                      title={`Czar [${slot === 1 ? 'D' : 'F'}]: ${sm.name}`}
-                      style={{
-                        width: 24,
-                        height: 24,
-                        borderRadius: 5,
-                        border:
-                          editingSpellSlot === slot
-                            ? '1.5px solid var(--cyan)'
-                            : '1px solid var(--border-2)',
-                        padding: 0,
-                        overflow: 'hidden',
-                        cursor: 'pointer',
-                        background: 'var(--bg-0)'
-                      }}
-                    >
-                      <img
-                        src={getSpellIconUrl(sm.icon)}
-                        alt={sm.name}
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                      />
-                    </button>
-                  );
-                })}
+            <div className="v31-row" style={{ gap: 6 }}>
+              {isCurrentFav && (
+                <span
+                  className="v31-chip"
+                  style={{
+                    height: 26,
+                    background: 'rgba(17,18,20,0.72)',
+                    borderColor: 'rgba(251,191,36,0.45)',
+                    color: '#fde68a'
+                  }}
+                >
+                  ★ Ulubiona
+                </span>
+              )}
+              {champion?.aramkit?.tier && (
+                <span
+                  className="v31-chip"
+                  style={{ height: 26, background: 'rgba(17,18,20,0.72)' }}
+                >
+                  Tier {champion.aramkit.tier}
+                </span>
+              )}
+              {onOpenBuildEditor && (
                 <button
                   type="button"
-                  className="btn btn-xs"
-                  style={{ padding: '2px 5px', fontSize: 10 }}
-                  onClick={() => onSetSpells(s2, s1)}
+                  className="v31-cs-build-pill"
+                  style={{ height: 26, padding: '0 9px', fontSize: 11.5 }}
+                  onClick={onOpenBuildEditor}
                 >
-                  D↔F
-                </button>
-              </div>
-
-              {recSpells && !spellsAlreadyOptimal && (
-                <button
-                  type="button"
-                  className="btn btn-xs"
-                  onClick={() => onSetSpells(recSpells.spell1Id, recSpells.spell2Id)}
-                  title={`Ustaw optymalne czary dla ${champion.name}: ${recSpells.label}`}
-                >
-                  <Wand2 size={11} /> {recSpells.label}
+                  <Pencil size={11} /> Edytuj
                 </button>
               )}
-
-              {leagueStatus.benchEnabled && leagueStatus.rerollsRemaining > 0 && (
-                <button className="btn btn-xs btn-cyan" onClick={onReroll}>
-                  <Dices size={12} /> Reroll ({leagueStatus.rerollsRemaining})
-                </button>
-              )}
-
-              {(() => {
-                const pool = [
-                  ...offeredKeys.map((k) => ({ key: Number(k), src: 'offered' })),
-                  ...benchKeys.map((k) => ({ key: Number(k), src: 'bench' }))
-                ].filter((x) => x.key > 0 && x.key !== curChampKey);
-                if (pool.length === 0) return null;
-                return (
-                  <button
-                    type="button"
-                    className="btn btn-xs"
-                    title="Wylosuj losowego bohatera z dostępnej ławki lub oferty"
-                    onClick={() => {
-                      const pick = pool[Math.floor(Math.random() * pool.length)];
-                      if (!pick) return;
-                      if (pick.src === 'bench' && onBenchSwap) onBenchSwap(pick.key);
-                      else if (onPickOffered) onPickOffered(pick.key);
-                    }}
-                  >
-                    <Dices size={12} /> Losuj postać
-                  </button>
-                );
-              })()}
             </div>
           </div>
 
-          {editingSpellSlot && (
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                flexWrap: 'wrap',
-                padding: '8px 10px',
-                background: 'var(--bg-2)',
-                borderRadius: 9,
-                border: '1px solid var(--border-2)'
-              }}
-            >
-              <span style={{ fontSize: 11.5, color: 'var(--text-2)' }}>
-                Czar [{editingSpellSlot === 1 ? 'D' : 'F'}]:
-              </span>
-              {ARAM_SPELLS.map((sp) => (
+          <div className="v31-cs-hero-builds">
+            {(preferredBuilds.length > 0 ? preferredBuilds : selectedBuild ? [selectedBuild] : []).map((b) => {
+              const active = b.id === selectedBuild?.id;
+              const isLearned = learnedBuildInfo && learnedBuildInfo.build?.id === b.id;
+              return (
                 <button
-                  key={sp.id}
+                  key={b.id}
                   type="button"
-                  className="btn btn-xs"
-                  style={{ padding: '3px 7px 3px 3px', gap: 5 }}
-                  onClick={() => {
-                    if (editingSpellSlot === 1) {
-                      onSetSpells(sp.id, sp.id === s2 ? s1 : s2);
-                    } else {
-                      onSetSpells(sp.id === s1 ? s2 : s1, sp.id);
-                    }
-                    setEditingSpellSlot(null);
-                  }}
+                  className={`v31-cs-build-pill ${active ? 'active' : ''}`}
+                  onClick={(ev) => onSelectBuild && onSelectBuild(b.id, ev)}
                 >
-                  <img
-                    src={getSpellIconUrl(sp.icon)}
-                    alt={sp.name}
-                    style={{ width: 18, height: 18, borderRadius: 4 }}
-                  />
-                  <span>{sp.name}</span>
+                  {isLearned ? '★ ' : ''}
+                  {b.name}
                 </button>
-              ))}
-            </div>
-          )}
+              );
+            })}
+          </div>
+        </div>
 
-          {/* TEAM COMP BALANCE ANALYZER BAR */}
-          {teamComp.teamSize >= 2 && (
-            <div className="team-comp-bar">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
-                <Users size={13} color="var(--text-2)" />
-                <span style={{ fontSize: 12, fontWeight: 700 }}>Skład ({teamComp.teamSize}/5)</span>
-                <div className="dmg-split-bar" title={`AP ${teamComp.apPct}% / AD ${teamComp.adPct}%`}>
-                  <div className="dmg-split-ap" style={{ width: `${teamComp.apPct}%` }} />
-                  <div className="dmg-split-ad" style={{ width: `${teamComp.adPct}%` }} />
-                </div>
-                <span style={{ fontSize: 12, color: 'var(--text-2)', fontVariantNumeric: 'tabular-nums' }}>
-                  {teamComp.apCount} AP · {teamComp.adCount} AD · {teamComp.tankCount} Tank
-                </span>
-              </div>
+        {/* SKINS GRID: 1 CARD PER BASE SKIN + REAL CHROMA DOTS */}
+        <div className="v31-cs-skins-wrap">
+          <div className="v31-cs-lbl">
+            {skinGroups.length > 0
+              ? `Skórki (${skinGroups.length} unikalne — chromy wybierasz kropkami)`
+              : 'Skórki'}
+          </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                {teamComp.warnings.slice(0, 1).map((w, i) => (
-                  <span key={i} className="comp-pill warn">
-                    <AlertTriangle size={11} /> {w}
-                  </span>
-                ))}
-                {teamComp.warnings.length === 0 &&
-                  teamComp.strengths.slice(0, 1).map((s, i) => (
-                    <span key={i} className="comp-pill good">
-                      {s}
-                    </span>
-                  ))}
-              </div>
-            </div>
-          )}
+          {skinGroups.length > 0 ? (
+            <div className="v31-cs-skins-row">
+              {skinGroups.map((grp) => {
+                const { base, chromas, skinNum } = grp;
+                const isGroupActive =
+                  Number(base.id) === selectedSkinId ||
+                  chromas.some((c) => Number(c.id) === selectedSkinId);
+                const splash = `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${champion.id}_${skinNum}.jpg`;
 
-          {/* UNIFIED 48PX BENCH & OFFERED CHAMPION POOL (NO DUPLICATES, FAVORITE STAR ON TILE) */}
-          {(() => {
-            const seen = new Set();
-            const pool = [];
-            for (const k of offeredKeys) {
-              const num = Number(k);
-              if (num > 0 && !seen.has(num)) {
-                seen.add(num);
-                pool.push({ key: num, src: 'offered' });
-              }
-            }
-            if (leagueStatus.benchEnabled) {
-              for (const k of benchKeys) {
-                const num = Number(k);
-                if (num > 0 && num !== curChampKey && !seen.has(num)) {
-                  seen.add(num);
-                  pool.push({ key: num, src: 'bench' });
-                }
-              }
-            }
-            if (pool.length === 0) return null;
-            return (
-              <div className="cs-pool-wrap">
-                <div className="cs-section-label">
-                  Ławka i dostępne ({pool.length})
-                </div>
-                <div className="cs-pool-row">
-                  {pool.map(({ key: ckey, src }) => {
-                    const ch = getChampionByKey(ckey);
-                    if (!ch) return null;
-                    const isFav = favSet.has(ckey);
-                    const isCurrent = curChampKey === ckey;
-                    const roleTag = getLobbyCandidateTag(ch, teamComp);
-                    const buff = formatQuickBuff(ch);
-                    const tipParts = [
-                      ch.name,
-                      src === 'offered' ? 'Oferta' : 'Ławka',
-                      roleTag ? roleTag.label : null,
-                      buff ? buff.text : null
-                    ].filter(Boolean);
-                    return (
-                      <button
-                        key={`${src}-${ckey}`}
-                        type="button"
-                        className={`cs-pool-tile ${isFav ? 'is-fav' : ''} ${isCurrent ? 'is-current' : ''}`}
-                        title={tipParts.join(' · ')}
-                        onClick={() =>
-                          src === 'bench'
-                            ? onBenchSwap && onBenchSwap(ckey)
-                            : onPickOffered && onPickOffered(ckey)
-                        }
-                      >
-                        <img src={ch.icon} alt={ch.name} />
-                        {isFav && (
-                          <span className="cs-pool-fav-star" aria-label="Ulubiony">
-                            <Star size={10} fill="#fbbf24" color="#fbbf24" />
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* COMPACT 36PX TRADES STRIP (INCOMING ALERT + TEAMMATES IN ONE ROW) */}
-          {(incomingTrade || teammates.some((t) => Number(t.championKey) > 0)) && (
-            <div className="cs-trades-wrap">
-              <div className="cs-section-label">
-                <ArrowLeftRight size={12} color="var(--cyan)" /> Wymiany
-              </div>
-              <div className="cs-trades-strip">
-                {incomingTrade && (() => {
-                  const tc = getChampionByKey(incomingTrade.championKey);
-                  return (
-                    <div className="cs-trade-pill incoming vfx-pulse-border">
-                      {tc && <img src={tc.icon} alt={tc.name} />}
-                      <span className="cs-trade-name" title={`${incomingTrade.summonerName} proponuje wymianę`}>
-                        {tc ? tc.name : 'Wymiana'}
-                      </span>
-                      <button
-                        type="button"
-                        className="btn btn-xs btn-cyan"
-                        onClick={() => onTradeAction && onTradeAction(incomingTrade.tradeId, 'accept')}
-                        title="Akceptuj wymianę"
-                      >
-                        <Check size={12} />
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-xs btn-danger"
-                        onClick={() => onTradeAction && onTradeAction(incomingTrade.tradeId, 'decline')}
-                        title="Odrzuć wymianę"
-                      >
-                        <X size={12} />
-                      </button>
-                    </div>
-                  );
-                })()}
-
-                {teammates
-                  .filter((t) => Number(t.championKey) > 0)
-                  .map((tm) => {
-                    const tc = getChampionByKey(tm.championKey);
-                    if (!tc) return null;
-                    const st = tm.tradeState || 'NONE';
-                    const canRequest = st === 'AVAILABLE' && tm.tradeId != null;
-                    const isSent = st === 'SENT' && tm.tradeId != null;
-                    const isRecv = st === 'RECEIVED' && tm.tradeId != null;
-                    if (isRecv && incomingTrade && incomingTrade.tradeId === tm.tradeId) {
-                      return null;
-                    }
-                    const isFav = favSet.has(Number(tm.championKey));
-
-                    return (
-                      <div
-                        key={tm.cellId}
-                        className={`cs-trade-pill ${isRecv ? 'incoming' : isSent ? 'sent' : ''} ${isFav ? 'is-fav' : ''}`}
-                        title={`${tc.name} · ${tm.riotId || tm.summonerName}`}
-                      >
-                        <img src={tc.icon} alt={tc.name} />
-                        <span className="cs-trade-name">
-                          {tc.name}
-                          {isFav && <Star size={10} fill="#fbbf24" color="#fbbf24" />}
-                        </span>
-                        {canRequest ? (
+                return (
+                  <div
+                    key={skinNum}
+                    role="button"
+                    tabIndex={0}
+                    className={`v31-cs-skin-card ${isGroupActive ? 'active' : ''}`}
+                    onClick={() => onSelectSkin && onSelectSkin(base.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onSelectSkin && onSelectSkin(base.id);
+                      }
+                    }}
+                    title={base.name}
+                  >
+                    <img src={splash} alt={base.name} className="sk-bg" loading="lazy" />
+                    <div className="v31-cs-skin-foot">
+                      <strong>{base.name}</strong>
+                      {chromas.length > 0 && (
+                        <div
+                          className="v31-cs-sk-dots"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           <button
                             type="button"
-                            className="btn btn-xs btn-cyan"
-                            onClick={() => onTradeAction && onTradeAction(tm.tradeId, 'request')}
-                            title={`Zaproponuj wymianę na ${tc.name}`}
-                          >
-                            <ArrowLeftRight size={11} />
-                          </button>
-                        ) : isSent ? (
-                          <button
-                            type="button"
-                            className="btn btn-xs btn-danger"
-                            onClick={() => onTradeAction && onTradeAction(tm.tradeId, 'cancel')}
-                            title="Anuluj propozycję wymiany"
-                          >
-                            <X size={11} />
-                          </button>
-                        ) : isRecv ? (
-                          <>
-                            <button
-                              type="button"
-                              className="btn btn-xs btn-cyan"
-                              onClick={() => onTradeAction && onTradeAction(tm.tradeId, 'accept')}
-                            >
-                              <Check size={11} />
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-xs btn-danger"
-                              onClick={() => onTradeAction && onTradeAction(tm.tradeId, 'decline')}
-                            >
-                              <X size={11} />
-                            </button>
-                          </>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-              </div>
-            </div>
-          )}
-
-          {/* OWNED SKINS */}
-          {ownedSkins.length > 1 && (
-            <div style={{ paddingTop: 6, borderTop: '1px solid var(--border-1)' }}>
-              <div className="cs-section-label">Skórki ({ownedSkins.length})</div>
-              <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 }}>
-                {ownedSkins.map((sk) => {
-                  const active = Number(leagueStatus.selectedSkinId) === Number(sk.id);
-                  const thumbUrl = `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${champion.id}_${sk.skinNum}.jpg`;
-                  return (
-                    <div
-                      key={sk.id}
-                      onClick={() => onSelectSkin(sk.id)}
-                      style={{
-                        flexShrink: 0,
-                        width: 112,
-                        borderRadius: 8,
-                        overflow: 'hidden',
-                        cursor: 'pointer',
-                        background: 'var(--bg-2)',
-                        border: active ? '1.5px solid var(--cyan)' : '1px solid var(--border-1)'
-                      }}
-                    >
-                      <div
-                        style={{
-                          height: 44,
-                          backgroundImage: `url(${thumbUrl})`,
-                          backgroundSize: 'cover',
-                          backgroundPosition: 'center 20%'
-                        }}
-                      />
-                      <div
-                        style={{
-                          padding: '4px 6px',
-                          fontSize: 12,
-                          fontWeight: active ? 600 : 500,
-                          color: active ? 'var(--text-1)' : 'var(--text-2)',
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis'
-                        }}
-                        title={sk.name}
-                      >
-                        {sk.name}
-                      </div>
+                            className={`v31-cs-sk-dot base ${Number(base.id) === selectedSkinId ? 'on' : ''}`}
+                            title={`${base.name} (Bazowa)`}
+                            onClick={() => onSelectSkin && onSelectSkin(base.id)}
+                          />
+                          {chromas.map((ch, ci) => {
+                            const cols = Array.isArray(ch.colors) ? ch.colors.filter(Boolean) : [];
+                            const bg =
+                              cols.length >= 2
+                                ? `linear-gradient(135deg, ${cols[0]} 50%, ${cols[1]} 50%)`
+                                : cols.length === 1
+                                ? cols[0]
+                                : CHROMA_FALLBACK_SWATCHES[ci % CHROMA_FALLBACK_SWATCHES.length];
+                            const activeChroma = Number(ch.id) === selectedSkinId;
+                            return (
+                              <button
+                                key={ch.id}
+                                type="button"
+                                className={`v31-cs-sk-dot ${activeChroma ? 'on' : ''}`}
+                                style={{ background: bg }}
+                                title={ch.name || `Barwa #${ci + 1}`}
+                                onClick={() => onSelectSkin && onSelectSkin(ch.id)}
+                              />
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
-                  );
-                })}
-              </div>
+                  </div>
+                );
+              })}
             </div>
-          )}
-
-          {/* CHAMP SELECT TEAM CHAT BAR (CAPPED AT 160PX) */}
-          {onSendChat && (
-            <div className="cs-chat-box">
-              <div className="cs-section-label">
-                <MessageSquare size={12} color="var(--cyan)" /> Czat drużynowy
-              </div>
-              {chatMessages.length > 0 && (
-                <div className="cs-chat-log">
-                  {chatMessages.map((m, idx) => (
-                    <div key={m.id || idx} className={`cs-chat-msg ${m.isSystem ? 'sys' : ''}`}>
-                      {!m.isSystem && <strong className="cs-chat-sender">{m.sender}: </strong>}
-                      <span>{m.body}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-              <form onSubmit={handleSendTeamChat} style={{ display: 'flex', gap: 6 }}>
-                <input
-                  type="text"
-                  className="search-input"
-                  style={{ height: 32, fontSize: 12, paddingLeft: 10, flex: 1 }}
-                  placeholder="Napisz do drużyny..."
-                  maxLength={160}
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                />
-                <button
-                  type="submit"
-                  className="btn btn-xs btn-cyan"
-                  disabled={sendingChat || !chatInput.trim()}
-                >
-                  <Send size={12} /> Wyślij
-                </button>
-              </form>
+          ) : (
+            <div className="v31-card v31-muted" style={{ flex: 1, display: 'grid', placeItems: 'center' }}>
+              Brak dodatkowych skórek dla {champion.name}.
             </div>
           )}
         </div>
-      )}
+
+        {/* CLEAN SPELLS FOOTER */}
+        <div className="v31-cs-foot">
+          <div className="v31-row" style={{ gap: 8 }}>
+            <span className="v31-cs-lbl" style={{ marginRight: 2 }}>Czary:</span>
+
+            <button
+              type="button"
+              className={`v31-cs-sp-btn ${editingSpellSlot === 'D' ? 'editing' : ''}`}
+              title={`D — ${spell1.name} (kliknij, aby zmienić)`}
+              onClick={() => setEditingSpellSlot((s) => (s === 'D' ? null : 'D'))}
+            >
+              <img src={getSpellIconUrl(spell1.icon)} alt={spell1.name} />
+              <kbd>D</kbd>
+            </button>
+
+            <button
+              type="button"
+              className="v31-cs-swap-btn"
+              style={{ width: 28, height: 28 }}
+              title="Zamień miejscami D ⇄ F"
+              onClick={() => onSetSpells && onSetSpells(spell2Id, spell1Id)}
+            >
+              <ArrowLeftRight size={13} />
+            </button>
+
+            <button
+              type="button"
+              className={`v31-cs-sp-btn ${editingSpellSlot === 'F' ? 'editing' : ''}`}
+              title={`F — ${spell2.name} (kliknij, aby zmienić)`}
+              onClick={() => setEditingSpellSlot((s) => (s === 'F' ? null : 'F'))}
+            >
+              <img src={getSpellIconUrl(spell2.icon)} alt={spell2.name} />
+              <kbd>F</kbd>
+            </button>
+
+            {recSpells && onSetSpells && (
+              <button
+                type="button"
+                className="v31-btn"
+                style={{ height: 30, padding: '0 10px', fontSize: 11.5 }}
+                title={`Ustaw zalecane czary dla ${champion.name}`}
+                onClick={() => onSetSpells(recSpells.spell1Id, recSpells.spell2Id)}
+              >
+                <Wand2 size={12} /> Zalecane
+              </button>
+            )}
+          </div>
+
+          <span className="v31-muted" style={{ fontSize: 12 }}>
+            Runy i Zestawy LoL zsynchronizowane ✓
+          </span>
+
+          {editingSpellSlot && (
+            <div className="v31-cs-sp-popover">
+              <div className="v31-row-between">
+                <span className="v31-cs-lbl">Wybierz czar ({editingSpellSlot})</span>
+                <button
+                  type="button"
+                  className="v31-cs-swap-btn"
+                  style={{ width: 22, height: 22 }}
+                  onClick={() => setEditingSpellSlot(null)}
+                >
+                  <X size={11} />
+                </button>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 34px)', gap: 6 }}>
+                {ARAM_SPELLS.map((sp) => (
+                  <button
+                    key={sp.id}
+                    type="button"
+                    className={`v31-cs-sp-btn ${
+                      (editingSpellSlot === 'D' ? spell1Id : spell2Id) === sp.id ? 'editing' : ''
+                    }`}
+                    title={sp.name}
+                    onClick={() => handlePickSpell(editingSpellSlot, sp.id)}
+                  >
+                    <img src={getSpellIconUrl(sp.icon)} alt={sp.name} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

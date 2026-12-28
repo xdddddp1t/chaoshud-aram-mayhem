@@ -158,7 +158,7 @@ function MatchHistoryTab({
           {onSyncLcuHistory && (
             <button
               type="button"
-              className="btn btn-sm btn-cyan"
+              className="v31-btn primary"
               disabled={syncingHistory}
               onClick={() => onSyncLcuHistory(false)}
               title="Pobierz historię ARAM: Mayhem z klienta LoL"
@@ -171,7 +171,7 @@ function MatchHistoryTab({
           {onToggleLearning && (
             <button
               type="button"
-              className={`btn btn-sm ${learningEnabled ? 'btn-cyan' : ''}`}
+              className={`v31-btn ${learningEnabled ? 'primary' : ''}`}
               onClick={() => onToggleLearning(!learningEnabled)}
               title={learningEnabled ? 'Uczenie stylu z meczów: Włączone' : 'Uczenie stylu: Wyłączone'}
             >
@@ -181,7 +181,7 @@ function MatchHistoryTab({
 
           <button
             type="button"
-            className="btn btn-sm"
+            className="v31-btn"
             onClick={() =>
               rustBridge.openExternalUrl(
                 summonerInfo?.riotId
@@ -197,7 +197,7 @@ function MatchHistoryTab({
           {history.length > 0 && onClearHistory && (
             <button
               type="button"
-              className="btn btn-sm"
+              className="v31-btn danger"
               onClick={onClearHistory}
               title="Wyczyść lokalną historię"
             >
@@ -209,7 +209,7 @@ function MatchHistoryTab({
 
       {/* COMPACT 1-LINE MATCH LIST */}
       {filtered.length === 0 ? (
-        <div className="card-surface" style={{ padding: 34, textAlign: 'center', color: 'var(--text-3)', fontSize: 13 }}>
+        <div className="v31-card v31-muted" style={{ padding: 34, textAlign: 'center', fontSize: 13 }}>
           Brak zapisanych meczów ARAM: Mayhem. Rozegraj mecz lub kliknij <strong>Synchronizuj</strong> przy otwartym kliencie LoL.
         </div>
       ) : (
@@ -233,7 +233,7 @@ function MatchHistoryTab({
                 <div
                   role="button"
                   tabIndex={0}
-                  className="mh-row-v2"
+                  className="v31-mh-row"
                   onClick={() => setExpandedId((prev) => (prev === rowKey ? null : rowKey))}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
@@ -322,26 +322,27 @@ function MatchHistoryTab({
                 {/* EXPANDABLE COMPACT DETAIL DRAWER */}
                 {isOpen && (
                   <div
-                    className="card-surface"
+                    className="v31-card"
                     style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <div className="v31-row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+                      <div className="v31-row" style={{ gap: 6, flexWrap: 'wrap' }}>
                         {augs.length > 0 ? (
                           augs.map((aug) => (
-                            <span key={aug.id} className="cyan-chip">
+                            <span key={aug.id} className="v31-chip" style={{ height: 24, fontSize: 11.5 }}>
                               {languageMode === 'en_only' ? aug.name : aug.namePl || aug.name}
                             </span>
                           ))
                         ) : (
-                          <span style={{ fontSize: 11.5, color: 'var(--text-3)' }}>Brak zapisanych kart dla tego meczu</span>
+                          <span className="v31-muted">Brak zapisanych kart dla tego meczu</span>
                         )}
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <div className="v31-row" style={{ gap: 6 }}>
                         <button
                           type="button"
-                          className="btn btn-xs btn-cyan"
+                          className="v31-btn primary"
+                          style={{ height: 28, padding: '0 10px', fontSize: 11.5 }}
                           onClick={async () => {
                             const res = await copyMatchSummaryCardPng(entry, languageMode);
                             if (onToast && res?.message) onToast(res.message);
@@ -350,12 +351,22 @@ function MatchHistoryTab({
                           <Camera size={11} /> Karta PNG
                         </button>
                         {onLoadRun && (
-                          <button type="button" className="btn btn-xs" onClick={() => onLoadRun(entry)}>
+                          <button
+                            type="button"
+                            className="v31-btn"
+                            style={{ height: 28, padding: '0 10px', fontSize: 11.5 }}
+                            onClick={() => onLoadRun(entry)}
+                          >
                             <RotateCcw size={11} /> Wczytaj do planera
                           </button>
                         )}
                         {onDeleteEntry && (
-                          <button type="button" className="btn btn-xs" onClick={() => onDeleteEntry(entry.id)}>
+                          <button
+                            type="button"
+                            className="v31-btn danger"
+                            style={{ height: 28, padding: '0 8px' }}
+                            onClick={() => onDeleteEntry(entry.id)}
+                          >
                             <Trash2 size={11} />
                           </button>
                         )}

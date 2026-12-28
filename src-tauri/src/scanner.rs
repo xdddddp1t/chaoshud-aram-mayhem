@@ -1095,8 +1095,9 @@ pub fn compute_minimap_rect(
     (left, top, size_w, size_h)
 }
 
-/// Detects the distinct warm lime/emerald green '+' Health Relic pixels in a tiny BGRA patch.
-/// Rejects blue/red turrets, cyan pings (`B > R`), dark floor, and gold/yellow borders (`R > G`).
+/// Detects the lime/emerald green '+' Health Relic pixels in a tiny BGRA patch.
+/// Calibrated for Howling Abyss icy-snow alpha blending, Butcher's Bridge, and Colorblind/low-gamma modes
+/// while still rejecting cyan pings (B near G), blue/red turrets, snow/grey, and gold borders.
 fn patch_has_green_relic(bgra: &[u8], w: i32, h: i32) -> bool {
     if w <= 0 || h <= 0 || bgra.len() < (w * h * 4) as usize {
         return false;
@@ -1106,9 +1107,9 @@ fn patch_has_green_relic(bgra: &[u8], w: i32, h: i32) -> bool {
         let b = px[0] as i32;
         let g = px[1] as i32;
         let r = px[2] as i32;
-        if g >= 132 && r >= 55 && (g - r) >= 22 && (g - b) >= 60 && (r - b) >= 15 {
+        if g >= 105 && (g - r) >= 18 && (g - b) >= 30 && (g * 10) >= (b * 13) {
             green_hits += 1;
-            if green_hits >= 4 {
+            if green_hits >= 3 {
                 return true;
             }
         }
@@ -1185,7 +1186,7 @@ pub fn scan_minimap_relics(
     tracker.last_game_time = game_time;
 
     let (m_left, m_top, m_w, m_h) = compute_minimap_rect(target, minimap_scale, flip_minimap);
-    let patch_half = ((target.height as f64 * 0.011).round() as i32).clamp(7, 18);
+    let patch_half = ((target.height as f64 * 0.016).round() as i32).clamp(10, 26);
     let patch_dim = patch_half * 2;
     let mut out = Vec::with_capacity(4);
 
@@ -1319,6 +1320,16 @@ mod tests {
         }
         assert!(patch_has_green_relic(&green_patch, 16, 16));
 
+        // Real Howling Abyss snow-blended emerald green (B slightly higher than R, lower gamma) MUST detect!
+        let mut icy_emerald_patch = vec![40u8; 16 * 16 * 4];
+        for i in 0..4 {
+            icy_emerald_patch[i * 4] = 108;     // B
+            icy_emerald_patch[i * 4 + 1] = 152; // G
+            icy_emerald_patch[i * 4 + 2] = 92;  // R
+            icy_emerald_patch[i * 4 + 3] = 255;
+        }
+        assert!(patch_has_green_relic(&icy_emerald_patch, 16, 16));
+
         let mut cyan_patch = vec![20u8; 16 * 16 * 4];
         for i in 0..8 {
             cyan_patch[i * 4] = 183;
@@ -1327,6 +1338,17 @@ mod tests {
             cyan_patch[i * 4 + 3] = 255;
         }
         assert!(!patch_has_green_relic(&cyan_patch, 16, 16));
+
+        // Snow/ice & gold borders MUST reject
+        let mut snow_patch = vec![190u8; 16 * 16 * 4];
+        assert!(!patch_has_green_relic(&snow_patch, 16, 16));
+        for i in 0..8 {
+            snow_patch[i * 4] = 95;
+            snow_patch[i * 4 + 1] = 185;
+            snow_patch[i * 4 + 2] = 210;
+            snow_patch[i * 4 + 3] = 255;
+        }
+        assert!(!patch_has_green_relic(&snow_patch, 16, 16));
 
         let r = WindowRect { left: 0, top: 0, width: 1920, height: 1080 };
         let (_, _, _, mh) = compute_minimap_rect(&r, 2.1, false);

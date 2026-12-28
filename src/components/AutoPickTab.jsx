@@ -45,90 +45,77 @@ export default function AutoPickTab({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* TOP AUTOMATION TOGGLES */}
-      <div
-        className="card-surface"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: 14
-        }}
-      >
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-1)' }}>
+      <div className="v31-card v31-row-between" style={{ flexWrap: 'wrap', gap: 12 }}>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div className="v31-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <span className="v31-title" style={{ fontSize: 15 }}>
               Auto-Wybór Ulubionych Postaci w Lobby
             </span>
             <span className="risk-warn-pill">Na własną odpowiedzialność</span>
           </div>
-          <div style={{ fontSize: 12.5, color: 'var(--text-2)', marginTop: 3 }}>
-            Gdy jedna z poniższych postaci pojawi się w Twoich pierwszych kartach lub na ławce (Dostępni Bohaterowie), aplikacja zabierze ją automatycznie zgodnie z kolejnością priorytetu (pomijając zablokowane/nieposiadane postacie). Włączenie wymaga potwierdzenia ryzyka.
+          <div className="v31-muted" style={{ marginTop: 4, lineHeight: 1.45 }}>
+            Gdy jedna z poniższych postaci pojawi się w ofertach lub na ławce, aplikacja wybierze ją automatycznie zgodnie z kolejnością priorytetu.
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+        <div className="v31-row" style={{ gap: 8, flexShrink: 0 }}>
           <button
-            className={`btn ${autoPickFavorites ? 'btn-cyan' : ''}`}
+            type="button"
+            className={`v31-btn ${autoPickFavorites ? 'primary' : ''}`}
             onClick={() => onToggleAutoPick(!autoPickFavorites)}
           >
-            <Zap size={14} />
+            <Zap size={13} />
             Auto-Wybór: {autoPickFavorites ? 'Włączony' : 'Wyłączony'}
           </button>
           <button
-            className={`btn ${autoAcceptMatch ? 'btn-cyan' : ''}`}
+            type="button"
+            className={`v31-btn ${autoAcceptMatch ? 'primary' : ''}`}
             onClick={() => onToggleAutoAccept(!autoAcceptMatch)}
           >
-            Auto-Akceptuj Mecz: {autoAcceptMatch ? 'Wł.' : 'Wył.'}
+            Auto-Akceptuj: {autoAcceptMatch ? 'Wł.' : 'Wył.'}
           </button>
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr', gap: 16, alignItems: 'start' }}>
+      <div className="v31-autopick-grid">
         {/* LEFT: ORDERED PRIORITY LIST */}
-        <div className="card-surface">
-          <div className="section-head">
-            <span className="section-title">
-              <Star size={14} color="#22d3ee" /> Priorytet ulubionych ({favChamps.length})
+        <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="v31-row-between">
+            <span className="v31-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Star size={13} color="var(--accent, #f2f3f5)" /> Priorytet ulubionych ({favChamps.length})
             </span>
             {favChamps.length > 0 && (
-              <button className="btn btn-xs btn-danger" onClick={() => onUpdateFavorites([])}>
+              <button
+                type="button"
+                className="v31-btn danger"
+                style={{ height: 26, padding: '0 9px', fontSize: 11 }}
+                onClick={() => onUpdateFavorites([])}
+              >
                 Wyczyść
               </button>
             )}
           </div>
 
           {favChamps.length === 0 ? (
-            <div style={{ fontSize: 12.5, color: 'var(--text-3)', lineHeight: 1.55, padding: '8px 0' }}>
-              Kliknij dowolne postacie po prawej stronie, aby dodać je na listę priorytetów. Postać #1 ma najwyższy priorytet — jeśli pojawi się na ławce, aplikacja natychmiast zamieni ją za słabszy wybór.
+            <div className="v31-muted" style={{ lineHeight: 1.5, padding: '6px 0' }}>
+              Kliknij postacie po prawej, aby dodać je na listę priorytetów. Postać #1 ma najwyższy priorytet.
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {favChamps.map((c, idx) => (
-                <div
-                  key={c.key}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    padding: '7px 9px',
-                    borderRadius: 10,
-                    background: 'var(--bg-2)',
-                    border: '1px solid var(--border-1)'
-                  }}
-                >
+                <div key={c.key} className="v31-top-champ-row">
                   <span
                     style={{
                       width: 22,
                       height: 22,
                       borderRadius: 6,
-                      background: idx === 0 ? 'var(--cyan)' : 'var(--bg-3)',
-                      color: idx === 0 ? '#061018' : 'var(--text-2)',
+                      background: idx === 0 ? 'var(--accent, #f2f3f5)' : 'var(--bg-1, #1e1f22)',
+                      color: idx === 0 ? 'var(--accent-ink, #111214)' : 'var(--text-2)',
                       fontSize: 11,
                       fontWeight: 800,
-                      display: 'flex',
+                      display: 'inline-flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       flexShrink: 0
@@ -136,35 +123,39 @@ export default function AutoPickTab({
                   >
                     {idx + 1}
                   </span>
-                  <img
-                    src={c.icon}
-                    alt={c.name}
-                    style={{ width: 30, height: 30, borderRadius: 7, objectFit: 'cover' }}
-                  />
-                  <span style={{ fontSize: 13, fontWeight: 600, flex: 1 }}>{c.name}</span>
-                  <div style={{ display: 'flex', gap: 3 }}>
+                  <img src={c.icon} alt={c.name} />
+                  <span style={{ fontSize: 13, fontWeight: 650, flex: 1, color: 'var(--text-1)' }}>
+                    {c.name}
+                  </span>
+                  <div className="v31-row" style={{ gap: 3 }}>
                     <button
-                      className="icon-btn-sm"
+                      type="button"
+                      className="v31-cs-swap-btn"
+                      style={{ width: 24, height: 24 }}
                       disabled={idx === 0}
                       onClick={() => movePriority(idx, -1)}
                       title="Wyższy priorytet"
                     >
-                      <ArrowUp size={12} />
+                      <ArrowUp size={11} />
                     </button>
                     <button
-                      className="icon-btn-sm"
+                      type="button"
+                      className="v31-cs-swap-btn"
+                      style={{ width: 24, height: 24 }}
                       disabled={idx === favChamps.length - 1}
                       onClick={() => movePriority(idx, 1)}
                       title="Niższy priorytet"
                     >
-                      <ArrowDown size={12} />
+                      <ArrowDown size={11} />
                     </button>
                     <button
-                      className="icon-btn-sm"
+                      type="button"
+                      className="v31-cs-swap-btn danger"
+                      style={{ width: 24, height: 24 }}
                       onClick={() => toggleFav(c.key)}
                       title="Usuń z ulubionych"
                     >
-                      <X size={12} />
+                      <X size={11} />
                     </button>
                   </div>
                 </div>
@@ -174,13 +165,12 @@ export default function AutoPickTab({
         </div>
 
         {/* RIGHT: CHAMPION PICKER GRID */}
-        <div className="card-surface">
-          <div className="section-head">
-            <span className="section-title">Dodaj postacie do ulubionych</span>
-            <div className="search-wrap" style={{ maxWidth: 260 }}>
-              <Search size={14} className="search-icon" />
+        <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="v31-row-between" style={{ flexWrap: 'wrap' }}>
+            <span className="v31-label">Dodaj postacie do ulubionych</span>
+            <div className="v31-search" style={{ maxWidth: 240 }}>
+              <Search size={13} className="v31-search-ico" />
               <input
-                className="search-input"
                 placeholder="Szukaj bohatera..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -191,9 +181,9 @@ export default function AutoPickTab({
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(68px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))',
               gap: 7,
-              maxHeight: 470,
+              maxHeight: 450,
               overflowY: 'auto',
               paddingRight: 4
             }}
@@ -202,11 +192,11 @@ export default function AutoPickTab({
               const rank = favoriteChampionKeys.findIndex((k) => Number(k) === Number(c.key));
               const isFav = rank >= 0;
               return (
-                <div
+                <button
                   key={c.id}
+                  type="button"
                   onClick={() => toggleFav(c.key)}
-                  className={`champ-tile ${isFav ? 'selected' : ''}`}
-                  style={{ position: 'relative' }}
+                  className={`v31-autopick-tile ${isFav ? 'selected' : ''}`}
                 >
                   {isFav && (
                     <span
@@ -214,10 +204,10 @@ export default function AutoPickTab({
                         position: 'absolute',
                         top: 3,
                         right: 3,
-                        background: 'var(--cyan)',
-                        color: '#061018',
+                        background: 'var(--accent, #f2f3f5)',
+                        color: 'var(--accent-ink, #111214)',
                         fontSize: 9.5,
-                        fontWeight: 800,
+                        fontWeight: 850,
                         borderRadius: 5,
                         padding: '0 4px',
                         lineHeight: '15px'
@@ -227,8 +217,10 @@ export default function AutoPickTab({
                     </span>
                   )}
                   <img src={c.icon} alt={c.name} loading="lazy" />
-                  <span>{c.name}</span>
-                </div>
+                  <span style={{ maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {c.name}
+                  </span>
+                </button>
               );
             })}
           </div>

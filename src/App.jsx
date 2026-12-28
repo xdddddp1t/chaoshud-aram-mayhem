@@ -44,7 +44,8 @@ import {
   getChampionDeepProfile,
   getRecommendedLobbySpells,
   analyzeLiveMatchState,
-  TIER2_BOOTS_IDS
+  TIER2_BOOTS_IDS,
+  detectAdaptiveBuild
 } from './engine/matchHelpers';
 import {
   buildPlayerLearningProfile,
@@ -57,7 +58,6 @@ import {
   computeSkillHudCalibration
 } from './engine/levelEstimator';
 import {
-  applyArgbStepToDocument,
   applyThemeToDocument,
   normalizeUiSkin
 } from './engine/themeAccents';
@@ -87,11 +87,11 @@ function DiscordMarkSvg({ size = 16 }) {
 
 // Lazy-load secondary tabs so startup is instantaneous!
 const TierListTab = React.lazy(() => import('./components/TierListTab'));
+const ChampionsCatalogTab = React.lazy(() => import('./components/ChampionsCatalogTab'));
 const CombosExplorerTab = React.lazy(() => import('./components/CombosExplorerTab'));
 const MatchHistoryTab = React.lazy(() => import('./components/MatchHistoryTab'));
 const SettingsTab = React.lazy(() => import('./components/SettingsTab'));
 const AutoPickTab = React.lazy(() => import('./components/AutoPickTab'));
-const ItemsAndCountersTab = React.lazy(() => import('./components/ItemsAndCountersTab'));
 const ItemsCatalogTab = React.lazy(() => import('./components/ItemsCatalogTab'));
 const ProfileAndRunesTab = React.lazy(() => import('./components/ProfileAndRunesTab'));
 const PatchNotesView = React.lazy(() => import('./components/PatchNotesView'));
@@ -147,11 +147,12 @@ const ChampionTile = React.memo(function ChampionTile({ champ, selected, favCoun
 });
 
 export default function App() {
-  // 5 CLEAN TOP-LEVEL TABS: 'gra' | 'cards' | 'items' | 'history' | 'settings'
+  // CLEAN TOP-LEVEL TABS: 'gra' | 'baza' | 'history' | 'patch' | 'settings'
   const [activeTab, setActiveTab] = useState('gra');
+  const [lobbyResetSeq, setLobbyResetSeq] = useState(0);
   const [visitedTabs, setVisitedTabs] = useState({ gra: true });
+  const [bazaSubView, setBazaSubView] = useState('champions'); // 'champions' | 'cards' | 'items'
   const [cardsSubView, setCardsSubView] = useState('tierlist'); // 'tierlist' | 'combos' | 'catalog'
-  const [itemsSubView, setItemsSubView] = useState('catalog'); // 'catalog' | 'counters'
   const [profileSubView, setProfileSubView] = useState('account'); // 'account' | 'history'
   const [settingsSubView, setSettingsSubView] = useState('general');
   const [settingsNavReq, setSettingsNavReq] = useState(null); // 'general' | 'autopick'
@@ -185,6 +186,7 @@ export default function App() {
   const [augRarity, setAugRarity] = useState('ALL');
   const [augFilter, setAugFilter] = useState('ALL');
   const [augVisibleLimit, setAugVisibleLimit] = useState(36);
+  const [bazaResetSeq, setBazaResetSeq] = useState(0);
 
   const [overlayStatus, setOverlayStatus] = useState({
     enabled: true,
@@ -247,7 +249,6 @@ export default function App() {
   const lcuHistorySyncedRef = useRef(false);
   const leagueStatusRef = useRef({ connected: false, phase: 'offline' });
   const recentNotifyRef = useRef([]);
-  const argbStepRef = useRef(0);
   const hoverSyncRef = useRef({ active: false, remainingSec: 0 });
   const alertedLobbyFavsRef = useRef(new Set());
 
@@ -265,6 +266,8 @@ export default function App() {
   const lastEogGameIdRef = useRef(0);
   const championIdRef = useRef(championId);
   const pickedAugIdsRef = useRef(pickedAugmentIds);
+  const liveScannedIdsRef = useRef(liveScannedIds);
+  const lastAutoPickAtRef = useRef(0);
   const personalProfileRef = useRef(null);
   const autoSpelledChampRef = useRef(null);
   const levelTrackerRef = useRef(createInitialLevelTracker());
@@ -759,7 +762,8 @@ export default function App() {
       playSoftTap(settingsRef.current?.soundEffects, settingsRef.current?.soundVolume);
       setPickedAugmentIds((prev) => {
         if (prev.includes(augId)) return prev.filter((id) => id !== augId);
-        if (prev.length >= 5) return [...prev.slice(1), augId];
+        // Preserve slots 1..4 (Levels 3/7/11/15) and swap slot 5 (Bonus #5) cleanly!
+        if (prev.length >= 5) return [...prev.slice(0, 4), augId];
         return [...prev, augId];
       });
     },
@@ -773,16 +777,20 @@ export default function App() {
         let merged = { ...DEFAULT_SETTINGS };
         if (payload && payload.config && Object.keys(payload.config).length > 0) {
           merged = { ...DEFAULT_SETTINGS, ...payload.config };
-          if ((payload.config.themeMigrationVersion || 0) < 13) {
-            merged.themeMigrationVersion = 13;
+          if ((payload.config.themeMigrationVersion || 0) < 14) {
+            merged.themeMigrationVersion = 14;
             merged.autoCalibrateSkillHud = true;
             merged.uiSkin = 'obsidian';
             merged.autoSwitchToGameTab = false;
             merged.enableNotifications = true;
-            if (!payload.config.surfacePreset) {
-              merged.surfacePreset =
-                payload.config.surfaceStyle === 'obsidian_pure' ? 'oled_black' : 'elevated_slate';
-            }
+            merged.surfacePreset =
+              payload.config.surfacePreset === 'oled_black' ||
+              payload.config.surfacePreset === 'slate' ||
+              payload.config.surfacePreset === 'midnight' ||
+              payload.config.surfacePreset === 'outbound' ||
+              payload.config.surfacePreset === 'custom'
+                ? payload.config.surfacePreset
+                : 'cinematic';
             if (merged.toneBrightness == null) merged.toneBrightness = 100;
             if (merged.toneContrast == null) merged.toneContrast = 100;
             if (!payload.config.discordAppId || payload.config.discordAppId === '1366471892420739154') {
@@ -797,12 +805,15 @@ export default function App() {
               merged.skillOverlayStyle = 'slot_border';
               merged.skillOverlayMode = 'on_levelup';
             }
-            if (!payload.config.accentTheme) {
-              merged.accentTheme = 'champion';
+            if (!payload.config.accentTheme || payload.config.accentTheme === 'amethyst') {
+              merged.accentTheme = 'white';
+            }
+            if (merged.windowSize !== '1280x720' && merged.windowSize !== '1152x648') {
+              merged.windowSize = '1280x720';
             }
           }
-          // Restore saved LoL-style window size preset on startup
-          if (merged.windowSize && merged.windowSize !== '1320x840') {
+          // Restore saved 16:9 window size preset (HD 1280x720 or Klasyczny 1152x648) on startup
+          if (merged.windowSize) {
             const p = WINDOW_SIZE_PRESETS.find((x) => x.id === merged.windowSize);
             if (p) rustBridge.windowSetSize(p.w, p.h).catch(() => {});
           }
@@ -867,13 +878,33 @@ export default function App() {
 
       const offAutoPick = rustBridge.onCardAutoPicked((rawText) => {
         if (!rawText || settingsRef.current?.autoRecordCards === false) return;
-        const m = matchAugmentFromText(rawText, rankedAugmentsRef.current);
-        if (m && m.confidence >= 0.6 && m.augment) {
+        const now = Date.now();
+        // Debounce duplicate click/OCR bursts so a single card selection NEVER fills 2 slots!
+        if (now - lastAutoPickAtRef.current < 3500) return;
+        const allRanked = rankedAugmentsRef.current || [];
+        const visibleIds = liveScannedIdsRef.current || [];
+        // Prefer matching against currently visible 3-card offer first, then fall back to full catalog
+        const offerPool =
+          visibleIds.length >= 2
+            ? allRanked.filter((a) => visibleIds.includes(a.id))
+            : [];
+        const offerMatch =
+          offerPool.length > 0 ? matchAugmentFromText(rawText, offerPool) : null;
+        const m =
+          offerMatch && offerMatch.confidence >= 0.68
+            ? offerMatch
+            : matchAugmentFromText(rawText, allRanked);
+        if (m && m.confidence >= 0.74 && m.augment) {
           const pickedAug = m.augment;
+          if (pickedAugIdsRef.current.includes(pickedAug.id)) return;
+          lastAutoPickAtRef.current = now;
           setPickedAugmentIds((prev) => {
-            if (prev.includes(pickedAug.id)) return prev;
-            return prev.length >= 5 ? [...prev.slice(1), pickedAug.id] : [...prev, pickedAug.id];
+            const clean = Array.from(new Set(prev));
+            if (clean.includes(pickedAug.id)) return clean;
+            // Preserve slots 1..4 (Poz. 3/7/11/15) and swap slot 5 (Bonus #5) cleanly!
+            return clean.length >= 5 ? [...clean.slice(0, 4), pickedAug.id] : [...clean, pickedAug.id];
           });
+          liveScannedIdsRef.current = [];
           setLiveScannedIds([]);
           playSoftTap(settingsRef.current?.soundEffects, settingsRef.current?.soundVolume);
           showToast(`Zapisano kartę: ${pickedAug.namePl || pickedAug.name}`);
@@ -882,6 +913,7 @@ export default function App() {
 
       const offScannedDesktop = rustBridge.onCardsScanned((res) => {
         if (!res || !res.ok || !Array.isArray(res.clusters) || res.clusters.length < 2) {
+          liveScannedIdsRef.current = [];
           setLiveScannedIds((prev) => (prev.length > 0 ? [] : prev));
           return;
         }
@@ -892,10 +924,9 @@ export default function App() {
             matchedIds.push(m.augment.id);
           }
         }
-        setLiveScannedIds((prev) => {
-          const next = matchedIds.length >= 2 ? matchedIds : [];
-          return prev.join(',') === next.join(',') ? prev : next;
-        });
+        const nextIds = matchedIds.length >= 2 ? matchedIds : [];
+        liveScannedIdsRef.current = nextIds;
+        setLiveScannedIds((prev) => (prev.join(',') === nextIds.join(',') ? prev : nextIds));
       });
 
       const offCycleBuild = rustBridge.onHotkeyCycleBuild(() => {
@@ -937,8 +968,9 @@ export default function App() {
         const aug = m.augment;
         if (pickedAugIdsRef.current.includes(aug.id)) return;
         setPickedAugmentIds((prev) => {
-          if (prev.includes(aug.id)) return prev;
-          return prev.length >= 5 ? [...prev.slice(1), aug.id] : [...prev, aug.id];
+          const clean = Array.from(new Set(prev));
+          if (clean.includes(aug.id)) return clean;
+          return clean.length >= 5 ? [...clean.slice(0, 4), aug.id] : [...clean, aug.id];
         });
         playSoftNotify(settingsRef.current?.soundEffects, false, settingsRef.current?.soundVolume);
         showToast(`Wczytano kartę z gry: ${aug.namePl || aug.name}`);
@@ -1236,9 +1268,10 @@ export default function App() {
             await rustBridge.skipHonor(postGameId);
           }
           await new Promise((r) => setTimeout(r, 2400));
-          const res = await rustBridge.lobbyPlayAgain();
+          // Strictly return to lobby WITHOUT starting matchmaking queue!
+          const res = await rustBridge.lobbyPlayAgain(false);
           if (res?.ok) {
-            showToast('Szybki powrót do poczekalni (Play Again)!');
+            showToast('Wrócono do poczekalni (bez uruchamiania kolejki)');
           }
         } catch {}
       }, initialDelay);
@@ -1265,8 +1298,35 @@ export default function App() {
     ) {
       manualBuildSelectedRef.current = false;
       restoredMatchKeyRef.current = '';
+      lastAutoPickAtRef.current = 0;
+      liveScannedIdsRef.current = [];
       setPickedAugmentIds([]);
       setLiveScannedIds([]);
+    }
+    // Reset stale Baza filters/selections & cached active-match session whenever a match or champ-select ends!
+    const wasInMatchFlow =
+      prevPhase === 'in_game' ||
+      prevPhase === 'champ_select' ||
+      prevPhase === 'end_of_game' ||
+      prevPhase === 'pre_end_of_game' ||
+      prevPhase === 'waiting_for_stats';
+    const isNowIdleOutOfMatch =
+      st.phase === 'lobby' || st.phase === 'offline' || st.phase === 'none';
+    if ((prevPhase === 'in_game' && st.phase !== 'in_game') || (wasInMatchFlow && isNowIdleOutOfMatch)) {
+      try {
+        localStorage.removeItem('chaoshub_active_cards_v1');
+      } catch (_) {}
+      setChampExplicitlySet(false);
+      setAugSearch('');
+      setAugRarity('ALL');
+      setAugFilter('ALL');
+      setAugVisibleLimit(36);
+      setCardsCatalogFiltersOpen(false);
+      if (isNowIdleOutOfMatch) {
+        setChampionId(ALL_CHAMPIONS[0]?.id || 'Malphite');
+        setBuildId('');
+      }
+      setBazaResetSeq((s) => s + 1);
     }
     prevPhaseRef.current = st.phase || 'offline';
 
@@ -1337,24 +1397,40 @@ export default function App() {
         const matchKey = `${detected.id}__${[...mappedEnemies].sort().join(',')}`;
         if (restoredMatchKeyRef.current !== matchKey) {
           restoredMatchKeyRef.current = matchKey;
+          const tryApplyRestored = (saved) => {
+            if (!saved) return false;
+            const ageMs = Date.now() - Number(saved.updatedAt || 0);
+            const sameMatch =
+              saved.matchKey === matchKey ||
+              (saved.championId === detected.id && ageMs < 60 * 60 * 1000);
+            if (!sameMatch || ageMs >= 90 * 60 * 1000) return false;
+            if (Array.isArray(saved.pickedAugmentIds) && saved.pickedAugmentIds.length > 0) {
+              const deduped = Array.from(new Set(saved.pickedAugmentIds.filter(Boolean))).slice(0, 5);
+              setPickedAugmentIds((cur) => (cur.length > 0 ? cur : deduped));
+            }
+            if (saved.buildId) {
+              manualBuildSelectedRef.current = true;
+              setBuildId(saved.buildId);
+            }
+            showToast(`Przywrócono stan meczu: ${detected.name}`);
+            return true;
+          };
+
           if (rustBridge.isDesktop) {
             rustBridge.loadMatchSession().then((saved) => {
               if (leagueStatusRef.current?.phase !== 'in_game') return;
-              if (
-                saved &&
-                saved.matchKey === matchKey &&
-                Date.now() - Number(saved.updatedAt || 0) < 90 * 60 * 1000
-              ) {
-                if (Array.isArray(saved.pickedAugmentIds) && saved.pickedAugmentIds.length > 0) {
-                  setPickedAugmentIds((cur) => (cur.length > 0 ? cur : saved.pickedAugmentIds));
-                }
-                if (saved.buildId) {
-                  manualBuildSelectedRef.current = true;
-                  setBuildId(saved.buildId);
-                }
-                showToast(`Przywrócono stan meczu: ${detected.name}`);
+              if (!tryApplyRestored(saved)) {
+                try {
+                  const lsRaw = localStorage.getItem('chaoshub_active_cards_v1');
+                  if (lsRaw) tryApplyRestored(JSON.parse(lsRaw));
+                } catch (_) {}
               }
             });
+          } else {
+            try {
+              const lsRaw = localStorage.getItem('chaoshub_active_cards_v1');
+              if (lsRaw) tryApplyRestored(JSON.parse(lsRaw));
+            } catch (_) {}
           }
         }
       }
@@ -1377,15 +1453,25 @@ export default function App() {
   }, [championId, buildId, pickedAugmentIds, enemyIds, settings, configLoadedFromDisk]);
 
   useEffect(() => {
-    if (!rustBridge.isDesktop || leagueStatus.phase !== 'in_game') return;
+    const activeMatchPhase =
+      leagueStatus.phase === 'in_game' ||
+      leagueStatus.phase === 'loading' ||
+      leagueStatus.phase === 'reconnect';
+    if (!activeMatchPhase) return;
     const matchKey = `${championId}__${[...enemyIds].sort().join(',')}`;
-    rustBridge.saveMatchSession({
+    const sessionPayload = {
       matchKey,
       championId,
       buildId,
-      pickedAugmentIds,
+      pickedAugmentIds: pickedAugmentIds.slice(0, 5),
       updatedAt: Date.now()
-    });
+    };
+    try {
+      localStorage.setItem('chaoshub_active_cards_v1', JSON.stringify(sessionPayload));
+    } catch (_) {}
+    if (rustBridge.isDesktop) {
+      rustBridge.saveMatchSession(sessionPayload);
+    }
   }, [leagueStatus.phase, championId, buildId, pickedAugmentIds, enemyIds]);
 
   const champion = useMemo(() => getChampionById(championId), [championId]);
@@ -1422,17 +1508,6 @@ export default function App() {
     );
     document.documentElement.classList.toggle('fps-cap-30', perfMode === 'eco_30');
   }, [perfMode, settings.enableUiAnimations]);
-
-  // Discrete ultra-low-CPU ARGB palette step ONLY when user explicitly chose accentTheme === 'argb' & window is focused
-  useEffect(() => {
-    if ((settings.accentTheme || 'champion') !== 'argb' || !windowActive || perfMode === 'ultra_eco') return;
-    applyArgbStepToDocument(argbStepRef.current, uiSkin);
-    const id = setInterval(() => {
-      argbStepRef.current = (argbStepRef.current + 1) % 5;
-      applyArgbStepToDocument(argbStepRef.current, uiSkin);
-    }, 3500);
-    return () => clearInterval(id);
-  }, [settings.accentTheme, windowActive, perfMode, uiSkin]);
 
   // Smooth Sliding Pill / Rail Indicator measurement for top 4 main nav tabs
   useLayoutEffect(() => {
@@ -1554,6 +1629,16 @@ export default function App() {
     () => analyzeTeamComposition(liveAllyIdentifiers, champion, preferredBuilds),
     [liveAllyIdentifiers, champion, preferredBuilds]
   );
+  // Adaptive Build auto-pivot: if player didn't manually lock a build and buys off-build completed items in-game,
+  // smoothly switch active build so Next Buy and Overlay stay synchronized with real purchases!
+  useEffect(() => {
+    if (leagueStatus.phase !== 'in_game' || manualBuildSelectedRef.current) return;
+    const adaptive = detectAdaptiveBuild(preferredBuilds, selectedBuild, stablePlayerItems);
+    if (adaptive && adaptive.id && adaptive.id !== selectedBuild.id) {
+      setBuildId(adaptive.id);
+    }
+  }, [leagueStatus.phase, preferredBuilds, selectedBuild, stablePlayerItems]);
+
   const nextBuyInfo = useMemo(
     () =>
       getNextBuyRecommendation(
@@ -1934,7 +2019,7 @@ export default function App() {
     [showToast]
   );
 
-  const handlePlayAgain = useCallback(() => runLobbyAction(() => rustBridge.lobbyPlayAgain()), [runLobbyAction]);
+  const handlePlayAgain = useCallback(() => runLobbyAction(() => rustBridge.lobbyPlayAgain(false)), [runLobbyAction]);
   const handleAcceptMatch = useCallback(() => runLobbyAction(() => rustBridge.lobbyRespondReadyCheck(true)), [runLobbyAction]);
   const handleDeclineMatch = useCallback(() => runLobbyAction(() => rustBridge.lobbyRespondReadyCheck(false)), [runLobbyAction]);
   const handleToggleQueue = useCallback((s) => runLobbyAction((x) => rustBridge.lobbyToggleQueue(x), s), [runLobbyAction]);
@@ -1983,8 +2068,17 @@ export default function App() {
       setActiveTab('settings');
       setSettingsSubView('autopick');
     } else if (t === 'counters') {
-      setActiveTab('items');
-      setItemsSubView('counters');
+      setActiveTab('gra');
+    } else if (t === 'cards') {
+      setActiveTab('baza');
+      setBazaSubView('cards');
+      setCardsSubView('tierlist');
+    } else if (t === 'items') {
+      setActiveTab('baza');
+      setBazaSubView('items');
+    } else if (t === 'champions') {
+      setActiveTab('baza');
+      setBazaSubView('champions');
     } else if (t === 'patch') {
       setActiveTab('patch');
     } else if (t === 'planner') {
@@ -2246,34 +2340,25 @@ export default function App() {
           document.body
         )}
 
-      {/* 1. CLEAN ICON NAVIGATION RAIL — TOP: 4 MAIN TABS, BOTTOM: PATCH + SETTINGS + LOL DOT */}
-      <header className="vodka-topbar" data-tauri-drag-region>
+      {/* 1. DISCORD SQUIRCLE ICON RAIL — TOP: GRA, BAZA, PROFIL | BOTTOM: PATCH, DISCORD/LOL, SETTINGS, DOT */}
+      <header className="vodka-topbar discord-rail" data-tauri-drag-region>
         <div className="vodka-top-left">
           <div
-            className="vodka-brand"
+            className="vodka-brand discord-brand-pill"
             title={`ChaosHub v${APP_VERSION} — ARAM: Mayhem`}
             onClick={() => setActiveTab('gra')}
             style={{ cursor: 'pointer' }}
           >
-            <BrandLogo size={28} />
+            <BrandLogo size={26} />
             <span className="vodka-wordmark">CHAOSHUB</span>
           </div>
 
+          <div className="discord-rail-sep" aria-hidden="true" />
+
           <nav className="vodka-main-nav" ref={navRef}>
-            {navSlider.ready && (
-              <span
-                className="vodka-nav-slider"
-                aria-hidden="true"
-                style={{
-                  height: `${Math.max(18, navSlider.height - 14)}px`,
-                  transform: `translate3d(0, ${navSlider.top + 7}px, 0)`
-                }}
-              />
-            )}
             {[
               ['gra', 'Gra', Gamepad2],
-              ['cards', 'Karty', Layers],
-              ['items', 'Przedmioty', Package],
+              ['baza', 'Baza', Layers],
               ['history', 'Profil', UserCircle]
             ].map(([id, label, IconComp]) => (
               <button
@@ -2284,11 +2369,17 @@ export default function App() {
                 type="button"
                 data-tip={label}
                 title={label}
-                className={`vodka-nav-tab ${activeTab === id ? 'active' : ''}`}
-                onClick={() => setActiveTab(id)}
+                className={`vodka-nav-tab discord-squircle ${activeTab === id ? 'active' : ''}`}
+                onClick={() => {
+                  if (id === 'gra' && activeTab === 'gra') {
+                    setLobbyResetSeq((s) => s + 1);
+                  } else {
+                    setActiveTab(id);
+                  }
+                }}
               >
                 <span className="vodka-nav-inner">
-                  <IconComp size={18} className="vodka-nav-icon" />
+                  <IconComp size={19} className="vodka-nav-icon" />
                   <span className="vodka-nav-label">{label}</span>
                 </span>
               </button>
@@ -2296,66 +2387,8 @@ export default function App() {
           </nav>
         </div>
 
-        {/* BOTTOM DOCK: DISCORD + LOL AVATAR + PATCH ARAM BADGE + SETTINGS + DISCRETE LOL DOT */}
+        {/* BOTTOM DOCK: PATCH 16.24 + DISCORD & LOL MINI ICONS + SETTINGS SQUIRCLE + STATUS DOT */}
         <div className="rail-bottom-dock">
-          <button
-            type="button"
-            data-tip={
-              settings.discordUser
-                ? `Discord: ${settings.discordUser.globalName || settings.discordUser.username}`
-                : 'Discord · Status & Logowanie'
-            }
-            title={
-              settings.discordUser
-                ? `Discord: ${settings.discordUser.globalName || settings.discordUser.username}`
-                : 'Discord · Status & Logowanie'
-            }
-            className={`rail-dock-avatar-btn ${settings.discordUser ? 'discord-connected' : ''}`}
-            onClick={() => {
-              setActiveTab('settings');
-              setSettingsSubView('general');
-              setSettingsNavReq({ cat: 'integrations', seq: Date.now() });
-            }}
-          >
-            {settings.discordUser?.avatarUrl ? (
-              <img
-                src={settings.discordUser.avatarUrl}
-                alt="Discord"
-                className="rail-dock-avatar-img"
-              />
-            ) : (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z" />
-              </svg>
-            )}
-            {(settings.discordUser || settings.discordRpcEnabled) && (
-              <span className="rail-dock-dot discord" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            data-tip={`${sidebarRiotName} · ${sidebarRegion}`}
-            title={`Profil LoL: ${sidebarRiotName} (${sidebarRegion})`}
-            className={`rail-dock-avatar-btn ${activeTab === 'history' ? 'active' : ''}`}
-            onClick={() => setActiveTab('history')}
-          >
-            <img
-              src={getProfileIconUrl(sidebarIconId)}
-              alt={sidebarRiotName}
-              className="rail-dock-avatar-img"
-            />
-            <span
-              className={`rail-dock-dot ${
-                leagueStatus.phase === 'in_game' || leagueStatus.readyCheckActive
-                  ? 'live'
-                  : leagueStatus.connected
-                  ? 'online'
-                  : ''
-              }`}
-            />
-          </button>
-
           <button
             type="button"
             data-tip={`Patch ARAM ${patchBadgeShort}`}
@@ -2366,15 +2399,59 @@ export default function App() {
             {patchBadgeShort}
           </button>
 
+          <div className="rail-mini-pair">
+            <button
+              type="button"
+              data-tip={
+                settings.discordUser
+                  ? `Discord: ${settings.discordUser.globalName || settings.discordUser.username}`
+                  : 'Discord · Status & Logowanie'
+              }
+              title={
+                settings.discordUser
+                  ? `Discord: ${settings.discordUser.globalName || settings.discordUser.username}`
+                  : 'Discord · Status & Logowanie'
+              }
+              className={`rail-mini-pair-btn ${settings.discordUser || settings.discordRpcEnabled ? 'connected' : ''}`}
+              onClick={() => {
+                setActiveTab('settings');
+                setSettingsSubView('general');
+                setSettingsNavReq({ cat: 'integrations', seq: Date.now() });
+              }}
+            >
+              {settings.discordUser?.avatarUrl ? (
+                <img src={settings.discordUser.avatarUrl} alt="Discord" className="rail-mini-img" />
+              ) : (
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z" />
+                </svg>
+              )}
+            </button>
+
+            <button
+              type="button"
+              data-tip={`LoL: ${sidebarRiotName} (${sidebarRegion})`}
+              title={`Profil LoL: ${sidebarRiotName} (${sidebarRegion})`}
+              className={`rail-mini-pair-btn ${leagueStatus.connected ? 'connected' : ''}`}
+              onClick={() => setActiveTab('history')}
+            >
+              <img
+                src={getProfileIconUrl(sidebarIconId)}
+                alt="LoL"
+                className="rail-mini-img"
+              />
+            </button>
+          </div>
+
           <button
             type="button"
             data-tip="Ustawienia"
             title="Ustawienia"
-            className={`vodka-nav-tab rail-settings-btn ${activeTab === 'settings' ? 'active' : ''}`}
+            className={`vodka-nav-tab discord-squircle rail-settings-btn ${activeTab === 'settings' ? 'active' : ''}`}
             onClick={() => setActiveTab('settings')}
           >
             <span className="vodka-nav-inner">
-              <SlidersHorizontal size={18} className="vodka-nav-icon" />
+              <SlidersHorizontal size={17} className="vodka-nav-icon" />
             </span>
           </button>
 
@@ -2398,7 +2475,7 @@ export default function App() {
         </div>
       </header>
 
-      {/* 2. TWO-TIER PRO STUDIO HEADER (v0.22.0 — WINDOW CONTROLS NEVER WRAP) */}
+      {/* 2. SLIM 36PX CINEMATIC TITLEBAR */}
       <div className="ch-header-stack">
         <header
           className="ch-titlebar"
@@ -2413,10 +2490,8 @@ export default function App() {
             <h1 className="ch-page-title">
               {activeTab === 'gra'
                 ? 'GRA · ARAM: Mayhem'
-                : activeTab === 'cards'
-                ? 'KARTY'
-                : activeTab === 'items'
-                ? 'PRZEDMIOTY'
+                : activeTab === 'baza'
+                ? 'BAZA'
                 : activeTab === 'history'
                 ? 'PROFIL'
                 : activeTab === 'patch'
@@ -2516,32 +2591,17 @@ export default function App() {
         {showSubnavRibbon && (
         <nav className="ch-subnav-ribbon" aria-label="Widok strony">
           <div className="ch-underline-tabs">
-            {activeTab === 'cards' &&
+            {activeTab === 'baza' &&
               [
-                ['tierlist', 'Tier Lista'],
-                ['combos', 'Kombosy'],
-                ['catalog', `Wszystkie (${ALL_AUGMENTS.length})`]
+                ['champions', 'Postacie'],
+                ['cards', 'Karty'],
+                ['items', 'Przedmioty']
               ].map(([id, label]) => (
                 <button
                   key={id}
                   type="button"
-                  className={`ch-underline-tab ${cardsSubView === id ? 'active' : ''}`}
-                  onClick={() => setCardsSubView(id)}
-                >
-                  {label}
-                </button>
-              ))}
-
-            {activeTab === 'items' &&
-              [
-                ['catalog', 'Encyklopedia Przedmiotów'],
-                ['counters', `Kontry (${enemyIds.length}/5)`]
-              ].map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={`ch-underline-tab ${itemsSubView === id ? 'active' : ''}`}
-                  onClick={() => setItemsSubView(id)}
+                  className={`ch-underline-tab ${bazaSubView === id ? 'active' : ''}`}
+                  onClick={() => setBazaSubView(id)}
                 >
                   {label}
                 </button>
@@ -2578,7 +2638,7 @@ export default function App() {
               ))}
           </div>
 
-          {(activeTab === 'cards' || leagueStatus.phase === 'in_game' || pickedAugmentIds.length > 0) && (
+          {(activeTab === 'baza' || leagueStatus.phase === 'in_game' || pickedAugmentIds.length > 0) && (
             <div className="ch-run-tools">
               {(pickedAugObjects.length >= 5 ? [0, 1, 2, 3, 4] : [0, 1, 2, 3]).map((slotIdx) => {
                 const p = pickedAugObjects[slotIdx];
@@ -2638,8 +2698,17 @@ export default function App() {
         )}
       </div>
 
-      {/* 3. WORKSPACE */}
+      {/* 3. WORKSPACE WITH SUBTLE CINEMATIC AMBIENT SPLASH BACKDROP */}
       <main className="main-scroll">
+        {champion?.id && (
+          <div
+            className="ch-ambient-backdrop"
+            aria-hidden="true"
+            style={{
+              backgroundImage: `url(https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${champion.id}_0.jpg)`
+            }}
+          />
+        )}
         <div className="page-wrap">
           <AppErrorBoundary compact resetKey={activeTab}>
           <Suspense fallback={<div style={{ padding: 24, color: 'var(--text-3)', fontSize: 13 }}>Wczytywanie...</div>}>
@@ -2697,129 +2766,160 @@ export default function App() {
                 onSetSpells={handleSetSpells}
                 onOpenTab={handleOpenTabFromGame}
                 onInspectChampion={handleInspectScoutChampion}
+                lobbyResetSeq={lobbyResetSeq}
               />
             </div>
 
-            {/* TAB 2: KARTY (KEEP-MOUNTED + CONTENT-VISIBILITY -> ZERO CPU SPIKE ON TAB SWITCH!) */}
-            {visitedTabs.cards && (
-              <div className={activeTab === 'cards' ? 'keep-pane-active-flex' : 'keep-pane-hidden'}>
-                {cardsSubView === 'tierlist' && (
-                  <TierListTab
-                    champion={champion}
-                    selectedBuild={selectedBuild}
-                    rankedAugments={rankedAugments}
-                    onTogglePick={togglePickAugment}
-                    onToggleFavorite={handleToggleFavorite}
+            {/* TAB 2: BAZA (UNIFIED: POSTACIE | KARTY | PRZEDMIOTY) */}
+            {visitedTabs.baza && (
+              <div className={activeTab === 'baza' ? 'keep-pane-active-flex' : 'keep-pane-hidden'}>
+                {bazaSubView === 'champions' && (
+                  <ChampionsCatalogTab
+                    activeChampion={champion}
+                    customBuilds={settings.customBuilds}
+                    favoritesByChamp={favoritesByChamp}
                     languageMode={settings.languageMode}
-                    itemSynergyMode={settings.itemSynergyMode || 'hover'}
+                    onSelectChampion={handleSelectChampion}
+                    onSelectBuild={handleSelectBuild}
+                    onToggleFavorite={handleToggleFavorite}
+                    resetSeq={bazaResetSeq}
                   />
                 )}
 
-                {cardsSubView === 'combos' && (
-                  <CombosExplorerTab
-                    champion={champion}
-                    rankedAugments={rankedAugments}
-                    pickedAugmentIds={pickedAugmentIds}
-                    onTogglePick={togglePickAugment}
-                    onToggleFavorite={handleToggleFavorite}
-                    onHuntCombo={handleHuntCombo}
-                    languageMode={settings.languageMode}
-                  />
-                )}
-
-                {cardsSubView === 'catalog' && (
-                  <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-                      <div className="search-wrap" style={{ flex: 1, maxWidth: 300 }}>
-                        <Search size={14} className="search-icon" />
-                        <input
-                          className="search-input"
-                          placeholder="Szukaj karty..."
-                          value={augSearch}
-                          onChange={(e) => {
-                            setAugSearch(e.target.value);
-                            setAugVisibleLimit(36);
-                          }}
-                        />
-                      </div>
-                      <button
-                        type="button"
-                        className={`pill-btn ${cardsCatalogFiltersOpen || augRarity !== 'ALL' || augFilter !== 'ALL' ? 'active' : ''}`}
-                        style={{ height: 34, padding: '0 12px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                        onClick={() => setCardsCatalogFiltersOpen((v) => !v)}
-                      >
-                        <SlidersHorizontal size={13} />
-                        <span>
-                          Filtry
-                          {(augRarity !== 'ALL' ? 1 : 0) + (augFilter !== 'ALL' ? 1 : 0) > 0
-                            ? ` (${(augRarity !== 'ALL' ? 1 : 0) + (augFilter !== 'ALL' ? 1 : 0)})`
-                            : ''}
-                        </span>
-                      </button>
-                    </div>
-
-                    {cardsCatalogFiltersOpen && (
-                      <div className="filter-bar" style={{ marginBottom: 0, paddingTop: 10, borderTop: '1px solid var(--border-1)' }}>
-                        {['ALL', 'Prismatic', 'Gold', 'Silver'].map((r) => (
-                          <button
-                            key={r}
-                            className={`pill-btn ${augRarity === r ? 'active' : ''}`}
-                            onClick={() => {
-                              setAugRarity(r);
-                              setAugVisibleLimit(36);
-                            }}
-                          >
-                            {r === 'ALL' ? 'Wszystkie' : r}
-                          </button>
-                        ))}
+                {bazaSubView === 'cards' && (
+                  <>
+                    <div className="baza-mini-switch">
+                      {[
+                        ['tierlist', 'Tier Lista'],
+                        ['combos', 'Kombosy'],
+                        ['catalog', `Wszystkie (${ALL_AUGMENTS.length})`]
+                      ].map(([id, label]) => (
                         <button
-                          className={`pill-btn ${augFilter === 'MUST' ? 'active' : ''}`}
-                          onClick={() => setAugFilter(augFilter === 'MUST' ? 'ALL' : 'MUST')}
+                          key={id}
+                          type="button"
+                          className={`pill-btn ${cardsSubView === id ? 'active' : ''}`}
+                          onClick={() => setCardsSubView(id)}
                         >
-                          <Sparkles size={12} style={{ display: 'inline', verticalAlign: '-1px', marginRight: 4 }} />
-                          S+ ({mustHaveAugObjects.length})
+                          {label}
                         </button>
-                        <button
-                          className={`pill-btn ${augFilter === 'FAV' ? 'active' : ''}`}
-                          onClick={() => setAugFilter(augFilter === 'FAV' ? 'ALL' : 'FAV')}
-                        >
-                          ★ ({favoriteAugObjects.length})
-                        </button>
-                      </div>
-                    )}
-
-                    <div className="aug-grid">
-                      {filteredAugments.slice(0, augVisibleLimit).map((a) => (
-                        <AugmentCard
-                          key={a.id}
-                          augment={a}
-                          onTogglePick={togglePickAugment}
-                          onToggleFavorite={handleToggleFavorite}
-                          languageMode={settings.languageMode}
-                          itemSynergyMode={settings.itemSynergyMode || 'hover'}
-                        />
                       ))}
                     </div>
 
-                    {filteredAugments.length > augVisibleLimit && (
-                      <div style={{ display: 'flex', justifyContent: 'center', marginTop: 14 }}>
-                        <button
-                          className="btn btn-cyan"
-                          onClick={() => setAugVisibleLimit((prev) => prev + 60)}
-                        >
-                          Pokaż więcej ({filteredAugments.length - augVisibleLimit})
-                        </button>
+                    {cardsSubView === 'tierlist' && (
+                      <TierListTab
+                        champion={champion}
+                        selectedBuild={selectedBuild}
+                        rankedAugments={rankedAugments}
+                        onTogglePick={togglePickAugment}
+                        onToggleFavorite={handleToggleFavorite}
+                        languageMode={settings.languageMode}
+                        itemSynergyMode={settings.itemSynergyMode || 'hover'}
+                        resetSeq={bazaResetSeq}
+                      />
+                    )}
+
+                    {cardsSubView === 'combos' && (
+                      <CombosExplorerTab
+                        champion={champion}
+                        rankedAugments={rankedAugments}
+                        pickedAugmentIds={pickedAugmentIds}
+                        onTogglePick={togglePickAugment}
+                        onToggleFavorite={handleToggleFavorite}
+                        onHuntCombo={handleHuntCombo}
+                        languageMode={settings.languageMode}
+                      />
+                    )}
+
+                    {cardsSubView === 'catalog' && (
+                      <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                          <div className="search-wrap" style={{ flex: 1, maxWidth: 300 }}>
+                            <Search size={14} className="search-icon" />
+                            <input
+                              className="search-input"
+                              placeholder="Szukaj karty..."
+                              value={augSearch}
+                              onChange={(e) => {
+                                setAugSearch(e.target.value);
+                                setAugVisibleLimit(36);
+                              }}
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            className={`pill-btn ${cardsCatalogFiltersOpen || augRarity !== 'ALL' || augFilter !== 'ALL' ? 'active' : ''}`}
+                            style={{ height: 34, padding: '0 12px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                            onClick={() => setCardsCatalogFiltersOpen((v) => !v)}
+                          >
+                            <SlidersHorizontal size={13} />
+                            <span>
+                              Filtry
+                              {(augRarity !== 'ALL' ? 1 : 0) + (augFilter !== 'ALL' ? 1 : 0) > 0
+                                ? ` (${(augRarity !== 'ALL' ? 1 : 0) + (augFilter !== 'ALL' ? 1 : 0)})`
+                                : ''}
+                            </span>
+                          </button>
+                        </div>
+
+                        {cardsCatalogFiltersOpen && (
+                          <div className="filter-bar" style={{ marginBottom: 0, paddingTop: 10, borderTop: '1px solid var(--border-1)' }}>
+                            {['ALL', 'Prismatic', 'Gold', 'Silver'].map((r) => (
+                              <button
+                                key={r}
+                                className={`pill-btn ${augRarity === r ? 'active' : ''}`}
+                                onClick={() => {
+                                  setAugRarity(r);
+                                  setAugVisibleLimit(36);
+                                }}
+                              >
+                                {r === 'ALL' ? 'Wszystkie' : r}
+                              </button>
+                            ))}
+                            <button
+                              className={`pill-btn ${augFilter === 'MUST' ? 'active' : ''}`}
+                              onClick={() => setAugFilter(augFilter === 'MUST' ? 'ALL' : 'MUST')}
+                            >
+                              <Sparkles size={12} style={{ display: 'inline', verticalAlign: '-1px', marginRight: 4 }} />
+                              S+ ({mustHaveAugObjects.length})
+                            </button>
+                            <button
+                              className={`pill-btn ${augFilter === 'FAV' ? 'active' : ''}`}
+                              onClick={() => setAugFilter(augFilter === 'FAV' ? 'ALL' : 'FAV')}
+                            >
+                              ★ ({favoriteAugObjects.length})
+                            </button>
+                          </div>
+                        )}
+
+                        <div className="aug-grid">
+                          {filteredAugments.slice(0, augVisibleLimit).map((a) => (
+                            <AugmentCard
+                              key={a.id}
+                              augment={a}
+                              onTogglePick={togglePickAugment}
+                              onToggleFavorite={handleToggleFavorite}
+                              languageMode={settings.languageMode}
+                              itemSynergyMode={settings.itemSynergyMode || 'hover'}
+                            />
+                          ))}
+                        </div>
+
+                        {filteredAugments.length > augVisibleLimit && (
+                          <div style={{ display: 'flex', justifyContent: 'center', marginTop: 14 }}>
+                            <button
+                              className="btn btn-cyan"
+                              onClick={() => setAugVisibleLimit((prev) => prev + 60)}
+                            >
+                              Pokaż więcej ({filteredAugments.length - augVisibleLimit})
+                            </button>
+                          </div>
+                        )}
                       </div>
                     )}
-                  </div>
+                  </>
                 )}
-              </div>
-            )}
 
-            {/* TAB 3: ITEMY (KEEP-MOUNTED + CONTENT-VISIBILITY -> ZERO CPU SPIKE!) */}
-            {visitedTabs.items && (
-              <div className={activeTab === 'items' ? 'keep-pane-active' : 'keep-pane-hidden'}>
-                {itemsSubView === 'catalog' && (
+                {bazaSubView === 'items' && (
                   <ItemsCatalogTab
                     champion={champion}
                     selectedBuild={selectedBuild}
@@ -2829,21 +2929,7 @@ export default function App() {
                     onAddItemToCustomBuild={handleAddItemToCustomBuild}
                     onForceExportItemSet={doExportItemSets}
                     itemSetStatus={itemSetStatus}
-                  />
-                )}
-
-                {itemsSubView === 'counters' && (
-                  <ItemsAndCountersTab
-                    champion={champion}
-                    selectedBuild={selectedBuild}
-                    onSelectBuild={handleSelectBuild}
-                    customBuilds={settings.customBuilds}
-                    onOpenBuildEditor={handleOpenBuildEditor}
-                    enemyIds={enemyIds}
-                    enemyItemIds={stableEnemyItems}
-                    playerItemIds={stablePlayerItems}
-                    onSetEnemyIds={setEnemyIds}
-                    languageMode={settings.languageMode}
+                    resetSeq={bazaResetSeq}
                   />
                 )}
               </div>
@@ -2856,6 +2942,9 @@ export default function App() {
                   <ProfileAndRunesTab
                     champion={champion}
                     leagueConnected={leagueStatus.connected}
+                    personalProfile={personalProfile}
+                    matchHistory={matchHistory}
+                    summonerInfo={summonerInfo}
                     onToast={showToast}
                   />
                 </div>
@@ -2937,20 +3026,21 @@ export default function App() {
               onClick={() => setDiscordPopoverOpen(false)}
             />
             <div
-              className="discord-rail-popover"
+              className="v31-popover"
               style={{ zIndex: 9700 }}
               onClick={(e) => e.stopPropagation()}
             >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ color: '#818cf8', display: 'inline-flex' }}>
+            <div className="v31-row-between">
+              <div className="v31-row" style={{ gap: 8 }}>
+                <span style={{ color: 'var(--text-1)', display: 'inline-flex' }}>
                   <DiscordMarkSvg size={17} />
                 </span>
-                <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--text-1)' }}>Discord</span>
+                <span style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text-1)' }}>Discord</span>
               </div>
               <button
                 type="button"
-                className="icon-btn-sm"
+                className="v31-cs-swap-btn"
+                style={{ width: 24, height: 24 }}
                 onClick={() => setDiscordPopoverOpen(false)}
                 aria-label="Zamknij"
               >
@@ -2959,23 +3049,24 @@ export default function App() {
             </div>
 
             {settings.discordUser ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 10, background: '#13131b', border: '1px solid rgba(255,255,255,0.08)' }}>
+              <div className="v31-popover-user">
                 <img
                   src={settings.discordUser.avatarUrl}
                   alt=""
-                  style={{ width: 34, height: 34, borderRadius: 9 }}
+                  style={{ width: 34, height: 34, borderRadius: 9, objectFit: 'cover' }}
                 />
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {settings.discordUser.globalName || settings.discordUser.username}
                   </div>
-                  <div style={{ fontSize: 10.5, color: 'var(--text-3)' }}>
+                  <div className="v31-muted" style={{ fontSize: 11 }}>
                     @{settings.discordUser.username}
                   </div>
                 </div>
                 <button
                   type="button"
-                  className="icon-btn-sm"
+                  className="v31-cs-swap-btn danger"
+                  style={{ width: 26, height: 26 }}
                   onClick={handleDiscordLogout}
                   title="Wyloguj"
                 >
@@ -2985,8 +3076,7 @@ export default function App() {
             ) : (
               <button
                 type="button"
-                className="btn btn-sm discord-login-btn"
-                style={{ width: '100%', justifyContent: 'center' }}
+                className="v31-dc-btn"
                 disabled={discordLoggingIn}
                 onClick={handleDiscordLogin}
               >
@@ -2995,16 +3085,18 @@ export default function App() {
               </button>
             )}
 
-            <div className="setting-toggle-row" style={{ padding: '4px 0', borderBottom: 'none' }}>
+            <div className="v31-row-between" style={{ paddingTop: 4, borderTop: '1px solid var(--border-1)' }}>
               <div>
-                <div className="setting-toggle-title" style={{ fontSize: 12 }}>Status w trakcie gry</div>
-                <div className="setting-toggle-desc" style={{ fontSize: 10.5 }}>
+                <div style={{ fontSize: 12.5, fontWeight: 650, color: 'var(--text-1)' }}>Status w trakcie gry</div>
+                <div className="v31-muted" style={{ fontSize: 11 }}>
                   Pokazuje ARAM: Mayhem, postać i KDA
                 </div>
               </div>
               <button
                 type="button"
-                className={`vodka-switch ${settings.discordRpcEnabled ? 'on' : ''}`}
+                role="switch"
+                aria-checked={Boolean(settings.discordRpcEnabled)}
+                className={`v31-switch ${settings.discordRpcEnabled ? 'on' : ''}`}
                 onClick={() => {
                   const nextOn = !settings.discordRpcEnabled;
                   updateSettings({ ...settings, discordRpcEnabled: nextOn });
@@ -3017,9 +3109,7 @@ export default function App() {
                     );
                   }
                 }}
-              >
-                <span className="vodka-switch-knob" />
-              </button>
+              />
             </div>
           </div>
           </>,
@@ -3033,6 +3123,8 @@ export default function App() {
             settings={settings}
             onResizeWindow={handleResizeWindow}
             onAutoCalibrateSkillHud={handleAutoCalibrateSkillHud}
+            onDiscordLogin={handleDiscordLogin}
+            discordLoggingIn={discordLoggingIn}
             onApplyAndFinish={(patch) => {
               updateSettings({ ...settings, ...patch, onboardingDone: true });
               setOnboardingOpen(false);
@@ -3070,11 +3162,11 @@ export default function App() {
         />
       )}
 
-      {/* QUICK BUILD & CHAMPION SELECTOR MODAL (ACCESSIBLE FROM ANYWHERE VIA TOP-RIGHT CHIP OR CTRL+K) */}
+      {/* QUICK BUILD & CHAMPION SELECTOR MODAL (VARIANT B — CTRL+K) */}
       {quickBuildOpen &&
         createPortal(
           <div
-            className="champ-modal-backdrop"
+            className="v31-modal-backdrop"
             onMouseDown={(e) => {
               if (e.target === e.currentTarget) {
                 setQuickBuildOpen(false);
@@ -3082,9 +3174,9 @@ export default function App() {
               }
             }}
           >
-            <div className="champ-modal quick-build-modal">
-              <div className="champ-modal-header">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+            <div className="v31-modal">
+              <div className="v31-modal-head">
+                <div className="v31-row" style={{ gap: 10, minWidth: 0 }}>
                   <img
                     src={champion.icon}
                     alt={champion.name}
@@ -3093,17 +3185,18 @@ export default function App() {
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: 15, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span>{champion.name}</span>
-                      <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-2)' }}>
+                      <span className="v31-muted" style={{ fontSize: 12.5, fontWeight: 600 }}>
                         · {selectedBuild.name}
                       </span>
                       {isLiveChampSync && <span className="rail-champ-live">LIVE</span>}
                     </div>
                   </div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <div className="v31-row" style={{ gap: 6 }}>
                   <button
                     type="button"
-                    className={`btn btn-xs ${quickChampPickerOpen ? 'btn-cyan' : ''}`}
+                    className={`v31-btn ${quickChampPickerOpen ? 'primary' : ''}`}
+                    style={{ height: 30 }}
                     onClick={() => {
                       setChampSearch('');
                       setQuickChampPickerOpen((v) => !v);
@@ -3113,7 +3206,8 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    className="btn btn-xs"
+                    className="v31-btn"
+                    style={{ height: 30 }}
                     onClick={() => {
                       setQuickBuildOpen(false);
                       setQuickChampPickerOpen(false);
@@ -3124,13 +3218,13 @@ export default function App() {
                 </div>
               </div>
 
+              <div className="v31-modal-body">
               {quickChampPickerOpen ? (
                 <>
-                  <div className="search-wrap" style={{ marginBottom: 12 }}>
-                    <Search size={14} className="search-icon" />
+                  <div className="v31-search">
+                    <Search size={14} className="v31-search-ico" />
                     <input
                       autoFocus
-                      className="search-input"
                       placeholder="Szukaj bohatera..."
                       value={champSearch}
                       onChange={(e) => setChampSearch(e.target.value)}
@@ -3198,10 +3292,11 @@ export default function App() {
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                      <div className="v31-row" style={{ gap: 6, flexShrink: 0 }}>
                         <button
                           type="button"
-                          className="btn btn-xs btn-cyan"
+                          className="v31-btn primary"
+                          style={{ height: 30 }}
                           onClick={() => setBuildEditorOpen(true)}
                         >
                           <Pencil size={12} /> Własny build
@@ -3226,31 +3321,30 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* BUILD PRESET STRIP */}
-                  <div className="vodka-preset-strip">
-                    {preferredBuilds.map((b, idx) => {
+                  {/* BUILD PRESET STRIP (VARIANT B) */}
+                  <div className="v31-qb-presets">
+                    {preferredBuilds.map((b) => {
                       const active = b.id === selectedBuild.id;
                       const isLearned = learnedBuildInfo && learnedBuildInfo.build.id === b.id;
                       return (
                         <button
                           key={b.id}
                           type="button"
-                          className={`vodka-preset-tile ${active ? 'active' : ''}`}
+                          className={`v31-qb-preset ${active ? 'active' : ''}`}
                           onClick={() => handleSelectBuild(b.id)}
                         >
-                          <span className="vodka-preset-wm" aria-hidden="true">0{idx + 1}</span>
-                          <span className="vodka-preset-name">
+                          <span style={{ fontSize: 12.5, fontWeight: 700 }}>
                             {isLearned ? '★ ' : ''}
                             {b.name}
                           </span>
-                          <span className="vodka-preset-badge">{b.badge || b.damageType}</span>
+                          <span style={{ fontSize: 10.5, opacity: 0.72 }}>{b.badge || b.damageType}</span>
                         </button>
                       );
                     })}
                   </div>
 
                   {/* ITEMS & SKILL ORDER */}
-                  <div className="card-surface clean-build-box">
+                  <div className="v31-card clean-build-box">
                     <div className="clean-items-grid">
                       {[
                         ['Core Build', selectedBuild.core || []],
@@ -3321,7 +3415,7 @@ export default function App() {
 
                   {/* PASSIVE ONLY (NO NOTATKA, NO PRISMATIC/GOLD/SILVER BLOCK) */}
                   {champPassive && champPassive.name && (
-                    <div className="card-surface champ-mechanics-card">
+                    <div className="v31-card">
                       <div className="champ-passive-box">
                         {champPassive.icon && (
                           <img src={champPassive.icon} alt={champPassive.name} className="champ-passive-ico" />
@@ -3339,6 +3433,7 @@ export default function App() {
                   )}
                 </div>
               )}
+              </div>
             </div>
           </div>,
           document.body

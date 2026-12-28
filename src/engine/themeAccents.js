@@ -6,59 +6,59 @@
 
 export const SURFACE_PRESETS = [
   {
-    id: 'elevated_slate',
-    name: 'Grafit Matowy (Domyślny)',
-    desc: 'Matowy ciemny grafit z czytelnymi kartami i ostrymi krawędziami.',
-    canvas: '#13161d',
-    card: '#1b1f29',
-    elevated: '#242937',
-    subtle: '#2c3242',
-    border: '#323a4c',
-    borderStrong: '#444f66'
-  },
-  {
-    id: 'graphite',
-    name: 'Grafit Studio',
-    desc: 'Neutralny, miękki grafit o wyższej jasności — idealny na długie sesje.',
-    canvas: '#14171d',
-    card: '#1d222b',
-    elevated: '#272e3a',
-    subtle: '#313948',
-    border: '#3a4456',
-    borderStrong: '#4e5b73'
-  },
-  {
-    id: 'midnight',
-    name: 'Północny Indygo',
-    desc: 'Subtelna granatowo-indygo głębia inspirowana nowoczesnym klientem gry.',
-    canvas: '#0d1221',
-    card: '#151c31',
-    elevated: '#1e2742',
-    subtle: '#283354',
-    border: '#313f66',
-    borderStrong: '#46588a'
+    id: 'cinematic',
+    name: 'Cinematic',
+    desc: 'Głęboki antracyt #111214 / #1e1f22 — styl Discord × Cinematic Art.',
+    canvas: '#111214',
+    card: '#1e1f22',
+    elevated: '#2b2d31',
+    subtle: '#35373c',
+    border: '#2c2e33',
+    borderStrong: '#3f424a'
   },
   {
     id: 'oled_black',
-    name: 'Czysty OLED',
-    desc: 'Głęboka czerń #07080c dla fanów maksymalnego kontrastu.',
-    canvas: '#07080c',
-    card: '#10121a',
-    elevated: '#181c26',
-    subtle: '#222736',
-    border: '#282f40',
-    borderStrong: '#3b455c'
+    name: 'OLED',
+    desc: 'Czysta głęboka czerń #090a0c z miękkimi ciemnymi kartami.',
+    canvas: '#090a0c',
+    card: '#121317',
+    elevated: '#1c1e24',
+    subtle: '#262932',
+    border: '#23262f',
+    borderStrong: '#343946'
+  },
+  {
+    id: 'elevated_slate',
+    name: 'Slate',
+    desc: 'Chłodniejszy matowy grafit o wyższym kontraście kart.',
+    canvas: '#14171f',
+    card: '#1d212b',
+    elevated: '#272c39',
+    subtle: '#313848',
+    border: '#2f3646',
+    borderStrong: '#434d63'
+  },
+  {
+    id: 'outbound',
+    name: 'Outbound',
+    desc: 'Ciepły, miękki grafit o spokojnym kontraście na długie sesje.',
+    canvas: '#161619',
+    card: '#212126',
+    elevated: '#2c2c33',
+    subtle: '#373740',
+    border: '#32323b',
+    borderStrong: '#474754'
   },
   {
     id: 'custom',
     name: 'Własne kolory',
-    desc: 'Wybierz samodzielnie kolor tła i kolor paneli poniżej.',
-    canvas: '#13161d',
-    card: '#1b1f29',
-    elevated: '#242937',
-    subtle: '#2c3242',
-    border: '#323a4c',
-    borderStrong: '#444f66'
+    desc: 'Wybierz samodzielnie kolor tła i kolor paneli.',
+    canvas: '#111214',
+    card: '#1e1f22',
+    elevated: '#2b2d31',
+    subtle: '#35373c',
+    border: '#2c2e33',
+    borderStrong: '#3f424a'
   }
 ];
 
@@ -85,15 +85,14 @@ export function normalizeUiSkin() {
 }
 
 export const ACCENT_PRESETS = [
-  { id: 'champion', label: 'Auto (Bohater)', hex: null },
-  { id: 'argb', label: 'ARGB Płynny', hex: null },
-  { id: 'amethyst', label: 'Chaos Fiolet', hex: '#a855f7' },
+  { id: 'white', label: 'Biały', hex: '#f2f3f5' },
+  { id: 'champion', label: 'Auto (Postać)', hex: null },
+  { id: 'amethyst', label: 'Fiolet', hex: '#a855f7' },
   { id: 'emerald', label: 'Szmaragd', hex: '#10b981' },
   { id: 'sky', label: 'Błękit', hex: '#38bdf8' },
-  { id: 'hextech', label: 'Złoto Hextech', hex: '#f59e0b' },
+  { id: 'hextech', label: 'Złoto', hex: '#f59e0b' },
   { id: 'crimson', label: 'Karmazyn', hex: '#f43f5e' },
-  { id: 'titanium', label: 'Tytanowy', hex: '#e2e8f0' },
-  { id: 'custom', label: 'Własny kolor', hex: null }
+  { id: 'custom', label: 'Własny', hex: null }
 ];
 
 const CHAMPION_PALETTES = {
@@ -211,37 +210,44 @@ export function applyToneToHex(hex, brightness = 100, contrast = 100) {
 }
 
 export function resolveSurfaceTokens(settings = {}) {
-  const presetId = settings.surfacePreset || 'elevated_slate';
+  const rawPresetId = settings.surfacePreset || 'cinematic';
+  const presetId =
+    rawPresetId === 'graphite'
+      ? 'cinematic'
+      : rawPresetId === 'midnight'
+      ? 'elevated_slate'
+      : rawPresetId;
   const preset = SURFACE_PRESETS.find((p) => p.id === presetId) || SURFACE_PRESETS[0];
   const brightness = Number(settings.toneBrightness ?? 100);
   const contrast = Number(settings.toneContrast ?? 100);
+  const borderStyle = settings.borderStyle || 'hairline';
 
   let canvas = preset.canvas;
   let card = preset.card;
   let elevated = preset.elevated;
   let subtle = preset.subtle;
-  let border = preset.border;
-  let borderStrong = preset.borderStrong;
 
   if (presetId === 'custom') {
-    canvas = isHex6(settings.customCanvasHex) ? settings.customCanvasHex.trim() : '#13161d';
+    canvas = isHex6(settings.customCanvasHex) ? settings.customCanvasHex.trim() : '#111214';
     card = isHex6(settings.customCardHex) ? settings.customCardHex.trim() : mixHex(canvas, '#ffffff', 0.055);
     elevated = mixHex(card, '#ffffff', 0.065);
     subtle = mixHex(card, '#ffffff', 0.12);
-    border = mixHex(card, '#cbd5e1', 0.16);
-    borderStrong = mixHex(card, '#e2e8f0', 0.28);
   }
 
   canvas = applyToneToHex(canvas, brightness, contrast);
   card = applyToneToHex(card, brightness, contrast);
   elevated = applyToneToHex(elevated, brightness, contrast);
   subtle = applyToneToHex(subtle, brightness, contrast);
-  border = applyToneToHex(border, brightness, contrast);
-  borderStrong = applyToneToHex(borderStrong, brightness, contrast);
 
   const { r, g, b } = hexToRgb(canvas);
   const canvasLum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
   const isLightCanvas = canvasLum > 0.56;
+
+  // Quiet hairline borders by default (Variant B), adjustable via borderStyle
+  const bAlpha1 = borderStyle === 'strong' ? 0.14 : borderStyle === 'soft' ? 0.095 : 0.068;
+  const bAlpha2 = borderStyle === 'strong' ? 0.22 : borderStyle === 'soft' ? 0.15 : 0.12;
+  const bAlpha3 = borderStyle === 'strong' ? 0.32 : borderStyle === 'soft' ? 0.22 : 0.18;
+  const bRgb = isLightCanvas ? '15, 23, 42' : '255, 255, 255';
 
   return {
     bg0: canvas,
@@ -249,12 +255,12 @@ export function resolveSurfaceTokens(settings = {}) {
     bg2: elevated,
     bg3: subtle,
     bgHover: isLightCanvas ? mixHex(subtle, '#000000', 0.06) : mixHex(subtle, '#ffffff', 0.06),
-    border1: border,
-    border2: borderStrong,
-    border3: isLightCanvas ? mixHex(borderStrong, '#000000', 0.18) : mixHex(borderStrong, '#ffffff', 0.16),
-    text1: isLightCanvas ? '#0f172a' : '#f4f7fb',
-    text2: isLightCanvas ? '#334155' : '#c5cedb',
-    text3: isLightCanvas ? '#64748b' : '#93a0b5'
+    border1: `rgba(${bRgb}, ${bAlpha1})`,
+    border2: `rgba(${bRgb}, ${bAlpha2})`,
+    border3: `rgba(${bRgb}, ${bAlpha3})`,
+    text1: isLightCanvas ? '#0f172a' : '#f2f3f5',
+    text2: isLightCanvas ? '#334155' : '#b5bac1',
+    text3: isLightCanvas ? '#64748b' : '#949ba4'
   };
 }
 
@@ -276,11 +282,11 @@ export function getChampionAccentHex(champion) {
   return PALETTE_HEX[group] || '#a855f7';
 }
 
-export function resolveAccentTheme(accentPreset = 'champion', champion = null, _unused = false, customHex = '') {
-  let hex = '#a855f7';
+export function resolveAccentTheme(accentPreset = 'white', champion = null, _unused = false, customHex = '') {
+  let hex = '#f2f3f5';
   const normPreset =
-    accentPreset === 'vodka'
-      ? 'titanium'
+    accentPreset === 'vodka' || accentPreset === 'titanium' || accentPreset === 'argb'
+      ? 'white'
       : accentPreset === 'prismatic'
       ? 'amethyst'
       : accentPreset === 'mint'
@@ -293,17 +299,17 @@ export function resolveAccentTheme(accentPreset = 'champion', champion = null, _
     hex = getChampionAccentHex(champion);
   } else {
     const found = ACCENT_PRESETS.find((p) => p.id === normPreset);
-    hex = found?.hex || '#a855f7';
+    hex = found?.hex || '#f2f3f5';
   }
   const { r, g, b } = hexToRgb(hex);
   const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
   return {
     hex,
     rgb: `${r}, ${g}, ${b}`,
-    ink: lum > 0.58 ? '#0b0e14' : '#ffffff',
-    soft: `rgba(${r}, ${g}, ${b}, 0.14)`,
-    border: `rgba(${r}, ${g}, ${b}, 0.42)`,
-    glow: `rgba(${r}, ${g}, ${b}, 0.22)`
+    ink: lum > 0.58 ? '#111214' : '#ffffff',
+    soft: `rgba(${r}, ${g}, ${b}, 0.12)`,
+    border: `rgba(${r}, ${g}, ${b}, 0.34)`,
+    glow: `rgba(${r}, ${g}, ${b}, 0.16)`
   };
 }
 
@@ -348,20 +354,15 @@ export function applyUiSkinToDocument(_uiSkin = 'obsidian', surfaceStyle = 'obsi
 }
 
 export function applyAccentThemeToDocument(
-  accentPreset = 'champion',
+  accentPreset = 'white',
   champion = null,
-  useArgbIdle = false,
+  _useArgbIdle = false,
   _uiSkin = 'obsidian',
   customHex = ''
 ) {
   if (typeof document === 'undefined') return null;
   const root = document.documentElement;
-  const isArgb = accentPreset === 'argb' || (accentPreset === 'champion' && useArgbIdle);
-  root.classList.toggle('argb-active', isArgb);
-  if (isArgb) {
-    applyHexVars(root, ARGB_PALETTE[0]);
-    return { hex: ARGB_PALETTE[0], argb: true };
-  }
+  root.classList.remove('argb-active');
   const theme = resolveAccentTheme(accentPreset, champion, false, customHex);
   applyHexVars(root, theme.hex, theme.ink);
   return theme;
@@ -374,7 +375,7 @@ export function applyAccentThemeToDocument(
 export function applyThemeToDocument(settings = {}, champion = null, useArgbIdle = false) {
   if (typeof document === 'undefined') return null;
   const root = document.documentElement;
-  applyUiSkinToDocument('obsidian', settings.surfaceStyle || 'obsidian_glow');
+  applyUiSkinToDocument('obsidian', settings.surfaceStyle || 'obsidian_pure');
   const tokens = resolveSurfaceTokens(settings);
 
   root.style.setProperty('--bg-0', tokens.bg0);
@@ -398,10 +399,31 @@ export function applyThemeToDocument(settings = {}, champion = null, useArgbIdle
   root.style.setProperty('--text-secondary', tokens.text2);
   root.style.setProperty('--text-muted', tokens.text3);
 
+  // Variant B Appearance Customization attributes (safe, zero CSS filter!)
+  root.dataset.borderStyle = settings.borderStyle || 'hairline';
+  root.dataset.radius = settings.uiRadius || 'balanced';
+  root.dataset.density = settings.uiDensity || 'comfortable';
+  const animLevel =
+    settings.enableUiAnimations === false
+      ? 'eco'
+      : settings.animationLevel || 'full';
+  root.dataset.anim = animLevel;
+  const scaleNum = Number(settings.uiScale || 100);
+  const clampedScale = [90, 100, 110].includes(scaleNum) ? scaleNum : 100;
+  root.dataset.uiScale = String(clampedScale);
+  root.style.setProperty('--ui-scale', String(clampedScale / 100));
+
+  const rCard =
+    settings.uiRadius === 'sharp' ? '6px' : settings.uiRadius === 'soft' ? '16px' : '12px';
+  const rCtrl =
+    settings.uiRadius === 'sharp' ? '4px' : settings.uiRadius === 'soft' ? '12px' : '8px';
+  root.style.setProperty('--radius-card', rCard);
+  root.style.setProperty('--radius-ctrl', rCtrl);
+
   return applyAccentThemeToDocument(
-    settings.accentTheme || 'champion',
+    settings.accentTheme || 'white',
     champion,
-    useArgbIdle,
+    false,
     'obsidian',
     settings.customAccentHex || ''
   );

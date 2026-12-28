@@ -87,6 +87,8 @@ pub struct OwnedSkin {
     pub skin_num: i64,
     pub name: String,
     pub is_chroma: bool,
+    #[serde(default)]
+    pub colors: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -2187,8 +2189,9 @@ pub async fn lcu_get_friend_preview(
     empty
 }
 
-/// 1-click Play Again from Post-Game screen + automatically start matchmaking queue!
-pub async fn lcu_play_again(client: &Client) -> LobbyActionResult {
+/// Return to party lobby from Post-Game screen.
+/// ONLY starts matchmaking queue when `auto_start_queue` is explicitly `true` (default: `false`!).
+pub async fn lcu_play_again(client: &Client, auto_start_queue: bool) -> LobbyActionResult {
     let lock = match read_lockfile() {
         Some(l) => l,
         None => {
@@ -2217,23 +2220,25 @@ pub async fn lcu_play_again(client: &Client) -> LobbyActionResult {
         Err(e) => {
             return LobbyActionResult {
                 ok: false,
-                message: format!("Błąd LCU podczas Zagraj ponownie: {}", e),
+                message: format!("Błąd LCU podczas powrotu do pokoju: {}", e),
             };
         }
     }
 
-    // Brief wait so lobby initializes, then try starting matchmaking search immediately!
-    tokio::time::sleep(Duration::from_millis(450)).await;
-    let search_res = lcu_toggle_queue(client, true).await;
-    if search_res.ok {
-        return LobbyActionResult {
-            ok: true,
-            message: "✓ Uruchomiono nową kolejkę (Zagraj ponownie)!".to_string(),
-        };
+    if auto_start_queue {
+        tokio::time::sleep(Duration::from_millis(450)).await;
+        let search_res = lcu_toggle_queue(client, true).await;
+        if search_res.ok {
+            return LobbyActionResult {
+                ok: true,
+                message: "✓ Uruchomiono nową kolejkę (Zagraj ponownie)!".to_string(),
+            };
+        }
     }
+
     LobbyActionResult {
         ok: true,
-        message: "✓ Wrócono do pokoju — możesz rozpocząć szukanie meczu!".to_string(),
+        message: "✓ Wrócono do poczekalni (bez uruchamiania kolejki)".to_string(),
     }
 }
 
@@ -2777,10 +2782,11 @@ async fn fetch_owned_skins(client: &Client, base_url: &str, auth_header: &str) -
                     skin_num: sid % 1000,
                     name: sname.clone(),
                     is_chroma: false,
+                    colors: Vec::new(),
                 });
             }
 
-            // Also include any owned Chromas under childSkins!
+            // Also include any owned Chromas under childSkins (with real LCU hex colors)!
             if let Some(children) = s.get("childSkins").and_then(|v| v.as_array()) {
                 for ch in children {
                     let cid = ch.get("id").and_then(|v| v.as_i64()).unwrap_or(0);
@@ -2791,11 +2797,28 @@ async fn fetch_owned_skins(client: &Client, base_url: &str, auth_header: &str) -
                             .filter(|n| !n.is_empty())
                             .map(|n| n.to_string())
                             .unwrap_or_else(|| format!("{} (Barwa #{})", sname, cid % 100));
+                        let colors: Vec<String> = ch
+                            .get("colors")
+                            .and_then(|v| v.as_array())
+                            .map(|arr| {
+                                arr.iter()
+                                    .filter_map(|c| c.as_str())
+                                    .map(|s| s.trim().to_string())
+                                    .filter(|s| {
+                                        s.starts_with('#')
+                                            && (s.len() == 7 || s.len() == 4)
+                                            && s[1..].bytes().all(|b| b.is_ascii_hexdigit())
+                                    })
+                                    .take(2)
+                                    .collect()
+                            })
+                            .unwrap_or_default();
                         out.push(OwnedSkin {
                             id: cid,
                             skin_num: sid % 1000, // use parent splash num for thumbnail
                             name: cname,
                             is_chroma: true,
+                            colors,
                         });
                     }
                 }

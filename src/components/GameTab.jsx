@@ -403,16 +403,38 @@ const GameTab = React.memo(function GameTab({
     return { augHits };
   }, [quickSearch, rankedAugments]);
 
-  // Remember the last equipped skinNum for the active champion (persists Champ Select -> In-Game!)
+  // Resolve equipped base skinNum from (1) explicit selectedSkinNum (LCU / Live Client / restored session),
+  // (2) Live Client Data allPlayers[].skinId for self, (3) ownedSkins lookup for chromas, (4) selectedSkinId % 1000!
   const [heroSplashBroken, setHeroSplashBroken] = useState(false);
+  const myRosterSkinId = useMemo(() => {
+    const meRow = (allyRoster || []).find((p) => p.isMe);
+    return typeof meRow?.skinId === 'number' && meRow.skinId > 0 ? meRow.skinId : 0;
+  }, [allyRoster]);
+
   const equippedSkinNum = useMemo(() => {
+    if (
+      typeof leagueStatus?.selectedSkinNum === 'number' &&
+      Number.isFinite(leagueStatus.selectedSkinNum) &&
+      leagueStatus.selectedSkinNum >= 0
+    ) {
+      return leagueStatus.selectedSkinNum;
+    }
+    if (myRosterSkinId > 0) return myRosterSkinId;
     const sid = Number(leagueStatus?.selectedSkinId || 0);
     const ck = Number(champion?.key || 0);
     if (sid >= 1000 && ck > 0 && Math.floor(sid / 1000) === ck) {
+      const matched = (leagueStatus?.ownedSkins || []).find((sk) => Number(sk.id) === sid);
+      if (matched && typeof matched.skinNum === 'number') return matched.skinNum;
       return sid % 1000;
     }
     return 0;
-  }, [leagueStatus?.selectedSkinId, champion?.key]);
+  }, [
+    leagueStatus?.selectedSkinNum,
+    leagueStatus?.selectedSkinId,
+    leagueStatus?.ownedSkins,
+    myRosterSkinId,
+    champion?.key
+  ]);
 
   useEffect(() => {
     setHeroSplashBroken(false);

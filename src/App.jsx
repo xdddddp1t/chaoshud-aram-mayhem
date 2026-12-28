@@ -174,6 +174,8 @@ export default function App() {
   const [championId, setChampionId] = useState('Malphite');
   const [buildId, setBuildId] = useState('');
   const [pickedAugmentIds, setPickedAugmentIds] = useState([]);
+  const [sessionSkinNum, setSessionSkinNum] = useState(null);
+  const [sessionSkinId, setSessionSkinId] = useState(null);
   const [enemyIds, setEnemyIds] = useState([]);
   const [liveScannedIds, setLiveScannedIds] = useState([]);
   const [settings, setSettings] = useState(loadFallbackSettings);
@@ -1320,6 +1322,8 @@ export default function App() {
         localStorage.removeItem('chaoshub_active_cards_v1');
       } catch (_) {}
       setChampExplicitlySet(false);
+      setSessionSkinNum(null);
+      setSessionSkinId(null);
       setAugSearch('');
       setAugRarity('ALL');
       setAugFilter('ALL');
@@ -1395,6 +1399,16 @@ export default function App() {
         setBuildId((prev) => prev || inferredBuildId);
       }
 
+      // Track equipped base skinNum / skinId across Champ Select -> Loading -> InProgress!
+      if (st.phase === 'champ_select' || st.phase === 'in_game') {
+        if (typeof st.selectedSkinNum === 'number' && Number.isFinite(st.selectedSkinNum)) {
+          setSessionSkinNum(st.selectedSkinNum);
+        }
+        if (typeof st.selectedSkinId === 'number' && st.selectedSkinId > 0) {
+          setSessionSkinId(st.selectedSkinId);
+        }
+      }
+
       // Mid-game session recovery
       if (st.phase === 'in_game') {
         const matchKey = `${detected.id}__${[...mappedEnemies].sort().join(',')}`;
@@ -1414,6 +1428,12 @@ export default function App() {
             if (saved.buildId) {
               manualBuildSelectedRef.current = true;
               setBuildId(saved.buildId);
+            }
+            if (typeof saved.selectedSkinNum === 'number' && Number.isFinite(saved.selectedSkinNum)) {
+              setSessionSkinNum((cur) => (cur != null && cur > 0 ? cur : saved.selectedSkinNum));
+            }
+            if (typeof saved.selectedSkinId === 'number' && saved.selectedSkinId > 0) {
+              setSessionSkinId((cur) => (cur || saved.selectedSkinId));
             }
             showToast(`Przywrócono stan meczu: ${detected.name}`);
             return true;
@@ -1457,16 +1477,27 @@ export default function App() {
 
   useEffect(() => {
     const activeMatchPhase =
+      leagueStatus.phase === 'champ_select' ||
       leagueStatus.phase === 'in_game' ||
       leagueStatus.phase === 'loading' ||
       leagueStatus.phase === 'reconnect';
     if (!activeMatchPhase) return;
     const matchKey = `${championId}__${[...enemyIds].sort().join(',')}`;
+    const resolvedSkinNum =
+      typeof leagueStatus.selectedSkinNum === 'number'
+        ? leagueStatus.selectedSkinNum
+        : sessionSkinNum;
+    const resolvedSkinId =
+      typeof leagueStatus.selectedSkinId === 'number' && leagueStatus.selectedSkinId > 0
+        ? leagueStatus.selectedSkinId
+        : sessionSkinId;
     const sessionPayload = {
       matchKey,
       championId,
       buildId,
       pickedAugmentIds: pickedAugmentIds.slice(0, 5),
+      selectedSkinNum: resolvedSkinNum,
+      selectedSkinId: resolvedSkinId,
       updatedAt: Date.now()
     };
     try {
@@ -1475,7 +1506,17 @@ export default function App() {
     if (rustBridge.isDesktop) {
       rustBridge.saveMatchSession(sessionPayload);
     }
-  }, [leagueStatus.phase, championId, buildId, pickedAugmentIds, enemyIds]);
+  }, [
+    leagueStatus.phase,
+    leagueStatus.selectedSkinNum,
+    leagueStatus.selectedSkinId,
+    sessionSkinNum,
+    sessionSkinId,
+    championId,
+    buildId,
+    pickedAugmentIds,
+    enemyIds
+  ]);
 
   const champion = useMemo(() => getChampionById(championId), [championId]);
 
@@ -2669,15 +2710,29 @@ export default function App() {
   );
 
   const effectiveLeagueStatus = useMemo(() => {
+    let next = leagueStatus;
     if (
-      leagueStatus.honorBallot &&
+      next.honorBallot &&
       dismissedHonorGameId != null &&
-      (dismissedHonorGameId === -1 || leagueStatus.honorBallot.gameId === dismissedHonorGameId)
+      (dismissedHonorGameId === -1 || next.honorBallot.gameId === dismissedHonorGameId)
     ) {
-      return { ...leagueStatus, honorBallot: null };
+      next = { ...next, honorBallot: null };
     }
-    return leagueStatus;
-  }, [leagueStatus, dismissedHonorGameId]);
+    const mergedSkinNum =
+      typeof next.selectedSkinNum === 'number' && next.selectedSkinNum > 0
+        ? next.selectedSkinNum
+        : sessionSkinNum != null
+        ? sessionSkinNum
+        : next.selectedSkinNum ?? null;
+    const mergedSkinId =
+      typeof next.selectedSkinId === 'number' && next.selectedSkinId > 0
+        ? next.selectedSkinId
+        : sessionSkinId ?? next.selectedSkinId ?? null;
+    if (mergedSkinNum !== next.selectedSkinNum || mergedSkinId !== next.selectedSkinId) {
+      next = { ...next, selectedSkinNum: mergedSkinNum, selectedSkinId: mergedSkinId };
+    }
+    return next;
+  }, [leagueStatus, dismissedHonorGameId, sessionSkinNum, sessionSkinId]);
 
   const filteredChampions = useMemo(() => {
     const q = champSearch.trim().toLowerCase();

@@ -189,6 +189,8 @@ pub struct LiveRosterPlayer {
     pub summoner_spell_1: String,
     pub summoner_spell_2: String,
     pub items: Vec<i64>,
+    #[serde(default)]
+    pub skin_id: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -478,6 +480,8 @@ pub struct LeagueStatus {
     pub champion_key: Option<i64>,
     pub champion_name: Option<String>,
     pub selected_skin_id: Option<i64>,
+    #[serde(default)]
+    pub selected_skin_num: Option<i64>,
     pub owned_skins: Vec<OwnedSkin>,
     pub spell1_id: Option<i64>,
     pub spell2_id: Option<i64>,
@@ -523,6 +527,7 @@ impl LeagueStatus {
             && self.champion_key == other.champion_key
             && self.champion_name == other.champion_name
             && self.selected_skin_id == other.selected_skin_id
+            && self.selected_skin_num == other.selected_skin_num
             && self.owned_skins == other.owned_skins
             && self.spell1_id == other.spell1_id
             && self.spell2_id == other.spell2_id
@@ -568,6 +573,7 @@ impl Default for LeagueStatus {
             champion_key: None,
             champion_name: None,
             selected_skin_id: None,
+            selected_skin_num: None,
             owned_skins: Vec::new(),
             spell1_id: None,
             spell2_id: None,
@@ -635,6 +641,7 @@ pub struct ChampSelectCache {
     pub cached_game_id: Option<i64>,
     pub game_id_fetched_at: Option<Instant>,
     pub cached_selected_skin_id: Option<i64>,
+    pub cached_selected_skin_num: Option<i64>,
     pub champ_names: HashMap<i64, String>,
     pub last_in_champ_select: bool,
     pub last_was_in_game: bool,
@@ -5758,6 +5765,7 @@ pub async fn poll_league_once_ex(
                                 summoner_spell_1: normalize_summoner_spell_label(sp1_raw),
                                 summoner_spell_2: normalize_summoner_spell_label(sp2_raw),
                                 items: p_items,
+                                skin_id: p.get("skinID").and_then(|v| v.as_i64()).unwrap_or(0),
                             });
                         }
                     }
@@ -5894,6 +5902,15 @@ pub async fn poll_league_once_ex(
                         .and_then(|v| v.as_f64())
                         .unwrap_or(0.0) as u64;
 
+                    let live_skin_num = me
+                        .and_then(|p| p.get("skinID"))
+                        .and_then(|v| v.as_i64())
+                        .filter(|&x| x >= 0);
+                    let resolved_in_game_skin_num = cache.cached_selected_skin_num.or(live_skin_num);
+                    if cache.cached_selected_skin_num.is_none() && live_skin_num.is_some() {
+                        cache.cached_selected_skin_num = live_skin_num;
+                    }
+
                         cache.last_was_in_game = true;
                         return (
                             LeagueStatus {
@@ -5908,6 +5925,7 @@ pub async fn poll_league_once_ex(
                                     .and_then(|v| v.as_str())
                                     .map(|s| s.to_string()),
                                 selected_skin_id: cache.cached_selected_skin_id,
+                                selected_skin_num: resolved_in_game_skin_num,
                                 enemy_champions: enemies,
                                 enemy_items,
                                 ally_champions: allies,
@@ -5938,6 +5956,7 @@ pub async fn poll_league_once_ex(
         cache.cached_game_id = None;
         if !matches!(prechecked_raw_phase.as_deref(), Some("ChampSelect")) {
             cache.cached_selected_skin_id = None;
+            cache.cached_selected_skin_num = None;
         }
     }
 
@@ -6425,6 +6444,18 @@ pub async fn poll_league_once_ex(
                 }
 
                 let has_offered = !offered_keys.is_empty();
+                // Resolve true base skinNum (handles chromas whose `selectedSkinId % 1000` is NOT a valid DDragon splash!)
+                let selected_skin_num = selected_skin_id.map(|sid| {
+                    owned_skins
+                        .iter()
+                        .find(|sk| sk.id == sid)
+                        .map(|sk| sk.skin_num)
+                        .unwrap_or(sid % 1000)
+                });
+                if selected_skin_num.is_some() {
+                    cache.cached_selected_skin_num = selected_skin_num;
+                }
+
                 return (
                     LeagueStatus {
                         connected: true,
@@ -6435,6 +6466,7 @@ pub async fn poll_league_once_ex(
                         champion_key: champ_id,
                         champion_name: champ_id.and_then(|id| cache.champ_names.get(&id).cloned()),
                         selected_skin_id,
+                        selected_skin_num,
                         owned_skins,
                         spell1_id,
                         spell2_id,

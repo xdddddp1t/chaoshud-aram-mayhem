@@ -1,6 +1,6 @@
 {
   "name": "mayhem-overlay",
-  "version": "0.34.0-beta.1",
+  "version": "0.34.0-beta.2",
   "description": "ChaosHub — ARAM: Mayhem desktop companion & in-game overlay written in Rust (Tauri v2)",
   "scripts": {
     "dev:web": "vite",

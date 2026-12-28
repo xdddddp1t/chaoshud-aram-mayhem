@@ -23,26 +23,27 @@ import omnivampIcon from '../assets/lol-stats/omnivamp.png';
  * Official 1:1 League of Legends in-game stat icons bundled locally (0 ms load, zero network requests).
  * grievous renders as a flat monochrome #e6dfca silhouette matching the rest of the LoL stat icon set.
  */
+// v0.50 Official 1:1 League of Legends in-game stat colors
 const STAT_META = {
-  ap: { color: '#a78bfa', title: 'Moc Umiejętności (AP)', src: apIcon },
-  ad: { color: '#fb923c', title: 'Obrażenia od Ataku (AD)', src: adIcon },
-  armor: { color: '#facc15', title: 'Pancerz (Armor)', src: armorIcon },
-  mr: { color: '#38bdf8', title: 'Odporność na Magię (MR)', src: mrIcon },
-  hp: { color: '#4ade80', title: 'Zdrowie (HP)', src: hpIcon },
-  as: { color: '#fde047', title: 'Prędkość Ataku (AS)', src: asIcon },
-  ah: { color: '#22d3ee', title: 'Przyspieszenie Umiejętności (AH)', src: ahIcon },
-  crit: { color: '#f87171', title: 'Szansa na Trafienie Krytyczne (Crit)', src: critIcon },
-  ms: { color: '#93c5fd', title: 'Prędkość Ruchu (MS)', src: msIcon },
-  lethality: { color: '#fb7185', title: 'Destrukcja / Przebicie Pancerza', src: lethalityIcon },
-  mpen: { color: '#c084fc', title: 'Przebicie Odporności na Magię', src: mpenIcon },
-  lifesteal: { color: '#f43f5e', title: 'Kradzież Życia / Wszechwampiryzm', src: lifestealIcon },
-  omnivamp: { color: '#fb7185', title: 'Wszechwampiryzm (Omnivamp)', src: omnivampIcon },
-  grievous: { color: '#f87171', title: 'Głębokie Rany (Anti-Heal)' },
-  tenacity: { color: '#a5b4fc', title: 'Nieustępliwość (Tenacity)', src: tenacityIcon },
-  mana: { color: '#60a5fa', title: 'Mana / Regeneracja Many', src: manaIcon },
-  heal: { color: '#34d399', title: 'Siła Leczenia i Tarcz', src: healIcon },
-  range: { color: '#818cf8', title: 'Zasięg Ataku', src: rangeIcon },
-  gold: { color: '#fbbf24', title: 'Złoto', src: goldIcon }
+  ap: { color: '#786cff', title: 'Moc Umiejętności (AP)', src: apIcon },
+  ad: { color: '#f09236', title: 'Obrażenia od Ataku (AD)', src: adIcon },
+  armor: { color: '#f2c94c', title: 'Pancerz (Armor)', src: armorIcon },
+  mr: { color: '#52c4ff', title: 'Odporność na Magię (MR)', src: mrIcon },
+  hp: { color: '#39d353', title: 'Zdrowie (HP)', src: hpIcon },
+  as: { color: '#f6d465', title: 'Prędkość Ataku (AS)', src: asIcon },
+  ah: { color: '#64d2ff', title: 'Przyspieszenie Umiejętności (AH)', src: ahIcon },
+  crit: { color: '#e5534b', title: 'Szansa na Trafienie Krytyczne (Crit)', src: critIcon },
+  ms: { color: '#f5f5f5', title: 'Prędkość Ruchu (MS)', src: msIcon },
+  lethality: { color: '#e85d75', title: 'Destrukcja / Przebicie Pancerza', src: lethalityIcon },
+  mpen: { color: '#b77bff', title: 'Przebicie Odporności na Magię', src: mpenIcon },
+  lifesteal: { color: '#e04f5f', title: 'Kradzież Życia / Wszechwampiryzm', src: lifestealIcon },
+  omnivamp: { color: '#e85d75', title: 'Wszechwampiryzm (Omnivamp)', src: omnivampIcon },
+  grievous: { color: '#e5534b', title: 'Głębokie Rany (Anti-Heal)' },
+  tenacity: { color: '#9aa8ff', title: 'Nieustępliwość (Tenacity)', src: tenacityIcon },
+  mana: { color: '#3b9eff', title: 'Mana / Regeneracja Many', src: manaIcon },
+  heal: { color: '#4ce0a0', title: 'Siła Leczenia i Tarcz', src: healIcon },
+  range: { color: '#b8c4ff', title: 'Zasięg Ataku', src: rangeIcon },
+  gold: { color: '#f2c94c', title: 'Złoto', src: goldIcon }
 };
 
 export function getStatColor(stat) {

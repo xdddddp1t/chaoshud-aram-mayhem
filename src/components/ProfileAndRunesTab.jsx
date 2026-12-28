@@ -240,6 +240,84 @@ function ProfileAndRunesTab({
     }
   };
 
+  const [sessionSummary, setSessionSummary] = useState(null);
+
+  // v0.50 Compute "Dzisiaj / w tej sesji" summary in Rust (`stats_engine.rs`) with instant JS fallback
+  useEffect(() => {
+    let alive = true;
+    const list = Array.isArray(matchHistory) ? matchHistory : [];
+    const fallbackCompute = () => {
+      const cutoff = Date.now() - 12 * 3600 * 1000;
+      let games = 0;
+      let wins = 0;
+      let losses = 0;
+      let kdaSum = 0;
+      const cMap = {};
+      const aMap = {};
+      for (const m of list) {
+        const rawTs = Number(m.playedAt || m.timestamp || m.endedAt || 0);
+        const tsMs = rawTs > 0 && rawTs < 1e10 ? rawTs * 1000 : rawTs;
+        if (tsMs < cutoff) continue;
+        const w = m.result === 'Win';
+        const l = m.result === 'Lose';
+        if (!w && !l) continue;
+        games++;
+        if (w) wins++;
+        else losses++;
+        const kda = (Number(m.kills || 0) + Number(m.assists || 0)) / Math.max(1, Number(m.deaths || 0));
+        kdaSum += kda;
+        if (m.championId) {
+          cMap[m.championId] = cMap[m.championId] || { g: 0, w: 0, kda: 0 };
+          cMap[m.championId].g++;
+          if (w) cMap[m.championId].w++;
+          cMap[m.championId].kda += kda;
+        }
+        for (const aid of m.pickedAugmentIds || []) {
+          if (aid) aMap[aid] = (aMap[aid] || 0) + 1;
+        }
+      }
+      const bestC = Object.entries(cMap).sort((a, b) => b[1].w - a[1].w || b[1].kda - a[1].kda)[0];
+      const topA = Object.entries(aMap).sort((a, b) => b[1] - a[1])[0];
+      return {
+        games,
+        wins,
+        losses,
+        winrate: games > 0 ? Math.round((wins / games) * 100) : null,
+        avgKda: games > 0 ? (kdaSum / games).toFixed(1) : null,
+        bestChampionId: bestC ? bestC[0] : null,
+        bestChampionGames: bestC ? bestC[1].g : 0,
+        bestChampionWr: bestC ? Math.round((bestC[1].w / Math.max(1, bestC[1].g)) * 100) : null,
+        topAugmentId: topA ? topA[0] : null,
+        topAugmentGames: topA ? topA[1] : 0
+      };
+    };
+
+    if (rustBridge.isDesktop && list.length > 0) {
+      const payload = list.map((m) => ({
+        championId: String(m.championId || ''),
+        result: String(m.result || ''),
+        kills: Number(m.kills || 0),
+        deaths: Number(m.deaths || 0),
+        assists: Number(m.assists || 0),
+        playedAt: Number(m.playedAt || m.timestamp || m.endedAt || 0),
+        pickedAugmentIds: Array.isArray(m.pickedAugmentIds) ? m.pickedAugmentIds : []
+      }));
+      rustBridge
+        .computeSessionSummary(payload, 12 * 3600)
+        .then((res) => {
+          if (alive) setSessionSummary(res || fallbackCompute());
+        })
+        .catch(() => {
+          if (alive) setSessionSummary(fallbackCompute());
+        });
+    } else {
+      setSessionSummary(fallbackCompute());
+    }
+    return () => {
+      alive = false;
+    };
+  }, [matchHistory]);
+
   return (
     <div className="v31-page tab-view-enter">
       {/* 1. CLEAN PROFILE HERO BANNER (1:1 WITH MOCKUP 8. PROFIL) */}
@@ -480,6 +558,64 @@ function ProfileAndRunesTab({
           )}
         </section>
 
+        {/* v0.50 RUST-POWERED SESSION SUMMARY CARD ("Dzisiaj / w tej sesji") */}
+        <section className="v31-card v50-session-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="v31-row-between">
+            <span className="v31-label">Dzisiaj / w tej sesji (ostatnie 12h)</span>
+            {sessionSummary?.games > 0 && (
+              <span className="v31-chip" style={{ height: 22, fontSize: 11 }}>
+                {sessionSummary.wins}W – {sessionSummary.losses}L
+              </span>
+            )}
+          </div>
+          {!sessionSummary || sessionSummary.games === 0 ? (
+            <div className="v31-muted" style={{ fontSize: 12 }}>
+              Rozegraj pierwszy mecz w tej sesji — tutaj pojawi się bilans W/L, WR%, najlepszy bohater i najczęstsza karta.
+            </div>
+          ) : (() => {
+            const bestCh = sessionSummary.bestChampionId ? getChampionById(sessionSummary.bestChampionId) : null;
+            const topAug = sessionSummary.topAugmentId
+              ? ALL_AUGMENTS.find((a) => a.id === sessionSummary.topAugmentId)
+              : null;
+            return (
+              <div className="v50-session-grid">
+                <div className="v50-session-kpi">
+                  <span className="v50-session-val" style={{ color: (sessionSummary.winrate ?? 0) >= 50 ? '#6ee7b7' : '#fca5a5' }}>
+                    {sessionSummary.winrate != null ? `${sessionSummary.winrate}%` : '—'}
+                  </span>
+                  <span className="v50-session-lbl">Winrate ({sessionSummary.games} gier)</span>
+                </div>
+                <div className="v50-session-kpi">
+                  <span className="v50-session-val">{sessionSummary.avgKda || '—'}</span>
+                  <span className="v50-session-lbl">Śr. KDA w sesji</span>
+                </div>
+                <div className="v50-session-kpi">
+                  <div className="v31-row" style={{ gap: 7 }}>
+                    {bestCh && (
+                      <img src={bestCh.icon} alt={bestCh.name} style={{ width: 24, height: 24, borderRadius: 6 }} onError={onIconError} />
+                    )}
+                    <span className="v50-session-val" style={{ fontSize: 13 }}>
+                      {bestCh ? `${bestCh.name} (${sessionSummary.bestChampionWr}%)` : '—'}
+                    </span>
+                  </div>
+                  <span className="v50-session-lbl">Najlepszy bohater</span>
+                </div>
+                <div className="v50-session-kpi">
+                  <div className="v31-row" style={{ gap: 7 }}>
+                    {topAug?.icon && (
+                      <img src={topAug.icon} alt="" style={{ width: 24, height: 24, borderRadius: 6 }} onError={onIconError} />
+                    )}
+                    <span className="v50-session-val" style={{ fontSize: 13 }}>
+                      {topAug ? `${topAug.namePl || topAug.name} (×${sessionSummary.topAugmentGames})` : '—'}
+                    </span>
+                  </div>
+                  <span className="v50-session-lbl">Najczęstsza karta</span>
+                </div>
+              </div>
+            );
+          })()}
+        </section>
+
         <section className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <span className="v31-label">Ostatnie mecze</span>
           {recentMatches.length === 0 ? (
@@ -568,7 +704,7 @@ function ProfileAndRunesTab({
               if (e.target === e.currentTarget) setSelectedMatch(null);
             }}
           >
-            <div className="v31-modal-card v31-match-detail-modal">
+            <div className="v31-modal-card v31-match-detail-modal v50-match-modal-frame">
               {(() => {
                 const ch = getChampionById(selectedMatch.championId);
                 const isWin = selectedMatch.result === 'Win';
@@ -640,17 +776,35 @@ function ProfileAndRunesTab({
                               ))}
                             </div>
                           )}
-                          {pickedCards.length > 0 && (
-                            <div className="v31-row" style={{ gap: 5 }}>
-                              <Sparkles size={12} color="#c084fc" />
-                              {pickedCards.map((c) => (
-                                <span key={c.id} className="v31-chip" style={{ height: 24, fontSize: 11 }}>
-                                  {c.icon && <img src={c.icon} alt="" style={{ width: 15, height: 15, borderRadius: 4 }} />}
-                                  {c.namePl || c.name}
-                                </span>
-                              ))}
-                            </div>
-                          )}
+                          {pickedCards.length > 0 && (() => {
+                            const isHlCard = (c) =>
+                              /^(heavy|power|thrash|doom|ciężki|ciezki|moc|chaos|zagłada|zaglada|pentakill)$/i.test(
+                                String(c.name || c.namePl || '').trim()
+                              );
+                            const hlCards = pickedCards.filter(isHlCard);
+                            const normCards = pickedCards.filter((c) => !isHlCard(c));
+                            return (
+                              <div className="v31-row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                                {hlCards.map((c) => (
+                                  <span key={c.id} className="v50-headliner-pill" title="Headliner">
+                                    ⚡ {c.namePl || c.name}
+                                  </span>
+                                ))}
+                                {normCards.length > 0 && <Sparkles size={12} color="#c084fc" />}
+                                {normCards.map((c) => (
+                                  <span
+                                    key={c.id}
+                                    data-rarity={c.tier || 'Gold'}
+                                    className="v31-chip v50-aug-pill"
+                                    style={{ height: 24, fontSize: 11 }}
+                                  >
+                                    {c.icon && <img src={c.icon} alt="" style={{ width: 15, height: 15, borderRadius: 4 }} />}
+                                    {c.namePl || c.name}
+                                  </span>
+                                ))}
+                              </div>
+                            );
+                          })()}
                         </div>
                       )}
 

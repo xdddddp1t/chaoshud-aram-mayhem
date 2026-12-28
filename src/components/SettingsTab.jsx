@@ -531,102 +531,9 @@ function SettingsTab({
 
       {/* INDEPENDENTLY SCROLLABLE RIGHT PANE (RESETS SCROLLTOP ON TAB SWITCH) */}
       <div ref={paneRef} className="v31-settings-pane">
-        {/* 1. WYGLĄD */}
+        {/* 1. WYGLĄD (v0.50: ONLY the 4 clean layout options; theme/accent customization deferred to v1.0) */}
         {activeCat === 'appearance' && (
           <>
-            <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div className="v31-row-between">
-                <span className="v31-title" style={{ fontSize: 14.5 }}>Motyw bazowy</span>
-                <button
-                  type="button"
-                  className="v31-btn"
-                  style={{ height: 28 }}
-                  onClick={() =>
-                    onUpdateSettings({
-                      ...settings,
-                      surfacePreset: 'cinematic',
-                      surfaceStyle: 'obsidian_pure',
-                      accentTheme: 'white',
-                      borderStyle: 'hairline',
-                      uiRadius: 'balanced',
-                      uiDensity: 'comfortable',
-                      uiScale: 100,
-                      animationLevel: 'full',
-                      enableUiAnimations: true,
-                      toneBrightness: 100,
-                      toneContrast: 100
-                    })
-                  }
-                >
-                  <RotateCcw size={12} /> Domyślne
-                </button>
-              </div>
-              <div className="v31-theme-grid">
-                {SURFACE_PRESETS.filter((p) => p.id !== 'custom').map((pr) => {
-                  const active = (settings.surfacePreset || 'cinematic') === pr.id;
-                  return (
-                    <button
-                      key={pr.id}
-                      type="button"
-                      className={`v31-theme-card ${active ? 'active' : ''}`}
-                      onClick={() =>
-                        onUpdateSettings({
-                          ...settings,
-                          surfacePreset: pr.id,
-                          surfaceStyle: 'obsidian_pure',
-                          toneBrightness: 100,
-                          toneContrast: 100
-                        })
-                      }
-                    >
-                      <div className="v31-theme-preview" style={{ background: pr.canvas }}>
-                        <span style={{ flex: 1, height: 14, borderRadius: 4, background: pr.card, border: '1px solid rgba(255,255,255,0.1)' }} />
-                        <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--accent, #f2f3f5)' }} />
-                      </div>
-                      <div className="v31-row-between" style={{ gap: 4 }}>
-                        <span style={{ fontSize: 12.5, fontWeight: 700 }}>{pr.name}</span>
-                        {active && <Check size={13} />}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="v31-setting-row">
-              <span className="v31-setting-title">Kolor akcentu</span>
-              <div className="v31-row" style={{ gap: 6 }}>
-                {ACCENT_PRESETS.filter((p) => p.id !== 'argb').map((preset) => {
-                  const active = (settings.accentTheme || 'white') === preset.id;
-                  const hex = preset.id === 'custom' ? settings.customAccentHex || '#f2f3f5' : preset.hex;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      className={`v31-chip ${active ? 'active' : ''}`}
-                      onClick={() => set('accentTheme', preset.id)}
-                    >
-                      <span
-                        className={`accent-swatch-dot ${preset.id === 'champion' ? 'auto' : ''}`}
-                        style={hex ? { background: hex } : undefined}
-                      />
-                      <span>{preset.id === 'champion' ? 'Auto' : preset.label.split(' ')[0]}</span>
-                    </button>
-                  );
-                })}
-                {(settings.accentTheme || 'white') === 'custom' && (
-                  <label className="custom-color-picker-chip">
-                    <input
-                      type="color"
-                      value={settings.customAccentHex || '#f2f3f5'}
-                      onChange={(e) => set('customAccentHex', e.target.value)}
-                    />
-                    <span>{(settings.customAccentHex || '#f2f3f5').toUpperCase()}</span>
-                  </label>
-                )}
-              </div>
-            </div>
-
             <div className="v31-setting-row">
               <span className="v31-setting-title">Rozmiar okna (16:9)</span>
               <div className="v31-row">
@@ -697,36 +604,6 @@ function SettingsTab({
                   onChange={(v) => set('uiScale', v)}
                 />
               </div>
-            </div>
-
-            <div className="v31-setting-row">
-              <div style={{ minWidth: 0, flex: '1 1 200px' }}>
-                <span className="v31-setting-title">Animacje i efekty</span>
-                <div className="v31-muted" style={{ fontSize: 11.5, marginTop: 2, lineHeight: 1.35 }}>
-                  Wydajność: automatyczna pauza w trayu i po zminimalizowaniu (0% CPU w tle).
-                  {typeof window !== 'undefined' &&
-                    window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches && (
-                      <span style={{ color: '#fbbf24', display: 'block', marginTop: 2 }}>
-                        System Windows ma wyłączone animacje — tryb Pełne/Subtelne w ChaosHub nadpisuje to ustawienie.
-                      </span>
-                    )}
-                </div>
-              </div>
-              <SegControl
-                value={curAnim}
-                options={[
-                  ['full', 'Pełne'],
-                  ['subtle', 'Subtelne'],
-                  ['eco', 'Eco (brak)']
-                ]}
-                onChange={(id) =>
-                  onUpdateSettings((prev) => ({
-                    ...(prev || settings),
-                    animationLevel: id,
-                    enableUiAnimations: id !== 'eco'
-                  }))
-                }
-              />
             </div>
           </>
         )}
@@ -948,52 +825,9 @@ function SettingsTab({
           </div>
         )}
 
-        {/* 3. AUTOMATYZACJA (1-ROW AUTO-SPELLS + INDEPENDENT AUTO-HONOR + MODULES + DISCORD) */}
+        {/* 3. AUTOMATYZACJA (v0.50: Auto-Czary usunięte, Zaufani znajomi przeniesieni do Pokój & Owner) */}
         {activeCat === 'automation' && (
           <>
-            <div className="v31-setting-row">
-              <div className="v31-row" style={{ gap: 10 }}>
-                <SwitchBtn
-                  on={settings.autoSetLobbySpells !== false}
-                  onToggle={() => set('autoSetLobbySpells', settings.autoSetLobbySpells === false)}
-                  label="Auto-Czary"
-                />
-                <span className="v31-setting-title">Auto-Czary w Lobby</span>
-              </div>
-
-              <div className={`v31-row ${settings.autoSetLobbySpells === false ? 'v31-dim' : ''}`}>
-                <span className="v31-spell-mini">
-                  <img src={flashOnF ? secImg : flashImg} alt="D" />
-                  <kbd>D</kbd>
-                </span>
-                <button
-                  type="button"
-                  className="v31-btn"
-                  style={{ height: 28, padding: '0 8px' }}
-                  onClick={() => set('flashSlot', flashOnF ? 'D' : 'F')}
-                  title="Zamień D ⇄ F"
-                >
-                  <ArrowLeftRight size={13} />
-                </button>
-                <span className="v31-spell-mini">
-                  <img src={flashOnF ? flashImg : secImg} alt="F" />
-                  <kbd>F</kbd>
-                </span>
-              </div>
-
-              <div className={settings.autoSetLobbySpells === false ? 'v31-dim' : ''}>
-                <SegControl
-                  value={secMode}
-                  options={[
-                    ['snowball_clarity', 'Auto'],
-                    ['snowball_only', 'Śnieżka'],
-                    ['clarity_only', 'Mana']
-                  ]}
-                  onChange={(v) => set('secondarySpellMode', v)}
-                />
-              </div>
-            </div>
-
             <div className="v31-setting-row">
               <div className="v31-row" style={{ gap: 10 }}>
                 <SwitchBtn
@@ -1031,107 +865,6 @@ function SettingsTab({
                 <SwitchBtn on={on} onToggle={toggle} label={title} />
               </div>
             ))}
-
-            {/* TRUSTED FRIENDS: AUTO-INVITE & AUTO-JOIN */}
-            <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div className="v31-row-between">
-                <div>
-                  <div className="v31-setting-title">Zaufani znajomi — Auto-Zaproszenie i Auto-Dołączenie</div>
-                  <div className="v31-setting-sub">
-                    Działa wyłącznie poza kolejką, wyborem postaci i grą (maks. 1 zaproszenie na sesję pokoju).
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="v31-btn"
-                  disabled={loadingFriendsList || !rustBridge.isDesktop}
-                  onClick={loadFriendsForTrusted}
-                  title="Odśwież listę znajomych online z klienta LoL"
-                >
-                  <RefreshCw size={12} className={loadingFriendsList ? 'spin-ico' : ''} />
-                  Znajomi
-                </button>
-              </div>
-
-              <div className="v31-row-between" style={{ paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
-                <div>
-                  <div className="v31-setting-title" style={{ fontSize: 12.5 }}>Auto-Zaproszenie do otwartego lobby</div>
-                  <div className="v31-setting-sub">Gdy zaufany znajomy pojawi się online w LoL i masz otwarte lobby ARAM: Mayhem.</div>
-                </div>
-                <SwitchBtn
-                  on={Boolean(settings.autoInviteTrustedFriends)}
-                  onToggle={() => set('autoInviteTrustedFriends', !settings.autoInviteTrustedFriends)}
-                  label="Auto-Zaproszenie zaufanych znajomych"
-                />
-              </div>
-
-              <div className="v31-row-between" style={{ paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
-                <div>
-                  <div className="v31-setting-title" style={{ fontSize: 12.5 }}>Auto-Dołączenie do zaproszeń</div>
-                  <div className="v31-setting-sub">Automatycznie akceptuje zaproszenie do pokoju od wybranego zaufanego znajomego.</div>
-                </div>
-                <SwitchBtn
-                  on={Boolean(settings.autoJoinTrustedFriends)}
-                  onToggle={() => set('autoJoinTrustedFriends', !settings.autoJoinTrustedFriends)}
-                  label="Auto-Dołączenie do zaufanych znajomych"
-                />
-              </div>
-
-              {(() => {
-                const trustedList = Array.isArray(settings.trustedFriendPuuids) ? settings.trustedFriendPuuids : [];
-                const labelsMap = settings.trustedFriendLabels || {};
-                const friendMap = new Map(lolFriendsList.filter((f) => f.puuid).map((f) => [f.puuid, f]));
-                return (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 7, paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
-                    <span className="v31-label">Wybrani zaufani znajomi ({trustedList.length})</span>
-                    {trustedList.length > 0 ? (
-                      <div className="v31-row" style={{ gap: 6 }}>
-                        {trustedList.map((puuid) => {
-                          const liveF = friendMap.get(puuid);
-                          const lbl = liveF?.gameName || labelsMap[puuid] || `Znajomy (${puuid.slice(0, 6)})`;
-                          return (
-                            <button
-                              key={puuid}
-                              type="button"
-                              className="v31-chip active"
-                              style={{ height: 26, fontSize: 11.5 }}
-                              title="Kliknij, aby usunąć z listy zaufanych"
-                              onClick={() => toggleTrustedPuuid(puuid, lbl)}
-                            >
-                              ★ {lbl} <X size={11} />
-                            </button>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <span className="v31-muted" style={{ fontSize: 11.5 }}>
-                        Brak wybranych znajomych — kliknij znajomego poniżej lub gwiazdkę w Lobby.
-                      </span>
-                    )}
-
-                    {lolFriendsList.length > 0 && (
-                      <div className="v31-row" style={{ gap: 5, marginTop: 2 }}>
-                        {lolFriendsList
-                          .filter((f) => f.puuid && !trustedList.includes(f.puuid))
-                          .slice(0, 12)
-                          .map((f) => (
-                            <button
-                              key={f.puuid}
-                              type="button"
-                              className="v31-chip"
-                              style={{ height: 25, fontSize: 11.5 }}
-                              title={`Dodaj ${f.gameName} do zaufanych`}
-                              onClick={() => toggleTrustedPuuid(f.puuid, f.gameName)}
-                            >
-                              + {f.gameName}
-                            </button>
-                          ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
-            </div>
 
             {/* DISCORD RPC CARD */}
             <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -1680,6 +1413,113 @@ function SettingsTab({
                 </div>
               );
             })}
+
+            {/* TRUSTED FRIENDS: AUTO-INVITE & AUTO-JOIN (MOVED HERE IN v0.50) */}
+            <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div className="v31-row-between">
+                <div>
+                  <div className="v31-setting-title">Zaufani znajomi — Auto-Zaproszenie i Auto-Dołączenie</div>
+                  <div className="v31-setting-sub">
+                    Działa wyłącznie poza kolejką, wyborem postaci i grą (maks. 1 zaproszenie na sesję pokoju).
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="v31-btn"
+                  disabled={loadingFriendsList || !rustBridge.isDesktop}
+                  onClick={loadFriendsForTrusted}
+                  title="Odśwież listę znajomych online z klienta LoL"
+                >
+                  <RefreshCw size={12} className={loadingFriendsList ? 'spin-ico' : ''} />
+                  Znajomi
+                </button>
+              </div>
+
+              <div className="v31-setting-row" style={{ margin: 0 }}>
+                <div style={{ minWidth: 0, flex: '1 1 200px' }}>
+                  <div className="v31-setting-title" style={{ fontSize: 12.5 }}>Auto-Zaproszenie do otwartego lobby</div>
+                  <div className="v31-setting-sub">Gdy zaufany znajomy pojawi się online w LoL i masz otwarte lobby ARAM: Mayhem.</div>
+                </div>
+                <SegControl
+                  value={settings.autoInviteTrustedFriends ? 'on' : 'off'}
+                  options={[
+                    ['on', 'Włączone'],
+                    ['off', 'Wyłączone']
+                  ]}
+                  onChange={(v) => set('autoInviteTrustedFriends', v === 'on')}
+                />
+              </div>
+
+              <div className="v31-setting-row" style={{ margin: 0 }}>
+                <div style={{ minWidth: 0, flex: '1 1 200px' }}>
+                  <div className="v31-setting-title" style={{ fontSize: 12.5 }}>Auto-Dołączenie do zaproszeń</div>
+                  <div className="v31-setting-sub">Automatycznie akceptuje zaproszenie do pokoju od wybranego zaufanego znajomego.</div>
+                </div>
+                <SegControl
+                  value={settings.autoJoinTrustedFriends ? 'on' : 'off'}
+                  options={[
+                    ['on', 'Włączone'],
+                    ['off', 'Wyłączone']
+                  ]}
+                  onChange={(v) => set('autoJoinTrustedFriends', v === 'on')}
+                />
+              </div>
+
+              {(() => {
+                const trustedList = Array.isArray(settings.trustedFriendPuuids) ? settings.trustedFriendPuuids : [];
+                const labelsMap = settings.trustedFriendLabels || {};
+                const friendMap = new Map(lolFriendsList.filter((f) => f.puuid).map((f) => [f.puuid, f]));
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 7, paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
+                    <span className="v31-label">Wybrani zaufani znajomi ({trustedList.length})</span>
+                    {trustedList.length > 0 ? (
+                      <div className="v31-row" style={{ gap: 6 }}>
+                        {trustedList.map((puuid) => {
+                          const liveF = friendMap.get(puuid);
+                          const lbl = liveF?.gameName || labelsMap[puuid] || `Znajomy (${puuid.slice(0, 6)})`;
+                          return (
+                            <button
+                              key={puuid}
+                              type="button"
+                              className="v31-chip active"
+                              style={{ height: 26, fontSize: 11.5 }}
+                              title="Kliknij, aby usunąć z listy zaufanych"
+                              onClick={() => toggleTrustedPuuid(puuid, lbl)}
+                            >
+                              ★ {lbl} <X size={11} />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <span className="v31-muted" style={{ fontSize: 11.5 }}>
+                        Brak wybranych znajomych — kliknij znajomego poniżej lub gwiazdkę w Lobby.
+                      </span>
+                    )}
+
+                    {lolFriendsList.length > 0 && (
+                      <div className="v31-row" style={{ gap: 5, marginTop: 2 }}>
+                        {lolFriendsList
+                          .filter((f) => f.puuid && !trustedList.includes(f.puuid))
+                          .slice(0, 12)
+                          .map((f) => (
+                            <button
+                              key={f.puuid}
+                              type="button"
+                              className="v31-chip"
+                              style={{ height: 25, fontSize: 11.5 }}
+                              title={`Dodaj ${f.gameName} do zaufanych`}
+                              onClick={() => toggleTrustedPuuid(f.puuid, f.gameName)}
+                            >
+                              + {f.gameName}
+                            </button>
+                          ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
           </>
         )}
 

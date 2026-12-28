@@ -958,14 +958,6 @@ export default function App() {
       });
 
       const offScannedDesktop = rustBridge.onCardsScanned((res) => {
-        if (res?.detectedHeadliner) {
-          setActiveHeadliner((prev) => {
-            if (prev === res.detectedHeadliner) return prev;
-            const hlName = HEADLINERS_MAP[res.detectedHeadliner]?.shortLabel || res.detectedHeadliner;
-            showToast(`Wykryto Headlinera: ${hlName}`);
-            return res.detectedHeadliner;
-          });
-        }
         if (!res || !res.ok || !Array.isArray(res.clusters) || res.clusters.length < 2) {
           liveScannedIdsRef.current = [];
           setLiveScannedIds((prev) => (prev.length > 0 ? [] : prev));
@@ -1963,29 +1955,8 @@ export default function App() {
     ) {
       return;
     }
-    if (settings.autoSetLobbySpells === false) return;
-    const ckey = Number(leagueStatus.championKey || 0);
-    if (!ckey || autoSpelledChampRef.current === ckey) return;
-
-    const lobbyChamp = getChampionByKey(ckey);
-    if (!lobbyChamp) return;
-    autoSpelledChampRef.current = ckey;
-
-    const lobbyBuild =
-      lobbyChamp.id === champion.id
-        ? selectedBuild
-        : resolveSelectedBuild(lobbyChamp, '', settings.customBuilds);
-    const rec = getRecommendedLobbySpells(lobbyChamp, lobbyBuild, settings);
-    if (
-      Number(leagueStatus.spell1Id) !== rec.spell1Id ||
-      Number(leagueStatus.spell2Id) !== rec.spell2Id
-    ) {
-      rustBridge.lobbySetSpells(rec.spell1Id, rec.spell2Id).then((res) => {
-        if (res?.ok) {
-          showToast(`Czary (${lobbyChamp.name}): ${rec.label}`);
-        }
-      });
-    }
+    // v0.50: Auto-czary removed completely — manual spell selection in Lobby/Champ Select remains active.
+    return;
   }, [
     configLoadedFromDisk,
     leagueStatus.phase,
@@ -3140,15 +3111,15 @@ export default function App() {
           </nav>
         </div>
 
-        {/* BOTTOM DOCK (v0.41): SETTINGS ABOVE DIVIDER + PATCH BADGE + SINGLE AVATAR + STATUS DOT */}
-        <div className="rail-bottom-dock">
+        {/* BOTTOM DOCK (v0.50 EXACT ORDER BOTTOM->TOP: Larger Avatar+Dot -> 16.24 -> Full-Width Line -> Settings above) */}
+        <div className="rail-bottom-dock v50-rail-dock">
           <button
             type="button"
             data-tip={availableUpdateVersion ? `Ustawienia · Nowa wersja v${availableUpdateVersion}` : 'Ustawienia'}
             title={availableUpdateVersion ? `Ustawienia — dostępna aktualizacja v${availableUpdateVersion}` : 'Ustawienia'}
             className={`vodka-nav-tab discord-squircle rail-settings-btn ${activeTab === 'settings' ? 'active' : ''}`}
             onClick={() => setActiveTab('settings')}
-            style={{ position: 'relative' }}
+            style={{ position: 'relative', marginBottom: 4 }}
           >
             <span className="vodka-nav-inner">
               <SlidersHorizontal size={21} className="vodka-nav-icon" />
@@ -3156,7 +3127,7 @@ export default function App() {
             {availableUpdateVersion && <span className="rail-update-dot" aria-label={`Dostępna aktualizacja v${availableUpdateVersion}`} />}
           </button>
 
-          <span className="rail-dock-sep" aria-hidden="true" />
+          <span className="rail-dock-sep v50-dock-sep-full" aria-hidden="true" />
 
           <button
             type="button"
@@ -3168,49 +3139,50 @@ export default function App() {
             {patchBadgeShort}
           </button>
 
-          <button
-            type="button"
-            data-tip={
-              settings.discordUser?.avatarUrl
-                ? `${settings.discordUser.globalName || settings.discordUser.username} · ${sidebarRiotName} (${sidebarRegion})`
-                : `Profil LoL: ${sidebarRiotName} (${sidebarRegion})`
-            }
-            title={
-              settings.discordUser?.avatarUrl
-                ? `${settings.discordUser.globalName || settings.discordUser.username} · ${sidebarRiotName} (${sidebarRegion})`
-                : `Profil LoL: ${sidebarRiotName} (${sidebarRegion})`
-            }
-            className={`rail-single-avatar-btn ${leagueStatus.connected || settings.discordUser ? 'connected' : ''}`}
-            onClick={() => setActiveTab('history')}
-          >
-            <img
-              src={settings.discordUser?.avatarUrl || getProfileIconUrl(sidebarIconId)}
-              alt={settings.discordUser?.avatarUrl ? 'Avatar' : 'LoL'}
-              className="rail-single-avatar-img"
-              onError={(e) => {
-                e.currentTarget.onerror = null;
-                e.currentTarget.src = getProfileIconUrl(sidebarIconId);
-              }}
-            />
-          </button>
-
-          <button
-            type="button"
-            className={`rail-lol-dot-btn ${settings.developerMode ? 'dev-on' : ''}`}
-            onClick={handleDevModeSecretClick}
-            title={`LoL: ${statusHeadline} · v${APP_VERSION}${settings.developerMode ? ' · Tryb Dewelopera' : ''}`}
-            aria-label={`Status połączenia z LoL: ${statusHeadline}`}
-          >
-            <span
-              className={`rail-lol-dot ${
-                leagueStatus.phase === 'in_game' || leagueStatus.readyCheckActive
-                  ? 'live'
-                  : leagueStatus.connected
-                  ? 'online'
-                  : ''
-              }`}
-            />
-          </button>
+          <div className="v50-rail-avatar-wrap">
+            <button
+              type="button"
+              data-tip={
+                settings.discordUser?.avatarUrl
+                  ? `${settings.discordUser.globalName || settings.discordUser.username} · ${sidebarRiotName} (${sidebarRegion})`
+                  : `Profil LoL: ${sidebarRiotName} (${sidebarRegion})`
+              }
+              title={
+                settings.discordUser?.avatarUrl
+                  ? `${settings.discordUser.globalName || settings.discordUser.username} · ${sidebarRiotName} (${sidebarRegion})`
+                  : `Profil LoL: ${sidebarRiotName} (${sidebarRegion})`
+              }
+              className={`rail-single-avatar-btn v50-avatar-lg ${leagueStatus.connected || settings.discordUser ? 'connected' : ''}`}
+              onClick={() => setActiveTab('history')}
+            >
+              <img
+                src={settings.discordUser?.avatarUrl || getProfileIconUrl(sidebarIconId)}
+                alt={settings.discordUser?.avatarUrl ? 'Avatar' : 'LoL'}
+                className="rail-single-avatar-img"
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = getProfileIconUrl(sidebarIconId);
+                }}
+              />
+            </button>
+            <button
+              type="button"
+              className={`rail-lol-dot-btn v50-avatar-status-dot ${settings.developerMode ? 'dev-on' : ''}`}
+              onClick={handleDevModeSecretClick}
+              title={`LoL: ${statusHeadline} · v${APP_VERSION}${settings.developerMode ? ' · Tryb Dewelopera' : ''}`}
+              aria-label={`Status połączenia z LoL: ${statusHeadline}`}
+            >
+              <span
+                className={`rail-lol-dot ${
+                  leagueStatus.phase === 'in_game' || leagueStatus.readyCheckActive
+                    ? 'live'
+                    : leagueStatus.connected
+                    ? 'online'
+                    : ''
+                }`}
+              />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -3267,7 +3239,7 @@ export default function App() {
                 setQuickChampPickerOpen(!showActiveChampChip);
                 setQuickBuildOpen(true);
               }}
-              title="Szybki podgląd builda i wybór bohatera (Ctrl+K)"
+              title="Szybki podgląd builda i wybór bohatera"
             >
               {showActiveChampChip ? (
                 <>
@@ -3280,7 +3252,6 @@ export default function App() {
                 <>
                   <Search size={12} />
                   <span>Build postaci</span>
-                  <kbd>Ctrl+K</kbd>
                 </>
               )}
             </button>

@@ -570,68 +570,20 @@ fn compute_slot_signature(bgra: &[u8], strip_w: i32, strip_h: i32, col_x0: i32, 
     acc
 }
 
-/// Detects the PENTAKILL ability empowerment modal (`HEAVY` / `POWER` / `THRASH` / `DOOM`).
-pub fn detect_pentakill_modal(clusters: &[ScannedTextCluster]) -> bool {
-    let mut hits = 0u8;
-    for c in clusters {
-        let up = c.text.trim().to_uppercase();
-        if matches!(up.as_str(), "HEAVY" | "POWER" | "THRASH" | "DOOM")
-            || up.contains("HEAVY")
-            || up.contains("THRASH")
-            || up.contains("DOOM")
-        {
-            hits += 1;
-        }
-    }
-    hits >= 2
-}
-
 /// Determines whether the visible augment selection is a 3-card or 4-card (Maestro Jhin) layout.
+/// v0.50: Requires clean horizontal separation (>=10% width) for all 4 clusters before classifying as Jhin (4).
 pub fn detect_card_layout(clusters: &[ScannedTextCluster]) -> u8 {
-    match clusters.len() {
-        4 => 4,
-        2 | 3 => 3,
-        _ => 0,
+    if clusters.len() == 4 {
+        let mut xs: Vec<f64> = clusters.iter().map(|c| c.center_x_pct).collect();
+        xs.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        let clean_four = xs.windows(2).all(|w| (w[1] - w[0]) >= 10.0);
+        return if clean_four { 4 } else { 3 };
     }
-}
-
-/// Fast (<0.1ms) probe of the reroll button band (68%..74% Y inside virtual 16:9 canvas)
-/// to detect COMMAND LINE cyan/electric-blue Hacked Reroll visual glow.
-fn detect_hacked_reroll_accent(target: &WindowRect, scratch: &mut Vec<u8>) -> bool {
-    if target.width < 640 || target.height < 480 {
-        return false;
+    if clusters.len() == 2 || clusters.len() == 3 {
+        3
+    } else {
+        0
     }
-    let (v_left, v_width) = compute_virtual_16_9_bounds(target);
-    let rx = (v_left + v_width * 0.18).round() as i32;
-    let ry = target.top + (target.height as f64 * 0.685).round() as i32;
-    let rw = ((v_width * 0.64).round() as i32).min(target.left + target.width - rx);
-    let rh = ((target.height as f64 * 0.055).round() as i32).min(target.top + target.height - ry);
-    if rw < 120 || rh < 14 {
-        return false;
-    }
-    if capture_region_into(rx, ry, rw, rh, scratch).is_err() {
-        return false;
-    }
-    let mut cyan_glitch_hits = 0u32;
-    let mut y = 2;
-    while y < rh - 2 {
-        let mut x = 4;
-        while x < rw - 4 {
-            let idx = ((y * rw + x) * 4) as usize;
-            if idx + 2 < scratch.len() {
-                let b = scratch[idx] as i32;
-                let g = scratch[idx + 1] as i32;
-                let r = scratch[idx + 2] as i32;
-                // Distinct COMMAND LINE neon cyan/turquoise glitch button highlight
-                if b >= 185 && g >= 180 && r <= 115 && (b - r) >= 95 && (g - r) >= 85 {
-                    cyan_glitch_hits += 1;
-                }
-            }
-            x += 5;
-        }
-        y += 3;
-    }
-    cyan_glitch_hits >= 22
 }
 
 /// Fast scan using a pre-initialized cached `OcrEngine` + reusable BGRA buffers.
@@ -687,26 +639,8 @@ pub fn scan_cards_fast(
         scale_x,
     ) {
         Ok(clusters) => {
-            let pentakill_modal = detect_pentakill_modal(&clusters);
-            let card_layout = if pentakill_modal {
-                0
-            } else {
-                detect_card_layout(&clusters)
-            };
-            let mut hacked_scratch = Vec::new();
-            let hacked_reroll_visible =
-                !pentakill_modal && card_layout >= 3 && detect_hacked_reroll_accent(target, &mut hacked_scratch);
-
-            let detected_headliner = if pentakill_modal {
-                Some("pentakill".to_string())
-            } else if hacked_reroll_visible {
-                Some("command_line".to_string())
-            } else if card_layout == 4 {
-                Some("jhin".to_string())
-            } else {
-                None
-            };
-
+            let card_layout = detect_card_layout(&clusters);
+            // v0.50: Automatic Headliner detection removed per user request (manual toggle only).
             Some(ScanResult {
                 ok: true,
                 error: None,
@@ -715,9 +649,9 @@ pub fn scan_cards_fast(
                 clusters,
                 forced: force,
                 card_layout,
-                detected_headliner,
-                pentakill_modal,
-                hacked_reroll_visible,
+                detected_headliner: None,
+                pentakill_modal: false,
+                hacked_reroll_visible: false,
             })
         }
         Err(e) => Some(ScanResult::empty(target.width, target.height, force, Some(e))),
@@ -1305,14 +1239,13 @@ pub struct MinimapRelicTimer {
     pub minimap_px: i32,
 }
 
-/// Symmetric normalized (u, v) anchor centers of all 4 ARAM Health Relics inside the inner minimap square
-/// (Howling Abyss / Butcher's Bridge / Koeshin's Crossing). Each anchor searches a generous ±0.052 box
-/// and dynamically auto-locks onto the exact detected green '+' pixel centroid!
+/// Symmetric diagonal normalized (u, v) anchor centers of all 4 ARAM Health Relics inside the inner minimap square
+/// (Howling Abyss bridge runs strictly SW->NE where u + v = 1.000).
 const ARAM_RELIC_SPOTS: [(&str, f64, f64, f64); 4] = [
-    ("sw_inner", 0.312, 0.735, 150.0), // SW Inner (2:30 spawn, 90s respawn)
-    ("sw_outer", 0.398, 0.652, 105.0), // SW Outer (1:45 spawn, 90s respawn)
-    ("ne_outer", 0.620, 0.372, 105.0), // NE Outer (1:45 spawn, 90s respawn)
-    ("ne_inner", 0.708, 0.282, 150.0), // NE Inner (2:30 spawn, 90s respawn)
+    ("sw_inner", 0.275, 0.725, 150.0), // SW Inner (2:30 spawn, 90s respawn)
+    ("sw_outer", 0.385, 0.615, 105.0), // SW Outer (1:45 spawn, 90s respawn)
+    ("ne_outer", 0.615, 0.385, 105.0), // NE Outer (1:45 spawn, 90s respawn)
+    ("ne_inner", 0.725, 0.275, 150.0), // NE Inner (2:30 spawn, 90s respawn)
 ];
 
 #[derive(Debug, Default)]
@@ -1339,15 +1272,16 @@ impl MinimapRelicsTracker {
 
 /// Computes the exact League of Legends inner minimap square rect inside `target`,
 /// calibrated from PersistedSettings.json `MinimapScale` (0.0..3.0) and `FlipMiniMap`.
+/// v0.50: Corrected LoL scale formula (`0.144 + 0.052 * ms`: ~212px at 1080p scale=1.0, ~268px at scale=2.0).
 pub fn compute_minimap_rect(
     target: &WindowRect,
     minimap_scale: f64,
     flip_minimap: bool,
 ) -> (f64, f64, f64, f64) {
     let ms = minimap_scale.clamp(0.0, 3.0);
-    let size = (target.height as f64) * (0.175 + 0.078 * ms);
-    let margin_x = (target.height as f64) * 0.009;
-    let margin_y = (target.height as f64) * 0.010;
+    let size = (target.height as f64) * (0.144 + 0.052 * ms);
+    let margin_x = (target.height as f64) * 0.012;
+    let margin_y = (target.height as f64) * 0.012;
     let left = if flip_minimap {
         target.left as f64 + margin_x
     } else {
@@ -1428,13 +1362,13 @@ fn step_single_relic_slot(
 
     if slot.seen_up {
         slot.miss_streak = slot.miss_streak.saturating_add(1);
-        if slot.miss_streak >= 2 {
-            // 2 consecutive misses at 650ms cadence => relic was consumed ~1.0s ago (90s ARAM respawn -> ~89s left)
-            let target_t = game_time + 89.0;
+        if slot.miss_streak >= 3 {
+            // 3 consecutive misses at ~650ms cadence => relic was consumed ~1.8s ago (90s ARAM respawn -> ~88s left)
+            let target_t = game_time + 88.0;
             slot.respawn_at = Some(target_t);
             slot.seen_up = false;
             slot.miss_streak = 0;
-            return ("cooldown", 89);
+            return ("cooldown", 88);
         }
     }
 
@@ -1663,18 +1597,19 @@ mod tests {
         let r = WindowRect { left: 0, top: 0, width: 1920, height: 1080 };
         let (_, _, mw, mh) = compute_minimap_rect(&r, 2.1, false);
         assert!((mw - mh).abs() < 0.01, "ARAM minimap rect must be square");
-        assert!(((mh / 1080.0) - 0.3388).abs() < 0.002);
+        assert!(((mh / 1080.0) - 0.2532).abs() < 0.002);
 
-        // State machine test: pre_spawn -> green -> 2 misses -> 89s cooldown -> expiry MUST NOT re-arm!
+        // State machine test: pre_spawn -> green -> 3 misses -> 88s cooldown -> expiry MUST NOT re-arm!
         let mut slot = SingleRelicState::default();
         assert_eq!(step_single_relic_slot(&mut slot, true, false, 60.0, 105.0), ("pre_spawn", 45));
         assert_eq!(step_single_relic_slot(&mut slot, true, true, 106.0, 105.0), ("ready", 0));
         // Capture failure must not arm cooldown
         assert_eq!(step_single_relic_slot(&mut slot, false, false, 110.0, 105.0), ("ready", 0));
         assert_eq!(step_single_relic_slot(&mut slot, false, false, 111.0, 105.0), ("ready", 0));
-        // 2 real misses arm cooldown
+        // 3 real misses arm cooldown
         assert_eq!(step_single_relic_slot(&mut slot, true, false, 120.0, 105.0), ("ready", 0));
-        assert_eq!(step_single_relic_slot(&mut slot, true, false, 121.0, 105.0), ("cooldown", 89));
+        assert_eq!(step_single_relic_slot(&mut slot, true, false, 121.0, 105.0), ("ready", 0));
+        assert_eq!(step_single_relic_slot(&mut slot, true, false, 122.0, 105.0), ("cooldown", 88));
         // At 150s -> 60s left
         assert_eq!(step_single_relic_slot(&mut slot, true, false, 150.0, 105.0), ("cooldown", 60));
         // After expiry (211s), even if green hasn't rendered for 3 ticks, MUST stay ready and NOT re-arm!
@@ -1705,11 +1640,8 @@ mod tests {
         };
         let three = vec![mk("Eureka", 26.0), mk("Erozja", 50.0), mk("Pośpiech", 74.0)];
         let four = vec![mk("A", 20.0), mk("B", 40.0), mk("C", 60.0), mk("D", 80.0)];
-        let penta = vec![mk("HEAVY", 26.0), mk("POWER", 50.0), mk("THRASH", 74.0)];
         assert_eq!(detect_card_layout(&three), 3);
         assert_eq!(detect_card_layout(&four), 4);
-        assert!(!detect_pentakill_modal(&three));
-        assert!(detect_pentakill_modal(&penta));
     }
 
     #[test]

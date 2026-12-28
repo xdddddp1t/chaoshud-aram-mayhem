@@ -543,13 +543,13 @@ const GameTab = React.memo(function GameTab({
     return { threatRows, items };
   }, [enemyRoster, selectedBuild, quickCounters]);
 
-  // Dynamic core list (5 icons for clean 50x50 row; placed BEFORE any early return to satisfy Rules of Hooks!)
+  // v0.50 Full 6-slot core build (5 items + boots or 6 items, filled from situational)
   const coreIconItems = useMemo(() => {
     const rawKeys = [
       ...(selectedBuild?.core || []).slice(0, 1),
       ...(selectedBuild?.boots || []).slice(0, 1),
       ...(selectedBuild?.core || []).slice(1),
-      ...(selectedBuild?.situational || []).slice(0, 2)
+      ...(selectedBuild?.situational || [])
     ];
     const seen = new Set();
     const out = [];
@@ -558,7 +558,7 @@ const GameTab = React.memo(function GameTab({
       if (!it || seen.has(it.key)) continue;
       seen.add(it.key);
       out.push(it);
-      if (out.length >= 5) break;
+      if (out.length >= 6) break;
     }
     return out;
   }, [selectedBuild]);
@@ -606,8 +606,8 @@ const GameTab = React.memo(function GameTab({
 
     return (
       <div className="gra-queue-wrap tab-view-enter">
-        {/* POST-GAME SMART MATCH SUMMARY CARD + 1-CLICK PLAY AGAIN */}
-        {postGameSummary && pgChamp && (
+        {/* v0.50: NEVER show 10-player Post-Game EOG summary inside Lobby (full EOG lives in Profil -> Historia) */}
+        {postGameSummary && pgChamp && !leagueStatus?.partyLobby && !leagueStatus?.inQueue && (
           <div className={`card-surface postgame-summary-card ${postGameSummary.result === 'Win' ? 'win' : 'lose'}`}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>

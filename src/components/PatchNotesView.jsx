@@ -95,45 +95,6 @@ const ARAM_PATCH_NOTES = {
           detail: 'Globalna redukcja leczenia poza sobą + modyfikatory tarcz.'
         }
       ]
-    },
-    {
-      id: 'system',
-      title: 'Howling Abyss & System',
-      icon: 'shield',
-      items: [
-        {
-          name: 'Relikty Leczenia (4 punkty)',
-          kind: 'new',
-          badge: 'Timery',
-          sysIcon: 'heart',
-          diffs: [
-            { label: 'Start 3:00', tone: 'new' },
-            { label: 'Respawn ~90s', tone: 'neutral' }
-          ],
-          detail: 'Śledzone automatycznie na minimapie przez nakładkę HUD.'
-        },
-        {
-          name: 'Pule kart Mayhem',
-          kind: 'adj',
-          badge: 'Mayhem',
-          sysIcon: 'layers',
-          diffs: [
-            { label: 'Poz. 3 / 7 / 11 / 15', tone: 'adj' },
-            { label: '4 wybory / mecz', tone: 'neutral' }
-          ],
-          detail: 'Osobne przerzuty na ofertę — zachowaj reroll na Pryzmatyczne.'
-        },
-        {
-          name: 'Start w sklepie',
-          kind: 'buff',
-          badge: 'Ekonomia',
-          sysIcon: 'shop',
-          diffs: [
-            { label: '+950g tempa do Core #1', tone: 'buff' }
-          ],
-          detail: 'Komponent pod 1. Core przyspiesza pierwszy skok mocy.'
-        }
-      ]
     }
   ]
 };
@@ -252,8 +213,7 @@ function PatchNotesView({ clientPatch }) {
           {[
             { id: 'all', label: 'Wszystko' },
             { id: 'augments', label: 'Karty' },
-            { id: 'champions', label: 'Bohaterowie' },
-            { id: 'system', label: 'System' }
+            { id: 'champions', label: 'Bohaterowie' }
           ].map((f) => (
             <button
               key={f.id}

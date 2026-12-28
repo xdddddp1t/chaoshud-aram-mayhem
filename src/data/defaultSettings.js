@@ -46,7 +46,7 @@ export const DEFAULT_SETTINGS = {
   favoriteItemKeys: [],
   communityStatsConsent: false, // Opt-in anonymous Supabase stats (pickrate/winrate/KDA, zero PII)
   communityStatsAutoSync: true,
-  autoSetLobbySpells: true,
+  autoSetLobbySpells: false,
   flashSlot: 'F', // 'F' | 'D'
   secondarySpellMode: 'snowball_clarity', // 'snowball_clarity' | 'snowball_only' | 'clarity_only'
   autoExportItemSet: true,

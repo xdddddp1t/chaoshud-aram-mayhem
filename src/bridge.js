@@ -190,6 +190,10 @@ export const rustBridge = {
     isTauri
       ? invoke('get_friend_preview', { summonerId: Number(summonerId), puuid: String(puuid || '') })
       : Promise.resolve({ ok: false, summonerId, topChampionKeys: [], masteryPoints: [] }),
+  computeSessionSummary: (matches = [], windowSecs = 12 * 3600) =>
+    isTauri
+      ? invoke('compute_session_summary_cmd', { matches: Array.isArray(matches) ? matches : [], windowSecs })
+      : Promise.resolve(null),
   honorPlayer: (gameId, puuid, summonerId, honorType = 'HEART') =>
     isTauri
       ? invoke('honor_player', {

@@ -499,14 +499,9 @@ export default function OverlayView({
   const processScanResult = useCallback(
     (res) => {
       if (!res || !res.ok) return;
-      if (res.detectedHeadliner && onSelectHeadliner && res.detectedHeadliner !== activeHeadliner) {
-        onSelectHeadliner(res.detectedHeadliner);
-      }
-      setPentakillModalActive(Boolean(res.pentakillModal));
-      setHackedRerollVisible(Boolean(res.hackedRerollVisible));
-      if (res.pentakillModal) {
-        return;
-      }
+      // v0.50: Automatic Headliner detection removed per user request (manual Headliner toggle only).
+      setPentakillModalActive(false);
+      setHackedRerollVisible(false);
       const isForced = Boolean(res.forced);
       if (isForced) {
         // Manual scan (Alt+S / Scan button): ALWAYS drop stale cards first so old cards NEVER mix with new ones!

@@ -238,21 +238,38 @@ function ChampionsCatalogTab({
             )}
           </div>
 
-          {/* 2 POPULAR BUILDS */}
+          {/* 2 POPULAR BUILDS — v0.50 FULL 6-SLOT BUILDS (5 ITEMS + BOOTS / 6 ITEMS) + SITUATIONAL */}
           <div>
-            <div className="baza-sec-label">Polecane Buildy</div>
+            <div className="baza-sec-label">Polecane Buildy (6 slotów)</div>
             <div className="baza-builds-2">
               {topBuilds.map((b) => {
-                const items = [
-                  ...(b.core || []).slice(0, 1),
-                  ...(b.boots || []).slice(0, 1),
-                  ...(b.core || []).slice(1, 5)
-                ]
-                  .map((k) => getItem(k))
-                  .filter(Boolean)
-                  .slice(0, 5);
+                const seenKeys = new Set();
+                const pushUnique = (arr, k) => {
+                  if (!k || seenKeys.has(k)) return;
+                  const it = getItem(k);
+                  if (!it) return;
+                  seenKeys.add(k);
+                  arr.push(it);
+                };
+                const fullSix = [];
+                // 1st core -> boots -> remaining core -> fill up to 6 slots from situational
+                if (b.core?.[0]) pushUnique(fullSix, b.core[0]);
+                if (b.boots?.[0]) pushUnique(fullSix, b.boots[0]);
+                for (const k of (b.core || []).slice(1)) {
+                  if (fullSix.length >= 6) break;
+                  pushUnique(fullSix, k);
+                }
+                for (const k of b.situational || []) {
+                  if (fullSix.length >= 6) break;
+                  pushUnique(fullSix, k);
+                }
+                const extraSit = [];
+                for (const k of b.situational || []) {
+                  if (extraSit.length >= 2) break;
+                  pushUnique(extraSit, k);
+                }
                 return (
-                  <div key={b.id} className="baza-build-card">
+                  <div key={b.id} className="baza-build-card v50-build-card">
                     <div className="baza-build-head">
                       <span className="baza-build-name">{b.name}</span>
                       {onSelectBuild && (
@@ -270,42 +287,57 @@ function ChampionsCatalogTab({
                         </button>
                       )}
                     </div>
-                    <div className="baza-build-items">
-                      {items.map((it) => {
+                    <div className="baza-build-items v50-build-items-6">
+                      {fullSix.map((it) => {
                         const nm = languageMode === 'en_only' ? it.name : it.namePl || it.name;
                         return (
-                          <img
-                            key={it.key}
-                            src={it.icon}
-                            alt={nm}
-                            title={`${nm} (${it.gold || 0}g)`}
-                            loading="lazy"
-                            onError={onIconError}
-                          />
+                          <div key={it.key} className="v50-build-item-slot" title={`${nm} (${it.gold || 0}g)`}>
+                            <img
+                              src={it.icon}
+                              alt={nm}
+                              loading="lazy"
+                              onError={onIconError}
+                            />
+                          </div>
                         );
                       })}
                     </div>
+                    {extraSit.length > 0 && (
+                      <div className="v50-build-sit-row">
+                        <span className="v50-build-sit-lbl">Sytuacyjne:</span>
+                        {extraSit.map((it) => {
+                          const nm = languageMode === 'en_only' ? it.name : it.namePl || it.name;
+                          return (
+                            <span key={it.key} className="v50-build-sit-chip" title={`${nm} (${it.gold || 0}g)`}>
+                              <img src={it.icon} alt={nm} loading="lazy" onError={onIconError} />
+                              <span>{nm}</span>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 );
               })}
             </div>
           </div>
 
-          {/* BEST AUGMENT CARDS (ICON-ONLY 50PX ROW) */}
+          {/* BEST AUGMENT CARDS — v0.50 READABLE CARDS WITH NAME, RARITY COLOR & TIER */}
           {bestAugments.length > 0 && (
             <div>
               <div className="baza-sec-label">
                 <Sparkles size={12} /> Najlepsze Karty
               </div>
-              <div className="baza-best-augs">
+              <div className="v50-best-augs-grid">
                 {bestAugments.map((aug) => {
                   const nm = languageMode === 'en_only' ? aug.name : aug.namePl || aug.name;
                   return (
                     <button
                       key={aug.id}
                       type="button"
-                      className={`baza-aug-ico-btn ${aug.isFavorite ? 'fav' : ''}`}
-                      title={`${nm} (${aug.dynamicTier || 'S'}) — kliknij ★`}
+                      data-rarity={aug.tier || 'Gold'}
+                      className={`v50-best-aug-chip ${aug.isFavorite ? 'fav' : ''}`}
+                      title={`${nm} (${aug.tier} · ${aug.dynamicTier || 'S'} · ${aug.score} pkt) — kliknij ★`}
                       onClick={() => {
                         if (activeChampion?.id === champ.id && onToggleFavorite) {
                           onToggleFavorite(aug.id);
@@ -313,10 +345,15 @@ function ChampionsCatalogTab({
                       }}
                     >
                       <img src={aug.icon} alt={nm} loading="lazy" onError={onIconError} />
-                      {aug.isFavorite && (
-                        <span className="baza-aug-fav">
-                          <Star size={9} fill="#fbbf24" color="#fbbf24" />
+                      <div className="v50-best-aug-meta">
+                        <span className="v50-best-aug-name">{nm}</span>
+                        <span className="v50-best-aug-sub">
+                          <span className="v50-best-aug-tier">{aug.dynamicTier || 'S'}</span>
+                          <span>{aug.tier}</span>
                         </span>
+                      </div>
+                      {aug.isFavorite && (
+                        <Star size={11} fill="#fbbf24" color="#fbbf24" style={{ flexShrink: 0 }} />
                       )}
                     </button>
                   );

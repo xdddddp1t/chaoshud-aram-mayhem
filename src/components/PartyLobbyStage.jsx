@@ -71,12 +71,12 @@ function LobbyAmbientCanvas({ enabled = true, subtle = false }) {
     let width = 0;
     let height = 0;
 
-    const particles = Array.from({ length: subtle ? 18 : 34 }, (_, i) => ({
+    const particles = Array.from({ length: subtle ? 10 : 16 }, (_, i) => ({
       x: (i * 97) % 1000 / 1000,
       y: (i * 173) % 1000 / 1000,
-      vx: ((i % 7) - 3) * 0.00018 + 0.00008,
-      vy: -0.00022 - (i % 5) * 0.00009,
-      r: 1.5 + (i % 4) * 0.9,
+      vx: ((i % 7) - 3) * 0.00007 + 0.00003,
+      vy: -0.00009 - (i % 5) * 0.00004,
+      r: 1.2 + (i % 3) * 0.65,
       hue: i % 3 === 0 ? '#60a5fa' : i % 3 === 1 ? '#a78bfa' : '#38bdf8',
       phase: i * 0.7
     }));
@@ -102,45 +102,45 @@ function LobbyAmbientCanvas({ enabled = true, subtle = false }) {
     const draw = (now) => {
       rafId = requestAnimationFrame(draw);
       if (isPaused()) return;
-      if (now - lastFrame < 32) return; // cap at ~30fps for silky low-CPU motion
+      if (now - lastFrame < 36) return; // gentle ~28fps low-CPU motion
       lastFrame = now;
-      t += 0.018;
+      t += 0.0075;
 
       ctx.clearRect(0, 0, width, height);
-      const alphaMul = subtle ? 0.52 : 1.0;
+      const alphaMul = subtle ? 0.42 : 0.62;
 
-      // 1. Two flowing silk aurora wave ribbons
+      // 1. Two calm, subtle silk aurora wave ribbons
       for (let w = 0; w < 2; w++) {
         ctx.beginPath();
-        const baseY = height * (w === 0 ? 0.34 : 0.66);
-        const amp = (w === 0 ? 34 : 28) * alphaMul;
-        const speed = w === 0 ? 1.0 : -0.78;
+        const baseY = height * (w === 0 ? 0.36 : 0.68);
+        const amp = (w === 0 ? 22 : 18) * alphaMul;
+        const speed = w === 0 ? 0.8 : -0.6;
         ctx.moveTo(0, height);
-        for (let x = 0; x <= width; x += 28) {
+        for (let x = 0; x <= width; x += 32) {
           const nx = x / width;
           const y =
             baseY +
-            Math.sin(nx * 4.2 + t * speed) * amp +
-            Math.cos(nx * 7.1 - t * speed * 0.7) * (amp * 0.45);
+            Math.sin(nx * 3.6 + t * speed) * amp +
+            Math.cos(nx * 6.0 - t * speed * 0.65) * (amp * 0.4);
           ctx.lineTo(x, y);
         }
         ctx.lineTo(width, height);
         ctx.closePath();
-        const grad = ctx.createLinearGradient(0, baseY - 60, width, baseY + 120);
+        const grad = ctx.createLinearGradient(0, baseY - 50, width, baseY + 110);
         if (w === 0) {
-          grad.addColorStop(0, `rgba(99, 102, 241, ${0.09 * alphaMul})`);
-          grad.addColorStop(0.5, `rgba(56, 189, 248, ${0.13 * alphaMul})`);
-          grad.addColorStop(1, `rgba(168, 85, 247, ${0.08 * alphaMul})`);
+          grad.addColorStop(0, `rgba(99, 102, 241, ${0.055 * alphaMul})`);
+          grad.addColorStop(0.5, `rgba(56, 189, 248, ${0.075 * alphaMul})`);
+          grad.addColorStop(1, `rgba(168, 85, 247, ${0.045 * alphaMul})`);
         } else {
-          grad.addColorStop(0, `rgba(14, 165, 233, ${0.06 * alphaMul})`);
-          grad.addColorStop(0.5, `rgba(139, 92, 246, ${0.11 * alphaMul})`);
-          grad.addColorStop(1, `rgba(56, 189, 248, ${0.05 * alphaMul})`);
+          grad.addColorStop(0, `rgba(14, 165, 233, ${0.035 * alphaMul})`);
+          grad.addColorStop(0.5, `rgba(139, 92, 246, ${0.065 * alphaMul})`);
+          grad.addColorStop(1, `rgba(56, 189, 248, ${0.03 * alphaMul})`);
         }
         ctx.fillStyle = grad;
         ctx.fill();
       }
 
-      // 2. Drifting glowing particles + soft connecting filaments
+      // 2. Soft drifting particles + delicate constellation lines
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
         p.x += p.vx;
@@ -154,27 +154,26 @@ function LobbyAmbientCanvas({ enabled = true, subtle = false }) {
 
         const px = p.x * width;
         const py = p.y * height;
-        const pulse = 0.55 + 0.45 * Math.sin(t * 2.2 + p.phase);
+        const pulse = 0.45 + 0.4 * Math.sin(t * 1.6 + p.phase);
 
         ctx.beginPath();
         ctx.arc(px, py, p.r, 0, Math.PI * 2);
         ctx.fillStyle = p.hue;
-        ctx.globalAlpha = pulse * 0.65 * alphaMul;
+        ctx.globalAlpha = pulse * 0.42 * alphaMul;
         ctx.fill();
 
-        // Connect nearby particles with subtle constellation lines
         for (let j = i + 1; j < particles.length; j++) {
           const q = particles[j];
           const dx = px - q.x * width;
           const dy = py - q.y * height;
           const d2 = dx * dx + dy * dy;
-          if (d2 < 12500) {
+          if (d2 < 9500) {
             ctx.beginPath();
             ctx.moveTo(px, py);
             ctx.lineTo(q.x * width, q.y * height);
             ctx.strokeStyle = '#93c5fd';
-            ctx.globalAlpha = (1 - d2 / 12500) * 0.16 * alphaMul;
-            ctx.lineWidth = 1;
+            ctx.globalAlpha = (1 - d2 / 9500) * 0.08 * alphaMul;
+            ctx.lineWidth = 0.8;
             ctx.stroke();
           }
         }
@@ -314,8 +313,42 @@ export default function PartyLobbyStage({
     return () => clearInterval(id);
   }, [isConnected, refreshOnlineFriends]);
 
-  // Compute YOUR personal ARAM: Mayhem stats + top 3 favorite played champions
+  // v0.50 Canonical 20-game LCU stats for HOST too so BOTH PCs show 100% identical numbers side-by-side!
+  const [myCanonicalStats, setMyCanonicalStats] = useState(null);
+  useEffect(() => {
+    if (!rustBridge.isDesktop || !isConnected || (!profile?.summonerId && !profile?.puuid)) {
+      setMyCanonicalStats(null);
+      return;
+    }
+    let alive = true;
+    rustBridge
+      .getFriendPreview(Number(profile?.summonerId || 0), profile?.puuid || '')
+      .then((res) => {
+        if (!alive || !res?.ok) return;
+        const champs = (res.topChampionKeys || [])
+          .map((k, idx) => ({
+            champ: getChampionByKey(k),
+            points: res.masteryPoints?.[idx] || 0
+          }))
+          .filter((x) => x.champ);
+        setMyCanonicalStats({
+          totalGames: Number(res.games || 0),
+          wr: typeof res.winrate === 'number' ? res.winrate : null,
+          avgKda: res.avgKda || null,
+          topChamps: champs
+        });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [isConnected, profile?.summonerId, profile?.puuid]);
+
+  // Compute YOUR personal ARAM: Mayhem stats (canonical 20-game LCU first, local history fallback when offline)
   const myStats = useMemo(() => {
+    if (myCanonicalStats && myCanonicalStats.totalGames > 0) {
+      return myCanonicalStats;
+    }
     const byChamp = personalProfile?.byChampion || {};
     const entries = Object.entries(byChamp);
     let totalGames = 0;

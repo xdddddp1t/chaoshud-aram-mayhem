@@ -6,6 +6,7 @@ mod itemsets;
 mod league;
 mod rso;
 mod scanner;
+mod stats_engine;
 mod party_room;
 mod telemetry;
 mod updater;
@@ -1216,6 +1217,18 @@ fn window_set_size(app: AppHandle, width: u32, _height: u32) -> Result<bool, Str
 }
 
 #[tauri::command]
+fn compute_session_summary_cmd(
+    matches: Vec<stats_engine::MatchRecordInput>,
+    window_secs: Option<u64>,
+) -> stats_engine::SessionSummary {
+    let now_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    stats_engine::compute_session_summary(&matches, now_ms, window_secs.unwrap_or(12 * 3600))
+}
+
+#[tauri::command]
 fn open_external_url(url: String) -> Result<bool, String> {
     open_allowed_external_url(&url)
 }
@@ -2229,6 +2242,7 @@ fn main() {
             respond_friend_request,
             get_champ_select_chat,
             get_friend_preview,
+            compute_session_summary_cmd,
             honor_player,
             skip_honor,
             get_riot_account_details,

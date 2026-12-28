@@ -317,7 +317,8 @@ export const rustBridge = {
     everyoneCanStart = false,
     avatarUrl = null,
     riotName = null,
-    token = null
+    token = null,
+    bgSkinId = null
   ) =>
     isTauri
       ? invoke('party_room_sync_lobby', {
@@ -327,17 +328,26 @@ export const rustBridge = {
           everyoneCanStart: Boolean(everyoneCanStart),
           avatarUrl: avatarUrl ? String(avatarUrl) : null,
           riotName: riotName ? String(riotName) : null,
-          token: token ? String(token) : null
+          token: token ? String(token) : null,
+          bgSkinId: Number(bgSkinId || 0) >= 1000 ? Number(bgSkinId) : null
         })
       : Promise.resolve({ ok: false, denied: false, message: 'Tryb przeglądarkowy', room: null }),
-  partyRoomCreate: (label = 'Lider', maxSlots = 5, everyoneCanStart = false, avatarUrl = null, riotName = null) =>
+  partyRoomCreate: (
+    label = 'Lider',
+    maxSlots = 5,
+    everyoneCanStart = false,
+    avatarUrl = null,
+    riotName = null,
+    bgSkinId = null
+  ) =>
     isTauri
       ? invoke('party_room_create', {
           label: String(label || 'Lider'),
           maxSlots: Number(maxSlots || 5),
           everyoneCanStart: Boolean(everyoneCanStart),
           avatarUrl: avatarUrl ? String(avatarUrl) : null,
-          riotName: riotName ? String(riotName) : null
+          riotName: riotName ? String(riotName) : null,
+          bgSkinId: Number(bgSkinId || 0) >= 1000 ? Number(bgSkinId) : null
         })
       : Promise.resolve({
           ok: true,
@@ -365,21 +375,31 @@ export const rustBridge = {
                 isSelf: true,
                 canStart: true,
                 avatarUrl: avatarUrl ? String(avatarUrl) : null,
-                riotName: riotName ? String(riotName) : null
+                riotName: riotName ? String(riotName) : null,
+                bgSkinId: Number(bgSkinId || 0) >= 1000 ? Number(bgSkinId) : null
               }
             ]
           }
         }),
-  partyRoomJoin: (code, label = 'Gracz', avatarUrl = null, riotName = null) =>
+  partyRoomJoin: (code, label = 'Gracz', avatarUrl = null, riotName = null, bgSkinId = null) =>
     isTauri
       ? invoke('party_room_join', {
           code: String(code || ''),
           label: String(label || 'Gracz'),
           avatarUrl: avatarUrl ? String(avatarUrl) : null,
-          riotName: riotName ? String(riotName) : null
+          riotName: riotName ? String(riotName) : null,
+          bgSkinId: Number(bgSkinId || 0) >= 1000 ? Number(bgSkinId) : null
         })
       : Promise.resolve({ ok: false, denied: true, message: 'Tryb przeglądarkowy', room: null }),
-  partyRoomPoll: (code, token, ready = null, label = null, avatarUrl = null, riotName = null) =>
+  partyRoomPoll: (
+    code,
+    token,
+    ready = null,
+    label = null,
+    avatarUrl = null,
+    riotName = null,
+    bgSkinId = null
+  ) =>
     isTauri
       ? invoke('party_room_poll', {
           code: String(code || ''),
@@ -387,7 +407,8 @@ export const rustBridge = {
           ready: ready === null || ready === undefined ? null : Boolean(ready),
           label: label === null || label === undefined ? null : String(label),
           avatarUrl: avatarUrl ? String(avatarUrl) : null,
-          riotName: riotName ? String(riotName) : null
+          riotName: riotName ? String(riotName) : null,
+          bgSkinId: Number(bgSkinId || 0) >= 1000 ? Number(bgSkinId) : null
         })
       : Promise.resolve({ ok: false, denied: false, message: 'Tryb przeglądarkowy', room: null }),
   partyRoomAction: (code, token, action) =>

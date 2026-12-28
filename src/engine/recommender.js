@@ -4,6 +4,14 @@ import itemsData from '../data/items.json';
 import mayhemItems22 from '../data/mayhemItems22.json';
 import combosData from '../data/combos.json';
 import { getChampionIconUrl } from '../utils/ddragon';
+import {
+  buildRarityNormalizationStats,
+  computeNormalizedAugmentBaseline,
+  computeHowlingAbyssAdjustment,
+  computeBayesianPersonalDelta,
+  computeHeadlinerAdjustment,
+  getCachedMayhemMeta
+} from './cardEngineV40';
 
 const DEFAULT_ARAM_MODIFIERS = {
   dmg_dealt: 1,
@@ -634,7 +642,7 @@ export function scoreAugment(
   pickedIds = [],
   liveItemIds = [],
   favoriteSet = new Set(),
-  _unusedHeadliner = null,
+  headlinerId = null,
   enemyIds = [],
   personalProfile = null,
   precomputedCtx = null
@@ -642,6 +650,7 @@ export function scoreAugment(
   const ctx =
     precomputedCtx ||
     buildScoringContext(champion, buildTemplate, pickedIds, liveItemIds, enemyIds);
+  const normStats = ctx.normStats || buildRarityNormalizationStats(ALL_AUGMENTS, getCachedMayhemMeta());
   const augSt = AUG_STATIC_BY_ID.get(augment.id);
   const kit = (champion && champion.kit) || {
     hasMana: true,
@@ -695,15 +704,34 @@ export function scoreAugment(
   const canDeliverOnHitViaSpells =
     Boolean(kit.abilitiesApplyOnHit) || holdsSpellOnHitProducer;
 
-  // Intrinsic power baseline calibrated from Patch 16.24 ARAMKit + Blitz.gg + arammayhem tiers (1=S, 2=A, 3=B, 4=C, 5=D)
-  // Calibrated cleanly so MUST HAVE (90+) is reserved ONLY for truly build-defining / combo-completing cards!
+  // v0.40 Rarity-Normalized Multi-Source Baseline (AramKit Empirical Bayes WR + Blitz Tier + AramMayhem Live PR)
   const bTier = Number(augment.blitzTier || 3);
-  const tierBaseMap = { 1: 58, 2: 52, 3: 45, 4: 37, 5: 32 };
-  let score = tierBaseMap[bTier] ?? 45;
+  const baseInfo = computeNormalizedAugmentBaseline(augment, normStats);
+  let score = baseInfo.baselineScore;
 
   const reasons = [];
   const warnings = [];
   const activeSynergies = [];
+
+  if (baseInfo.isRetired) {
+    score -= 18;
+    warnings.push('Uwaga: karta oznaczona jako wycofana w patchu 26.24');
+  }
+
+  // Howling Abyss champion balance modifiers (dmg_dealt / dmg_taken / healing / shielding)
+  const haAdj = computeHowlingAbyssAdjustment(augment, champion, buildTemplate);
+  if (haAdj.delta !== 0) {
+    score += haAdj.delta;
+    if (haAdj.reason) reasons.push(haAdj.reason);
+  }
+
+  // Active Headliner adjustment (PENTAKILL / COMMAND LINE / K/DA / Superfans / HEARTSTEEL / Jhin)
+  const matchStage = Math.min(4, Math.max(1, (pickedIds?.length || 0) + 1));
+  const hlAdj = computeHeadlinerAdjustment(augment, headlinerId, champion, buildTemplate, matchStage);
+  if (hlAdj.delta !== 0) {
+    score += hlAdj.delta;
+    if (hlAdj.reason) reasons.push(hlAdj.reason);
+  }
 
   // ===================================================================
   // PILLAR 1: SELECTED BUILD TAB, SCALING RATIOS & ITEM SYNERGY
@@ -1499,44 +1527,14 @@ export function scoreAugment(
     reasons.push(`Bardzo silna na ${champion.name}`);
   }
 
-  // 3d. ARAMKit live Patch winrate calibration (subtle tie-breaker, never overrides kit/combo fit!)
-  if (augment.aramkit && warnings.length === 0) {
-    const wr = Number(augment.aramkit.winRate || 50);
-    if (wr >= 53.5) score += 4;
-    else if (wr >= 51.8) score += 2;
-    else if (wr <= 47.0) score -= 3;
-  }
-
-  // 3e. Personal Match-History Learning (adapts subtly to cards YOU consistently win with!)
-  if (personalProfile && champion && warnings.length === 0) {
-    const chAug = personalProfile.byChampion?.[champion.id]?.augments?.[augment.id];
-    let pDelta = 0;
-    let pReason = null;
-    if (chAug && chAug.games >= 1) {
-      const wr = chAug.ratedGames > 0 ? chAug.wins / chAug.ratedGames : null;
-      const avgKda = chAug.kdaSum / chAug.games;
-      if (wr !== null && chAug.ratedGames >= 2) {
-        if (wr >= 0.65) {
-          pDelta = Math.min(8, 4 + chAug.wins);
-          pReason = `Twój styl: ${Math.round(wr * 100)}% WR na tej postaci (${chAug.wins}W/${chAug.ratedGames}G)!`;
-        } else if (wr <= 0.3) {
-          pDelta = -4;
-        }
-      } else if (chAug.wins >= 1 && avgKda >= 3.2) {
-        pDelta = 4;
-        pReason = `Sprawdzona przez Ciebie karta (${chAug.wins}W · ${avgKda.toFixed(1)} KDA)!`;
-      }
-    } else {
-      const gAug = personalProfile.globalAugments?.[augment.id];
-      if (gAug && gAug.ratedGames >= 3 && gAug.wins / gAug.ratedGames >= 0.65) {
-        pDelta = 4;
-        pReason = `Świetnie Ci idzie z tą kartą (${Math.round((gAug.wins / gAug.ratedGames) * 100)}% WR)!`;
-      }
-    }
-    if (pDelta !== 0) {
-      score += pDelta;
-      if (pReason) reasons.unshift(pReason);
-    }
+  // 3d-3e. v0.40 Bayesian Personal Match-History Learning (m=5 prior shrinkage — zero overfitting on 1-2 games!)
+  const personalAdj =
+    warnings.length === 0
+      ? computeBayesianPersonalDelta(personalProfile, champion, augment)
+      : { delta: 0, reason: null };
+  if (personalAdj.delta !== 0) {
+    score += personalAdj.delta;
+    if (personalAdj.reason) reasons.unshift(personalAdj.reason);
   }
 
   // ===================================================================
@@ -1729,7 +1727,18 @@ export function scoreAugment(
     reasons: displayReasons,
     warnings,
     activeSynergies,
-    isPicked: pickedIdSet.has(augment.id)
+    isPicked: pickedIdSet.has(augment.id),
+    confidence: baseInfo.confidence,
+    provenance: baseInfo.provenance,
+    livePickRate: baseInfo.livePickRate,
+    pickRateChange: baseInfo.pickRateChange,
+    isRetired: baseInfo.isRetired,
+    scoreBreakdown: {
+      baseline: baseInfo.baselineScore,
+      howlingAbyss: haAdj.delta,
+      headliner: hlAdj.delta,
+      personal: personalAdj.delta
+    }
   };
 }
 
@@ -1739,14 +1748,16 @@ export function getRankedAugments(
   pickedIds = [],
   liveItemIds = [],
   favoriteIds = [],
-  _unusedHeadliner = null,
+  headlinerId = null,
   enemyIds = [],
   personalProfile = null,
-  liveEnemyProfile = null
+  liveEnemyProfile = null,
+  liveMayhemMeta = null
 ) {
   const favSet = new Set(favoriteIds || []);
   const ctx = buildScoringContext(champion, buildTemplate, pickedIds, liveItemIds, enemyIds);
   ctx.liveEnemyProfile = liveEnemyProfile || null;
+  ctx.normStats = buildRarityNormalizationStats(ALL_AUGMENTS, liveMayhemMeta || getCachedMayhemMeta());
   const rawScored = ALL_AUGMENTS.map((a) =>
     scoreAugment(
       a,
@@ -1755,7 +1766,7 @@ export function getRankedAugments(
       pickedIds,
       liveItemIds,
       favSet,
-      null,
+      headlinerId,
       enemyIds,
       personalProfile,
       ctx
@@ -1962,7 +1973,7 @@ function stripOcrTagPills(normStr) {
   return words.slice(0, end).join(' ');
 }
 
-export function matchAugmentFromText(rawText, rankedAugments) {
+export function matchAugmentFromText(rawText, rankedAugments, detectedRarity = null) {
   const rawNorm = normalizePl(rawText);
   if (rawNorm.length < 3) return null;
 
@@ -1989,15 +2000,17 @@ export function matchAugmentFromText(rawText, rankedAugments) {
 
   for (const entry of PREINDEXED_AUGS) {
     if (!byId.has(entry.id)) continue;
+    const candAug = byId.get(entry.id);
+    const rarityNudge =
+      detectedRarity && candAug?.tier && candAug.tier === detectedRarity ? 0.03 : 0;
     for (const c of entry.cands) {
       const cand = c.str;
 
       // Coverage-weighted containment: longer/fuller matches ALWAYS beat shorter substrings!
-      // (Fixes "Rekurencja" beating "Nieskończona Rekurencja" or "Statystyki" beating "Statystyki Statystyk!")
       if (normInput.includes(cand) && cand.length >= 6) {
         const coverage = cand.length / Math.max(1, normInput.length);
         if (coverage >= 0.52) {
-          const sc = 0.76 + 0.19 * coverage;
+          const sc = 0.76 + 0.19 * coverage + rarityNudge;
           if (sc > bestScore) {
             bestScore = sc;
             bestId = entry.id;
@@ -2006,7 +2019,7 @@ export function matchAugmentFromText(rawText, rankedAugments) {
       } else if (cand.includes(normInput) && normInput.length >= 6) {
         const coverage = normInput.length / Math.max(1, cand.length);
         if (coverage >= 0.58) {
-          const sc = 0.74 + 0.16 * coverage;
+          const sc = 0.74 + 0.16 * coverage + rarityNudge;
           if (sc > bestScore) {
             bestScore = sc;
             bestId = entry.id;
@@ -2018,7 +2031,7 @@ export function matchAugmentFromText(rawText, rankedAugments) {
       if (Math.abs(normInput.length - cand.length) <= 5) {
         const dist = levenshtein(normInput, cand);
         const maxLen = Math.max(normInput.length, cand.length);
-        const sim = 1 - dist / maxLen;
+        const sim = 1 - dist / maxLen + rarityNudge;
         if (sim > bestScore) {
           bestScore = sim;
           bestId = entry.id;
@@ -2027,7 +2040,7 @@ export function matchAugmentFromText(rawText, rankedAugments) {
 
       if (compactInput.length >= 5 && Math.abs(compactInput.length - c.compact.length) <= 4) {
         const distC = levenshtein(compactInput, c.compact);
-        const simC = 1 - distC / Math.max(compactInput.length, c.compact.length);
+        const simC = 1 - distC / Math.max(compactInput.length, c.compact.length) + rarityNudge;
         if (simC > bestScore) {
           bestScore = simC;
           bestId = entry.id;
@@ -2037,7 +2050,7 @@ export function matchAugmentFromText(rawText, rankedAugments) {
   }
 
   if (bestId && bestScore >= 0.72 && byId.has(bestId)) {
-    return { augment: byId.get(bestId), confidence: bestScore };
+    return { augment: byId.get(bestId), confidence: Math.min(1, bestScore) };
   }
   return null;
 }

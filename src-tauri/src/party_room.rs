@@ -35,6 +35,8 @@ pub struct PartyRoomMember {
     pub avatar_url: Option<String>,
     #[serde(default)]
     pub riot_name: Option<String>,
+    #[serde(default)]
+    pub bg_skin_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -180,6 +182,11 @@ pub fn sanitize_avatar_url(raw: Option<String>) -> Option<String> {
     }
 }
 
+pub fn sanitize_bg_skin_id(raw: Option<i64>) -> Option<i64> {
+    raw.filter(|&id| (1000..=9_999_999).contains(&id))
+}
+
+#[allow(clippy::too_many_arguments)]
 pub async fn party_room_sync_lobby(
     lobby_hash: &str,
     label: &str,
@@ -188,6 +195,7 @@ pub async fn party_room_sync_lobby(
     avatar_url: Option<String>,
     riot_name: Option<String>,
     token: Option<String>,
+    bg_skin_id: Option<i64>,
 ) -> PartyRoomResult {
     let clean_hash = lobby_hash.trim().to_ascii_lowercase();
     if !(16..=32).contains(&clean_hash.len())
@@ -210,6 +218,7 @@ pub async fn party_room_sync_lobby(
     let clean_token = token
         .map(|t| t.trim().to_ascii_lowercase())
         .filter(|t| is_valid_member_token(t));
+    let clean_bg = sanitize_bg_skin_id(bg_skin_id);
     call_party_rpc(
         "party_sync_lobby",
         json!({
@@ -219,7 +228,8 @@ pub async fn party_room_sync_lobby(
             "p_everyone_can_start": everyone_can_start,
             "p_avatar_url": clean_avatar,
             "p_riot_name": clean_riot,
-            "p_token": clean_token
+            "p_token": clean_token,
+            "p_bg_skin_id": clean_bg
         }),
     )
     .await
@@ -231,12 +241,14 @@ pub async fn party_room_create(
     everyone_can_start: bool,
     avatar_url: Option<String>,
     riot_name: Option<String>,
+    bg_skin_id: Option<i64>,
 ) -> PartyRoomResult {
     let clean_label = sanitize_room_label(label, "Lider");
     let clean_avatar = sanitize_avatar_url(avatar_url);
     let clean_riot = riot_name
         .map(|r| sanitize_room_label(&r, ""))
         .filter(|s| !s.is_empty());
+    let clean_bg = sanitize_bg_skin_id(bg_skin_id);
     let slots = max_slots.clamp(2, 5);
     call_party_rpc(
         "party_create",
@@ -245,7 +257,8 @@ pub async fn party_room_create(
             "p_max_slots": slots,
             "p_everyone_can_start": everyone_can_start,
             "p_avatar_url": clean_avatar,
-            "p_riot_name": clean_riot
+            "p_riot_name": clean_riot,
+            "p_bg_skin_id": clean_bg
         }),
     )
     .await
@@ -256,6 +269,7 @@ pub async fn party_room_join(
     label: &str,
     avatar_url: Option<String>,
     riot_name: Option<String>,
+    bg_skin_id: Option<i64>,
 ) -> PartyRoomResult {
     let Some(clean_code) = normalize_room_code(code) else {
         return PartyRoomResult {
@@ -270,13 +284,15 @@ pub async fn party_room_join(
     let clean_riot = riot_name
         .map(|r| sanitize_room_label(&r, ""))
         .filter(|s| !s.is_empty());
+    let clean_bg = sanitize_bg_skin_id(bg_skin_id);
     call_party_rpc(
         "party_join",
         json!({
             "p_code": clean_code,
             "p_label": clean_label,
             "p_avatar_url": clean_avatar,
-            "p_riot_name": clean_riot
+            "p_riot_name": clean_riot,
+            "p_bg_skin_id": clean_bg
         }),
     )
     .await
@@ -289,6 +305,7 @@ pub async fn party_room_poll(
     label: Option<String>,
     avatar_url: Option<String>,
     riot_name: Option<String>,
+    bg_skin_id: Option<i64>,
 ) -> PartyRoomResult {
     let Some(clean_code) = normalize_room_code(code) else {
         return PartyRoomResult {
@@ -311,6 +328,7 @@ pub async fn party_room_poll(
     let clean_riot = riot_name
         .map(|r| sanitize_room_label(&r, ""))
         .filter(|s| !s.is_empty());
+    let clean_bg = sanitize_bg_skin_id(bg_skin_id);
     call_party_rpc(
         "party_poll",
         json!({
@@ -319,7 +337,8 @@ pub async fn party_room_poll(
             "p_ready": ready,
             "p_label": clean_label,
             "p_avatar_url": clean_avatar,
-            "p_riot_name": clean_riot
+            "p_riot_name": clean_riot,
+            "p_bg_skin_id": clean_bg
         }),
     )
     .await

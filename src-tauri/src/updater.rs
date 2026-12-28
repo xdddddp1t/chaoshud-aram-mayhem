@@ -105,7 +105,7 @@ fn build_public_https_client(timeout_secs: u64) -> Result<Client, String> {
         }
     });
     Client::builder()
-        .user_agent(format!("ChaosHUD/{}", APP_VERSION))
+        .user_agent(format!("ChaosHub/{}", APP_VERSION))
         .redirect(policy)
         .connect_timeout(Duration::from_secs(8))
         .timeout(Duration::from_secs(timeout_secs))
@@ -290,7 +290,7 @@ async fn check_update_via_web_redirect(
             )
         }
     } else {
-        format!("ChaosHUD v{} jest aktualny.", APP_VERSION)
+        format!("ChaosHub v{} jest aktualny.", APP_VERSION)
     };
 
     Some(UpdateCheckResult {
@@ -301,7 +301,7 @@ async fn check_update_via_web_redirect(
         has_verified_checksum,
         release_url: Some(final_url),
         release_notes: format!(
-            "## ChaosHUD v{}\n\nSprawdzono bezpośrednio przez GitHub Releases (omijając limit zapytań API 403). Kliknij **Zainstaluj**, aby pobrać zweryfikowaną aktualizację.",
+            "## ChaosHub v{}\n\nSprawdzono bezpośrednio przez GitHub Releases (omijając limit zapytań API 403). Kliknij **Zainstaluj**, aby pobrać zweryfikowaną aktualizację.",
             tag_name.trim_start_matches(['v', 'V'])
         ),
         published_at: None,
@@ -564,7 +564,7 @@ pub async fn check_for_github_update(
             format!("Dostępna v{}, ale brak manifestu SHA-256 — pobierz z GitHuba.", clean_latest)
         }
     } else {
-        format!("ChaosHUD v{} jest aktualny.", APP_VERSION)
+        format!("ChaosHub v{} jest aktualny.", APP_VERSION)
     };
 
     UpdateCheckResult {

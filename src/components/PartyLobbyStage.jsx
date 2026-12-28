@@ -28,6 +28,16 @@ import {
 import { rustBridge } from '../bridge';
 import { getChampionById, getChampionByKey } from '../engine/recommender';
 import { getProfileIconUrl } from '../utils/ddragon';
+import BrandLogo from './BrandLogo';
+
+function skinIdToSplashUrl(skinId) {
+  const sid = Number(skinId || 0);
+  if (sid < 1000) return null;
+  const ch = getChampionByKey(Math.floor(sid / 1000));
+  const skinNum = sid % 1000;
+  if (!ch?.id) return null;
+  return `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${ch.id}_${skinNum}.jpg`;
+}
 
 function buildPlayAramUrl(riotId, region = 'eune') {
   const raw = String(riotId || '').trim();
@@ -192,8 +202,11 @@ export default function PartyLobbyStage({
     return members.filter((m) => !m.isMe).slice(0, 4);
   }, [party]);
 
-  const leftSlots = [otherPartyMembers[0] || null, otherPartyMembers[1] || null];
-  const rightSlots = [otherPartyMembers[2] || null, otherPartyMembers[3] || null];
+  // Always place filled teammates closest to the center host card, expanding symmetrically outward:
+  // 1st -> Inner Left, 2nd -> Inner Right, 3rd -> Outer Left, 4th -> Outer Right!
+  const leftSlots = [otherPartyMembers[2] || null, otherPartyMembers[0] || null];
+  const rightSlots = [otherPartyMembers[1] || null, otherPartyMembers[3] || null];
+  const filledPartyCount = 1 + otherPartyMembers.length;
 
   const partyIdsSet = useMemo(
     () => new Set((party?.members || []).map((m) => Number(m.summonerId))),
@@ -283,24 +296,59 @@ export default function PartyLobbyStage({
     }
   };
 
-  const handleInspectMember = async (member) => {
-    if (!member?.summonerId || friendPreviews[member.summonerId]?.loaded) return;
-    setFriendPreviews((prev) => ({
-      ...prev,
-      [member.summonerId]: { loading: true, loaded: false, champs: [] }
-    }));
-    const res = await rustBridge.getFriendPreview(member.summonerId, member.puuid || '');
-    const champs = (res?.topChampionKeys || [])
-      .map((k, idx) => ({
-        champ: getChampionByKey(k),
-        points: res?.masteryPoints?.[idx] || 0
-      }))
-      .filter((x) => x.champ);
-    setFriendPreviews((prev) => ({
-      ...prev,
-      [member.summonerId]: { loading: false, loaded: true, champs }
-    }));
-  };
+  const handleInspectMember = useCallback(
+    async (member) => {
+      if (!member?.summonerId || !rustBridge.isDesktop) return;
+      setFriendPreviews((prev) => {
+        if (prev[member.summonerId]?.loaded || prev[member.summonerId]?.loading) return prev;
+        return {
+          ...prev,
+          [member.summonerId]: { loading: true, loaded: false, champs: [] }
+        };
+      });
+      try {
+        const res = await rustBridge.getFriendPreview(member.summonerId, member.puuid || '');
+        const champs = (res?.topChampionKeys || [])
+          .map((k, idx) => ({
+            champ: getChampionByKey(k),
+            points: res?.masteryPoints?.[idx] || 0
+          }))
+          .filter((x) => x.champ);
+        setFriendPreviews((prev) => ({
+          ...prev,
+          [member.summonerId]: {
+            loading: false,
+            loaded: true,
+            champs,
+            bgSkinId: Number(res?.backgroundSkinId || 0) >= 1000 ? Number(res.backgroundSkinId) : null,
+            summonerLevel: Number(res?.summonerLevel || 0) > 0 ? Number(res.summonerLevel) : null
+          }
+        }));
+      } catch (_) {
+        setFriendPreviews((prev) => ({
+          ...prev,
+          [member.summonerId]: {
+            loading: false,
+            loaded: true,
+            champs: [],
+            bgSkinId: null,
+            summonerLevel: null
+          }
+        }));
+      }
+    },
+    []
+  );
+
+  // Auto-load teammate top champions in background so we never render an empty "Ulubione postacie" pill
+  useEffect(() => {
+    if (!rustBridge.isDesktop || !isConnected || otherPartyMembers.length === 0) return;
+    for (const member of otherPartyMembers) {
+      if (member?.summonerId && !friendPreviews[member.summonerId]) {
+        handleInspectMember(member);
+      }
+    }
+  }, [isConnected, otherPartyMembers, friendPreviews, handleInspectMember]);
 
   const handleSendChatText = async (text) => {
     const clean = String(text || '').trim();
@@ -365,66 +413,112 @@ export default function PartyLobbyStage({
       String(s || '')
         .toLowerCase()
         .replace(/[^a-z0-9]/g, '');
-    const baseNorm = normStr(baseNick);
+    const riotNickPart = resolvedRiotId ? resolvedRiotId.split('#')[0] : '';
+    const candidateNorms = [baseNick, riotNickPart, member.gameName, matchedFriend?.gameName]
+      .map(normStr)
+      .filter(Boolean);
+    const matchesRoomMember = (rm) => {
+      const rmRiot = normStr(rm.riotName);
+      const rmLabel = normStr(rm.label);
+      return candidateNorms.some((cand) => {
+        const cand16 = cand.slice(0, 16);
+        return (
+          (rmRiot && (rmRiot === cand || rmRiot === cand16 || cand.startsWith(rmRiot))) ||
+          (rmLabel && (rmLabel === cand || rmLabel === cand16))
+        );
+      });
+    };
     let matchedRoomMember =
-      (baseNorm &&
-        otherRoomMembers.find(
-          (rm) => normStr(rm.riotName) === baseNorm || normStr(rm.label) === baseNorm
-        )) ||
-      null;
+      (candidateNorms.length > 0 && otherRoomMembers.find(matchesRoomMember)) || null;
     if (!matchedRoomMember && otherPartyMembers.length === 1 && otherRoomMembers.length === 1) {
       matchedRoomMember = otherRoomMembers[0];
     }
 
     const displayName =
       baseNick || matchedRoomMember?.label || member.gameName || 'Sojusznik';
-    const avatarSrc =
-      matchedRoomMember?.avatarUrl || getProfileIconUrl(member.profileIconId);
+    const lolIconFallback = getProfileIconUrl(member.profileIconId);
+    const avatarSrc = matchedRoomMember?.avatarUrl || lolIconFallback;
+    const friendBgSplashUrl = skinIdToSplashUrl(
+      preview?.bgSkinId || matchedRoomMember?.bgSkinId || 0
+    );
+    const friendLevel = preview?.summonerLevel || null;
+    const friendTag = resolvedRiotId.includes('#') ? `#${resolvedRiotId.split('#')[1]}` : 'ARAM: Mayhem';
+    const isChaosHubUser = Boolean(matchedRoomMember);
     const playUrl = buildPlayAramUrl(resolvedRiotId, region.toLowerCase());
 
     return (
-      <div key={slotKey} className="party-slot-filled">
-        <div className="party-slot-avatar-wrap">
-          {member.isLeader && (
-            <span className="party-crown-mini" title="Lider grupy">
-              <Crown size={12} />
-            </span>
-          )}
+      <div key={slotKey} className="party-center-banner v2-host-card party-member-card">
+        {friendBgSplashUrl && (
+          <div
+            className="party-host-bg-splash"
+            aria-hidden="true"
+            style={{ backgroundImage: `url(${friendBgSplashUrl})` }}
+          />
+        )}
+        <div className="party-banner-top-glow" />
+        <div className="party-banner-crown" style={{ visibility: member.isLeader ? 'visible' : 'hidden' }}>
+          <Crown size={16} />
+        </div>
+
+        <div className="party-my-avatar-ring">
           <img
             src={avatarSrc}
             alt={displayName}
-            className="party-slot-avatar"
+            className="party-my-avatar"
             onError={(e) => {
               e.currentTarget.onerror = null;
-              e.currentTarget.src = getProfileIconUrl(member.profileIconId);
+              e.currentTarget.src = lolIconFallback;
             }}
           />
+          {friendLevel && <span className="party-level-pill">{friendLevel}</span>}
           <span className={`party-ready-dot ${member.ready ? 'ready' : ''}`} />
         </div>
-        <div className="party-slot-name" title={resolvedRiotId || displayName}>
-          {displayName}
+
+        <div className="party-my-name party-name-with-badge" title={resolvedRiotId || displayName}>
+          <span className="party-name-ellipsis">{displayName}</span>
+          {isChaosHubUser && (
+            <span
+              className="party-ch-badge"
+              title="Aktywnie korzysta z ChaosHub"
+              aria-label="Użytkownik ChaosHub"
+            >
+              <BrandLogo size={13} />
+            </span>
+          )}
         </div>
-        {preview?.loaded && preview.champs.length > 0 ? (
-          <div className="party-slot-champs">
+        <div className="party-my-sub">
+          {friendTag} · {region}
+        </div>
+
+        <div className="party-my-stats">
+          <div className="party-stat-cell">
+            <span className="party-stat-val">—</span>
+            <span className="party-stat-lbl">Winrate</span>
+          </div>
+          <div className="party-stat-cell">
+            <span className="party-stat-val">—</span>
+            <span className="party-stat-lbl">Śr. KDA</span>
+          </div>
+          <div className="party-stat-cell">
+            <span className="party-stat-val">—</span>
+            <span className="party-stat-lbl">Mecze</span>
+          </div>
+        </div>
+
+        {preview?.loaded && preview.champs.length > 0 && (
+          <div className="party-top-champs v2-fav-circles">
             {preview.champs.map((c) => (
-              <img
+              <div
                 key={c.champ.id}
-                src={c.champ.icon}
-                alt={c.champ.name}
+                className="party-fav-circle"
                 title={`${c.champ.name}${c.points ? ` (${Math.round(c.points / 1000)}k pkt)` : ''}`}
-              />
+              >
+                <img src={c.champ.icon} alt={c.champ.name} />
+              </div>
             ))}
           </div>
-        ) : preview?.loaded ? null : (
-          <button
-            type="button"
-            className="party-slot-mini-btn"
-            disabled={preview?.loading}
-            onClick={() => handleInspectMember(member)}
-          >
-            {preview?.loading ? '...' : 'Ulubione postacie'}
-          </button>
         )}
+
         {playUrl && (
           <a
             href={playUrl}
@@ -436,9 +530,9 @@ export default function PartyLobbyStage({
               rustBridge.openExternalUrl(playUrl);
             }}
             className="party-slot-link"
-            title={`Otwórz profil ${resolvedRiotId} na playaram.gg (${region})`}
+            style={{ marginTop: 4 }}
           >
-            playaram.gg <ExternalLink size={9} />
+            playaram.gg <ExternalLink size={10} />
           </a>
         )}
       </div>
@@ -679,17 +773,17 @@ export default function PartyLobbyStage({
                       Utwórz pokój
                     </button>
                   </div>
-                  <form onSubmit={handleJoinSharedRoom} style={{ display: 'flex', gap: 6 }}>
+                  <form onSubmit={handleJoinSharedRoom} style={{ display: 'flex', gap: 6, width: '100%' }}>
                     <input
                       type="text"
                       className="search-input"
-                      style={{ flex: 1, height: 30, paddingLeft: 10, fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.06em' }}
-                      placeholder="Wpisz 6-znakowy kod pokoju..."
+                      style={{ flex: 1, minWidth: 0, width: '100%', height: 30, paddingLeft: 10, paddingRight: 10, fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.04em' }}
+                      placeholder="Kod pokoju (6 znaków)..."
                       maxLength={6}
                       value={joinCodeInput}
                       onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
                     />
-                    <button type="submit" className="btn btn-xs btn-cyan" disabled={roomBusy || joinCodeInput.trim().length < 6}>
+                    <button type="submit" className="btn btn-xs btn-cyan" style={{ flexShrink: 0 }} disabled={roomBusy || joinCodeInput.trim().length < 6}>
                       Dołącz
                     </button>
                   </form>
@@ -699,150 +793,153 @@ export default function PartyLobbyStage({
           )}
         </div>
 
-        {/* 5-PLAYER PARTY FORMATION: 2 LEFT + YOU CENTER BANNER + 2 RIGHT */}
-        <div className="party-formation">
-          <div className="party-flank">
+        {/* 5-PLAYER PARTY FORMATION: FILLED CARDS EQUAL SIZE & CLOSEST TO CENTER, COMPACT EMPTY SLOTS */}
+        <div className="party-formation-stage">
+          <div className="party-formation-row" data-party-size={filledPartyCount}>
             {leftSlots.map((m, idx) => renderFriendSlot(m, `left-${idx}`))}
-          </div>
 
-          {/* CENTER HERO BANNER — YOU (VARIANT B: LOL PROFILE SPLASH + CLEAN WHITE CTA) */}
-          <div className="party-center-banner v2-host-card">
-            {myBgSplashUrl && (
+            {/* CENTER HERO BANNER — YOU (VARIANT B: LOL PROFILE SPLASH + EQUAL SIZE WITH TEAMMATES) */}
+            <div className="party-center-banner v2-host-card party-member-card is-self">
+              {myBgSplashUrl && (
+                <div
+                  className="party-host-bg-splash"
+                  aria-hidden="true"
+                  style={{ backgroundImage: `url(${myBgSplashUrl})` }}
+                />
+              )}
+              <div className="party-banner-top-glow" />
               <div
-                className="party-host-bg-splash"
-                aria-hidden="true"
-                style={{ backgroundImage: `url(${myBgSplashUrl})` }}
-              />
-            )}
-            <div className="party-banner-top-glow" />
-            <div className="party-banner-crown">
-              <Crown size={16} />
-            </div>
-
-            <div className="party-my-avatar-ring">
-              <img
-                src={myAvatarUrl}
-                alt={myName}
-                className="party-my-avatar"
-                onError={(e) => {
-                  if (e.currentTarget.src !== lolAvatarUrl) {
-                    e.currentTarget.src = lolAvatarUrl;
-                  }
-                }}
-              />
-              {myLevel && <span className="party-level-pill">{myLevel}</span>}
-            </div>
-
-            <div className="party-my-name">{myName}</div>
-            <div className="party-my-sub">
-              {myRiotId.includes('#') ? `#${myRiotId.split('#')[1]}` : 'ARAM: Mayhem'} · {region}
-            </div>
-
-            {/* Personal Mayhem Stats & Favorite Champions */}
-            <div className="party-my-stats">
-              <div className="party-stat-cell">
-                <span className="party-stat-val">
-                  {myStats.wr != null ? `${myStats.wr}%` : '—'}
-                </span>
-                <span className="party-stat-lbl">Winrate</span>
-              </div>
-              <div className="party-stat-cell">
-                <span className="party-stat-val">{myStats.avgKda || '—'}</span>
-                <span className="party-stat-lbl">Śr. KDA</span>
-              </div>
-              <div className="party-stat-cell">
-                <span className="party-stat-val">{myStats.totalGames}</span>
-                <span className="party-stat-lbl">Mecze</span>
-              </div>
-            </div>
-
-            {myStats.topChamps.length > 0 && (
-              <div className="party-top-champs v2-fav-circles">
-                {myStats.topChamps.map((tc) => (
-                  <div
-                    key={tc.champ.id}
-                    className="party-fav-circle"
-                    title={`${tc.champ.name}: ${tc.games} gier${tc.wr != null ? ` · ${tc.wr}% WR` : ''}`}
-                  >
-                    <img src={tc.champ.icon} alt={tc.champ.name} />
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {myPlayUrl && (
-              <a
-                href={myPlayUrl}
-                target="_blank"
-                rel="noreferrer"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  rustBridge.openExternalUrl(myPlayUrl);
-                }}
-                className="party-slot-link"
-                style={{ marginTop: 4 }}
+                className="party-banner-crown"
+                style={{ visibility: !party || party.isLocalLeader ? 'visible' : 'hidden' }}
               >
-                playaram.gg <ExternalLink size={10} />
-              </a>
-            )}
+                <Crown size={16} />
+              </div>
 
-            {/* PRIMARY QUEUE / READY-CHECK CTA (WHITE -> RED-GLASS ANULUJ · m:ss, NO EMPTY SQUARE!) */}
-            <div className="party-banner-cta">
-              {isReadyCheck ? (
-                <div style={{ display: 'flex', gap: 8, width: '100%' }}>
-                  <button
-                    type="button"
-                    className="btn btn-cyan party-cta-btn"
-                    style={{ flex: 1 }}
-                    onClick={onAcceptMatch}
-                  >
-                    <Check size={15} /> AKCEPTUJ
-                  </button>
-                  <button
-                    type="button"
-                    className="btn party-cta-cancel"
-                    style={{ width: 44, padding: 0 }}
-                    onClick={onDeclineMatch}
-                  >
-                    <X size={15} />
-                  </button>
+              <div className="party-my-avatar-ring">
+                <img
+                  src={myAvatarUrl}
+                  alt={myName}
+                  className="party-my-avatar"
+                  onError={(e) => {
+                    if (e.currentTarget.src !== lolAvatarUrl) {
+                      e.currentTarget.src = lolAvatarUrl;
+                    }
+                  }}
+                />
+                {myLevel && <span className="party-level-pill">{myLevel}</span>}
+              </div>
+
+              <div className="party-my-name party-name-with-badge">
+                <span className="party-name-ellipsis">{myName}</span>
+              </div>
+              <div className="party-my-sub">
+                {myRiotId.includes('#') ? `#${myRiotId.split('#')[1]}` : 'ARAM: Mayhem'} · {region}
+              </div>
+
+              {/* Personal Mayhem Stats & Favorite Champions */}
+              <div className="party-my-stats">
+                <div className="party-stat-cell">
+                  <span className="party-stat-val">
+                    {myStats.wr != null ? `${myStats.wr}%` : '—'}
+                  </span>
+                  <span className="party-stat-lbl">Winrate</span>
                 </div>
-              ) : isInQueue ? (
-                <button
-                  type="button"
-                  className="btn party-cta-btn party-cta-cancel"
-                  onClick={() => onToggleQueue && onToggleQueue(false)}
+                <div className="party-stat-cell">
+                  <span className="party-stat-val">{myStats.avgKda || '—'}</span>
+                  <span className="party-stat-lbl">Śr. KDA</span>
+                </div>
+                <div className="party-stat-cell">
+                  <span className="party-stat-val">{myStats.totalGames}</span>
+                  <span className="party-stat-lbl">Mecze</span>
+                </div>
+              </div>
+
+              {myStats.topChamps.length > 0 && (
+                <div className="party-top-champs v2-fav-circles">
+                  {myStats.topChamps.map((tc) => (
+                    <div
+                      key={tc.champ.id}
+                      className="party-fav-circle"
+                      title={`${tc.champ.name}: ${tc.games} gier${tc.wr != null ? ` · ${tc.wr}% WR` : ''}`}
+                    >
+                      <img src={tc.champ.icon} alt={tc.champ.name} />
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {myPlayUrl && (
+                <a
+                  href={myPlayUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    rustBridge.openExternalUrl(myPlayUrl);
+                  }}
+                  className="party-slot-link"
+                  style={{ marginTop: 4 }}
                 >
-                  <X size={14} /> ANULUJ · {formatQueueTime(leagueStatus.queueTime)}
-                </button>
-              ) : party ? (
-                <button
-                  type="button"
-                  className="btn btn-cyan party-cta-btn"
-                  disabled={!isConnected}
-                  onClick={() => onToggleQueue && onToggleQueue(true)}
-                >
-                  <Play size={13} fill="currentColor" /> SZUKAJ ROZGRYWKI
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-cyan party-cta-btn"
-                  disabled={!isConnected}
-                  onClick={() =>
-                    onCreateLobby ? onCreateLobby() : onToggleQueue && onToggleQueue(true)
-                  }
-                >
-                  <Sparkles size={13} />
-                  {isConnected ? 'OTWÓRZ POKÓJ MAYHEM' : 'URUCHOM KLIENTA LOL'}
-                </button>
+                  playaram.gg <ExternalLink size={10} />
+                </a>
               )}
             </div>
+
+            {rightSlots.map((m, idx) => renderFriendSlot(m, `right-${idx}`))}
           </div>
 
-          <div className="party-flank">
-            {rightSlots.map((m, idx) => renderFriendSlot(m, `right-${idx}`))}
+          {/* CENTERED QUEUE / READY-CHECK CTA DIRECTLY BELOW THE EQUAL-HEIGHT PARTY ROW */}
+          <div className="party-stage-cta-bar">
+            {isReadyCheck ? (
+              <div style={{ display: 'flex', gap: 8, width: '100%' }}>
+                <button
+                  type="button"
+                  className="btn btn-cyan party-cta-btn"
+                  style={{ flex: 1 }}
+                  onClick={onAcceptMatch}
+                >
+                  <Check size={15} /> AKCEPTUJ
+                </button>
+                <button
+                  type="button"
+                  className="btn party-cta-cancel"
+                  style={{ width: 44, padding: 0 }}
+                  onClick={onDeclineMatch}
+                >
+                  <X size={15} />
+                </button>
+              </div>
+            ) : isInQueue ? (
+              <button
+                type="button"
+                className="btn party-cta-btn party-cta-cancel"
+                onClick={() => onToggleQueue && onToggleQueue(false)}
+              >
+                <X size={14} /> ANULUJ · {formatQueueTime(leagueStatus.queueTime)}
+              </button>
+            ) : party ? (
+              <button
+                type="button"
+                className="btn btn-cyan party-cta-btn"
+                disabled={!isConnected}
+                onClick={() => onToggleQueue && onToggleQueue(true)}
+              >
+                <Play size={13} fill="currentColor" /> SZUKAJ ROZGRYWKI
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-cyan party-cta-btn"
+                disabled={!isConnected}
+                onClick={() =>
+                  onCreateLobby ? onCreateLobby() : onToggleQueue && onToggleQueue(true)
+                }
+              >
+                <Sparkles size={13} />
+                {isConnected ? 'OTWÓRZ POKÓJ MAYHEM' : 'URUCHOM KLIENTA LOL'}
+              </button>
+            )}
           </div>
         </div>
 

@@ -35,6 +35,7 @@ import {
   TIER2_BOOTS_IDS,
   detectAdaptiveBuild
 } from '../engine/matchHelpers';
+import { HEADLINERS_LIST, HEADLINERS_MAP } from '../engine/cardEngineV40';
 import LobbyControlsPanel from './LobbyControlsPanel';
 import PartyLobbyStage from './PartyLobbyStage';
 import HonorScreenStage from './HonorScreenStage';
@@ -174,6 +175,9 @@ const GameTab = React.memo(function GameTab({
   pickedAugmentIds,
   rankedAugments,
   liveScannedAugments = [],
+  activeHeadliner = null,
+  onSelectHeadliner = null,
+  liveMayhemMeta = null,
   enemyIds,
   quickCounters,
   adaptedItems = [],
@@ -1257,7 +1261,13 @@ const GameTab = React.memo(function GameTab({
                 {liveScannedAugments.map((aug) => {
                   const verdict = getRerollVerdict(
                     aug,
-                    liveScannedAugments.map((x) => ({ augment: x }))
+                    liveScannedAugments.map((x) => ({ augment: x })),
+                    rankedAugments,
+                    {
+                      headlinerId: activeHeadliner,
+                      hackedRerollAvailable: activeHeadliner === 'command_line',
+                      pickedAugmentIds
+                    }
                   );
                   return (
                     <AugmentCard
@@ -1275,6 +1285,73 @@ const GameTab = React.memo(function GameTab({
               </div>
             </div>
           )}
+
+          {/* v0.40 HEADLINER & PATCH 26.24 ENGINE BAR */}
+          <div
+            className="card-surface"
+            style={{
+              padding: '8px 12px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              flexWrap: 'wrap'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-3)', marginRight: 2 }}>
+                Headliner:
+              </span>
+              <button
+                type="button"
+                className={`pill-btn ${!activeHeadliner ? 'active' : ''}`}
+                style={{ padding: '2px 8px', fontSize: 11 }}
+                onClick={() => onSelectHeadliner && onSelectHeadliner(null)}
+              >
+                Brak
+              </button>
+              {HEADLINERS_LIST.map((hl) => (
+                <button
+                  key={hl.id}
+                  type="button"
+                  className={`pill-btn ${activeHeadliner === hl.id ? 'active' : ''}`}
+                  style={{ padding: '2px 8px', fontSize: 11 }}
+                  title={hl.summaryPl}
+                  onClick={() => onSelectHeadliner && onSelectHeadliner(hl.id)}
+                >
+                  {hl.shortLabel}
+                </button>
+              ))}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'var(--text-3)' }}>
+              {activeHeadliner && HEADLINERS_MAP[activeHeadliner] && (
+                <span style={{ color: '#67e8f9', fontWeight: 600 }}>
+                  {HEADLINERS_MAP[activeHeadliner].strategyTipPl}
+                </span>
+              )}
+              <span
+                style={{
+                  padding: '2px 7px',
+                  borderRadius: 99,
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  background:
+                    liveMayhemMeta?.patchStatus === 'stale'
+                      ? 'rgba(245, 158, 11, 0.16)'
+                      : 'rgba(16, 185, 129, 0.14)',
+                  color: liveMayhemMeta?.patchStatus === 'stale' ? '#fbbf24' : '#34d399',
+                  border:
+                    liveMayhemMeta?.patchStatus === 'stale'
+                      ? '1px solid rgba(245, 158, 11, 0.4)'
+                      : '1px solid rgba(16, 185, 129, 0.35)'
+                }}
+                title={`Silnik v0.40 · Patch bazowy: ${liveMayhemMeta?.expectedPatch || '26.24'} · Live: ${liveMayhemMeta?.livePatch || '26.24'}`}
+              >
+                Patch {liveMayhemMeta?.livePatch || '26.24'}
+                {liveMayhemMeta?.patchStatus === 'stale' ? ' (aktualizacja!)' : ' · OK'}
+              </span>
+            </div>
+          </div>
 
           {/* CINEMATIC HERO BUILD — EXPOSED EQUIPPED SKIN SPLASH, ICON-ONLY KARTY */}
           <div className="card-surface live-hero-build">

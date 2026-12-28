@@ -19,7 +19,8 @@ import {
   Upload,
   LogIn,
   LogOut,
-  ScanLine
+  ScanLine,
+  X
 } from 'lucide-react';
 import { DEFAULT_SETTINGS } from '../data/defaultSettings';
 import { ACCENT_PRESETS, SURFACE_PRESETS } from '../engine/themeAccents';

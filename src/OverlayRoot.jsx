@@ -22,6 +22,8 @@ export default function OverlayRoot() {
   const [buildId, setBuildId] = useState('');
   const [pickedAugmentIds, setPickedAugmentIds] = useState([]);
   const [enemyIds, setEnemyIds] = useState([]);
+  const [activeHeadliner, setActiveHeadliner] = useState(null);
+  const [liveMayhemMeta, setLiveMayhemMeta] = useState(null);
   const [favoritesByChamp, setFavoritesByChamp] = useState({});
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [overlayStatus, setOverlayStatus] = useState({
@@ -56,6 +58,8 @@ export default function OverlayRoot() {
       if (incoming.buildId !== undefined) setBuildId(incoming.buildId);
       if (Array.isArray(incoming.pickedAugmentIds)) setPickedAugmentIds(incoming.pickedAugmentIds);
       if (Array.isArray(incoming.enemyIds)) setEnemyIds(incoming.enemyIds);
+      if (incoming.activeHeadliner !== undefined) setActiveHeadliner(incoming.activeHeadliner || null);
+      if (incoming.liveMayhemMeta !== undefined) setLiveMayhemMeta(incoming.liveMayhemMeta || null);
       if (incoming.settings) setSettings((prev) => ({ ...prev, ...incoming.settings }));
     };
 
@@ -157,10 +161,11 @@ export default function OverlayRoot() {
             pickedAugmentIds,
             stablePlayerItems,
             currentChampFavIds,
-            null,
+            activeHeadliner,
             enemyIds,
             null,
-            liveEnemyProfile
+            liveEnemyProfile,
+            liveMayhemMeta
           )
         : [],
     [
@@ -170,8 +175,10 @@ export default function OverlayRoot() {
       pickedAugmentIds,
       stablePlayerItems,
       currentChampFavIds,
+      activeHeadliner,
       enemyIds,
-      liveEnemyProfile
+      liveEnemyProfile,
+      liveMayhemMeta
     ]
   );
 
@@ -203,6 +210,11 @@ export default function OverlayRoot() {
     [champion.id, settings.soundEffects, settings.soundVolume]
   );
 
+  const handleSelectHeadliner = useCallback((hlId) => {
+    setActiveHeadliner(hlId || null);
+    rustBridge.overlayUpdateSettings({ __setHeadlinerId: hlId || null });
+  }, []);
+
   if (!overlayShouldMount) {
     return <div className="hud-canvas" />;
   }
@@ -214,6 +226,8 @@ export default function OverlayRoot() {
       onSelectBuild={handleSelectBuild}
       pickedAugmentIds={pickedAugmentIds}
       rankedAugments={rankedAugments}
+      activeHeadliner={activeHeadliner}
+      onSelectHeadliner={handleSelectHeadliner}
       enemyIds={enemyIds}
       enemyItemIds={stableEnemyItems}
       playerItemIds={stablePlayerItems}

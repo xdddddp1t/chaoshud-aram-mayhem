@@ -308,14 +308,7 @@ async fn scan_screen_cards(
         let mut ocr_buf = Vec::new();
         let engine = create_cached_ocr_engine();
         scan_cards_fast(&rect, &mut dummy_sig, engine.as_ref(), &mut buf, &mut ocr_buf, true)
-            .unwrap_or(ScanResult {
-                ok: true,
-                error: None,
-                screen_width: rect.width,
-                screen_height: rect.height,
-                clusters: vec![],
-                forced: true,
-            })
+            .unwrap_or_else(|| ScanResult::empty(rect.width, rect.height, true, None))
     })
     .await
     .map_err(|e| e.to_string())?;
@@ -360,14 +353,7 @@ fn dispatch_left_alt_hotkey(app: &AppHandle, bit_idx: usize) {
                     &mut ocr_buf,
                     true,
                 )
-                .unwrap_or(ScanResult {
-                    ok: true,
-                    error: None,
-                    screen_width: rect.width,
-                    screen_height: rect.height,
-                    clusters: vec![],
-                    forced: true,
-                });
+                .unwrap_or_else(|| ScanResult::empty(rect.width, rect.height, true, None));
                 let _ = app_handle.emit("cards:scanned", res);
             });
         }
@@ -996,6 +982,7 @@ async fn fetch_community_meta_stats(patch: String) -> Result<CommunityMetaSnapsh
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 async fn party_room_sync_lobby(
     lobby_hash: String,
     label: String,
@@ -1004,6 +991,7 @@ async fn party_room_sync_lobby(
     avatar_url: Option<String>,
     riot_name: Option<String>,
     token: Option<String>,
+    bg_skin_id: Option<i64>,
 ) -> Result<PartyRoomResult, String> {
     Ok(rpc_party_sync_lobby(
         &lobby_hash,
@@ -1013,6 +1001,7 @@ async fn party_room_sync_lobby(
         avatar_url,
         riot_name,
         token,
+        bg_skin_id,
     )
     .await)
 }
@@ -1024,8 +1013,12 @@ async fn party_room_create(
     everyone_can_start: bool,
     avatar_url: Option<String>,
     riot_name: Option<String>,
+    bg_skin_id: Option<i64>,
 ) -> Result<PartyRoomResult, String> {
-    Ok(rpc_party_create(&label, max_slots, everyone_can_start, avatar_url, riot_name).await)
+    Ok(
+        rpc_party_create(&label, max_slots, everyone_can_start, avatar_url, riot_name, bg_skin_id)
+            .await,
+    )
 }
 
 #[tauri::command]
@@ -1034,8 +1027,9 @@ async fn party_room_join(
     label: String,
     avatar_url: Option<String>,
     riot_name: Option<String>,
+    bg_skin_id: Option<i64>,
 ) -> Result<PartyRoomResult, String> {
-    Ok(rpc_party_join(&code, &label, avatar_url, riot_name).await)
+    Ok(rpc_party_join(&code, &label, avatar_url, riot_name, bg_skin_id).await)
 }
 
 #[tauri::command]
@@ -1046,8 +1040,9 @@ async fn party_room_poll(
     label: Option<String>,
     avatar_url: Option<String>,
     riot_name: Option<String>,
+    bg_skin_id: Option<i64>,
 ) -> Result<PartyRoomResult, String> {
-    Ok(rpc_party_poll(&code, &token, ready, label, avatar_url, riot_name).await)
+    Ok(rpc_party_poll(&code, &token, ready, label, avatar_url, riot_name, bg_skin_id).await)
 }
 
 #[tauri::command]
@@ -1768,14 +1763,7 @@ fn main() {
                         if !frontend_cleared {
                             let _ = app_scanner.emit(
                                 "cards:scanned",
-                                ScanResult {
-                                    ok: true,
-                                    error: None,
-                                    screen_width: rect.width,
-                                    screen_height: rect.height,
-                                    clusters: vec![],
-                                    forced: false,
-                                },
+                                ScanResult::empty(rect.width, rect.height, false, None),
                             );
                             frontend_cleared = true;
                         }

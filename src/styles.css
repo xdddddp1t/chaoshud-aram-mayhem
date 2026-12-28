@@ -7475,17 +7475,19 @@ html:not(.overlay-mode) .party-friends-panel {
 }
 .shared-room-popover {
   position: absolute;
-  top: 38px;
+  top: 40px;
   right: 0;
-  z-index: 35;
-  width: min(390px, 92vw);
+  left: auto;
+  z-index: 90;
+  width: min(410px, calc(100vw - 120px));
+  min-width: 340px;
   padding: 13px 14px !important;
   display: flex;
   flex-direction: column;
   gap: 10px;
   background: #1a1b1f !important;
   border: 1px solid var(--border-2) !important;
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65) !important;
+  box-shadow: 0 22px 52px rgba(0, 0, 0, 0.78) !important;
 }
 
 /* 5. High-contrast Host CTA button (both active & offline disabled state) */

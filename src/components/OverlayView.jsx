@@ -40,6 +40,7 @@ import {
   computeLevelProgress
 } from '../engine/levelEstimator';
 import { getNextSkillRecommendation } from '../data/skillOrders';
+import { evaluatePentakillChoice } from '../engine/cardEngineV40';
 import { rustBridge } from '../bridge';
 import { DEFAULT_SETTINGS } from '../data/defaultSettings';
 import { playSoftNotify, playSoftTap, playFavoriteFanfare } from '../engine/sfx';
@@ -74,6 +75,8 @@ export default function OverlayView({
   onSelectBuild,
   pickedAugmentIds,
   rankedAugments,
+  activeHeadliner = null,
+  onSelectHeadliner = null,
   enemyIds,
   enemyItemIds = [],
   playerItemIds = [],
@@ -88,6 +91,8 @@ export default function OverlayView({
   settings = DEFAULT_SETTINGS
 }) {
   const [scannedSlots, setScannedSlots] = useState([]);
+  const [pentakillModalActive, setPentakillModalActive] = useState(false);
+  const [hackedRerollVisible, setHackedRerollVisible] = useState(false);
   const [openMenu, setOpenMenu] = useState(null); // null | 'build' | 'drawer'
   const [drawerTab, setDrawerTab] = useState('counters');
   const [tacticalOpen, setTacticalOpen] = useState(false);
@@ -494,6 +499,14 @@ export default function OverlayView({
   const processScanResult = useCallback(
     (res) => {
       if (!res || !res.ok) return;
+      if (res.detectedHeadliner && onSelectHeadliner && res.detectedHeadliner !== activeHeadliner) {
+        onSelectHeadliner(res.detectedHeadliner);
+      }
+      setPentakillModalActive(Boolean(res.pentakillModal));
+      setHackedRerollVisible(Boolean(res.hackedRerollVisible));
+      if (res.pentakillModal) {
+        return;
+      }
       const isForced = Boolean(res.forced);
       if (isForced) {
         // Manual scan (Alt+S / Scan button): ALWAYS drop stale cards first so old cards NEVER mix with new ones!
@@ -507,7 +520,11 @@ export default function OverlayView({
 
       for (const cluster of res.clusters || []) {
         if (cluster.centerXPct < 7 || cluster.centerXPct > 93) continue;
-        const m = matchAugmentFromText(cluster.text, currentRanked);
+        const m = matchAugmentFromText(
+          cluster.text,
+          currentRanked,
+          cluster.detectedRarity || null
+        );
         if (m && m.confidence >= 0.72 && !seenIds.has(m.augment.id)) {
           // Deduplicate any overlapping cluster in the same card column (within 9.5% X)
           const sameColIdx = matched.findIndex(
@@ -1759,6 +1776,38 @@ export default function OverlayView({
         </div>
       )}
 
+      {/* 2a-bis. PENTAKILL HEADLINER MODAL RECOMMENDATION (HEAVY Q / POWER W / THRASH E / DOOM R) */}
+      {pentakillModalActive && champion && (() => {
+        const pentaRecs = evaluatePentakillChoice(champion, liveAbilities?.level || 3);
+        const top = pentaRecs[0];
+        if (!top) return null;
+        return (
+          <div
+            style={{
+              position: 'fixed',
+              left: '50%',
+              top: '23%',
+              transform: 'translateX(-50%)',
+              zIndex: 45,
+              pointerEvents: 'none',
+              background: 'rgba(12, 14, 22, 0.92)',
+              border: '1px solid rgba(244, 63, 94, 0.65)',
+              borderRadius: 12,
+              padding: '8px 14px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              boxShadow: '0 8px 24px rgba(0,0,0,0.55)'
+            }}
+          >
+            <span style={{ fontSize: 11, fontWeight: 800, color: '#fda4af', letterSpacing: 0.4 }}>
+              PENTAKILL #{1}: {top.name} ({top.slot})
+            </span>
+            <span style={{ fontSize: 11, color: '#e4e4e7' }}>{top.reason}</span>
+          </div>
+        );
+      })()}
+
       {/* 2a. COMBO-HUNT REROLL HINT BAR WHEN HOLDING 1/2 OF A COMBO! */}
       {activeSlots.length >= 2 && comboHuntTargets.length > 0 && (
         <div
@@ -1930,10 +1979,30 @@ export default function OverlayView({
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
                     {(() => {
-                      const verdict = getRerollVerdict(aug, activeSlots, rankedAugments);
+                      const verdict = getRerollVerdict(aug, activeSlots, rankedAugments, {
+                        headlinerId: activeHeadliner,
+                        hackedRerollAvailable: hackedRerollVisible || activeHeadliner === 'command_line',
+                        pickedAugmentIds
+                      });
                       if (!verdict) return null;
                       if (verdict.tone === 'fav') {
                         return <span className="crest-tag fav">{verdict.label}</span>;
+                      }
+                      if (verdict.tone === 'hacked') {
+                        return (
+                          <span
+                            className="crest-tag"
+                            title={verdict.tip || ''}
+                            style={{
+                              background: 'rgba(6, 182, 212, 0.22)',
+                              border: '1px solid rgba(34, 211, 238, 0.65)',
+                              color: '#67e8f9',
+                              fontWeight: 800
+                            }}
+                          >
+                            {verdict.label}
+                          </span>
+                        );
                       }
                       if (verdict.tone === 'combo') {
                         return <span className="crest-tag combo">{verdict.label}</span>;

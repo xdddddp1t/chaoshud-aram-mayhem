@@ -2049,11 +2049,204 @@ html:not(.overlay-mode) .aug-card.picked {
   border-color: var(--accent, #f2f3f5);
 }
 
-/* Variant B Honor stage override */
+/* Variant B Honor stage override — slim portrait 3:4.05 cards that fit 1280x720 AND 1152x648 with ZERO scroll/clip */
 html:not(.overlay-mode) .honor-stage-wrap {
   background: var(--bg-1, #1e1f22) !important;
   border: 1px solid var(--border-1, rgba(255, 255, 255, 0.08)) !important;
   border-radius: var(--radius-card, 16px) !important;
+  gap: 10px !important;
+  padding: 12px 18px !important;
+}
+html:not(.overlay-mode) .honor-stage-header {
+  gap: 4px;
+}
+html:not(.overlay-mode) .honor-stage-title {
+  font-size: 16.5px;
+  letter-spacing: 0.08em;
+}
+html:not(.overlay-mode) .honor-pips-row {
+  gap: 8px;
+  margin-top: 1px;
+}
+html:not(.overlay-mode) .honor-pip {
+  width: 10px;
+  height: 10px;
+}
+html:not(.overlay-mode) .honor-sub-hint {
+  font-size: 11.5px;
+}
+html:not(.overlay-mode) .honor-row {
+  gap: 10px;
+  justify-content: center;
+}
+html:not(.overlay-mode) .honor-row-allies {
+  grid-template-columns: repeat(4, 134px);
+  max-width: 100%;
+}
+html:not(.overlay-mode) .honor-row-enemies {
+  grid-template-columns: repeat(5, 134px);
+  max-width: 100%;
+}
+html:not(.overlay-mode) .honor-card-art-wrap {
+  aspect-ratio: 3 / 4.05;
+  height: auto;
+}
+html:not(.overlay-mode) .honor-card-caption {
+  padding: 6px 6px 8px;
+}
+html:not(.overlay-mode) .honor-player-name {
+  font-size: 12px;
+}
+html:not(.overlay-mode) .honor-champ-name {
+  font-size: 10.5px;
+}
+html:not(.overlay-mode) .honor-stage-footer {
+  padding-top: 8px;
+}
+@media (max-height: 670px) {
+  html:not(.overlay-mode) .honor-stage-wrap {
+    gap: 8px !important;
+    padding: 10px 16px !important;
+  }
+  html:not(.overlay-mode) .honor-row {
+    gap: 9px;
+  }
+  html:not(.overlay-mode) .honor-row-allies {
+    grid-template-columns: repeat(4, 114px);
+  }
+  html:not(.overlay-mode) .honor-row-enemies {
+    grid-template-columns: repeat(5, 114px);
+  }
+  html:not(.overlay-mode) .honor-player-name {
+    font-size: 11px;
+  }
+  html:not(.overlay-mode) .honor-champ-name {
+    font-size: 10px;
+  }
+}
+
+/* v0.34.0-beta.4 — Equal-size 1:1 Party Member Cards closest to center + centered CTA bar */
+.party-formation-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin: auto 0;
+  padding: 10px 0 6px;
+  width: 100%;
+}
+.party-formation-row {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+}
+.party-formation-row .party-member-card {
+  flex: 0 1 224px;
+  width: 224px;
+  min-width: 168px;
+  min-height: 278px;
+  justify-content: flex-start;
+  padding: 16px 14px 14px;
+}
+.party-formation-row[data-party-size="3"] .party-member-card {
+  flex: 0 1 210px;
+  width: 210px;
+  min-width: 164px;
+}
+.party-formation-row[data-party-size="4"] .party-member-card,
+.party-formation-row[data-party-size="5"] .party-member-card {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  max-width: 186px;
+  padding: 14px 10px 12px;
+}
+.party-formation-row[data-party-size="4"] .party-my-avatar-ring,
+.party-formation-row[data-party-size="5"] .party-my-avatar-ring {
+  width: 60px;
+  height: 60px;
+}
+.party-formation-row[data-party-size="4"] .party-my-stats,
+.party-formation-row[data-party-size="5"] .party-my-stats {
+  padding: 6px 4px;
+  gap: 2px;
+}
+.party-formation-row .party-slot-empty {
+  flex: 0 1 114px;
+  min-width: 78px;
+  min-height: 158px !important;
+  height: 158px;
+  align-self: center;
+}
+.party-formation-row[data-party-size="3"] .party-slot-empty {
+  flex: 0 1 92px;
+  min-width: 72px;
+}
+.party-formation-row[data-party-size="4"] .party-slot-empty {
+  flex: 0 1 86px;
+  min-width: 68px;
+}
+.party-name-with-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  max-width: 100%;
+}
+.party-name-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.party-ch-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.party-stage-cta-bar {
+  width: min(268px, 100%);
+  display: flex;
+  justify-content: center;
+}
+.party-stage-cta-bar .party-cta-btn {
+  width: 100%;
+  height: 40px;
+}
+@media (max-width: 1220px) {
+  .party-formation-stage {
+    gap: 10px;
+    padding: 6px 0 4px;
+  }
+  .party-formation-row {
+    gap: 8px;
+  }
+  .party-formation-row .party-member-card {
+    flex: 0 1 206px;
+    width: 206px;
+    min-width: 154px;
+    min-height: 256px;
+    padding: 13px 11px 12px;
+  }
+  .party-formation-row .party-slot-empty {
+    flex: 0 1 94px;
+    min-width: 68px;
+    min-height: 146px !important;
+    height: 146px;
+  }
+  .party-stage-cta-bar {
+    width: min(244px, 100%);
+  }
 }
 
 /* =========================================================
@@ -2407,18 +2600,22 @@ html:not(.overlay-mode) .honor-stage-wrap {
 }
 .party-stage-open {
   position: relative;
-  overflow: hidden;
+  overflow: visible;
 }
 .v31-lobby-ambient {
   position: absolute;
   inset: 0;
   pointer-events: none;
   overflow: hidden;
+  border-radius: inherit;
   z-index: 0;
 }
 .party-stage-open > *:not(.v31-lobby-ambient) {
   position: relative;
   z-index: 1;
+}
+.party-stage-open > .party-stage-top {
+  z-index: 40;
 }
 .v31-lobby-ambient .v31-orb {
   position: absolute;

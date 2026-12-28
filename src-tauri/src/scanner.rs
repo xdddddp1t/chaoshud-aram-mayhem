@@ -33,6 +33,10 @@ pub struct ScannedTextCluster {
     pub center_x_pct: f64,
     pub min_x_pct: f64,
     pub max_x_pct: f64,
+    #[serde(default)]
+    pub detected_rarity: Option<String>,
+    #[serde(default)]
+    pub slot_sig: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -45,6 +49,45 @@ pub struct ScanResult {
     pub clusters: Vec<ScannedTextCluster>,
     #[serde(default)]
     pub forced: bool,
+    /// 0 = no cards, 3 = standard 3-card offer, 4 = Maestro Jhin 4-card offer
+    #[serde(default)]
+    pub card_layout: u8,
+    /// Detected Headliner ID from screen (e.g. "pentakill", "command_line", "jhin")
+    #[serde(default)]
+    pub detected_headliner: Option<String>,
+    /// True when PENTAKILL ability empowerment modal (HEAVY/POWER/THRASH/DOOM) is on screen
+    #[serde(default)]
+    pub pentakill_modal: bool,
+    /// True when COMMAND LINE cyan/glitch Hacked Reroll badge is detected below cards
+    #[serde(default)]
+    pub hacked_reroll_visible: bool,
+}
+
+impl ScanResult {
+    pub fn empty(screen_width: i32, screen_height: i32, forced: bool, error: Option<String>) -> Self {
+        Self {
+            ok: error.is_none(),
+            error,
+            screen_width,
+            screen_height,
+            clusters: vec![],
+            forced,
+            card_layout: 0,
+            detected_headliner: None,
+            pentakill_modal: false,
+            hacked_reroll_visible: false,
+        }
+    }
+}
+
+/// League of Legends centers augment selection cards inside a virtual 16:9 canvas even on 21:9/32:9 ultrawide.
+/// Returns `(virtual_left_px, virtual_width_px)` in screen coordinates.
+pub fn compute_virtual_16_9_bounds(target: &WindowRect) -> (f64, f64) {
+    let tw = target.width.max(1) as f64;
+    let th = target.height.max(1) as f64;
+    let v_width = (th * (16.0 / 9.0)).min(tw);
+    let v_left = target.left as f64 + (tw - v_width) * 0.5;
+    (v_left, v_width)
 }
 
 pub fn find_lol_game_window() -> Option<(isize, WindowRect)> {
@@ -258,9 +301,9 @@ fn likely_has_augment_cards(bgra: &[u8], strip_w: i32, strip_h: i32) -> bool {
     active_zones >= 2
 }
 
-/// Tightly captures ONLY the clean card title band (36.8%..43.8% Y, 8.5%..91.5% X).
-/// Excludes the huge circular icon above (<=36%) AND the [Obrażenia]/[Szybkość] tag pill below (>=44%),
-/// giving WinRT OCR razor-sharp isolated Polish/English card titles!
+/// Tightly captures ONLY the clean card title band inside the centered 16:9 virtual canvas
+/// (36.8%..43.8% Y, 8.5%..91.5% virtual X). Works identically on 16:9, 16:10, and 21:9/32:9 ultrawide!
+/// Excludes the circular icon above (<=36%) AND the [Obrażenia]/[Szybkość] tag pill below (>=44%).
 pub fn capture_title_strip_into(
     target: &WindowRect,
     buf: &mut Vec<u8>,
@@ -270,9 +313,10 @@ pub fn capture_title_strip_into(
             return Err("Invalid rect".to_string());
         }
 
-        let strip_x = target.left + (target.width as f64 * 0.085) as i32;
+        let (v_left, v_width) = compute_virtual_16_9_bounds(target);
+        let strip_x = (v_left + v_width * 0.085).round() as i32;
         let strip_y = target.top + (target.height as f64 * 0.368) as i32;
-        let strip_w = (target.width as f64 * 0.83) as i32;
+        let strip_w = ((v_width * 0.83).round() as i32).min(target.left + target.width - strip_x);
         let strip_h = (target.height as f64 * 0.066) as i32;
 
         let hdc_screen = GetDC(None);
@@ -436,7 +480,158 @@ fn preprocess_for_ocr_2x(
 }
 
 pub fn create_cached_ocr_engine() -> Option<OcrEngine> {
-    OcrEngine::TryCreateFromUserProfileLanguages().ok()
+    if let Ok(eng) = OcrEngine::TryCreateFromUserProfileLanguages() {
+        return Some(eng);
+    }
+    if let Ok(lang) = windows::Globalization::Language::CreateLanguage(windows::core::h!("en-US")) {
+        if let Ok(eng) = OcrEngine::TryCreateFromLanguage(&lang) {
+            return Some(eng);
+        }
+    }
+    None
+}
+
+/// Classifies card rarity (`"Prismatic" | "Gold" | "Silver"`) from accent border/header pixels
+/// inside a single card column of the raw BGRA strip.
+pub fn classify_cluster_rarity(
+    bgra: &[u8],
+    strip_w: i32,
+    strip_h: i32,
+    col_x0: i32,
+    col_x1: i32,
+) -> Option<String> {
+    if strip_w <= 0 || strip_h <= 0 || col_x1 <= col_x0 {
+        return None;
+    }
+    let x0 = col_x0.clamp(0, strip_w - 1);
+    let x1 = col_x1.clamp(x0 + 1, strip_w);
+    let mut prismatic_hits = 0u32;
+    let mut gold_hits = 0u32;
+    let mut silver_hits = 0u32;
+
+    let mut y = 0;
+    while y < strip_h {
+        let mut x = x0;
+        while x < x1 {
+            let idx = ((y * strip_w + x) * 4) as usize;
+            if idx + 2 < bgra.len() {
+                let b = bgra[idx] as i32;
+                let g = bgra[idx + 1] as i32;
+                let r = bgra[idx + 2] as i32;
+                // Prismatic: vivid violet/magenta or neon prismatic cyan-pink glow
+                if (r >= 165 && b >= 165 && g <= 145 && (r + b - 2 * g) >= 120)
+                    || (b >= 190 && g >= 165 && r <= 120 && (b - r) >= 80)
+                {
+                    prismatic_hits += 1;
+                } else if r >= 170 && g >= 120 && b <= 92 && (r - b) >= 75 {
+                    // Gold: warm amber/gold metallic border
+                    gold_hits += 1;
+                } else if r >= 130 && g >= 145 && b >= 155 && (b - r) >= 10 && (b - r) <= 55 {
+                    // Silver: cool steel/silver highlight
+                    silver_hits += 1;
+                }
+            }
+            x += 3;
+        }
+        y += 2;
+    }
+
+    if prismatic_hits >= 6 {
+        Some("Prismatic".to_string())
+    } else if gold_hits >= 8 && gold_hits > prismatic_hits * 2 {
+        Some("Gold".to_string())
+    } else if silver_hits >= 10 {
+        Some("Silver".to_string())
+    } else {
+        None
+    }
+}
+
+/// Computes a fast per-slot signature inside the raw BGRA strip so single-card rerolls are detected per slot.
+fn compute_slot_signature(bgra: &[u8], strip_w: i32, strip_h: i32, col_x0: i32, col_x1: i32) -> u64 {
+    let x0 = col_x0.clamp(0, strip_w.saturating_sub(1));
+    let x1 = col_x1.clamp(x0, strip_w);
+    let mut acc: u64 = 1469598103934665603;
+    let mut y = 2;
+    while y < strip_h.saturating_sub(2) {
+        let mut x = x0;
+        while x < x1 {
+            let idx = ((y * strip_w + x) * 4) as usize;
+            if idx + 2 < bgra.len() {
+                let v = (((bgra[idx + 2] >> 4) as u64) << 8)
+                    ^ (((bgra[idx + 1] >> 4) as u64) << 4)
+                    ^ ((bgra[idx] >> 4) as u64);
+                acc = (acc ^ v).wrapping_mul(1099511628211);
+            }
+            x += 6;
+        }
+        y += 4;
+    }
+    acc
+}
+
+/// Detects the PENTAKILL ability empowerment modal (`HEAVY` / `POWER` / `THRASH` / `DOOM`).
+pub fn detect_pentakill_modal(clusters: &[ScannedTextCluster]) -> bool {
+    let mut hits = 0u8;
+    for c in clusters {
+        let up = c.text.trim().to_uppercase();
+        if matches!(up.as_str(), "HEAVY" | "POWER" | "THRASH" | "DOOM")
+            || up.contains("HEAVY")
+            || up.contains("THRASH")
+            || up.contains("DOOM")
+        {
+            hits += 1;
+        }
+    }
+    hits >= 2
+}
+
+/// Determines whether the visible augment selection is a 3-card or 4-card (Maestro Jhin) layout.
+pub fn detect_card_layout(clusters: &[ScannedTextCluster]) -> u8 {
+    match clusters.len() {
+        4 => 4,
+        2 | 3 => 3,
+        _ => 0,
+    }
+}
+
+/// Fast (<0.1ms) probe of the reroll button band (68%..74% Y inside virtual 16:9 canvas)
+/// to detect COMMAND LINE cyan/electric-blue Hacked Reroll visual glow.
+fn detect_hacked_reroll_accent(target: &WindowRect, scratch: &mut Vec<u8>) -> bool {
+    if target.width < 640 || target.height < 480 {
+        return false;
+    }
+    let (v_left, v_width) = compute_virtual_16_9_bounds(target);
+    let rx = (v_left + v_width * 0.18).round() as i32;
+    let ry = target.top + (target.height as f64 * 0.685).round() as i32;
+    let rw = ((v_width * 0.64).round() as i32).min(target.left + target.width - rx);
+    let rh = ((target.height as f64 * 0.055).round() as i32).min(target.top + target.height - ry);
+    if rw < 120 || rh < 14 {
+        return false;
+    }
+    if capture_region_into(rx, ry, rw, rh, scratch).is_err() {
+        return false;
+    }
+    let mut cyan_glitch_hits = 0u32;
+    let mut y = 2;
+    while y < rh - 2 {
+        let mut x = 4;
+        while x < rw - 4 {
+            let idx = ((y * rw + x) * 4) as usize;
+            if idx + 2 < scratch.len() {
+                let b = scratch[idx] as i32;
+                let g = scratch[idx + 1] as i32;
+                let r = scratch[idx + 2] as i32;
+                // Distinct COMMAND LINE neon cyan/turquoise glitch button highlight
+                if b >= 185 && g >= 180 && r <= 115 && (b - r) >= 95 && (g - r) >= 85 {
+                    cyan_glitch_hits += 1;
+                }
+            }
+            x += 5;
+        }
+        y += 3;
+    }
+    cyan_glitch_hits >= 22
 }
 
 /// Fast scan using a pre-initialized cached `OcrEngine` + reusable BGRA buffers.
@@ -451,28 +646,14 @@ pub fn scan_cards_fast(
     let (strip_w, strip_h) = match capture_title_strip_into(target, reusable_buf) {
         Ok(v) => v,
         Err(e) => {
-            return Some(ScanResult {
-                ok: false,
-                error: Some(e),
-                screen_width: target.width,
-                screen_height: target.height,
-                clusters: vec![],
-                forced: force,
-            });
+            return Some(ScanResult::empty(target.width, target.height, force, Some(e)));
         }
     };
 
     if !force {
         if !likely_has_augment_cards(reusable_buf, strip_w, strip_h) {
             *prev_sig = 0;
-            return Some(ScanResult {
-                ok: true,
-                error: None,
-                screen_width: target.width,
-                screen_height: target.height,
-                clusters: vec![],
-                forced: false,
-            });
+            return Some(ScanResult::empty(target.width, target.height, false, None));
         }
 
         let sig = quick_strip_signature(reusable_buf);
@@ -486,7 +667,7 @@ pub fn scan_cards_fast(
     let engine_ref = match cached_engine {
         Some(e) => e,
         None => {
-            owned_engine = OcrEngine::TryCreateFromUserProfileLanguages().ok()?;
+            owned_engine = create_cached_ocr_engine()?;
             &owned_engine
         }
     };
@@ -494,32 +675,65 @@ pub fn scan_cards_fast(
     let (ocr_w, ocr_h) = preprocess_for_ocr_2x(reusable_buf, strip_w, strip_h, ocr_buf);
     let scale_x = ocr_w as f64 / strip_w.max(1) as f64;
 
-    match run_winrt_ocr_with_engine(engine_ref, ocr_buf, ocr_w, ocr_h, target.width, scale_x) {
-        Ok(clusters) => Some(ScanResult {
-            ok: true,
-            error: None,
-            screen_width: target.width,
-            screen_height: target.height,
-            clusters,
-            forced: force,
-        }),
-        Err(e) => Some(ScanResult {
-            ok: false,
-            error: Some(e),
-            screen_width: target.width,
-            screen_height: target.height,
-            clusters: vec![],
-            forced: force,
-        }),
+    match run_winrt_ocr_with_engine(
+        engine_ref,
+        ocr_buf,
+        reusable_buf,
+        strip_w,
+        strip_h,
+        ocr_w,
+        ocr_h,
+        target,
+        scale_x,
+    ) {
+        Ok(clusters) => {
+            let pentakill_modal = detect_pentakill_modal(&clusters);
+            let card_layout = if pentakill_modal {
+                0
+            } else {
+                detect_card_layout(&clusters)
+            };
+            let mut hacked_scratch = Vec::new();
+            let hacked_reroll_visible =
+                !pentakill_modal && card_layout >= 3 && detect_hacked_reroll_accent(target, &mut hacked_scratch);
+
+            let detected_headliner = if pentakill_modal {
+                Some("pentakill".to_string())
+            } else if hacked_reroll_visible {
+                Some("command_line".to_string())
+            } else if card_layout == 4 {
+                Some("jhin".to_string())
+            } else {
+                None
+            };
+
+            Some(ScanResult {
+                ok: true,
+                error: None,
+                screen_width: target.width,
+                screen_height: target.height,
+                clusters,
+                forced: force,
+                card_layout,
+                detected_headliner,
+                pentakill_modal,
+                hacked_reroll_visible,
+            })
+        }
+        Err(e) => Some(ScanResult::empty(target.width, target.height, force, Some(e))),
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_winrt_ocr_with_engine(
     engine: &OcrEngine,
     bgra: &[u8],
+    raw_strip: &[u8],
+    strip_w: i32,
+    strip_h: i32,
     ocr_w: i32,
     ocr_h: i32,
-    target_w: i32,
+    target: &WindowRect,
     scale_x: f64,
 ) -> Result<Vec<ScannedTextCluster>, String> {
     let stream = InMemoryRandomAccessStream::new().map_err(|e| e.to_string())?;
@@ -538,7 +752,9 @@ fn run_winrt_ocr_with_engine(
         .map_err(|e| format!("OCR recognize error: {}", e))?;
 
     let lines = ocr_result.Lines().map_err(|e| e.to_string())?;
-    let strip_x_offset = target_w as f64 * 0.085;
+    let (v_left, v_width) = compute_virtual_16_9_bounds(target);
+    let strip_rel_left = (v_left - target.left as f64) + v_width * 0.085;
+    let target_w = target.width.max(1) as f64;
 
     #[derive(Clone)]
     struct WordBox {
@@ -546,6 +762,8 @@ fn run_winrt_ocr_with_engine(
         x0: f64,
         x1: f64,
         y0: f64,
+        strip_x0: f64,
+        strip_x1: f64,
     }
 
     let mut words: Vec<WordBox> = Vec::new();
@@ -557,15 +775,18 @@ fn run_winrt_ocr_with_engine(
                     if s.trim().is_empty() {
                         continue;
                     }
-                    // Map upscaled OCR coordinates back to native target window coordinates!
-                    let x0 = strip_x_offset + (rect.X as f64 / scale_x);
-                    let x1 = x0 + (rect.Width as f64 / scale_x);
+                    let sx0 = rect.X as f64 / scale_x;
+                    let sx1 = sx0 + (rect.Width as f64 / scale_x);
+                    let x0 = strip_rel_left + sx0;
+                    let x1 = strip_rel_left + sx1;
                     let y0 = rect.Y as f64 / scale_x;
                     words.push(WordBox {
                         text: s,
                         x0,
                         x1,
                         y0,
+                        strip_x0: sx0,
+                        strip_x1: sx1,
                     });
                 }
             }
@@ -577,7 +798,8 @@ fn run_winrt_ocr_with_engine(
     }
 
     words.sort_by(|a, b| a.x0.partial_cmp(&b.x0).unwrap_or(std::cmp::Ordering::Equal));
-    let gap_threshold = target_w as f64 * 0.046;
+    // Calibrated to virtual 16:9 width (0.042 handles both 3-card and tighter 4-card Jhin layouts on 16:9 & 21:9!)
+    let gap_threshold = v_width * 0.042;
 
     let mut groups: Vec<Vec<WordBox>> = Vec::new();
     for w in words {
@@ -606,17 +828,28 @@ fn run_winrt_ocr_with_engine(
         });
         let min_x = g.iter().map(|w| w.x0).fold(f64::INFINITY, f64::min);
         let max_x = g.iter().map(|w| w.x1).fold(f64::NEG_INFINITY, f64::max);
+        let min_sx = g.iter().map(|w| w.strip_x0).fold(f64::INFINITY, f64::min);
+        let max_sx = g.iter().map(|w| w.strip_x1).fold(f64::NEG_INFINITY, f64::max);
+        let pad = (v_width * 0.025).round() as i32;
+        let col_x0 = (min_sx.round() as i32 - pad).max(0);
+        let col_x1 = (max_sx.round() as i32 + pad).min(strip_w);
+
         let text = g
             .iter()
             .map(|w| w.text.as_str())
             .collect::<Vec<_>>()
             .join(" ");
 
+        let detected_rarity = classify_cluster_rarity(raw_strip, strip_w, strip_h, col_x0, col_x1);
+        let slot_sig = compute_slot_signature(raw_strip, strip_w, strip_h, col_x0, col_x1);
+
         clusters.push(ScannedTextCluster {
             text,
-            center_x_pct: ((min_x + max_x) / 2.0 / target_w as f64) * 100.0,
-            min_x_pct: (min_x / target_w as f64) * 100.0,
-            max_x_pct: (max_x / target_w as f64) * 100.0,
+            center_x_pct: ((min_x + max_x) / 2.0 / target_w) * 100.0,
+            min_x_pct: (min_x / target_w) * 100.0,
+            max_x_pct: (max_x / target_w) * 100.0,
+            detected_rarity,
+            slot_sig,
         });
     }
 
@@ -1448,5 +1681,57 @@ mod tests {
         assert_eq!(step_single_relic_slot(&mut slot, true, false, 211.0, 105.0), ("ready", 0));
         assert_eq!(step_single_relic_slot(&mut slot, true, false, 212.0, 105.0), ("ready", 0));
         assert_eq!(step_single_relic_slot(&mut slot, true, false, 213.0, 105.0), ("ready", 0));
+    }
+
+    #[test]
+    fn test_v40_virtual_16_9_bounds_and_layouts() {
+        let fhd = WindowRect { left: 0, top: 0, width: 1920, height: 1080 };
+        let (vl, vw) = compute_virtual_16_9_bounds(&fhd);
+        assert!((vl - 0.0).abs() < 0.5 && (vw - 1920.0).abs() < 0.5);
+
+        // 21:9 ultrawide (3440x1440) -> centered 2560x1440 virtual canvas at left=440
+        let uw = WindowRect { left: 0, top: 0, width: 3440, height: 1440 };
+        let (ul, uw_v) = compute_virtual_16_9_bounds(&uw);
+        assert!((uw_v - 2560.0).abs() < 1.0);
+        assert!((ul - 440.0).abs() < 1.0);
+
+        let mk = |t: &str, cx: f64| ScannedTextCluster {
+            text: t.to_string(),
+            center_x_pct: cx,
+            min_x_pct: cx - 5.0,
+            max_x_pct: cx + 5.0,
+            detected_rarity: None,
+            slot_sig: 0,
+        };
+        let three = vec![mk("Eureka", 26.0), mk("Erozja", 50.0), mk("Pośpiech", 74.0)];
+        let four = vec![mk("A", 20.0), mk("B", 40.0), mk("C", 60.0), mk("D", 80.0)];
+        let penta = vec![mk("HEAVY", 26.0), mk("POWER", 50.0), mk("THRASH", 74.0)];
+        assert_eq!(detect_card_layout(&three), 3);
+        assert_eq!(detect_card_layout(&four), 4);
+        assert!(!detect_pentakill_modal(&three));
+        assert!(detect_pentakill_modal(&penta));
+    }
+
+    #[test]
+    fn test_v40_rarity_border_classifier() {
+        let w = 24;
+        let h = 10;
+        let mut gold = vec![20u8; (w * h * 4) as usize];
+        for i in 0..30 {
+            gold[i * 4] = 50;      // B
+            gold[i * 4 + 1] = 160; // G
+            gold[i * 4 + 2] = 215; // R
+            gold[i * 4 + 3] = 255;
+        }
+        assert_eq!(classify_cluster_rarity(&gold, w, h, 0, w).as_deref(), Some("Gold"));
+
+        let mut prism = vec![20u8; (w * h * 4) as usize];
+        for i in 0..30 {
+            prism[i * 4] = 230;    // B
+            prism[i * 4 + 1] = 80; // G
+            prism[i * 4 + 2] = 215; // R
+            prism[i * 4 + 3] = 255;
+        }
+        assert_eq!(classify_cluster_rarity(&prism, w, h, 0, w).as_deref(), Some("Prismatic"));
     }
 }

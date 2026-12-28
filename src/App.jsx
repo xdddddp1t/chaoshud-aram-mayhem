@@ -38,6 +38,11 @@ import {
   buildAllRiotItemSets
 } from './engine/recommender';
 import {
+  syncLiveMayhemDataset,
+  getCachedMayhemMeta,
+  HEADLINERS_MAP
+} from './engine/cardEngineV40';
+import {
   analyzeTeamComposition,
   getNextBuyRecommendation,
   getAugmentMilestoneInfo,
@@ -248,6 +253,8 @@ export default function App() {
   );
   const [hoverSync, setHoverSync] = useState({ active: false, remainingSec: 0 });
   const [liveXpPct, setLiveXpPct] = useState(null);
+  const [activeHeadliner, setActiveHeadliner] = useState(null);
+  const [liveMayhemMeta, setLiveMayhemMeta] = useState(() => getCachedMayhemMeta());
   const lcuHistorySyncedRef = useRef(false);
   const leagueStatusRef = useRef({ connected: false, phase: 'offline' });
   const recentNotifyRef = useRef([]);
@@ -878,6 +885,10 @@ export default function App() {
           togglePickAugment(partial.__togglePickAugId);
           return;
         }
+        if (partial.__setHeadlinerId !== undefined) {
+          setActiveHeadliner(partial.__setHeadlinerId || null);
+          return;
+        }
         updateSettings({ ...(settingsRef.current || DEFAULT_SETTINGS), ...partial });
       });
 
@@ -917,6 +928,14 @@ export default function App() {
       });
 
       const offScannedDesktop = rustBridge.onCardsScanned((res) => {
+        if (res?.detectedHeadliner) {
+          setActiveHeadliner((prev) => {
+            if (prev === res.detectedHeadliner) return prev;
+            const hlName = HEADLINERS_MAP[res.detectedHeadliner]?.shortLabel || res.detectedHeadliner;
+            showToast(`Wykryto Headlinera: ${hlName}`);
+            return res.detectedHeadliner;
+          });
+        }
         if (!res || !res.ok || !Array.isArray(res.clusters) || res.clusters.length < 2) {
           liveScannedIdsRef.current = [];
           setLiveScannedIds((prev) => (prev.length > 0 ? [] : prev));
@@ -924,7 +943,7 @@ export default function App() {
         }
         const matchedIds = [];
         for (const c of res.clusters) {
-          const m = matchAugmentFromText(c.text, rankedAugmentsRef.current);
+          const m = matchAugmentFromText(c.text, rankedAugmentsRef.current, c.detectedRarity || null);
           if (m && m.confidence >= 0.72 && !matchedIds.includes(m.augment.id)) {
             matchedIds.push(m.augment.id);
           }
@@ -1460,6 +1479,24 @@ export default function App() {
     }
   };
 
+  // v0.40 Patch-guard + open CC BY 4.0 arammayhem.com live dataset refresh (offline-safe)
+  useEffect(() => {
+    let alive = true;
+    syncLiveMayhemDataset(false).then((meta) => {
+      if (alive && meta) setLiveMayhemMeta(meta);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Reset active Headliner when leaving an active match back to lobby/idle
+  useEffect(() => {
+    if (leagueStatus.phase === 'lobby' || leagueStatus.phase === 'idle' || leagueStatus.phase === 'offline') {
+      setActiveHeadliner(null);
+    }
+  }, [leagueStatus.phase]);
+
   // rAF-coalesced state sync to lightweight Overlay window
   useEffect(() => {
     if (!rustBridge.isDesktop || !configLoadedFromDisk) return;
@@ -1469,11 +1506,13 @@ export default function App() {
         buildId,
         pickedAugmentIds,
         enemyIds,
+        activeHeadliner,
+        liveMayhemMeta,
         settings
       });
     });
     return () => cancelAnimationFrame(rafId);
-  }, [championId, buildId, pickedAugmentIds, enemyIds, settings, configLoadedFromDisk]);
+  }, [championId, buildId, pickedAugmentIds, enemyIds, activeHeadliner, liveMayhemMeta, settings, configLoadedFromDisk]);
 
   useEffect(() => {
     const activeMatchPhase =
@@ -1632,10 +1671,11 @@ export default function App() {
         pickedAugmentIds,
         stablePlayerItems,
         currentChampFavIds,
-        null,
+        activeHeadliner,
         enemyIds,
         activeLearningProfile,
-        liveEnemyProfile
+        liveEnemyProfile,
+        liveMayhemMeta
       ),
     [
       champion,
@@ -1643,9 +1683,11 @@ export default function App() {
       pickedAugmentIds,
       stablePlayerItems,
       currentChampFavIds,
+      activeHeadliner,
       enemyIds,
       activeLearningProfile,
-      liveEnemyProfile
+      liveEnemyProfile,
+      liveMayhemMeta
     ]
   );
 
@@ -1699,10 +1741,10 @@ export default function App() {
       getAugmentMilestoneInfo(
         leagueStatus.liveAbilities?.level || 0,
         pickedAugmentIds.length,
-        null,
+        activeHeadliner,
         leagueStatus.liveStats
       ),
-    [leagueStatus.liveAbilities?.level, pickedAugmentIds.length, leagueStatus.liveStats]
+    [leagueStatus.liveAbilities?.level, pickedAugmentIds.length, activeHeadliner, leagueStatus.liveStats]
   );
   const skillRec = useMemo(
     () => getNextSkillRecommendation(champion.id, selectedBuild, leagueStatus.liveAbilities),
@@ -2179,6 +2221,26 @@ export default function App() {
     [showToast]
   );
 
+  const [myBgSkinId, setMyBgSkinId] = useState(null);
+  useEffect(() => {
+    if (!rustBridge.isDesktop || !leagueStatus.connected) {
+      setMyBgSkinId(null);
+      return;
+    }
+    let alive = true;
+    rustBridge
+      .getRiotAccountDetails()
+      .then((res) => {
+        if (!alive) return;
+        const sid = Number(res?.backgroundSkinId || 0);
+        setMyBgSkinId(sid >= 1000 ? sid : null);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [leagueStatus.connected]);
+
   const myRoomProfile = useMemo(() => {
     const prof = leagueStatus?.summonerProfile || null;
     const rawRiot = prof?.gameName || (summonerInfo?.riotId || '').split('#')[0] || '';
@@ -2193,14 +2255,16 @@ export default function App() {
     return {
       label: cleanAlias(rawDiscord || rawRiot, 'Gracz'),
       riotName: cleanAlias(rawRiot, '') || null,
-      avatarUrl: settings?.discordUser?.avatarUrl || null
+      avatarUrl: settings?.discordUser?.avatarUrl || null,
+      bgSkinId: myBgSkinId
     };
   }, [
     leagueStatus?.summonerProfile?.gameName,
     summonerInfo?.riotId,
     settings?.discordUser?.globalName,
     settings?.discordUser?.username,
-    settings?.discordUser?.avatarUrl
+    settings?.discordUser?.avatarUrl,
+    myBgSkinId
   ]);
   const myRoomProfileRef = useRef(myRoomProfile);
   useEffect(() => {
@@ -2280,7 +2344,7 @@ export default function App() {
         const gen = sharedRoomGenRef.current;
         const prof = myRoomProfileRef.current;
         rustBridge
-          .partyRoomPoll(saved.code, saved.token, null, prof.label, prof.avatarUrl, prof.riotName)
+          .partyRoomPoll(saved.code, saved.token, null, prof.label, prof.avatarUrl, prof.riotName, prof.bgSkinId)
           .then((res) => {
             if (gen !== sharedRoomGenRef.current) return;
             if (res?.ok && res.room) {
@@ -2321,7 +2385,8 @@ export default function App() {
           null,
           prof.label,
           prof.avatarUrl,
-          prof.riotName
+          prof.riotName,
+          prof.bgSkinId
         );
         if (!alive || gen !== sharedRoomGenRef.current) return;
         if (res?.ok && res.room) {
@@ -2367,7 +2432,8 @@ export default function App() {
           maxSlots,
           everyoneCanStart,
           prof.avatarUrl,
-          prof.riotName
+          prof.riotName,
+          prof.bgSkinId
         );
         if (gen !== sharedRoomGenRef.current) return;
         if (res?.ok && res.room) {
@@ -2401,7 +2467,7 @@ export default function App() {
       const gen = ++sharedRoomGenRef.current;
       try {
         const prof = myRoomProfileRef.current;
-        const res = await rustBridge.partyRoomJoin(clean, prof.label, prof.avatarUrl, prof.riotName);
+        const res = await rustBridge.partyRoomJoin(clean, prof.label, prof.avatarUrl, prof.riotName, prof.bgSkinId);
         if (gen !== sharedRoomGenRef.current) return false;
         if (res?.ok && res.room) {
           const tok = res.room.memberToken || '';
@@ -2462,7 +2528,8 @@ export default function App() {
       nextReady,
       prof.label,
       prof.avatarUrl,
-      prof.riotName
+      prof.riotName,
+      prof.bgSkinId
     );
     if (res?.ok && res.room) applySharedRoomSnapshot(res.room, gen);
   }, [sharedRoomReady, applySharedRoomSnapshot]);
@@ -2520,7 +2587,8 @@ export default function App() {
         false,
         prof.avatarUrl,
         prof.riotName,
-        existingTok
+        existingTok,
+        prof.bgSkinId
       )
       .then((res) => {
         if (!alive || gen !== sharedRoomGenRef.current) return;
@@ -2535,14 +2603,42 @@ export default function App() {
           setSharedRoomReady(true);
           setSharedRoom(res.room);
           persistRoomSession(res.room.code, tok, sharedRoomSeqRef.current, true);
+        } else {
+          autoSyncAttemptedHashRef.current = '';
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (autoSyncAttemptedHashRef.current === currentPartyHash) {
+          autoSyncAttemptedHashRef.current = '';
+        }
+      });
 
     return () => {
       alive = false;
     };
   }, [leagueStatus.connected, currentPartyHash, persistRoomSession]);
+
+  // Immediately push fresh Discord avatarUrl / Riot name to active Shared Room whenever profile updates
+  useEffect(() => {
+    const code = sharedRoomCodeRef.current;
+    const tok = sharedRoomTokenRef.current;
+    if (!rustBridge.isDesktop || !code || !tok) return;
+    const gen = sharedRoomGenRef.current;
+    rustBridge
+      .partyRoomPoll(
+        code,
+        tok,
+        null,
+        myRoomProfile.label,
+        myRoomProfile.avatarUrl,
+        myRoomProfile.riotName,
+        myRoomProfile.bgSkinId
+      )
+      .then((res) => {
+        if (res?.ok && res.room) applySharedRoomSnapshot(res.room, gen);
+      })
+      .catch(() => {});
+  }, [myRoomProfile.label, myRoomProfile.avatarUrl, myRoomProfile.riotName, myRoomProfile.bgSkinId, applySharedRoomSnapshot]);
 
   const sharedRoomCtrl = useMemo(
     () => ({
@@ -3290,6 +3386,9 @@ export default function App() {
                 pickedAugmentIds={pickedAugmentIds}
                 rankedAugments={rankedAugments}
                 liveScannedAugments={liveScannedAugments}
+                activeHeadliner={activeHeadliner}
+                onSelectHeadliner={setActiveHeadliner}
+                liveMayhemMeta={liveMayhemMeta}
                 enemyIds={enemyIds}
                 quickCounters={quickCounters}
                 adaptedItems={adaptedItems}

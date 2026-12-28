@@ -103,10 +103,26 @@ const AugmentCard = React.memo(function AugmentCard({
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 4 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 4, flexWrap: 'wrap' }}>
             <span className={`rarity-pill rarity-${augment.tier}`}>{augment.tier}</span>
             {augment.isFavorite && <span className="fav-pill">Ulubiona</span>}
             {highlightBest && <span className="must-pill">Najlepsza</span>}
+            {augment.confidence?.level === 'LOW' && (
+              <span
+                title={`Mała próbka danych (szac. ~${augment.confidence.sampleEst || 0} gier) — ostrożniejsza pewność`}
+                style={{
+                  fontSize: 10,
+                  fontWeight: 600,
+                  padding: '1px 6px',
+                  borderRadius: 99,
+                  background: 'rgba(245, 158, 11, 0.14)',
+                  border: '1px solid rgba(245, 158, 11, 0.35)',
+                  color: '#fbbf24'
+                }}
+              >
+                Mała próba
+              </span>
+            )}
           </div>
         </div>
       </div>

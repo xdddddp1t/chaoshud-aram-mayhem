@@ -311,6 +311,10 @@ pub struct FriendPreview {
     pub summoner_id: i64,
     pub top_champion_keys: Vec<i64>,
     pub mastery_points: Vec<i64>,
+    #[serde(default)]
+    pub background_skin_id: Option<i64>,
+    #[serde(default)]
+    pub summoner_level: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1650,17 +1654,19 @@ async fn fetch_party_lobby_state(
         return None;
     }
     let val: Value = resp.json().await.ok()?;
-    let raw_party_id = val
-        .get("partyId")
-        .and_then(|v| v.as_str())
-        .map(str::trim)
-        .unwrap_or("");
-    let party_hash = if !raw_party_id.is_empty() {
-        let digest = Sha256::digest(format!("chaoshub-lobby-v1:{}", raw_party_id).as_bytes());
-        digest.iter().take(12).map(|b| format!("{:02x}", b)).collect::<String>()
-    } else {
-        String::new()
+    let pick_non_empty_id = |v: Option<&Value>| -> Option<String> {
+        let s = v?.as_str()?.trim();
+        if s.is_empty() || s == "00000000-0000-0000-0000-000000000000" {
+            None
+        } else {
+            Some(s.to_string())
+        }
     };
+    let raw_party_id = pick_non_empty_id(val.get("partyId"))
+        .or_else(|| pick_non_empty_id(val.get("multiUserChatId")))
+        .or_else(|| pick_non_empty_id(val.pointer("/mucJwtDto/channelClaim")))
+        .or_else(|| pick_non_empty_id(val.get("lobbyId")))
+        .unwrap_or_default();
     let queue_id = val
         .get("gameConfig")
         .and_then(|g| g.get("queueId"))
@@ -1791,6 +1797,40 @@ async fn fetch_party_lobby_state(
             });
         }
     }
+
+    let party_hash = if !raw_party_id.is_empty() {
+        let digest = Sha256::digest(format!("chaoshub-lobby-v1:{}", raw_party_id).as_bytes());
+        digest
+            .iter()
+            .take(12)
+            .map(|b| format!("{:02x}", b))
+            .collect::<String>()
+    } else if members.len() >= 2 {
+        let mut sids: Vec<i64> = members
+            .iter()
+            .map(|m| m.summoner_id)
+            .filter(|&id| id > 0)
+            .collect();
+        sids.sort_unstable();
+        if sids.len() >= 2 {
+            let joined = sids
+                .iter()
+                .map(|id| id.to_string())
+                .collect::<Vec<_>>()
+                .join(",");
+            let digest =
+                Sha256::digest(format!("chaoshub-members-v1:{}:{}", queue_id, joined).as_bytes());
+            digest
+                .iter()
+                .take(12)
+                .map(|b| format!("{:02x}", b))
+                .collect::<String>()
+        } else {
+            String::new()
+        }
+    } else {
+        String::new()
+    };
 
     Some(PartyLobbyState {
         party_hash,
@@ -2411,7 +2451,8 @@ pub async fn lcu_get_champ_select_chat(client: &Client) -> Vec<ChampSelectChatMe
     out
 }
 
-/// On-demand cached lookup of a party member's top 3 mastery champions (graceful empty fallback on 403/404).
+/// On-demand cached lookup of a party member's top 3 mastery champions, LoL profile splash
+/// (`backgroundSkinId`), and summoner level (graceful partial fallback on 403/404).
 pub async fn lcu_get_friend_preview(
     client: &Client,
     summoner_id: i64,
@@ -2422,19 +2463,23 @@ pub async fn lcu_get_friend_preview(
         summoner_id,
         top_champion_keys: Vec::new(),
         mastery_points: Vec::new(),
+        background_skin_id: None,
+        summoner_level: None,
     };
     let Some(lock) = read_lockfile() else {
         return empty;
     };
     let base = lock.base_url();
     let auth = lock.auth_header();
+    let clean_puuid = puuid.trim();
 
+    let mut keys = Vec::new();
+    let mut pts = Vec::new();
     let mut urls = Vec::new();
-    if !puuid.trim().is_empty() {
+    if !clean_puuid.is_empty() {
         urls.push(format!(
             "{}/lol-champion-mastery/v1/{}/champion-mastery/top?count=3",
-            base,
-            puuid.trim()
+            base, clean_puuid
         ));
     }
     if summoner_id > 0 {
@@ -2457,8 +2502,6 @@ pub async fn lcu_get_friend_preview(
                         .as_array()
                         .or_else(|| val.get("masteries").and_then(|v| v.as_array()));
                     if let Some(items) = arr {
-                        let mut keys = Vec::new();
-                        let mut pts = Vec::new();
                         for it in items.iter().take(3) {
                             let cid = it.get("championId").and_then(|v| v.as_i64()).unwrap_or(0);
                             let mp = it
@@ -2471,12 +2514,7 @@ pub async fn lcu_get_friend_preview(
                             }
                         }
                         if !keys.is_empty() {
-                            return FriendPreview {
-                                ok: true,
-                                summoner_id,
-                                top_champion_keys: keys,
-                                mastery_points: pts,
-                            };
+                            break;
                         }
                     }
                 }
@@ -2484,7 +2522,62 @@ pub async fn lcu_get_friend_preview(
         }
     }
 
-    empty
+    // Fetch teammate's LoL profile background skin directly via LCU summoner-profile endpoint
+    let mut background_skin_id: Option<i64> = None;
+    if !clean_puuid.is_empty() {
+        let prof_url = format!(
+            "{}/lol-summoner/v1/summoner-profile?puuid={}",
+            base, clean_puuid
+        );
+        if let Ok(resp) = client
+            .get(&prof_url)
+            .header("Authorization", &auth)
+            .send()
+            .await
+        {
+            if resp.status().is_success() {
+                if let Ok(v) = resp.json::<Value>().await {
+                    let sid = v
+                        .get("backgroundSkinId")
+                        .and_then(|x| x.as_i64())
+                        .unwrap_or(0);
+                    if sid >= 1000 {
+                        background_skin_id = Some(sid);
+                    }
+                }
+            }
+        }
+    }
+
+    // Fetch teammate's summonerLevel via /lol-summoner/v1/summoners/{id}
+    let mut summoner_level: Option<i64> = None;
+    if summoner_id > 0 {
+        let sum_url = format!("{}/lol-summoner/v1/summoners/{}", base, summoner_id);
+        if let Ok(resp) = client
+            .get(&sum_url)
+            .header("Authorization", &auth)
+            .send()
+            .await
+        {
+            if resp.status().is_success() {
+                if let Ok(v) = resp.json::<Value>().await {
+                    let lvl = v.get("summonerLevel").and_then(|x| x.as_i64()).unwrap_or(0);
+                    if lvl > 0 {
+                        summoner_level = Some(lvl);
+                    }
+                }
+            }
+        }
+    }
+
+    FriendPreview {
+        ok: !keys.is_empty() || background_skin_id.is_some() || summoner_level.is_some(),
+        summoner_id,
+        top_champion_keys: keys,
+        mastery_points: pts,
+        background_skin_id,
+        summoner_level,
+    }
 }
 
 /// Return to party lobby from Post-Game screen.

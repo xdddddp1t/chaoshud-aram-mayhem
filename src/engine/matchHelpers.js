@@ -6,6 +6,7 @@ import {
   getItem,
   getItemByNumericId
 } from './recommender';
+import { evaluateRerollDecision } from './cardEngineV40';
 
 /**
  * Analyzes ally team composition (works both in Lobby from champion keys and in-game from names).
@@ -759,54 +760,8 @@ export function getExploreCombos(rankedAugments = [], pickedAugmentIds = []) {
  * so e.g. a 73-score Silver card is marked TOP SILVER instead of REROLL,
  * while a weak 66-score Prismatic card clearly signals REROLL!
  */
-export function getRerollVerdict(slotAugment, allSlots = [], rankedAugments = []) {
-  if (!slotAugment) return null;
-  if (slotAugment.isFavorite) {
-    return { code: 'FAV', label: '★ ULUBIONA', tone: 'fav' };
-  }
-  const scores = allSlots.map((s) => s.augment?.score || 0).sort((a, b) => b - a);
-  const topScore = scores[0] || 0;
-  const secondScore = scores[1] || 0;
-  const isBest = allSlots.length >= 2 && slotAugment.score === topScore;
-  const lead = Math.max(0, topScore - secondScore);
-  const hasCombo = slotAugment.activeSynergies && slotAugment.activeSynergies.length > 0;
-
-  // Rarity-calibrated threshold from this champion's own pool of that tier
-  let keepThreshold = 66;
-  let rerollFloor = 58;
-  let isTopInRarity = false;
-  if (rankedAugments && rankedAugments.length > 20 && slotAugment.tier) {
-    const sameTier = rankedAugments
-      .filter((a) => a.tier === slotAugment.tier)
-      .map((a) => a.score)
-      .sort((a, b) => b - a);
-    if (sameTier.length >= 10) {
-      const top15 = sameTier[Math.floor(sameTier.length * 0.15)] ?? 74;
-      const top35 = sameTier[Math.floor(sameTier.length * 0.35)] ?? 64;
-      const median = sameTier[Math.floor(sameTier.length * 0.5)] ?? 56;
-      keepThreshold = Math.max(58, Math.min(76, top35));
-      rerollFloor = Math.max(52, Math.min(68, median));
-      isTopInRarity = slotAugment.score >= top15;
-    }
-  }
-
-  if (hasCombo && slotAugment.score >= keepThreshold) {
-    return { code: 'COMBO', label: `COMBO · ${slotAugment.score}`, tone: 'combo' };
-  }
-  if (isBest && slotAugment.score >= keepThreshold) {
-    if (isTopInRarity && slotAugment.tier === 'Silver') {
-      return { code: 'BEST', label: `#1 TOP SILVER`, tone: 'best' };
-    }
-    return {
-      code: 'BEST',
-      label: lead >= 8 ? `#1 (+${lead})` : `#1 · ${slotAugment.score}`,
-      tone: 'best'
-    };
-  }
-  if (slotAugment.score < rerollFloor || (topScore < keepThreshold && !isBest)) {
-    return { code: 'REROLL', label: '↻ REROLL', tone: 'reroll' };
-  }
-  return { code: 'SCORE', label: String(slotAugment.score), tone: 'neutral' };
+export function getRerollVerdict(slotAugment, allSlots = [], rankedAugments = [], options = {}) {
+  return evaluateRerollDecision(slotAugment, allSlots, rankedAugments, options);
 }
 
 /**

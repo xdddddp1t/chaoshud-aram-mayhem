@@ -64,6 +64,7 @@ export const DEFAULT_SETTINGS = {
   championNotes: {},
   // Hidden Developer Mode (unlocked via 5x click on status dot)
   developerMode: false,
+  allowUpdateInMatch: false,
   // ChaosHub v0.31 Variant B (Discord x Cinematic Art) Theme & Appearance Tokens
   uiSkin: 'obsidian',
   surfacePreset: 'cinematic', // 'cinematic' | 'oled_black' | 'elevated_slate' | 'outbound' | 'custom'

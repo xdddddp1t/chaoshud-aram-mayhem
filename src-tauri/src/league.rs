@@ -2,6 +2,7 @@ use base64::Engine;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::PathBuf;
@@ -279,6 +280,8 @@ pub struct PartyMember {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct PartyLobbyState {
+    #[serde(default)]
+    pub party_hash: String,
     pub queue_id: i64,
     pub queue_name: String,
     pub can_start_activity: bool,
@@ -619,6 +622,7 @@ pub struct ChampSelectCache {
     pub cached_profile: Option<SummonerProfile>,
     pub cached_game_id: Option<i64>,
     pub game_id_fetched_at: Option<Instant>,
+    pub cached_selected_skin_id: Option<i64>,
     pub champ_names: HashMap<i64, String>,
     pub last_in_champ_select: bool,
     pub last_was_in_game: bool,
@@ -1449,6 +1453,17 @@ async fn fetch_party_lobby_state(
         return None;
     }
     let val: Value = resp.json().await.ok()?;
+    let raw_party_id = val
+        .get("partyId")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .unwrap_or("");
+    let party_hash = if !raw_party_id.is_empty() {
+        let digest = Sha256::digest(format!("chaoshub-lobby-v1:{}", raw_party_id).as_bytes());
+        digest.iter().take(12).map(|b| format!("{:02x}", b)).collect::<String>()
+    } else {
+        String::new()
+    };
     let queue_id = val
         .get("gameConfig")
         .and_then(|g| g.get("queueId"))
@@ -1581,6 +1596,7 @@ async fn fetch_party_lobby_state(
     }
 
     Some(PartyLobbyState {
+        party_hash,
         queue_id,
         queue_name,
         can_start_activity,
@@ -5701,6 +5717,7 @@ pub async fn poll_league_once_ex(
                                     .and_then(|p| p.get("championName"))
                                     .and_then(|v| v.as_str())
                                     .map(|s| s.to_string()),
+                                selected_skin_id: cache.cached_selected_skin_id,
                                 enemy_champions: enemies,
                                 enemy_items,
                                 ally_champions: allies,
@@ -5723,12 +5740,15 @@ pub async fn poll_league_once_ex(
         }
     }
 
-    // Clear cached game_id once out of active game
+    // Clear cached game_id & equipped skin once out of active game / champ select
     if !matches!(
         prechecked_raw_phase.as_deref(),
         Some("InProgress") | Some("GameStart") | Some("Reconnect")
     ) {
         cache.cached_game_id = None;
+        if !matches!(prechecked_raw_phase.as_deref(), Some("ChampSelect")) {
+            cache.cached_selected_skin_id = None;
+        }
     }
 
     // 2. Check LCU API via lockfile
@@ -5861,6 +5881,9 @@ pub async fn poll_league_once_ex(
                     .and_then(|m| m.get("selectedSkinId"))
                     .and_then(|v| v.as_i64())
                     .filter(|&x| x > 0);
+                if selected_skin_id.is_some() {
+                    cache.cached_selected_skin_id = selected_skin_id;
+                }
                 let spell1_id = me
                     .and_then(|m| m.get("spell1Id"))
                     .and_then(|v| v.as_i64())

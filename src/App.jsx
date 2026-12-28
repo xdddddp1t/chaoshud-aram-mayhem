@@ -2033,11 +2033,35 @@ export default function App() {
   const [sharedRoomToken, setSharedRoomToken] = useState('');
   const [sharedRoomReady, setSharedRoomReady] = useState(true);
   const [sharedRoomBusy, setSharedRoomBusy] = useState(false);
+  const [sharedRoomAutoHash, setSharedRoomAutoHash] = useState('');
+  const [availableUpdateVersion, setAvailableUpdateVersion] = useState(null);
   const sharedRoomGenRef = useRef(0);
   const sharedRoomSeqRef = useRef(0);
   const sharedRoomLastBtnRef = useRef(0);
   const sharedRoomTokenRef = useRef('');
   const sharedRoomCodeRef = useRef('');
+  const sharedRoomAutoHashRef = useRef('');
+  const autoSyncAttemptedHashRef = useRef('');
+
+  // Discrete one-shot background update check (12s after desktop boot -> 0 ongoing overhead)
+  useEffect(() => {
+    if (!rustBridge.isDesktop) return;
+    let alive = true;
+    const t = setTimeout(() => {
+      rustBridge
+        .checkForUpdate()
+        .then((res) => {
+          if (alive && res?.ok && res?.updateAvailable && res?.latestVersion) {
+            setAvailableUpdateVersion(res.latestVersion);
+          }
+        })
+        .catch(() => {});
+    }, 12000);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, []);
 
   const myRoomProfile = useMemo(() => {
     const prof = leagueStatus?.summonerProfile || null;
@@ -2346,11 +2370,61 @@ export default function App() {
     showToast('Opuszczono pokój Wspólnego Lidera.');
   }, [persistRoomSession, showToast]);
 
+  // Auto-sync into a code-free room keyed by LCU `partyId` hash whenever in a LoL party lobby!
+  // Room persists cleanly across Lobby -> Champ Select -> InGame -> EOG -> Lobby until the player switches lobby or leaves.
+  const currentPartyHash = leagueStatus?.partyLobby?.partyHash || '';
+  useEffect(() => {
+    if (!rustBridge.isDesktop || !leagueStatus.connected || !currentPartyHash) return;
+    if (sharedRoomAutoHashRef.current === currentPartyHash && sharedRoomCodeRef.current && sharedRoomTokenRef.current) {
+      return;
+    }
+    if (autoSyncAttemptedHashRef.current === currentPartyHash) return;
+    autoSyncAttemptedHashRef.current = currentPartyHash;
+
+    let alive = true;
+    const gen = ++sharedRoomGenRef.current;
+    const prof = myRoomProfileRef.current;
+    const existingTok =
+      sharedRoomAutoHashRef.current === currentPartyHash ? sharedRoomTokenRef.current : null;
+
+    rustBridge
+      .partyRoomSyncLobby(
+        currentPartyHash,
+        prof.label,
+        5,
+        false,
+        prof.avatarUrl,
+        prof.riotName,
+        existingTok
+      )
+      .then((res) => {
+        if (!alive || gen !== sharedRoomGenRef.current) return;
+        if (res?.ok && res.room) {
+          const tok = res.room.memberToken || existingTok || '';
+          sharedRoomSeqRef.current = Number(res.room.actionSeq || 0);
+          sharedRoomTokenRef.current = tok;
+          sharedRoomCodeRef.current = res.room.code || '';
+          sharedRoomAutoHashRef.current = currentPartyHash;
+          setSharedRoomAutoHash(currentPartyHash);
+          setSharedRoomToken(tok);
+          setSharedRoomReady(true);
+          setSharedRoom(res.room);
+          persistRoomSession(res.room.code, tok, sharedRoomSeqRef.current, true);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      alive = false;
+    };
+  }, [leagueStatus.connected, currentPartyHash, persistRoomSession]);
+
   const sharedRoomCtrl = useMemo(
     () => ({
       room: sharedRoom,
       myReady: sharedRoomReady,
       busy: sharedRoomBusy,
+      isAutoSynced: Boolean(sharedRoomAutoHash && sharedRoom?.code),
       onCreate: handleCreateSharedRoom,
       onJoin: handleJoinSharedRoom,
       onAction: handleSharedRoomAction,
@@ -2362,6 +2436,7 @@ export default function App() {
       sharedRoom,
       sharedRoomReady,
       sharedRoomBusy,
+      sharedRoomAutoHash,
       handleCreateSharedRoom,
       handleJoinSharedRoom,
       handleSharedRoomAction,
@@ -2792,14 +2867,16 @@ export default function App() {
 
           <button
             type="button"
-            data-tip="Ustawienia"
-            title="Ustawienia"
+            data-tip={availableUpdateVersion ? `Ustawienia · Nowa wersja v${availableUpdateVersion}` : 'Ustawienia'}
+            title={availableUpdateVersion ? `Ustawienia — dostępna aktualizacja v${availableUpdateVersion}` : 'Ustawienia'}
             className={`vodka-nav-tab discord-squircle rail-settings-btn ${activeTab === 'settings' ? 'active' : ''}`}
             onClick={() => setActiveTab('settings')}
+            style={{ position: 'relative' }}
           >
             <span className="vodka-nav-inner">
               <SlidersHorizontal size={17} className="vodka-nav-icon" />
             </span>
+            {availableUpdateVersion && <span className="rail-update-dot" aria-label={`Dostępna aktualizacja v${availableUpdateVersion}`} />}
           </button>
 
           <button
@@ -3290,6 +3367,8 @@ export default function App() {
                   <ProfileAndRunesTab
                     champion={champion}
                     leagueConnected={leagueStatus.connected}
+                    leagueProfile={leagueStatus.summonerProfile}
+                    settings={settings}
                     personalProfile={personalProfile}
                     matchHistory={matchHistory}
                     summonerInfo={summonerInfo}

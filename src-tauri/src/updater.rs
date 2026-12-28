@@ -533,12 +533,13 @@ pub async fn download_and_apply_update(
     app: &AppHandle,
     state: &UpdaterState,
     current_league_phase: &str,
+    allow_in_match: bool,
 ) -> UpdateInstallResult {
-    if is_match_busy_phase(current_league_phase) {
+    if !allow_in_match && is_match_busy_phase(current_league_phase) {
         return UpdateInstallResult {
             ok: false,
             restarting: false,
-            message: "Nie można zrestartować aplikacji w trakcie wyboru bohatera lub meczu — zaktualizuj po grze!".to_string(),
+            message: "Aktualizacja w trakcie meczu jest zablokowana — włącz „Pozwalaj na aktualizacje w trakcie meczu” lub zaktualizuj po grze!".to_string(),
         };
     }
 

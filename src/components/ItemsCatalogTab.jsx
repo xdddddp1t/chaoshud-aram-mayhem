@@ -32,6 +32,94 @@ const PRICE_RANGES = [
   ['EXP', '3101g+']
 ];
 
+const STAT_MATCHERS = [
+  { re: /(\d+%?)\s*(?:pkt\.\s*)?(?:obrażeń od ataku|attack damage)/i, stat: 'ad', short: 'AD' },
+  { re: /(\d+%?)\s*(?:pkt\.\s*)?(?:mocy umiejętności|ability power)/i, stat: 'ap', short: 'AP' },
+  { re: /(\d+%?)\s*(?:pkt\.\s*)?(?:zdrowia|health)(?!\s*(?:bazowej|regen))/i, stat: 'hp', short: 'HP' },
+  { re: /(\d+%?)\s*(?:prędkości ataku|attack speed)/i, stat: 'as', short: 'AS' },
+  { re: /(\d+%?)\s*(?:jedn\.\s*)?(?:przyspieszenia umiejętności|ability haste)/i, stat: 'ah', short: 'AH' },
+  { re: /(\d+%?)\s*(?:pkt\.\s*)?(?:pancerza|armor)(?!\s*pen)/i, stat: 'armor', short: 'Pancerz' },
+  { re: /(\d+%?)\s*(?:pkt\.\s*)?(?:odporności na magię|magic resist)/i, stat: 'mr', short: 'MR' },
+  { re: /(\d+%?)\s*(?:szansy na trafienie krytyczne|critical strike)/i, stat: 'crit', short: 'Krytyk' },
+  { re: /(\d+%?)\s*(?:pkt\.\s*)?(?:prędkości ruchu|move(?:ment)? speed)/i, stat: 'ms', short: 'MS' },
+  { re: /(\d+%?)\s*(?:pkt\.\s*)?(?:destrukcji|lethality|przebicia pancerza|armor pen)/i, stat: 'lethality', short: 'Pen / Leth.' },
+  { re: /(\d+%?)\s*(?:pkt\.\s*)?(?:przebicia odporności na magię|magic pen)/i, stat: 'mpen', short: 'Magic Pen' },
+  { re: /(\d+%?)\s*(?:kradzieży życia|life steal)/i, stat: 'lifesteal', short: 'Kradzież życia' },
+  { re: /(\d+%?)\s*(?:wszechwampiryzmu|omnivamp)/i, stat: 'omnivamp', short: 'Omnivamp' },
+  { re: /(\d+%?)\s*(?:pkt\.\s*)?(?:many|mana|bazowej regeneracji many)/i, stat: 'mana', short: 'Mana' },
+  { re: /(\d+%?)\s*(?:siły leczenia i tarcz|heal and shield|bazowej regeneracji zdrowia)/i, stat: 'heal', short: 'Lecz./Regen' },
+  { re: /(\d+%?)\s*(?:nieustępliwości|tenacity)/i, stat: 'tenacity', short: 'Tenacity' }
+];
+
+function parseItemDescription(plainDesc) {
+  const raw = String(plainDesc || '').trim();
+  if (!raw) return { stats: [], effects: [], fallbackText: '' };
+
+  const tokens = raw.split(/\s*·\s*/).map((t) => t.trim()).filter(Boolean);
+  const stats = [];
+  const effectChunks = [];
+  let inEffects = false;
+
+  for (const tok of tokens) {
+    if (!inEffects && !/^(Biernie|Użycie|Passive|Active)\b/i.test(tok)) {
+      let matched = null;
+      for (const m of STAT_MATCHERS) {
+        const hit = tok.match(m.re);
+        if (hit) {
+          matched = { stat: m.stat, value: hit[1], label: m.short };
+          break;
+        }
+      }
+      if (matched) {
+        stats.push(matched);
+        continue;
+      }
+    }
+    inEffects = true;
+    effectChunks.push(tok);
+  }
+
+  // Re-join effect chunks and split cleanly on every `Biernie` / `Użycie` / `Passive` / `Active` header
+  const effectRaw = effectChunks.join(' · ');
+  const effects = [];
+  if (effectRaw) {
+    const markerRe = /(?:^|\s|·)(Biernie|Użycie|Passive|Active)(?:\s*[—–-]\s*([^:·]+?))?(?::|\s*·|\s+(?=[A-ZĄĆĘŁŃÓŚŹŻ]))/gi;
+    const matches = [];
+    let m;
+    while ((m = markerRe.exec(effectRaw)) !== null) {
+      matches.push({
+        index: m.index,
+        end: markerRe.lastIndex,
+        kind: /użycie|active/i.test(m[1]) ? 'Użycie' : 'Biernie',
+        title: (m[2] || '').replace(/[:·]+$/, '').trim()
+      });
+    }
+
+    if (matches.length === 0) {
+      effects.push({ kind: 'Efekt', title: '', body: effectRaw });
+    } else {
+      for (let i = 0; i < matches.length; i++) {
+        const cur = matches[i];
+        const nextIdx = i + 1 < matches.length ? matches[i + 1].index : effectRaw.length;
+        const body = effectRaw
+          .slice(cur.end, nextIdx)
+          .replace(/^[\s·:—–-]+/, '')
+          .replace(/[\s·]+$/, '')
+          .trim();
+        if (cur.title || body) {
+          effects.push({ kind: cur.kind, title: cur.title, body });
+        }
+      }
+    }
+  }
+
+  return {
+    stats,
+    effects,
+    fallbackText: stats.length === 0 && effects.length === 0 ? raw : ''
+  };
+}
+
 const SORT_OPTIONS = [
   ['price_desc', 'Cena ↓'],
   ['price_asc', 'Cena ↑'],
@@ -269,8 +357,13 @@ function ItemsCatalogTab({
                   <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-1)' }}>
                     {labelFor(activeItem)}
                   </div>
-                  <div className="v31-muted" style={{ marginTop: 2 }}>
-                    {activeItem.name} · <strong style={{ color: '#f3c48f' }}>{activeItem.gold || 0}g</strong>
+                  <div className="v31-muted" style={{ marginTop: 2, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                    <span>{activeItem.name}</span>
+                    <span>·</span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: '#f3c48f', fontWeight: 800 }}>
+                      <LolStatIcon stat="gold" size={13} />
+                      {activeItem.gold || 0}g
+                    </span>
                   </div>
                 </div>
               </div>
@@ -288,7 +381,40 @@ function ItemsCatalogTab({
                 </div>
               )}
 
-              {activeItem.plainDesc && <div className="v31-desc-box">{activeItem.plainDesc}</div>}
+              {activeItem.plainDesc && (() => {
+                const parsed = parseItemDescription(activeItem.plainDesc);
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {parsed.stats.length > 0 && (
+                      <div className="v31-item-stats-grid">
+                        {parsed.stats.map((st, si) => (
+                          <div key={`${st.stat}-${si}`} className="v31-item-stat-cell">
+                            <LolStatIcon stat={st.stat} size={14} />
+                            <span className="v31-item-stat-val">{st.value}</span>
+                            <span className="v31-item-stat-lbl">{st.label}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {parsed.effects.length > 0 && (
+                      <div className="v31-item-effects">
+                        {parsed.effects.map((ef, ei) => (
+                          <div key={ei} className="v31-item-effect-card">
+                            <div className="v31-item-effect-head">
+                              <span className={`v31-item-effect-kind ${ef.kind === 'Użycie' ? 'active-kind' : ''}`}>
+                                {ef.kind}
+                              </span>
+                              {ef.title && <strong className="v31-item-effect-title">{ef.title}</strong>}
+                            </div>
+                            {ef.body && <p className="v31-item-effect-body">{ef.body}</p>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {parsed.fallbackText && <div className="v31-desc-box">{parsed.fallbackText}</div>}
+                  </div>
+                );
+              })()}
 
               {synergyAugments.length > 0 && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>

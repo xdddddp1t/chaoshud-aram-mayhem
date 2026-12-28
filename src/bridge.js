@@ -298,6 +298,26 @@ export const rustBridge = {
           items: [],
           message: 'Tryb przeglądarkowy'
         }),
+  partyRoomSyncLobby: (
+    lobbyHash,
+    label = 'Gracz',
+    maxSlots = 5,
+    everyoneCanStart = false,
+    avatarUrl = null,
+    riotName = null,
+    token = null
+  ) =>
+    isTauri
+      ? invoke('party_room_sync_lobby', {
+          lobbyHash: String(lobbyHash || ''),
+          label: String(label || 'Gracz'),
+          maxSlots: Number(maxSlots || 5),
+          everyoneCanStart: Boolean(everyoneCanStart),
+          avatarUrl: avatarUrl ? String(avatarUrl) : null,
+          riotName: riotName ? String(riotName) : null,
+          token: token ? String(token) : null
+        })
+      : Promise.resolve({ ok: false, denied: false, message: 'Tryb przeglądarkowy', room: null }),
   partyRoomCreate: (label = 'Lider', maxSlots = 5, everyoneCanStart = false, avatarUrl = null, riotName = null) =>
     isTauri
       ? invoke('party_room_create', {
@@ -410,9 +430,9 @@ export const rustBridge = {
           releaseNotes: '',
           message: 'Auto-updater działa w aplikacji desktopowej.'
         }),
-  installUpdate: () =>
+  installUpdate: (allowInMatch = false) =>
     isTauri
-      ? invoke('install_update')
+      ? invoke('install_update', { allowInMatch: !!allowInMatch })
       : Promise.resolve({ ok: false, restarting: false, message: 'Tryb przeglądarkowy' }),
   onStateSync: (cb) => safeListen('state:sync', cb),
   onHudSettingsPatch: (cb) => safeListen('hud:settings_patch', cb),

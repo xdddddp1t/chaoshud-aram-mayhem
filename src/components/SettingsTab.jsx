@@ -325,12 +325,19 @@ function SettingsTab({
     }
   };
 
-  const handleInstallUpdate = async () => {
+  const [confirmInMatchUpdate, setConfirmInMatchUpdate] = useState(false);
+
+  const handleInstallUpdate = async (forceAllowInMatch = false) => {
     if (!rustBridge.isDesktop || installingUpdate || !updateInfo?.updateAvailable) return;
+    if (isMatchBusy && !forceAllowInMatch) {
+      setConfirmInMatchUpdate(true);
+      return;
+    }
+    setConfirmInMatchUpdate(false);
     setInstallingUpdate(true);
     setUpdateProgress({ phase: 'starting', pct: 4, message: 'Przygotowywanie aktualizacji...' });
     try {
-      const res = await rustBridge.installUpdate();
+      const res = await rustBridge.installUpdate(Boolean(isMatchBusy && (settings.allowUpdateInMatch || forceAllowInMatch)));
       if (res?.message && onToast) onToast(res.message);
       if (!res?.ok) setInstallingUpdate(false);
     } catch {
@@ -1126,11 +1133,15 @@ function SettingsTab({
                     <button
                       type="button"
                       className="v31-btn primary"
-                      disabled={installingUpdate || isMatchBusy}
-                      onClick={handleInstallUpdate}
+                      disabled={installingUpdate || (isMatchBusy && !settings.allowUpdateInMatch)}
+                      onClick={() => handleInstallUpdate(false)}
                     >
                       <ArrowDownToLine size={12} />
-                      {installingUpdate ? 'Pobieram...' : isMatchBusy ? 'Po meczu' : `Zainstaluj v${updateInfo.latestVersion}`}
+                      {installingUpdate
+                        ? 'Pobieram...'
+                        : isMatchBusy && !settings.allowUpdateInMatch
+                        ? 'Zablokowane w meczu'
+                        : `Zainstaluj v${updateInfo.latestVersion}`}
                     </button>
                   )}
                   {updateInfo?.updateAvailable && !updateInfo?.hasVerifiedChecksum && updateInfo?.releaseUrl && (
@@ -1144,6 +1155,50 @@ function SettingsTab({
                   )}
                 </div>
               </div>
+
+              <div
+                className="v31-row-between"
+                style={{ paddingTop: 10, borderTop: '1px solid var(--border-1)', gap: 14, flexWrap: 'nowrap' }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
+                  <span className="v31-setting-title">Pozwalaj na aktualizacje w trakcie meczu</span>
+                  <span className="v31-muted" style={{ fontSize: 12, lineHeight: 1.4 }}>
+                    Odblokowuje instalację nowej wersji podczas gry (nakładka zrestartuje się na ok. 3 s, nie przerywając meczu).
+                  </span>
+                </div>
+                <SwitchBtn
+                  on={Boolean(settings.allowUpdateInMatch)}
+                  onToggle={() => set('allowUpdateInMatch', !settings.allowUpdateInMatch)}
+                  label="Pozwalaj na aktualizacje w trakcie meczu"
+                />
+              </div>
+
+              {confirmInMatchUpdate && (
+                <div
+                  className="v31-card"
+                  style={{
+                    background: 'rgba(245, 158, 11, 0.1)',
+                    borderColor: 'rgba(245, 158, 11, 0.45)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    padding: '10px 12px'
+                  }}
+                >
+                  <span style={{ fontSize: 12, color: '#fde68a', lineHeight: 1.4 }}>
+                    Jesteś w trakcie meczu — instalacja zrestartuje ChaosHub na ok. 3 sekundy (gra w LoL działa dalej). Kontynuować?
+                  </span>
+                  <div className="v31-row" style={{ flexShrink: 0 }}>
+                    <button type="button" className="v31-btn" onClick={() => setConfirmInMatchUpdate(false)}>
+                      Anuluj
+                    </button>
+                    <button type="button" className="v31-btn primary" onClick={() => handleInstallUpdate(true)}>
+                      Zainstaluj teraz
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {updateInfo?.updateAvailable && (
                 <div className="updater-notes-box">

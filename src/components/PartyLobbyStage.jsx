@@ -77,6 +77,7 @@ export default function PartyLobbyStage({
   const sharedRoom = sharedRoomCtrl?.room || null;
   const myRoomReady = Boolean(sharedRoomCtrl?.myReady);
   const roomBusy = Boolean(sharedRoomCtrl?.busy);
+  const isAutoSyncedRoom = Boolean(sharedRoomCtrl?.isAutoSynced);
 
   const [myBgSplashUrl, setMyBgSplashUrl] = useState(null);
 
@@ -471,10 +472,20 @@ export default function PartyLobbyStage({
               type="button"
               className={`party-ghost-pill ${sharedRoomPopoverOpen || sharedRoom ? 'active' : ''}`}
               onClick={() => setSharedRoomPopoverOpen((v) => !v)}
-              title="Wspólny Lider — wspólne odpalanie kolejki ze znajomymi (kod 6 znaków)"
+              title={
+                isAutoSyncedRoom
+                  ? 'Automatyczna synchronizacja pokoju po lobby LoLa (Wspólny Lider + avatary Discord)'
+                  : 'Wspólny Lider — automatyczna synchronizacja pokoju z lobby LoLa'
+              }
             >
               <Radio size={12} />
-              <span>{sharedRoom ? `Pokój · ${sharedRoom.code}` : 'Pokój · Kod'}</span>
+              <span>
+                {sharedRoom
+                  ? isAutoSyncedRoom
+                    ? `Lobby Sync · ${sharedRoom.members?.length || 1}`
+                    : `Pokój · ${sharedRoom.code}`
+                  : 'Wspólny Lider'}
+              </span>
             </button>
             {settings?.developerMode && onPreviewChampSelect && (
               <button type="button" className="party-ghost-pill" onClick={onPreviewChampSelect}>
@@ -583,10 +594,18 @@ export default function PartyLobbyStage({
                           key={m.slot}
                           className={`shared-room-member-pill ${m.isSelf ? 'self' : ''} ${m.ready ? 'ready' : ''}`}
                         >
-                          <span className={`party-ready-dot ${m.ready ? 'ready' : ''}`} style={{ position: 'static' }} />
+                          {m.avatarUrl ? (
+                            <img
+                              src={m.avatarUrl}
+                              alt=""
+                              style={{ width: 16, height: 16, borderRadius: '50%', objectFit: 'cover' }}
+                            />
+                          ) : (
+                            <span className={`party-ready-dot ${m.ready ? 'ready' : ''}`} style={{ position: 'static' }} />
+                          )}
                           {m.isLeader && <Crown size={11} color="#fbbf24" />}
                           <span>
-                            #{m.slot} {m.label}
+                            {m.label}
                           </span>
                           {sharedRoom.isLeader && !m.isLeader && !sharedRoom.everyoneCanStart && (
                             <button
@@ -609,12 +628,12 @@ export default function PartyLobbyStage({
                       <button
                         type="button"
                         className={`pill-btn ${sharedRoom.everyoneCanStart ? 'active' : ''}`}
-                        style={{ fontSize: 11, padding: '2px 8px', marginLeft: 'auto' }}
+                        style={{ fontSize: 11, padding: '3px 9px', marginLeft: 'auto' }}
                         onClick={() =>
                           handleConfigureSharedRoom({ everyoneCanStart: !sharedRoom.everyoneCanStart })
                         }
                       >
-                        Każdy startuje: {sharedRoom.everyoneCanStart ? 'TAK' : 'NIE'}
+                        Każdy w lobby może startować: {sharedRoom.everyoneCanStart ? 'TAK' : 'NIE'}
                       </button>
                     )}
                   </div>

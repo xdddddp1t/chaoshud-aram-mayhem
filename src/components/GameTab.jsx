@@ -400,6 +400,120 @@ const GameTab = React.memo(function GameTab({
     return { augHits };
   }, [quickSearch, rankedAugments]);
 
+  // Remember the last equipped skinNum for the active champion (persists Champ Select -> In-Game!)
+  const [heroSplashBroken, setHeroSplashBroken] = useState(false);
+  const equippedSkinNum = useMemo(() => {
+    const sid = Number(leagueStatus?.selectedSkinId || 0);
+    const ck = Number(champion?.key || 0);
+    if (sid >= 1000 && ck > 0 && Math.floor(sid / 1000) === ck) {
+      return sid % 1000;
+    }
+    return 0;
+  }, [leagueStatus?.selectedSkinId, champion?.key]);
+
+  useEffect(() => {
+    setHeroSplashBroken(false);
+  }, [champion?.id, equippedSkinNum]);
+
+  // Threat composition & per-enemy counter items for the dedicated LIVE "Kontry" tab
+  const liveCountersBoard = useMemo(() => {
+    const threats = {
+      ap: [],
+      ad: [],
+      tank: [],
+      heal: [],
+      cc: []
+    };
+    const itemMap = new Map();
+
+    const registerItem = (it, targetChamp, reason, priorityScore) => {
+      if (!it || !it.key) return;
+      const existing = itemMap.get(it.key);
+      if (!existing) {
+        itemMap.set(it.key, {
+          item: it,
+          targets: targetChamp ? [targetChamp] : [],
+          reasons: reason ? [reason] : [],
+          score: priorityScore || 1
+        });
+      } else {
+        existing.score += priorityScore || 1;
+        if (targetChamp && !existing.targets.some((c) => c.id === targetChamp.id)) {
+          existing.targets.push(targetChamp);
+        }
+        if (reason && !existing.reasons.includes(reason)) {
+          existing.reasons.push(reason);
+        }
+      }
+    };
+
+    for (const p of enemyRoster || []) {
+      const ch = findChampionByName(p.championName);
+      if (!ch) continue;
+      const weak = getEnemyWeaknessProfile(ch, Array.isArray(p.items) ? p.items : [], selectedBuild);
+      const roles = Array.isArray(ch.roles) ? ch.roles.map((r) => String(r).toLowerCase()) : [];
+      const tags = (weak?.weaknesses || []).map((w) => String(w.tag || '').toLowerCase());
+      const buildLbl = String(weak?.liveBuild?.label || '').toLowerCase();
+
+      const isAp =
+        buildLbl.includes('ap') ||
+        roles.some((r) => r.includes('mage') || r.includes('ap') || r.includes('enchanter'));
+      const isAd =
+        buildLbl.includes('ad') ||
+        buildLbl.includes('kryt') ||
+        buildLbl.includes('leth') ||
+        roles.some((r) => r.includes('marksman') || r.includes('adc') || r.includes('fighter') || r.includes('assassin'));
+      const isTank =
+        buildLbl.includes('tank') ||
+        buildLbl.includes('hp') ||
+        tags.some((t) => t.includes('tank') || t.includes('hp') || t.includes('pancerz')) ||
+        roles.some((r) => r.includes('tank') || r.includes('juggernaut'));
+      const isHeal =
+        tags.some((t) => t.includes('lecz') || t.includes('heal') || t.includes('vamp') || t.includes('drain')) ||
+        roles.some((r) => r.includes('enchanter'));
+      const isCc =
+        tags.some((t) => t.includes('cc') || t.includes('engage') || t.includes('kontr')) ||
+        roles.some((r) => r.includes('tank') || r.includes('support') || r.includes('catcher'));
+
+      if (isAp) threats.ap.push(ch);
+      if (isAd || (!isAp && !isTank)) threats.ad.push(ch);
+      if (isTank) threats.tank.push(ch);
+      if (isHeal) threats.heal.push(ch);
+      if (isCc) threats.cc.push(ch);
+
+      for (const ci of weak?.counterItems || []) {
+        const primaryReason = weak?.weaknesses?.[0]?.tag || weak?.liveBuild?.label || 'Kontra';
+        registerItem(ci, ch, primaryReason, 2);
+      }
+    }
+
+    for (const grp of quickCounters || []) {
+      const prio = grp.priority === 'HIGH' ? 4 : 2;
+      for (const it of grp.items || []) {
+        registerItem(it, null, grp.title, prio);
+      }
+    }
+
+    const total = Math.max(1, (enemyRoster || []).length);
+    const threatRows = [
+      { id: 'ap', label: 'Obrażenia AP', stat: 'ap', color: '#a78bfa', champs: threats.ap },
+      { id: 'ad', label: 'Obrażenia AD', stat: 'ad', color: '#fb923c', champs: threats.ad },
+      { id: 'tank', label: 'Tank / HP', stat: 'hp', color: '#4ade80', champs: threats.tank },
+      { id: 'heal', label: 'Leczenie / Sustain', stat: 'grievous', color: '#f87171', champs: threats.heal },
+      { id: 'cc', label: 'Kontrola CC', stat: 'tenacity', color: '#38bdf8', champs: threats.cc }
+    ].map((row) => ({
+      ...row,
+      count: row.champs.length,
+      pct: Math.round((row.champs.length / total) * 100)
+    }));
+
+    const items = Array.from(itemMap.values())
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 8);
+
+    return { threatRows, items };
+  }, [enemyRoster, selectedBuild, quickCounters]);
+
   // Dynamic core list (5 icons for clean 50x50 row; placed BEFORE any early return to satisfy Rules of Hooks!)
   const coreIconItems = useMemo(() => {
     const rawKeys = [
@@ -911,6 +1025,15 @@ const GameTab = React.memo(function GameTab({
             >
               Drużyny
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={liveTab === 'counters'}
+              className={`live-seg-btn ${liveTab === 'counters' ? 'active' : ''}`}
+              onClick={() => setLiveTab('counters')}
+            >
+              Kontry
+            </button>
           </div>
           {!isInGame && previewMatchLayout && (
             <button
@@ -1022,8 +1145,8 @@ const GameTab = React.memo(function GameTab({
             <button
               type="button"
               className="card-surface live-sum-card live-sum-clickable"
-              onClick={() => setLiveTab('teams')}
-              title="Przejdź do widoku Drużyny i Kontr"
+              onClick={() => setLiveTab('counters')}
+              title="Przejdź do zakładki Kontry pod ten mecz"
             >
               <span className="live-sum-label">Sygnał</span>
               <div className="live-sum-main" style={{ fontSize: 14.5 }}>
@@ -1032,7 +1155,7 @@ const GameTab = React.memo(function GameTab({
                   {topSignalLabel}
                 </span>
               </div>
-              <span className="live-sum-sub">Zobacz Drużyny →</span>
+              <span className="live-sum-sub">Zobacz Kontry →</span>
             </button>
           </div>
 
@@ -1074,13 +1197,15 @@ const GameTab = React.memo(function GameTab({
             </div>
           )}
 
-          {/* CINEMATIC HERO BUILD — EXPOSED SPLASH, NO SKIN NAME, NO MAX QWER, ICON-ONLY KARTY */}
+          {/* CINEMATIC HERO BUILD — EXPOSED EQUIPPED SKIN SPLASH, ICON-ONLY KARTY */}
           <div className="card-surface live-hero-build">
-            <div
-              className="live-hero-splash"
+            <img
+              className="live-hero-splash-img"
               aria-hidden="true"
-              style={{
-                backgroundImage: `url(https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${champion.id}_0.jpg)`
+              alt=""
+              src={`https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${champion.id}_${heroSplashBroken ? 0 : equippedSkinNum}.jpg`}
+              onError={() => {
+                if (!heroSplashBroken && equippedSkinNum !== 0) setHeroSplashBroken(true);
               }}
             />
             <div className="live-hero-content">
@@ -1281,6 +1406,122 @@ const GameTab = React.memo(function GameTab({
           <div className="live-teams-grid-5">
             {allyRoster.map((p, idx) => renderTeamSplashCard(p, idx, false))}
           </div>
+        </div>
+      )}
+
+      {/* TAB 3: KONTRY — ENEMY THREAT PROFILE + MATCH-SPECIFIC COUNTER ITEMS (ZERO BOT TIPS!) */}
+      {liveTab === 'counters' && (
+        <div className="v31-counters-wrap tab-view-enter">
+          <section className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="v31-row-between">
+              <div className="v31-row" style={{ gap: 8 }}>
+                <ShieldAlert size={15} color="#f87171" />
+                <span className="v31-title" style={{ fontSize: 14.5 }}>
+                  Profil zagrożeń wrogiego składu ({enemyRoster.length})
+                </span>
+              </div>
+              <span className="v31-muted">Skład przeciwników w tym meczu</span>
+            </div>
+
+            <div className="v31-threat-grid">
+              {liveCountersBoard.threatRows.map((tr) => (
+                <div key={tr.id} className={`v31-threat-tile ${tr.count >= 2 ? 'high' : ''}`}>
+                  <div className="v31-row-between">
+                    <span className="v31-row" style={{ gap: 6, fontSize: 12, fontWeight: 750, color: 'var(--text-1)' }}>
+                      <LolStatIcon stat={tr.stat} size={14} />
+                      {tr.label}
+                    </span>
+                    <span style={{ fontSize: 12, fontWeight: 800, color: tr.count > 0 ? tr.color : 'var(--text-3)' }}>
+                      {tr.count}/{enemyRoster.length || 5}
+                    </span>
+                  </div>
+                  <div className="v31-threat-bar">
+                    <div
+                      className="v31-threat-fill"
+                      style={{ width: `${tr.pct}%`, background: tr.color }}
+                    />
+                  </div>
+                  <div className="v31-threat-champs">
+                    {tr.champs.length > 0 ? (
+                      tr.champs.slice(0, 5).map((ch) => (
+                        <img
+                          key={ch.id}
+                          src={ch.icon}
+                          alt={ch.name}
+                          title={ch.name}
+                          onError={onIconError}
+                        />
+                      ))
+                    ) : (
+                      <span className="v31-muted" style={{ fontSize: 11 }}>Brak</span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 12, flex: 1 }}>
+            <div className="v31-row-between">
+              <span className="v31-label">Zalecane przedmioty kontrujące pod ten mecz</span>
+              <span className="v31-muted">
+                {liveCountersBoard.items.length} dopasowań · {selectedBuild?.name}
+              </span>
+            </div>
+
+            {liveCountersBoard.items.length === 0 ? (
+              <div className="v31-muted">Brak wykrytych zagrożeń — trzymaj standardowy Core Build.</div>
+            ) : (
+              <div className="v31-counter-cards-grid">
+                {liveCountersBoard.items.map(({ item, targets, reasons }) => {
+                  const owned = ownedSet.has(String(item.id));
+                  const nm = settings.languageMode === 'en_only' ? item.name : item.namePl || item.name;
+                  return (
+                    <div key={item.key} className={`v31-counter-item-card ${owned ? 'owned' : ''}`}>
+                      <div className="v31-row" style={{ gap: 10, flexWrap: 'nowrap' }}>
+                        <img src={item.icon} alt={nm} className="v31-counter-item-ico" onError={onIconError} />
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div className="v31-row-between" style={{ gap: 6 }}>
+                            <strong style={{ fontSize: 13, color: 'var(--text-1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {nm}
+                            </strong>
+                            {owned ? (
+                              <span className="v31-counter-owned-pill">
+                                <Check size={10} /> Kupiony
+                              </span>
+                            ) : (
+                              <span className="v31-counter-gold">
+                                <LolStatIcon stat="gold" size={11} /> {item.gold || 0}g
+                              </span>
+                            )}
+                          </div>
+                          <div className="v31-counter-reasons">
+                            {reasons.slice(0, 2).map((r, ri) => (
+                              <span key={ri} className="v31-counter-reason-pill">{r}</span>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      {targets.length > 0 && (
+                        <div className="v31-counter-targets">
+                          <span className="v31-muted" style={{ fontSize: 11 }}>Kontruje:</span>
+                          <div className="v31-counter-target-avas">
+                            {targets.slice(0, 5).map((ch) => (
+                              <div key={ch.id} className="v31-counter-target-chip" title={ch.name}>
+                                <img src={ch.icon} alt={ch.name} onError={onIconError} />
+                                <span>{ch.name}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
         </div>
       )}
 

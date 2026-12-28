@@ -23,9 +23,33 @@ function splashUrlFromSkinId(skinId) {
   return `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${ch.id}_${sid % 1000}.jpg`;
 }
 
+function formatMatchDuration(sec) {
+  const s = Math.max(0, Math.round(Number(sec || 0)));
+  if (s <= 0) return '';
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}:${rem < 10 ? '0' : ''}${rem}`;
+}
+
+function formatMatchAgo(ts) {
+  const t = Number(ts || 0);
+  if (!t || t < 1e11) return '';
+  const diffMin = Math.max(1, Math.round((Date.now() - t) / 60000));
+  if (diffMin < 60) return `${diffMin} min temu`;
+  const diffH = Math.round(diffMin / 60);
+  if (diffH < 24) return `${diffH} godz. temu`;
+  const diffD = Math.round(diffH / 24);
+  if (diffD === 1) return 'wczoraj';
+  if (diffD < 7) return `${diffD} dni temu`;
+  const d = new Date(t);
+  return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
 function ProfileAndRunesTab({
   champion,
   leagueConnected,
+  leagueProfile = null,
+  settings = null,
   personalProfile = null,
   matchHistory = [],
   summonerInfo = null,
@@ -129,7 +153,8 @@ function ProfileAndRunesTab({
       .map(([cid, st]) => ({
         champ: getChampionById(cid),
         games: st.games || 0,
-        wr: (st.ratedGames || 0) >= 5 ? Math.round((st.wins / st.ratedGames) * 100) : null,
+        ratedGames: st.ratedGames || 0,
+        wr: (st.ratedGames || 0) > 0 ? Math.round((st.wins / st.ratedGames) * 100) : null,
         avgKda: st.games > 0 ? (st.kdaSum / st.games).toFixed(1) : '—'
       }))
       .filter((x) => x.champ);
@@ -144,12 +169,14 @@ function ProfileAndRunesTab({
 
   const recentMatches = useMemo(() => (matchHistory || []).slice(0, 6), [matchHistory]);
 
-  const prof = account?.profile || null;
-  const connected = Boolean(account?.connected && prof);
+  const prof = account?.profile || leagueProfile || null;
+  const connected = Boolean(account?.connected && account?.profile);
   const riotId = prof?.riotId || summonerInfo?.riotId || 'Gracz LoL';
   const region = (prof?.region || summonerInfo?.region || 'eune').toUpperCase();
   const level = prof?.summonerLevel || null;
-  const iconId = prof?.profileIconId || 29;
+  const iconId = prof?.profileIconId || leagueProfile?.profileIconId || 29;
+  const lolAvatarUrl = getProfileIconUrl(iconId);
+  const avatarUrl = settings?.discordUser?.avatarUrl || lolAvatarUrl;
   const heroSplash =
     splashUrlFromSkinId(account?.backgroundSkinId) ||
     (stats.topChamps[0]?.champ?.id
@@ -174,7 +201,18 @@ function ProfileAndRunesTab({
         <div className="v31-prof-splash" style={{ backgroundImage: `url(${heroSplash})` }} aria-hidden="true" />
         <div className="v31-prof-hero-inner">
           <div className="v31-row" style={{ gap: 15 }}>
-            <img src={getProfileIconUrl(iconId)} alt={riotId} className="v31-prof-ava" onError={onIconError} />
+            <img
+              src={avatarUrl}
+              alt={riotId}
+              className="v31-prof-ava"
+              onError={(e) => {
+                if (e.currentTarget.src !== lolAvatarUrl) {
+                  e.currentTarget.src = lolAvatarUrl;
+                } else {
+                  onIconError(e);
+                }
+              }}
+            />
             <div>
               <div className="v31-prof-name">
                 {riotId} <span className="v31-muted" style={{ fontSize: 13 }}>· {region}</span>
@@ -367,11 +405,29 @@ function ProfileAndRunesTab({
                     <div style={{ fontSize: 13, fontWeight: 750, color: 'var(--text-1)' }}>{tc.champ.name}</div>
                     <div className="v31-muted">{tc.games} gier · KDA {tc.avgKda}</div>
                   </div>
-                  {tc.wr != null && (
-                    <span style={{ fontSize: 13, fontWeight: 800, color: tc.wr >= 50 ? '#6ee7b7' : '#f87171' }}>
-                      {tc.wr}%
+                  <div className="v31-top-wr-col">
+                    <span
+                      style={{
+                        fontSize: 12.5,
+                        fontWeight: 800,
+                        fontVariantNumeric: 'tabular-nums',
+                        color: tc.wr == null ? 'var(--text-3)' : tc.wr >= 50 ? '#6ee7b7' : '#f87171'
+                      }}
+                    >
+                      {tc.wr != null ? `${tc.wr}%` : '—'}
                     </span>
-                  )}
+                    {tc.wr != null && (
+                      <div className="v31-top-wr-bar">
+                        <div
+                          className="v31-top-wr-fill"
+                          style={{
+                            width: `${Math.max(8, Math.min(100, tc.wr))}%`,
+                            background: tc.wr >= 50 ? '#34d399' : '#f87171'
+                          }}
+                        />
+                      </div>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -387,10 +443,21 @@ function ProfileAndRunesTab({
               {recentMatches.map((m, idx) => {
                 const ch = getChampionById(m.championId);
                 const isWin = m.result === 'Win';
-                const items = (m.items || []).filter((id) => Number(id) > 0 && Number(id) !== 2052).slice(0, 6);
+                const rawItems =
+                  Array.isArray(m.items) && m.items.length > 0
+                    ? m.items
+                    : Array.isArray(m.finalItems)
+                    ? m.finalItems
+                    : [];
+                const items = rawItems
+                  .map(Number)
+                  .filter((id) => id > 0 && id !== 2052 && id !== 220013)
+                  .slice(0, 6);
+                const durLabel = formatMatchDuration(m.durationSec || m.gameDuration || m.duration);
+                const agoLabel = formatMatchAgo(m.playedAt || m.timestamp || m.endedAt);
                 return (
                   <div key={m.id || idx} className={`v31-match-row ${isWin ? 'win' : 'lose'}`}>
-                    <div className="v31-row" style={{ gap: 10, minWidth: 0 }}>
+                    <div className="v31-row" style={{ gap: 10, minWidth: 0, flex: 1 }}>
                       {ch && (
                         <img
                           src={ch.icon}
@@ -400,23 +467,36 @@ function ProfileAndRunesTab({
                         />
                       )}
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 13, fontWeight: 750, color: 'var(--text-1)' }}>
+                        <div style={{ fontSize: 13, fontWeight: 750, color: 'var(--text-1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {ch?.name || m.championId}
                           <span style={{ marginLeft: 8, fontSize: 11.5, color: isWin ? '#6ee7b7' : '#f87171' }}>
                             {isWin ? 'Wygrana' : 'Porażka'}
                           </span>
                         </div>
-                        <div className="v31-muted" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                        <div className="v31-muted" style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {m.kills ?? 0} / {m.deaths ?? 0} / {m.assists ?? 0}
                           {m.buildName ? ` · ${m.buildName}` : ''}
                         </div>
                       </div>
                     </div>
 
-                    <div className="v31-match-items">
-                      {items.map((iid, ii) => (
-                        <img key={`${iid}-${ii}`} src={getItemIconUrl(iid)} alt="" onError={onIconError} />
-                      ))}
+                    <div className="v31-match-right">
+                      <div className="v31-match-items">
+                        {[0, 1, 2, 3, 4, 5].map((slot) => {
+                          const iid = items[slot];
+                          return iid ? (
+                            <img key={`${iid}-${slot}`} src={getItemIconUrl(iid)} alt="" onError={onIconError} />
+                          ) : (
+                            <span key={`empty-${slot}`} className="v31-match-item-empty" />
+                          );
+                        })}
+                      </div>
+                      {(durLabel || agoLabel) && (
+                        <div className="v31-match-meta">
+                          {durLabel && <span className="v31-match-dur">{durLabel}</span>}
+                          {agoLabel && <span className="v31-match-ago">{agoLabel}</span>}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );

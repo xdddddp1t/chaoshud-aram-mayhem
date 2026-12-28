@@ -176,6 +176,51 @@ pub fn sanitize_avatar_url(raw: Option<String>) -> Option<String> {
     }
 }
 
+pub async fn party_room_sync_lobby(
+    lobby_hash: &str,
+    label: &str,
+    max_slots: i32,
+    everyone_can_start: bool,
+    avatar_url: Option<String>,
+    riot_name: Option<String>,
+    token: Option<String>,
+) -> PartyRoomResult {
+    let clean_hash = lobby_hash.trim().to_ascii_lowercase();
+    if !(16..=32).contains(&clean_hash.len())
+        || !clean_hash
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    {
+        return PartyRoomResult {
+            ok: false,
+            denied: true,
+            message: "Nieprawidłowy identyfikator lobby.".to_string(),
+            room: None,
+        };
+    }
+    let clean_label = sanitize_room_label(label, "Gracz");
+    let clean_avatar = sanitize_avatar_url(avatar_url);
+    let clean_riot = riot_name
+        .map(|r| sanitize_room_label(&r, ""))
+        .filter(|s| !s.is_empty());
+    let clean_token = token
+        .map(|t| t.trim().to_ascii_lowercase())
+        .filter(|t| is_valid_member_token(t));
+    call_party_rpc(
+        "party_sync_lobby",
+        json!({
+            "p_lobby_hash": clean_hash,
+            "p_label": clean_label,
+            "p_max_slots": max_slots.clamp(2, 5),
+            "p_everyone_can_start": everyone_can_start,
+            "p_avatar_url": clean_avatar,
+            "p_riot_name": clean_riot,
+            "p_token": clean_token
+        }),
+    )
+    .await
+}
+
 pub async fn party_room_create(
     label: &str,
     max_slots: i32,

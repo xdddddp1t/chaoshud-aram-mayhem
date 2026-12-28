@@ -18,7 +18,8 @@ use discord_rpc::{
 use party_room::{
     party_room_action as rpc_party_action, party_room_configure as rpc_party_configure,
     party_room_create as rpc_party_create, party_room_join as rpc_party_join,
-    party_room_leave as rpc_party_leave, party_room_poll as rpc_party_poll, PartyRoomResult,
+    party_room_leave as rpc_party_leave, party_room_poll as rpc_party_poll,
+    party_room_sync_lobby as rpc_party_sync_lobby, PartyRoomResult,
 };
 use telemetry::{
     fetch_community_meta, submit_anonymous_match, CommunityMetaSnapshot, MatchStatsSubmission,
@@ -982,6 +983,28 @@ async fn fetch_community_meta_stats(patch: String) -> Result<CommunityMetaSnapsh
 }
 
 #[tauri::command]
+async fn party_room_sync_lobby(
+    lobby_hash: String,
+    label: String,
+    max_slots: i32,
+    everyone_can_start: bool,
+    avatar_url: Option<String>,
+    riot_name: Option<String>,
+    token: Option<String>,
+) -> Result<PartyRoomResult, String> {
+    Ok(rpc_party_sync_lobby(
+        &lobby_hash,
+        &label,
+        max_slots,
+        everyone_can_start,
+        avatar_url,
+        riot_name,
+        token,
+    )
+    .await)
+}
+
+#[tauri::command]
 async fn party_room_create(
     label: String,
     max_slots: i32,
@@ -1156,9 +1179,12 @@ async fn check_for_update(state: State<'_, SharedState>) -> Result<UpdateCheckRe
 async fn install_update(
     app: AppHandle,
     state: State<'_, SharedState>,
+    allow_in_match: Option<bool>,
 ) -> Result<UpdateInstallResult, String> {
     let phase = state.league.lock().unwrap().phase.clone();
-    let res = download_and_apply_update(&app, &state.updater, &phase).await;
+    let res =
+        download_and_apply_update(&app, &state.updater, &phase, allow_in_match.unwrap_or(false))
+            .await;
     if res.restarting {
         let app_clone = app.clone();
         tauri::async_runtime::spawn(async move {
@@ -2136,6 +2162,7 @@ fn main() {
             auto_honor_ballot,
             submit_community_match_stats,
             fetch_community_meta_stats,
+            party_room_sync_lobby,
             party_room_create,
             party_room_join,
             party_room_poll,

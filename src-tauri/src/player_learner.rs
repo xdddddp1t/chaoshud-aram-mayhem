@@ -256,7 +256,7 @@ pub fn build_player_learning_profile_rs(matches: &[LearnerMatchInput]) -> Player
             builds.sort_by(|a, b| b.rank_score.partial_cmp(&a.rank_score).unwrap_or(std::cmp::Ordering::Equal));
 
             let mut items: Vec<(u32, u32, u32)> = acc.items.into_iter().map(|(id, (g, w))| (id, g, w)).collect();
-            items.sort_by_key(|x| std::cmp::Reverse((x.1, x.2)));
+            items.sort_by_key(|x| std::cmp::Reverse((x.1, x.2, x.0)));
             let top_item_ids: Vec<u32> = items.into_iter().take(6).map(|x| x.0).collect();
 
             let mut best_augments: Vec<LearnedAugmentStat> = acc

@@ -2261,6 +2261,7 @@ export default function App() {
     const prof = leagueStatus?.summonerProfile || null;
     const rawRiot = prof?.gameName || (summonerInfo?.riotId || '').split('#')[0] || '';
     const rawDiscord = settings?.discordUser?.globalName || settings?.discordUser?.username || '';
+    const rawDiscordId = settings?.discordUser?.id ? String(settings.discordUser.id).trim() : '';
     const cleanAlias = (raw, fallback) => {
       const c = String(raw || '')
         .replace(/[^A-Za-z0-9 ._-]/g, '')
@@ -2272,11 +2273,13 @@ export default function App() {
       label: cleanAlias(rawDiscord || rawRiot, 'Gracz'),
       riotName: cleanAlias(rawRiot, '') || null,
       avatarUrl: settings?.discordUser?.avatarUrl || null,
-      bgSkinId: myBgSkinId
+      bgSkinId: myBgSkinId,
+      discordId: /^[0-9]{15,22}$/.test(rawDiscordId) ? rawDiscordId : null
     };
   }, [
     leagueStatus?.summonerProfile?.gameName,
     summonerInfo?.riotId,
+    settings?.discordUser?.id,
     settings?.discordUser?.globalName,
     settings?.discordUser?.username,
     settings?.discordUser?.avatarUrl,
@@ -2286,6 +2289,70 @@ export default function App() {
   useEffect(() => {
     myRoomProfileRef.current = myRoomProfile;
   }, [myRoomProfile]);
+
+  const normalizeSharedRoom = useCallback((room) => {
+    if (!room) return room;
+    const DEV_ID = '852669917454139482';
+    const normKey = (v) =>
+      String(v || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '');
+    const out = [];
+    for (const rawM of Array.isArray(room.members) ? room.members : []) {
+      if (!rawM) continue;
+      const did = rawM.discordId ? String(rawM.discordId).trim() : null;
+      const m = {
+        ...rawM,
+        discordId: did,
+        isDev: Boolean(rawM.isDev || did === DEV_ID)
+      };
+      const mRiot = normKey(m.riotName);
+      const mLbl = normKey(m.label);
+      const dupIdx = out.findIndex((e) => {
+        if (did && e.discordId && did === e.discordId) return true;
+        if (m.puuid && e.puuid && m.puuid === e.puuid) return true;
+        const eRiot = normKey(e.riotName);
+        if (mRiot && eRiot && mRiot === eRiot) return true;
+        const eLbl = normKey(e.label);
+        if (mLbl && eLbl && mLbl === eLbl && mLbl !== 'gracz' && mLbl !== 'lider') return true;
+        return false;
+      });
+      if (dupIdx >= 0) {
+        const e = out[dupIdx];
+        const mNewer =
+          m.isSelf !== e.isSelf
+            ? Boolean(m.isSelf)
+            : (m.lastSeen || '') !== (e.lastSeen || '')
+            ? String(m.lastSeen || '') > String(e.lastSeen || '')
+            : Number(m.slot || 0) > Number(e.slot || 0);
+        if (mNewer) {
+          out[dupIdx] = {
+            ...e,
+            ...m,
+            isLeader: Boolean(m.isLeader || e.isLeader),
+            isDev: Boolean(m.isDev || e.isDev),
+            discordId: m.discordId || e.discordId || null,
+            avatarUrl: m.avatarUrl || e.avatarUrl || null,
+            bgSkinId: m.bgSkinId || e.bgSkinId || null
+          };
+        } else {
+          out[dupIdx] = {
+            ...m,
+            ...e,
+            isLeader: Boolean(e.isLeader || m.isLeader),
+            isDev: Boolean(e.isDev || m.isDev),
+            discordId: e.discordId || m.discordId || null,
+            avatarUrl: e.avatarUrl || m.avatarUrl || null,
+            bgSkinId: e.bgSkinId || m.bgSkinId || null
+          };
+        }
+      } else {
+        out.push(m);
+      }
+    }
+    out.sort((a, b) => Number(a.slot || 0) - Number(b.slot || 0));
+    return { ...room, members: out };
+  }, []);
 
   const persistRoomSession = useCallback((code, token, actionSeq, ready) => {
     try {
@@ -2301,8 +2368,9 @@ export default function App() {
   }, []);
 
   const applySharedRoomSnapshot = useCallback(
-    (room, gen) => {
-      if (!room || gen !== sharedRoomGenRef.current) return;
+    (rawRoom, gen) => {
+      if (!rawRoom || gen !== sharedRoomGenRef.current) return;
+      const room = normalizeSharedRoom(rawRoom);
       sharedRoomCodeRef.current = room.code || '';
       setSharedRoom(room);
       const tok = sharedRoomTokenRef.current;
@@ -2378,7 +2446,7 @@ export default function App() {
         const gen = sharedRoomGenRef.current;
         const prof = myRoomProfileRef.current;
         rustBridge
-          .partyRoomPoll(saved.code, saved.token, null, prof.label, prof.avatarUrl, prof.riotName, prof.bgSkinId)
+          .partyRoomPoll(saved.code, saved.token, null, prof.label, prof.avatarUrl, prof.riotName, prof.bgSkinId, prof.discordId)
           .then((res) => {
             if (gen !== sharedRoomGenRef.current) return;
             if (res?.ok && res.room) {
@@ -2420,7 +2488,8 @@ export default function App() {
           prof.label,
           prof.avatarUrl,
           prof.riotName,
-          prof.bgSkinId
+          prof.bgSkinId,
+          prof.discordId
         );
         if (!alive || gen !== sharedRoomGenRef.current) return;
         if (res?.ok && res.room) {
@@ -2467,19 +2536,21 @@ export default function App() {
           everyoneCanStart,
           prof.avatarUrl,
           prof.riotName,
-          prof.bgSkinId
+          prof.bgSkinId,
+          prof.discordId
         );
         if (gen !== sharedRoomGenRef.current) return;
         if (res?.ok && res.room) {
-          const tok = res.room.memberToken || '';
-          sharedRoomSeqRef.current = Number(res.room.actionSeq || 0);
+          const cleanRoom = normalizeSharedRoom(res.room);
+          const tok = cleanRoom.memberToken || '';
+          sharedRoomSeqRef.current = Number(cleanRoom.actionSeq || 0);
           sharedRoomTokenRef.current = tok;
-          sharedRoomCodeRef.current = res.room.code || '';
+          sharedRoomCodeRef.current = cleanRoom.code || '';
           setSharedRoomToken(tok);
           setSharedRoomReady(true);
-          setSharedRoom(res.room);
-          persistRoomSession(res.room.code, tok, sharedRoomSeqRef.current, true);
-          showToast(`Utworzono pokój Wspólnego Lidera: ${res.room.code}`);
+          setSharedRoom(cleanRoom);
+          persistRoomSession(cleanRoom.code, tok, sharedRoomSeqRef.current, true);
+          showToast(`Utworzono pokój Wspólnego Lidera: ${cleanRoom.code}`);
         } else {
           showToast(res?.message || 'Nie udało się utworzyć pokoju.');
         }
@@ -2501,18 +2572,19 @@ export default function App() {
       const gen = ++sharedRoomGenRef.current;
       try {
         const prof = myRoomProfileRef.current;
-        const res = await rustBridge.partyRoomJoin(clean, prof.label, prof.avatarUrl, prof.riotName, prof.bgSkinId);
+        const res = await rustBridge.partyRoomJoin(clean, prof.label, prof.avatarUrl, prof.riotName, prof.bgSkinId, prof.discordId);
         if (gen !== sharedRoomGenRef.current) return false;
         if (res?.ok && res.room) {
-          const tok = res.room.memberToken || '';
-          sharedRoomSeqRef.current = Number(res.room.actionSeq || 0);
+          const cleanRoom = normalizeSharedRoom(res.room);
+          const tok = cleanRoom.memberToken || '';
+          sharedRoomSeqRef.current = Number(cleanRoom.actionSeq || 0);
           sharedRoomTokenRef.current = tok;
-          sharedRoomCodeRef.current = res.room.code || '';
+          sharedRoomCodeRef.current = cleanRoom.code || '';
           setSharedRoomToken(tok);
           setSharedRoomReady(false);
-          setSharedRoom(res.room);
-          persistRoomSession(res.room.code, tok, sharedRoomSeqRef.current, false);
-          showToast(`Dołączono do pokoju ${res.room.code} (Slot #${res.room.mySlot})!`);
+          setSharedRoom(cleanRoom);
+          persistRoomSession(cleanRoom.code, tok, sharedRoomSeqRef.current, false);
+          showToast(`Dołączono do pokoju ${cleanRoom.code} (Slot #${cleanRoom.mySlot})!`);
           return true;
         }
         showToast(res?.message || 'Nie można dołączyć do pokoju.');
@@ -2576,7 +2648,8 @@ export default function App() {
       prof.label,
       prof.avatarUrl,
       prof.riotName,
-      prof.bgSkinId
+      prof.bgSkinId,
+      prof.discordId
     );
     if (res?.ok && res.room) applySharedRoomSnapshot(res.room, gen);
   }, [sharedRoomReady, applySharedRoomSnapshot]);
@@ -2649,21 +2722,23 @@ export default function App() {
           prof.avatarUrl,
           prof.riotName,
           existingTok,
-          prof.bgSkinId
+          prof.bgSkinId,
+          prof.discordId
         )
         .then((res) => {
           if (!alive || gen !== sharedRoomGenRef.current) return;
           if (res?.ok && res.room) {
-            const tok = res.room.memberToken || existingTok || '';
-            sharedRoomSeqRef.current = Number(res.room.actionSeq || 0);
+            const cleanRoom = normalizeSharedRoom(res.room);
+            const tok = cleanRoom.memberToken || existingTok || '';
+            sharedRoomSeqRef.current = Number(cleanRoom.actionSeq || 0);
             sharedRoomTokenRef.current = tok;
-            sharedRoomCodeRef.current = res.room.code || '';
+            sharedRoomCodeRef.current = cleanRoom.code || '';
             sharedRoomAutoHashRef.current = currentPartyHash;
             setSharedRoomAutoHash(currentPartyHash);
             setSharedRoomToken(tok);
             setSharedRoomReady(true);
-            setSharedRoom(res.room);
-            persistRoomSession(res.room.code, tok, sharedRoomSeqRef.current, true);
+            setSharedRoom(cleanRoom);
+            persistRoomSession(cleanRoom.code, tok, sharedRoomSeqRef.current, true);
           } else {
             autoSyncAttemptedHashRef.current = '';
             retryTimer = setTimeout(attemptSync, 5000);
@@ -2698,13 +2773,14 @@ export default function App() {
         myRoomProfile.label,
         myRoomProfile.avatarUrl,
         myRoomProfile.riotName,
-        myRoomProfile.bgSkinId
+        myRoomProfile.bgSkinId,
+        myRoomProfile.discordId
       )
       .then((res) => {
         if (res?.ok && res.room) applySharedRoomSnapshot(res.room, gen);
       })
       .catch(() => {});
-  }, [myRoomProfile.label, myRoomProfile.avatarUrl, myRoomProfile.riotName, myRoomProfile.bgSkinId, applySharedRoomSnapshot]);
+  }, [myRoomProfile.label, myRoomProfile.avatarUrl, myRoomProfile.riotName, myRoomProfile.bgSkinId, myRoomProfile.discordId, applySharedRoomSnapshot]);
 
   const sharedRoomCtrl = useMemo(
     () => ({

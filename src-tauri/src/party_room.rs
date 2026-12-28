@@ -37,6 +37,12 @@ pub struct PartyRoomMember {
     pub riot_name: Option<String>,
     #[serde(default)]
     pub bg_skin_id: Option<i64>,
+    #[serde(default)]
+    pub discord_id: Option<String>,
+    #[serde(default)]
+    pub is_dev: bool,
+    #[serde(default)]
+    pub last_seen: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -129,12 +135,15 @@ async fn call_party_rpc(rpc_name: &str, body: Value) -> PartyRoomResult {
     {
         Ok(resp) if resp.status().is_success() => {
             match resp.json::<PartyRoomSnapshot>().await {
-                Ok(snap) => PartyRoomResult {
-                    ok: true,
-                    denied: false,
-                    message: "OK".to_string(),
-                    room: Some(snap),
-                },
+                Ok(mut snap) => {
+                    snap.members = dedupe_party_members(snap.members);
+                    PartyRoomResult {
+                        ok: true,
+                        denied: false,
+                        message: "OK".to_string(),
+                        room: Some(snap),
+                    }
+                }
                 Err(e) => PartyRoomResult {
                     ok: false,
                     denied: false,
@@ -182,8 +191,117 @@ pub fn sanitize_avatar_url(raw: Option<String>) -> Option<String> {
     }
 }
 
+pub const DEV_DISCORD_ID: &str = "852669917454139482";
+
 pub fn sanitize_bg_skin_id(raw: Option<i64>) -> Option<i64> {
     raw.filter(|&id| (1000..=9_999_999).contains(&id))
+}
+
+pub fn sanitize_discord_id(raw: Option<String>) -> Option<String> {
+    let s = raw?.trim().to_string();
+    if (15..=22).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit()) {
+        Some(s)
+    } else {
+        None
+    }
+}
+
+fn norm_member_key(raw: Option<&str>) -> Option<String> {
+    let cleaned: String = raw?
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| c.to_ascii_lowercase())
+        .collect();
+    if cleaned.is_empty() {
+        None
+    } else {
+        Some(cleaned)
+    }
+}
+
+fn member_priority_beats(candidate: &PartyRoomMember, existing: &PartyRoomMember) -> bool {
+    if candidate.is_self != existing.is_self {
+        return candidate.is_self;
+    }
+    match (&candidate.last_seen, &existing.last_seen) {
+        (Some(a), Some(b)) if a != b => a > b,
+        (Some(_), None) => true,
+        (None, Some(_)) => false,
+        _ => candidate.slot > existing.slot,
+    }
+}
+
+/// Hard deduplication of shared room members at the source:
+/// Priority: discord_id -> normalized riot_name -> normalized label (excluding generic fallbacks).
+/// Always keeps the active `is_self` or most recently seen entry and normalizes the global `DEV` flag.
+pub fn dedupe_party_members(members: Vec<PartyRoomMember>) -> Vec<PartyRoomMember> {
+    let mut out: Vec<PartyRoomMember> = Vec::with_capacity(members.len());
+    for mut m in members {
+        m.discord_id = sanitize_discord_id(m.discord_id);
+        m.is_dev = m.is_dev || m.discord_id.as_deref() == Some(DEV_DISCORD_ID);
+
+        let m_did = m.discord_id.as_deref();
+        let m_riot = norm_member_key(m.riot_name.as_deref());
+        let m_lbl = norm_member_key(Some(m.label.as_str()))
+            .filter(|k| k != "gracz" && k != "lider");
+
+        let dup_idx = out.iter().position(|e| {
+            let e_did = e.discord_id.as_deref();
+            if let (Some(a), Some(b)) = (m_did, e_did) {
+                if a == b {
+                    return true;
+                }
+            }
+            let e_riot = norm_member_key(e.riot_name.as_deref());
+            if let (Some(a), Some(b)) = (m_riot.as_deref(), e_riot.as_deref()) {
+                if a == b {
+                    return true;
+                }
+            }
+            let e_lbl = norm_member_key(Some(e.label.as_str()))
+                .filter(|k| k != "gracz" && k != "lider");
+            if let (Some(a), Some(b)) = (m_lbl.as_deref(), e_lbl.as_deref()) {
+                if a == b {
+                    return true;
+                }
+            }
+            false
+        });
+
+        if let Some(idx) = dup_idx {
+            let existing = &out[idx];
+            if member_priority_beats(&m, existing) {
+                m.is_leader = m.is_leader || existing.is_leader;
+                m.is_dev = m.is_dev || existing.is_dev;
+                if m.discord_id.is_none() {
+                    m.discord_id = existing.discord_id.clone();
+                }
+                if m.avatar_url.is_none() {
+                    m.avatar_url = existing.avatar_url.clone();
+                }
+                if m.bg_skin_id.is_none() {
+                    m.bg_skin_id = existing.bg_skin_id;
+                }
+                out[idx] = m;
+            } else {
+                out[idx].is_leader = out[idx].is_leader || m.is_leader;
+                out[idx].is_dev = out[idx].is_dev || m.is_dev;
+                if out[idx].discord_id.is_none() {
+                    out[idx].discord_id = m.discord_id;
+                }
+                if out[idx].avatar_url.is_none() {
+                    out[idx].avatar_url = m.avatar_url;
+                }
+                if out[idx].bg_skin_id.is_none() {
+                    out[idx].bg_skin_id = m.bg_skin_id;
+                }
+            }
+        } else {
+            out.push(m);
+        }
+    }
+    out.sort_by_key(|m| m.slot);
+    out
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -196,6 +314,7 @@ pub async fn party_room_sync_lobby(
     riot_name: Option<String>,
     token: Option<String>,
     bg_skin_id: Option<i64>,
+    discord_id: Option<String>,
 ) -> PartyRoomResult {
     let clean_hash = lobby_hash.trim().to_ascii_lowercase();
     if !(16..=32).contains(&clean_hash.len())
@@ -219,6 +338,7 @@ pub async fn party_room_sync_lobby(
         .map(|t| t.trim().to_ascii_lowercase())
         .filter(|t| is_valid_member_token(t));
     let clean_bg = sanitize_bg_skin_id(bg_skin_id);
+    let clean_discord = sanitize_discord_id(discord_id);
     call_party_rpc(
         "party_sync_lobby",
         json!({
@@ -229,7 +349,8 @@ pub async fn party_room_sync_lobby(
             "p_avatar_url": clean_avatar,
             "p_riot_name": clean_riot,
             "p_token": clean_token,
-            "p_bg_skin_id": clean_bg
+            "p_bg_skin_id": clean_bg,
+            "p_discord_id": clean_discord
         }),
     )
     .await
@@ -242,6 +363,7 @@ pub async fn party_room_create(
     avatar_url: Option<String>,
     riot_name: Option<String>,
     bg_skin_id: Option<i64>,
+    discord_id: Option<String>,
 ) -> PartyRoomResult {
     let clean_label = sanitize_room_label(label, "Lider");
     let clean_avatar = sanitize_avatar_url(avatar_url);
@@ -249,6 +371,7 @@ pub async fn party_room_create(
         .map(|r| sanitize_room_label(&r, ""))
         .filter(|s| !s.is_empty());
     let clean_bg = sanitize_bg_skin_id(bg_skin_id);
+    let clean_discord = sanitize_discord_id(discord_id);
     let slots = max_slots.clamp(2, 5);
     call_party_rpc(
         "party_create",
@@ -258,7 +381,8 @@ pub async fn party_room_create(
             "p_everyone_can_start": everyone_can_start,
             "p_avatar_url": clean_avatar,
             "p_riot_name": clean_riot,
-            "p_bg_skin_id": clean_bg
+            "p_bg_skin_id": clean_bg,
+            "p_discord_id": clean_discord
         }),
     )
     .await
@@ -270,6 +394,7 @@ pub async fn party_room_join(
     avatar_url: Option<String>,
     riot_name: Option<String>,
     bg_skin_id: Option<i64>,
+    discord_id: Option<String>,
 ) -> PartyRoomResult {
     let Some(clean_code) = normalize_room_code(code) else {
         return PartyRoomResult {
@@ -285,6 +410,7 @@ pub async fn party_room_join(
         .map(|r| sanitize_room_label(&r, ""))
         .filter(|s| !s.is_empty());
     let clean_bg = sanitize_bg_skin_id(bg_skin_id);
+    let clean_discord = sanitize_discord_id(discord_id);
     call_party_rpc(
         "party_join",
         json!({
@@ -292,12 +418,14 @@ pub async fn party_room_join(
             "p_label": clean_label,
             "p_avatar_url": clean_avatar,
             "p_riot_name": clean_riot,
-            "p_bg_skin_id": clean_bg
+            "p_bg_skin_id": clean_bg,
+            "p_discord_id": clean_discord
         }),
     )
     .await
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn party_room_poll(
     code: &str,
     token: &str,
@@ -306,6 +434,7 @@ pub async fn party_room_poll(
     avatar_url: Option<String>,
     riot_name: Option<String>,
     bg_skin_id: Option<i64>,
+    discord_id: Option<String>,
 ) -> PartyRoomResult {
     let Some(clean_code) = normalize_room_code(code) else {
         return PartyRoomResult {
@@ -329,6 +458,7 @@ pub async fn party_room_poll(
         .map(|r| sanitize_room_label(&r, ""))
         .filter(|s| !s.is_empty());
     let clean_bg = sanitize_bg_skin_id(bg_skin_id);
+    let clean_discord = sanitize_discord_id(discord_id);
     call_party_rpc(
         "party_poll",
         json!({
@@ -338,7 +468,8 @@ pub async fn party_room_poll(
             "p_label": clean_label,
             "p_avatar_url": clean_avatar,
             "p_riot_name": clean_riot,
-            "p_bg_skin_id": clean_bg
+            "p_bg_skin_id": clean_bg,
+            "p_discord_id": clean_discord
         }),
     )
     .await
@@ -597,5 +728,71 @@ mod tests {
         .is_some());
         assert!(sanitize_avatar_url(Some("https://evil.example/x.png".to_string())).is_none());
         assert!(sanitize_avatar_url(Some("javascript:alert(1)".to_string())).is_none());
+    }
+
+    #[test]
+    fn test_sanitize_discord_id() {
+        assert_eq!(
+            sanitize_discord_id(Some(" 852669917454139482 ".to_string())),
+            Some("852669917454139482".to_string())
+        );
+        assert_eq!(sanitize_discord_id(Some("abc123".to_string())), None);
+        assert_eq!(sanitize_discord_id(Some("12345".to_string())), None);
+    }
+
+    #[test]
+    fn test_dedupe_party_members_removes_ghost_and_marks_dev() {
+        let members = vec![
+            PartyRoomMember {
+                slot: 1,
+                label: "Zbychu".to_string(),
+                ready: true,
+                is_leader: true,
+                is_self: false,
+                can_start: true,
+                avatar_url: None,
+                riot_name: Some("Zbychu".to_string()),
+                bg_skin_id: None,
+                discord_id: Some("111111111111111111".to_string()),
+                is_dev: false,
+                last_seen: Some("2026-12-28T23:30:00Z".to_string()),
+            },
+            PartyRoomMember {
+                slot: 2,
+                label: "p1tere".to_string(),
+                ready: false,
+                is_leader: false,
+                is_self: false,
+                can_start: true,
+                avatar_url: None,
+                riot_name: Some("p1tere".to_string()),
+                bg_skin_id: None,
+                discord_id: None,
+                is_dev: false,
+                last_seen: Some("2026-12-28T23:28:00Z".to_string()),
+            },
+            PartyRoomMember {
+                slot: 3,
+                label: "p1tere".to_string(),
+                ready: true,
+                is_leader: false,
+                is_self: true,
+                can_start: true,
+                avatar_url: Some("https://cdn.discordapp.com/avatars/1/a.png".to_string()),
+                riot_name: Some("p1tere".to_string()),
+                bg_skin_id: None,
+                discord_id: Some(DEV_DISCORD_ID.to_string()),
+                is_dev: false,
+                last_seen: Some("2026-12-28T23:35:00Z".to_string()),
+            },
+        ];
+        let deduped = dedupe_party_members(members);
+        assert_eq!(deduped.len(), 2);
+        let p1 = deduped.iter().find(|m| m.label == "p1tere").unwrap();
+        assert!(p1.is_self);
+        assert!(p1.is_dev);
+        assert_eq!(p1.slot, 3);
+        let zbychu = deduped.iter().find(|m| m.label == "Zbychu").unwrap();
+        assert!(!zbychu.is_dev);
     }
 }

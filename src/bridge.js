@@ -347,7 +347,8 @@ export const rustBridge = {
     avatarUrl = null,
     riotName = null,
     token = null,
-    bgSkinId = null
+    bgSkinId = null,
+    discordId = null
   ) =>
     isTauri
       ? invoke('party_room_sync_lobby', {
@@ -358,7 +359,8 @@ export const rustBridge = {
           avatarUrl: avatarUrl ? String(avatarUrl) : null,
           riotName: riotName ? String(riotName) : null,
           token: token ? String(token) : null,
-          bgSkinId: Number(bgSkinId || 0) >= 1000 ? Number(bgSkinId) : null
+          bgSkinId: Number(bgSkinId || 0) >= 1000 ? Number(bgSkinId) : null,
+          discordId: discordId ? String(discordId) : null
         })
       : Promise.resolve({ ok: false, denied: false, message: 'Tryb przeglądarkowy', room: null }),
   partyRoomCreate: (
@@ -367,7 +369,8 @@ export const rustBridge = {
     everyoneCanStart = false,
     avatarUrl = null,
     riotName = null,
-    bgSkinId = null
+    bgSkinId = null,
+    discordId = null
   ) =>
     isTauri
       ? invoke('party_room_create', {
@@ -376,7 +379,8 @@ export const rustBridge = {
           everyoneCanStart: Boolean(everyoneCanStart),
           avatarUrl: avatarUrl ? String(avatarUrl) : null,
           riotName: riotName ? String(riotName) : null,
-          bgSkinId: Number(bgSkinId || 0) >= 1000 ? Number(bgSkinId) : null
+          bgSkinId: Number(bgSkinId || 0) >= 1000 ? Number(bgSkinId) : null,
+          discordId: discordId ? String(discordId) : null
         })
       : Promise.resolve({
           ok: true,
@@ -405,19 +409,29 @@ export const rustBridge = {
                 canStart: true,
                 avatarUrl: avatarUrl ? String(avatarUrl) : null,
                 riotName: riotName ? String(riotName) : null,
-                bgSkinId: Number(bgSkinId || 0) >= 1000 ? Number(bgSkinId) : null
+                bgSkinId: Number(bgSkinId || 0) >= 1000 ? Number(bgSkinId) : null,
+                discordId: discordId ? String(discordId) : null,
+                isDev: String(discordId || '') === '852669917454139482'
               }
             ]
           }
         }),
-  partyRoomJoin: (code, label = 'Gracz', avatarUrl = null, riotName = null, bgSkinId = null) =>
+  partyRoomJoin: (
+    code,
+    label = 'Gracz',
+    avatarUrl = null,
+    riotName = null,
+    bgSkinId = null,
+    discordId = null
+  ) =>
     isTauri
       ? invoke('party_room_join', {
           code: String(code || ''),
           label: String(label || 'Gracz'),
           avatarUrl: avatarUrl ? String(avatarUrl) : null,
           riotName: riotName ? String(riotName) : null,
-          bgSkinId: Number(bgSkinId || 0) >= 1000 ? Number(bgSkinId) : null
+          bgSkinId: Number(bgSkinId || 0) >= 1000 ? Number(bgSkinId) : null,
+          discordId: discordId ? String(discordId) : null
         })
       : Promise.resolve({ ok: false, denied: true, message: 'Tryb przeglądarkowy', room: null }),
   partyRoomPoll: (
@@ -427,7 +441,8 @@ export const rustBridge = {
     label = null,
     avatarUrl = null,
     riotName = null,
-    bgSkinId = null
+    bgSkinId = null,
+    discordId = null
   ) =>
     isTauri
       ? invoke('party_room_poll', {
@@ -437,7 +452,8 @@ export const rustBridge = {
           label: label === null || label === undefined ? null : String(label),
           avatarUrl: avatarUrl ? String(avatarUrl) : null,
           riotName: riotName ? String(riotName) : null,
-          bgSkinId: Number(bgSkinId || 0) >= 1000 ? Number(bgSkinId) : null
+          bgSkinId: Number(bgSkinId || 0) >= 1000 ? Number(bgSkinId) : null,
+          discordId: discordId ? String(discordId) : null
         })
       : Promise.resolve({ ok: false, denied: false, message: 'Tryb przeglądarkowy', room: null }),
   partyRoomAction: (code, token, action) =>

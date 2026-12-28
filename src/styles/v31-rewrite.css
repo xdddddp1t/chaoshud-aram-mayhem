@@ -3778,3 +3778,155 @@ html.overlay-mode .hud-capsule {
     min-width: 56px;
   }
 }
+
+/* =========================================================
+   v0.56.0 — ZERO-SCROLL LOBBY, COMPACT FRIENDS, POPOVER CLIP FIX & GLOBAL DEV RANK
+   ========================================================= */
+
+/* 1. Zero vertical scrollbar on Lobby screen (1280x720 & 1152x648) */
+.ch-main-scroll:has(.party-lobby-layout),
+.app-content:has(.party-lobby-layout),
+.v31-main-scroll:has(.party-lobby-layout) {
+  overflow-y: hidden !important;
+  overflow-x: hidden !important;
+}
+html:not(.overlay-mode) .party-lobby-layout {
+  height: calc(100vh - 64px) !important;
+  max-height: calc(100vh - 64px) !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  grid-template-columns: minmax(0, 1fr) 212px !important;
+  gap: 12px !important;
+  align-items: start !important;
+  padding: 2px 0 4px !important;
+}
+html:not(.overlay-mode) .party-stage-panel.party-stage-open {
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
+  padding: 2px 4px 4px !important;
+  gap: 6px !important;
+  justify-content: space-between !important;
+  overflow: visible !important;
+}
+html:not(.overlay-mode) .party-stage-panel.party-stage-open .party-stage-top {
+  padding-bottom: 7px !important;
+  flex-shrink: 0 !important;
+}
+.party-formation-stage {
+  gap: 9px !important;
+  margin: auto 0 !important;
+  padding: 2px 0 !important;
+  flex-shrink: 1 !important;
+  min-height: 0 !important;
+}
+.party-formation-row .party-member-card {
+  min-height: 244px !important;
+  padding: 12px 12px 11px !important;
+}
+.party-chat-bar {
+  margin-top: 0 !important;
+  padding-top: 4px !important;
+  flex-shrink: 0 !important;
+}
+
+/* 2. Compact Online Friends panel — shrinks cleanly to content instead of huge empty box */
+html:not(.overlay-mode) .party-friends-panel {
+  align-self: start !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: calc(100% - 6px) !important;
+  padding: 9px 9px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+.party-friends-list {
+  flex: 0 1 auto !important;
+  min-height: 0 !important;
+  max-height: 360px !important;
+  overflow-y: auto !important;
+}
+
+@media (max-width: 1220px) {
+  html:not(.overlay-mode) .party-lobby-layout {
+    height: calc(100vh - 58px) !important;
+    max-height: calc(100vh - 58px) !important;
+    grid-template-columns: minmax(0, 1fr) 198px !important;
+    gap: 10px !important;
+  }
+  .party-formation-stage {
+    gap: 7px !important;
+  }
+  .party-formation-row .party-member-card {
+    min-height: 222px !important;
+    padding: 10px 9px 9px !important;
+  }
+  .party-formation-row .party-my-avatar-ring {
+    width: 58px !important;
+    height: 58px !important;
+  }
+  .party-stage-cta-bar .party-cta-btn {
+    height: 36px !important;
+  }
+  .party-friends-list {
+    max-height: 300px !important;
+  }
+}
+
+/* 3. Fix slightly clipped right edge on Wspólny Lider popover */
+.shared-room-popover {
+  right: 6px !important;
+  left: auto !important;
+  width: min(392px, calc(100% - 12px)) !important;
+  min-width: 320px !important;
+  max-width: calc(100% - 12px) !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+
+/* 4. Global DEV rank (Discord ID 852669917454139482): crimson-red badge + distinct red border */
+.v56-dev-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.28), rgba(185, 28, 28, 0.38));
+  border: 1px solid rgba(248, 113, 113, 0.82);
+  color: #fee2e2;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+  text-transform: uppercase;
+  flex-shrink: 0;
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.38);
+}
+.v56-dev-badge.v56-dev-badge-xs {
+  padding: 1px 5px;
+  font-size: 8.5px;
+  letter-spacing: 0.05em;
+}
+.party-center-banner.is-dev-rank {
+  border: 1.5px solid rgba(239, 68, 68, 0.85) !important;
+  box-shadow:
+    0 0 0 1px rgba(239, 68, 68, 0.25),
+    0 12px 30px rgba(220, 38, 38, 0.22),
+    inset 0 1px 0 rgba(254, 202, 202, 0.16) !important;
+}
+.party-center-banner.is-dev-rank .party-banner-top-glow {
+  background: radial-gradient(ellipse at top, rgba(239, 68, 68, 0.32), transparent 68%) !important;
+}
+.party-my-avatar-ring.is-dev-ring {
+  border-color: #ef4444 !important;
+  box-shadow:
+    0 0 0 2px rgba(239, 68, 68, 0.42),
+    0 0 16px rgba(239, 68, 68, 0.48) !important;
+}
+.shared-room-member-pill.is-dev {
+  border-color: rgba(239, 68, 68, 0.82) !important;
+  background: rgba(239, 68, 68, 0.15) !important;
+  color: #fee2e2 !important;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.22);
+}

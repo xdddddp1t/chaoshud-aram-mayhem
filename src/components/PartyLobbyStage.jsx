@@ -30,6 +30,9 @@ import { getChampionById, getChampionByKey } from '../engine/recommender';
 import { getProfileIconUrl } from '../utils/ddragon';
 import BrandLogo from './BrandLogo';
 
+const DEV_DISCORD_ID = '852669917454139482';
+const isDevDiscordId = (id) => String(id || '').trim() === DEV_DISCORD_ID;
+
 function skinIdToSplashUrl(skinId) {
   const sid = Number(skinId || 0);
   if (sid < 1000) return null;
@@ -236,6 +239,63 @@ export default function PartyLobbyStage({
   const myRoomReady = Boolean(sharedRoomCtrl?.myReady);
   const roomBusy = Boolean(sharedRoomCtrl?.busy);
   const isAutoSyncedRoom = Boolean(sharedRoomCtrl?.isAutoSynced);
+
+  // Final hard-dedupe guard for Wspólny Lider popover + Lobby Sync counter + Lobby DEV matching
+  const dedupedRoomMembers = useMemo(() => {
+    const raw = Array.isArray(sharedRoom?.members) ? sharedRoom.members : [];
+    const norm = (v) =>
+      String(v || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '');
+    const out = [];
+    for (const item of raw) {
+      if (!item) continue;
+      const did = item.discordId ? String(item.discordId).trim() : null;
+      const m = {
+        ...item,
+        discordId: did,
+        isDev: Boolean(item.isDev || isDevDiscordId(did))
+      };
+      const mRiot = norm(m.riotName);
+      const mLbl = norm(m.label);
+      const idx = out.findIndex((e) => {
+        if (did && e.discordId && did === e.discordId) return true;
+        if (m.puuid && e.puuid && m.puuid === e.puuid) return true;
+        const eRiot = norm(e.riotName);
+        if (mRiot && eRiot && mRiot === eRiot) return true;
+        const eLbl = norm(e.label);
+        if (mLbl && eLbl && mLbl === eLbl && mLbl !== 'gracz' && mLbl !== 'lider') return true;
+        return false;
+      });
+      if (idx >= 0) {
+        const e = out[idx];
+        const mWins =
+          m.isSelf !== e.isSelf
+            ? Boolean(m.isSelf)
+            : String(m.lastSeen || '') !== String(e.lastSeen || '')
+            ? String(m.lastSeen || '') > String(e.lastSeen || '')
+            : Number(m.slot || 0) > Number(e.slot || 0);
+        const winner = mWins ? m : e;
+        const loser = mWins ? e : m;
+        out[idx] = {
+          ...loser,
+          ...winner,
+          isLeader: Boolean(winner.isLeader || loser.isLeader),
+          isDev: Boolean(winner.isDev || loser.isDev),
+          discordId: winner.discordId || loser.discordId || null,
+          avatarUrl: winner.avatarUrl || loser.avatarUrl || null,
+          bgSkinId: winner.bgSkinId || loser.bgSkinId || null
+        };
+      } else {
+        out.push(m);
+      }
+    }
+    return out.sort((a, b) => Number(a.slot || 0) - Number(b.slot || 0));
+  }, [sharedRoom?.members]);
+
+  const isSelfDev =
+    isDevDiscordId(settings?.discordUser?.id) ||
+    Boolean(dedupedRoomMembers.find((m) => m.isSelf)?.isDev);
 
   const [myBgSplashUrl, setMyBgSplashUrl] = useState(null);
 
@@ -621,8 +681,8 @@ export default function PartyLobbyStage({
       (resolvedRiotId ? resolvedRiotId.split('#')[0] : '') ||
       '';
 
-    // Match friend with ChaosHub Shared Room presence to display their Discord avatar & name!
-    const otherRoomMembers = (sharedRoom?.members || []).filter((rm) => !rm.isSelf);
+    // Match friend with ChaosHub Shared Room presence to display their Discord avatar, name & global DEV rank!
+    const otherRoomMembers = dedupedRoomMembers.filter((rm) => !rm.isSelf);
     const normStr = (s) =>
       String(s || '')
         .toLowerCase()
@@ -658,10 +718,16 @@ export default function PartyLobbyStage({
     const friendLevel = preview?.summonerLevel || null;
     const friendTag = resolvedRiotId.includes('#') ? `#${resolvedRiotId.split('#')[1]}` : 'ARAM: Mayhem';
     const isChaosHubUser = Boolean(matchedRoomMember);
+    const isFriendDev = Boolean(
+      matchedRoomMember?.isDev || isDevDiscordId(matchedRoomMember?.discordId)
+    );
     const playUrl = buildPlayAramUrl(resolvedRiotId, region.toLowerCase());
 
     return (
-      <div key={slotKey} className="party-center-banner v2-host-card party-member-card">
+      <div
+        key={slotKey}
+        className={`party-center-banner v2-host-card party-member-card ${isFriendDev ? 'is-dev-rank' : ''}`}
+      >
         {friendBgSplashUrl && (
           <div
             className="party-host-bg-splash"
@@ -674,7 +740,7 @@ export default function PartyLobbyStage({
           <Crown size={16} />
         </div>
 
-        <div className="party-my-avatar-ring">
+        <div className={`party-my-avatar-ring ${isFriendDev ? 'is-dev-ring' : ''}`}>
           <img
             src={avatarSrc}
             alt={displayName}
@@ -690,6 +756,11 @@ export default function PartyLobbyStage({
 
         <div className="party-my-name party-name-with-badge" title={resolvedRiotId || displayName}>
           <span className="party-name-ellipsis">{displayName}</span>
+          {isFriendDev && (
+            <span className="v56-dev-badge" title="Twórca ChaosHub (DEV)">
+              <ShieldCheck size={10} /> DEV
+            </span>
+          )}
           {isChaosHubUser && (
             <span
               className="party-ch-badge v42-ch-badge-lg"
@@ -852,7 +923,7 @@ export default function PartyLobbyStage({
               <span>
                 {sharedRoom
                   ? isAutoSyncedRoom
-                    ? `Lobby Sync · ${sharedRoom.members?.length || 1}`
+                    ? `Lobby Sync · ${dedupedRoomMembers.length || 1}`
                     : `Pokój · ${sharedRoom.code}`
                   : 'Wspólny Lider'}
               </span>
@@ -957,12 +1028,13 @@ export default function PartyLobbyStage({
                   </div>
 
                   <div className="shared-leader-members">
-                    {sharedRoom.members.map((m) => {
+                    {dedupedRoomMembers.map((m) => {
                       const onWl = (sharedRoom.leaderWhitelist || []).includes(m.label);
+                      const mIsDev = Boolean(m.isDev || isDevDiscordId(m.discordId));
                       return (
                         <div
-                          key={m.slot}
-                          className={`shared-room-member-pill ${m.isSelf ? 'self' : ''} ${m.ready ? 'ready' : ''}`}
+                          key={m.discordId || `${m.slot}-${m.label}`}
+                          className={`shared-room-member-pill ${m.isSelf ? 'self' : ''} ${m.ready ? 'ready' : ''} ${mIsDev ? 'is-dev' : ''}`}
                         >
                           {m.avatarUrl ? (
                             <img
@@ -977,6 +1049,11 @@ export default function PartyLobbyStage({
                           <span>
                             {m.label}
                           </span>
+                          {mIsDev && (
+                            <span className="v56-dev-badge v56-dev-badge-xs" title="Twórca ChaosHub (DEV)">
+                              DEV
+                            </span>
+                          )}
                           {sharedRoom.isLeader && !m.isLeader && !sharedRoom.everyoneCanStart && (
                             <button
                               type="button"
@@ -1066,7 +1143,7 @@ export default function PartyLobbyStage({
             {leftSlots.map((m, idx) => renderFriendSlot(m, `left-${idx}`))}
 
             {/* CENTER HERO BANNER — YOU (VARIANT B: LOL PROFILE SPLASH + EQUAL SIZE WITH TEAMMATES) */}
-            <div className="party-center-banner v2-host-card party-member-card is-self">
+            <div className={`party-center-banner v2-host-card party-member-card is-self ${isSelfDev ? 'is-dev-rank' : ''}`}>
               {myBgSplashUrl && (
                 <div
                   className="party-host-bg-splash"
@@ -1082,7 +1159,7 @@ export default function PartyLobbyStage({
                 <Crown size={16} />
               </div>
 
-              <div className="party-my-avatar-ring">
+              <div className={`party-my-avatar-ring ${isSelfDev ? 'is-dev-ring' : ''}`}>
                 <img
                   src={myAvatarUrl}
                   alt={myName}
@@ -1098,6 +1175,11 @@ export default function PartyLobbyStage({
 
               <div className="party-my-name party-name-with-badge">
                 <span className="party-name-ellipsis">{myName}</span>
+                {isSelfDev && (
+                  <span className="v56-dev-badge" title="Twórca ChaosHub (DEV)">
+                    <ShieldCheck size={10} /> DEV
+                  </span>
+                )}
               </div>
               <div className="party-my-sub">
                 {myRiotId.includes('#') ? `#${myRiotId.split('#')[1]}` : 'ARAM: Mayhem'} · {region}

@@ -1013,6 +1013,7 @@ async fn party_room_sync_lobby(
     riot_name: Option<String>,
     token: Option<String>,
     bg_skin_id: Option<i64>,
+    discord_id: Option<String>,
 ) -> Result<PartyRoomResult, String> {
     Ok(rpc_party_sync_lobby(
         &lobby_hash,
@@ -1023,6 +1024,7 @@ async fn party_room_sync_lobby(
         riot_name,
         token,
         bg_skin_id,
+        discord_id,
     )
     .await)
 }
@@ -1035,11 +1037,18 @@ async fn party_room_create(
     avatar_url: Option<String>,
     riot_name: Option<String>,
     bg_skin_id: Option<i64>,
+    discord_id: Option<String>,
 ) -> Result<PartyRoomResult, String> {
-    Ok(
-        rpc_party_create(&label, max_slots, everyone_can_start, avatar_url, riot_name, bg_skin_id)
-            .await,
+    Ok(rpc_party_create(
+        &label,
+        max_slots,
+        everyone_can_start,
+        avatar_url,
+        riot_name,
+        bg_skin_id,
+        discord_id,
     )
+    .await)
 }
 
 #[tauri::command]
@@ -1049,11 +1058,13 @@ async fn party_room_join(
     avatar_url: Option<String>,
     riot_name: Option<String>,
     bg_skin_id: Option<i64>,
+    discord_id: Option<String>,
 ) -> Result<PartyRoomResult, String> {
-    Ok(rpc_party_join(&code, &label, avatar_url, riot_name, bg_skin_id).await)
+    Ok(rpc_party_join(&code, &label, avatar_url, riot_name, bg_skin_id, discord_id).await)
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 async fn party_room_poll(
     code: String,
     token: String,
@@ -1062,8 +1073,12 @@ async fn party_room_poll(
     avatar_url: Option<String>,
     riot_name: Option<String>,
     bg_skin_id: Option<i64>,
+    discord_id: Option<String>,
 ) -> Result<PartyRoomResult, String> {
-    Ok(rpc_party_poll(&code, &token, ready, label, avatar_url, riot_name, bg_skin_id).await)
+    Ok(
+        rpc_party_poll(&code, &token, ready, label, avatar_url, riot_name, bg_skin_id, discord_id)
+            .await,
+    )
 }
 
 #[tauri::command]

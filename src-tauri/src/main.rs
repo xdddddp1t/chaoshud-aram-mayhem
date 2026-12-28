@@ -66,7 +66,7 @@ use tauri::{
 };
 
 const OVERLAY_BROWSER_ARGS: &str =
-    "--js-flags=--max-old-space-size=256 --disable-features=msWebOOUI,msPdfOOUI";
+    "--disable-features=msWebOOUI,msPdfOOUI,CalculateNativeWinOcclusion";
 
 fn create_overlay_window(app: &AppHandle, target_rect: WindowRect) -> Result<tauri::WebviewWindow, String> {
     let builder = WebviewWindowBuilder::new(

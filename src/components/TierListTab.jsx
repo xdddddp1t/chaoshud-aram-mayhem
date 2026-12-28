@@ -302,7 +302,11 @@ function TierListTab({
                           title={aug.isFavorite ? 'Usuń z ulubionych' : 'Dodaj do ulubionych ★'}
                           onClick={(e) => {
                             e.stopPropagation();
-                            onToggleFavorite && onToggleFavorite(aug.id);
+                            try {
+                              if (typeof onToggleFavorite === 'function') onToggleFavorite(aug.id);
+                            } catch (err) {
+                              console.error('[ChaosHub] favorite click error', err);
+                            }
                           }}
                         >
                           <Star size={13} fill={aug.isFavorite ? 'currentColor' : 'none'} />
@@ -314,7 +318,11 @@ function TierListTab({
                           title={aug.isPicked ? 'Usuń z wybranych w meczu' : 'Oznacz jako wybraną w meczu'}
                           onClick={(e) => {
                             e.stopPropagation();
-                            onTogglePick && onTogglePick(aug.id);
+                            try {
+                              if (typeof onTogglePick === 'function') onTogglePick(aug.id);
+                            } catch (err) {
+                              console.error('[ChaosHub] pick click error', err);
+                            }
                           }}
                         >
                           {aug.isPicked ? <Check size={12} /> : <Plus size={12} />}
@@ -413,11 +421,20 @@ function TierListTab({
 
               {inspectedAug.activeSynergies?.length > 0 && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-                  {inspectedAug.activeSynergies.map((syn, i) => (
-                    <span key={i} className="cyan-chip">
-                      Combo: {syn.name || syn}
-                    </span>
-                  ))}
+                  {inspectedAug.activeSynergies.map((syn, i) => {
+                    const label =
+                      typeof syn === 'string'
+                        ? syn
+                        : syn?.label || syn?.name || syn?.id || 'Synergia';
+                    const partners = typeof syn === 'object' && syn?.partners ? ` · ${syn.partners}` : '';
+                    const tip = typeof syn === 'object' && syn?.why ? syn.why : label;
+                    return (
+                      <span key={syn?.id || i} className="cyan-chip" title={tip}>
+                        Combo: {label}
+                        {partners}
+                      </span>
+                    );
+                  })}
                 </div>
               )}
 
@@ -425,7 +442,13 @@ function TierListTab({
                 <button
                   type="button"
                   className={`btn btn-sm ${inspectedAug.isFavorite ? 'btn-cyan' : ''}`}
-                  onClick={() => onToggleFavorite && onToggleFavorite(inspectedAug.id)}
+                  onClick={() => {
+                    try {
+                      if (typeof onToggleFavorite === 'function') onToggleFavorite(inspectedAug.id);
+                    } catch (err) {
+                      console.error('[ChaosHub] inspector favorite error', err);
+                    }
+                  }}
                 >
                   <Star size={12} fill={inspectedAug.isFavorite ? 'currentColor' : 'none'} />
                   {inspectedAug.isFavorite ? 'W ulubionych' : 'Dodaj ★'}
@@ -433,7 +456,13 @@ function TierListTab({
                 <button
                   type="button"
                   className={`btn btn-sm ${inspectedAug.isPicked ? 'btn-cyan' : ''}`}
-                  onClick={() => onTogglePick && onTogglePick(inspectedAug.id)}
+                  onClick={() => {
+                    try {
+                      if (typeof onTogglePick === 'function') onTogglePick(inspectedAug.id);
+                    } catch (err) {
+                      console.error('[ChaosHub] inspector pick error', err);
+                    }
+                  }}
                 >
                   {inspectedAug.isPicked ? <Check size={12} /> : <Plus size={12} />}
                   {inspectedAug.isPicked ? 'Wybrana' : 'Oznacz w meczu'}

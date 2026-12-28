@@ -208,12 +208,24 @@ body.overlay-mode #root {
   align-items: center;
   gap: 5px;
   height: 28px;
+  max-width: 156px;
   padding: 0 8px;
   border-radius: 7px;
   background: var(--bg-2);
   border: 1px dashed var(--border-2);
   font-size: 11px;
+  line-height: 1;
   color: var(--text-3);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.run-slot > span,
+.run-slot-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: 1.2;
 }
 .run-slot.filled {
   border-style: solid;
@@ -227,6 +239,8 @@ body.overlay-mode #root {
   width: 18px;
   height: 18px;
   border-radius: 4px;
+  flex-shrink: 0;
+  object-fit: cover;
 }
 
 .main-scroll {
@@ -1462,11 +1476,9 @@ body.overlay-mode #root {
   }
 }
 
-/* Performance containment for locked 80–144 FPS scrolling across 244 cards & 173 champions */
+/* Safe containment without content-visibility:auto (prevents WebView2 black-card compositor glitches!) */
 .aug-card {
   contain: layout style;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 156px;
 }
 .champ-tile {
   contain: layout style paint;
@@ -2776,7 +2788,7 @@ body.overlay-mode #root {
 
 .milestone-slot-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
   gap: 7px;
 }
 
@@ -4325,19 +4337,11 @@ html.overlay-hidden * {
   transition: none !important;
 }
 
+/* Pause only continuous infinite animations in background — NEVER set `animation: none` on one-shot entrances (fixes Alt+Tab replay!) */
 html.win-idle *,
 html.win-idle *::before,
 html.win-idle *::after {
   animation-play-state: paused !important;
-  transition: none !important;
-}
-
-/* Never freeze one-shot entrance animations at opacity: 0 when window loses focus */
-html.win-idle .tab-view-enter,
-html.win-idle .champ-modal {
-  animation: none !important;
-  opacity: 1 !important;
-  transform: none !important;
 }
 
 /* 30 FPS QUANTIZED CAP ON CONTINUOUS OVERLAY PULSES IN ECO MODE */
@@ -4911,19 +4915,28 @@ html.no-ui-motion[data-ui-skin] .panel {
 .party-top-champ-chip {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
-  padding: 2px 6px 2px 2px;
+  padding: 2px;
   border-radius: 99px;
   background: var(--bg-2);
   border: 1px solid var(--border-1);
   font-size: 10px;
   font-weight: 700;
   color: var(--text-2);
+  overflow: hidden;
+}
+.party-top-champ-chip:has(span) {
+  padding: 2px 7px 2px 2px;
 }
 .party-top-champ-chip img {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+  flex-shrink: 0;
 }
 
 .party-banner-cta {
@@ -9370,23 +9383,17 @@ html[data-ui-skin="obsidian"] .profile-hero-scrim {
    COMPACT HISTORY, PATCH NOTES, THEME EDITOR & ZERO-CPU PANES
    ========================================================= */
 
-/* Keep-mounted tabs: zero layout/paint work when hidden -> kills 10% tab-switch CPU spike! */
+/* Keep-mounted tabs: plain display:none avoids WebView2 blank black layers caused by content-visibility + contain:strict! */
 .keep-pane-hidden {
   display: none !important;
-  content-visibility: hidden;
-  contain: strict;
 }
 .keep-pane-active {
   display: block;
-  content-visibility: visible;
-  contain: layout style paint;
 }
 .keep-pane-active-flex {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  content-visibility: visible;
-  contain: layout style paint;
 }
 
 /* Override any leftover pitch-black boxes with live theme surface variables */

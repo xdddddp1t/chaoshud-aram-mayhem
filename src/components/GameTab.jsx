@@ -242,13 +242,37 @@ const GameTab = React.memo(function GameTab({
     [pickedAugmentIds, rankedAugments]
   );
 
-  // Build 5v5 roster (real live data from Riot :2999 when in-game, or clean preview roster when previewing!)
+  // Build 5v5 roster:
+  // - Real live data from Riot :2999 when in-game
+  // - Clean zeroed loading state during loading/game_start/reconnect (NEVER leak fake Nasus/Yuumi preview data!)
+  // - Mock preview roster ONLY when developer explicitly toggled `previewMatchLayout`
+  const isLoadingMatch = isLivePhase && !isInGame && !previewMatchLayout;
   const { allyRoster, enemyRoster } = useMemo(() => {
     const raw = leagueStatus.liveRoster || [];
-    if (isInGame && raw.length > 0) {
+    if (isLivePhase && raw.length > 0) {
       return {
         allyRoster: raw.filter((p) => p.isAlly),
         enemyRoster: raw.filter((p) => !p.isAlly)
+      };
+    }
+    if (isLoadingMatch) {
+      return {
+        allyRoster: [
+          {
+            championName: champion.name,
+            summonerName: 'Ty',
+            isAlly: true,
+            isMe: true,
+            level: 1,
+            kills: 0,
+            deaths: 0,
+            assists: 0,
+            creepScore: 0,
+            isDead: false,
+            items: []
+          }
+        ],
+        enemyRoster: []
       };
     }
     const mockAllies = [
@@ -291,9 +315,13 @@ const GameTab = React.memo(function GameTab({
       };
     });
     return { allyRoster: mockAllies, enemyRoster: mockEnemies };
-  }, [isInGame, leagueStatus.liveRoster, leagueStatus.liveStats, leagueStatus.playerItems, champion.name, enemyIds, skillRec.level]);
+  }, [isLivePhase, isLoadingMatch, leagueStatus.liveRoster, leagueStatus.liveStats, leagueStatus.playerItems, champion.name, enemyIds, skillRec.level]);
 
-  const effectiveMatchSec = isInGame ? liveMatchClockSec || leagueStatus.gameTime || 0 : 742;
+  const effectiveMatchSec = isInGame
+    ? liveMatchClockSec || leagueStatus.gameTime || 0
+    : isLoadingMatch
+    ? 0
+    : 742;
   const elapsedSinceSync = isInGame
     ? Math.max(0, Math.min(20, effectiveMatchSec - Number(leagueStatus.gameTime || 0)))
     : 0;
@@ -664,7 +692,9 @@ const GameTab = React.memo(function GameTab({
           <div className="live-clock-pill">
             <Clock size={13} color="var(--cyan)" />
             <span className="live-clock-val">{matchIntel.matchTimeFormatted}</span>
-            <span className="live-clock-tag">{isInGame ? 'LIVE' : 'PODGLĄD'}</span>
+            <span className="live-clock-tag">
+              {isInGame ? 'LIVE' : isLoadingMatch ? 'ŁADOWANIE' : 'PODGLĄD'}
+            </span>
           </div>
 
           <div
@@ -1004,10 +1034,12 @@ const GameTab = React.memo(function GameTab({
           </div>
         </div>
 
-        {/* RIGHT: AUGMENT MILESTONES (3 / 7 / 11 / 15) + QWER + ULTRA-MINIMAL COUNTERS */}
+        {/* RIGHT: AUGMENT MILESTONES (DYNAMIC 4 OR 5 SLOTS!) + QWER + LIVE COUNTERS */}
         <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <span className="section-title">Karty (Poz. 3 / 7 / 11 / 15)</span>
+            <span className="section-title">
+              Karty ({pickedAugObjects.length >= 5 ? '5/5' : 'Poz. 3 / 7 / 11 / 15'})
+            </span>
             <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
               Max: <strong style={{ color: 'var(--text-1)' }}>{skillRec.priority.join(' › ')}</strong>
               {skillRec.unspentPoints > 0 && skillRec.nextSkill && (
@@ -1019,38 +1051,50 @@ const GameTab = React.memo(function GameTab({
           </div>
 
           <div className="milestone-slot-grid">
-            {AUG_MILESTONE_LEVELS.map((reqLv, idx) => {
+            {(pickedAugObjects.length >= 5 ? [...AUG_MILESTONE_LEVELS, 'Bonus'] : AUG_MILESTONE_LEVELS).map((reqLv, idx) => {
               const card = pickedAugObjects[idx];
-              const unlocked = (skillRec.level || 0) >= reqLv;
-              const isAvailableNow = unlocked && !card;
+              const isBonusSlot = reqLv === 'Bonus';
+              const unlocked = isBonusSlot ? Boolean(card) : (skillRec.level || 0) >= reqLv;
+              const isAvailableNow = !isBonusSlot && unlocked && !card;
+              const fullCardName = card ? card.namePl || card.name : '';
               return (
                 <div
-                  key={reqLv}
+                  key={String(reqLv)}
                   className={`milestone-card-slot ${
                     card ? 'picked' : isAvailableNow ? 'available' : ''
                   }`}
-                  onClick={() => card && onTogglePick(card.id)}
+                  onClick={() => {
+                    try {
+                      if (card && typeof onTogglePick === 'function') onTogglePick(card.id);
+                    } catch (err) {
+                      console.error('[ChaosHub] milestone card click error', err);
+                    }
+                  }}
                   title={
                     card
-                      ? `${card.namePl || card.name} — kliknij, aby usunąć`
+                      ? `${fullCardName} — kliknij, aby usunąć`
                       : isAvailableNow
                       ? `Odblokowano na poziomie ${reqLv} — wybierz kartę w bazie!`
                       : `Odblokuje się na poziomie ${reqLv}`
                   }
                 >
                   <div className="milestone-lv-tag">
-                    Poz. {reqLv} {card ? '✓' : isAvailableNow ? '🔓' : ''}
+                    {isBonusSlot ? 'Bonus #5' : `Poz. ${reqLv}`} {card ? '✓' : isAvailableNow ? '🔓' : ''}
                   </div>
                   {card ? (
                     <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
                       {card.icon && (
                         <img
                           src={card.icon}
-                          alt=""
+                          alt={fullCardName}
+                          loading="lazy"
+                          onError={onIconError}
                           style={{ width: 20, height: 20, borderRadius: 4, flexShrink: 0 }}
                         />
                       )}
-                      <span className="milestone-card-name">{card.namePl || card.name}</span>
+                      <span className="milestone-card-name" title={fullCardName}>
+                        {fullCardName}
+                      </span>
                     </div>
                   ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>

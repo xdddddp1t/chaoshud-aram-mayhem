@@ -67,6 +67,7 @@ import { setDdragonVersion, getPatchMismatchInfo, getProfileIconUrl, fetchChampi
 import { APP_VERSION } from './utils/appVersion';
 import { DEFAULT_SETTINGS } from './data/defaultSettings';
 import BrandLogo from './components/BrandLogo';
+import AppErrorBoundary from './components/AppErrorBoundary';
 import GameTab from './components/GameTab';
 import AugmentCard from './components/AugmentCard';
 import BuildEditorModal from './components/BuildEditorModal';
@@ -2368,8 +2369,9 @@ export default function App() {
 
           {(activeTab === 'cards' || leagueStatus.phase === 'in_game' || pickedAugmentIds.length > 0) && (
             <div className="ch-run-tools">
-              {[0, 1, 2, 3].map((slotIdx) => {
+              {(pickedAugObjects.length >= 5 ? [0, 1, 2, 3, 4] : [0, 1, 2, 3]).map((slotIdx) => {
                 const p = pickedAugObjects[slotIdx];
+                const fullName = p ? p.namePl || p.name : '';
                 return (
                   <div
                     key={slotIdx}
@@ -2377,15 +2379,17 @@ export default function App() {
                     onClick={() => p && togglePickAugment(p.id)}
                     title={
                       p
-                        ? `${p.namePl || p.name} (kliknij, aby usunąć)`
+                        ? `${fullName} (kliknij, aby usunąć)`
                         : `Karta #${slotIdx + 1} — zapisuje się automatycznie po kliknięciu w grze`
                     }
                   >
                     {p ? (
                       <>
-                        {p.icon && <img src={p.icon} alt="" />}
-                        <span>{p.namePl || p.name}</span>
-                        <X size={10} />
+                        {p.icon && <img src={p.icon} alt={fullName} />}
+                        <span className="run-slot-name" title={fullName}>
+                          {fullName}
+                        </span>
+                        <X size={10} style={{ flexShrink: 0 }} />
                       </>
                     ) : (
                       <span>#{slotIdx + 1}</span>
@@ -2426,6 +2430,7 @@ export default function App() {
       {/* 3. WORKSPACE */}
       <main className="main-scroll">
         <div className="page-wrap">
+          <AppErrorBoundary compact resetKey={activeTab}>
           <Suspense fallback={<div style={{ padding: 24, color: 'var(--text-3)', fontSize: 13 }}>Wczytywanie...</div>}>
             {activeTab === 'patch' && (
               <PatchNotesView clientPatch={leagueStatus.clientPatch} />
@@ -2707,6 +2712,7 @@ export default function App() {
               </div>
             )}
           </Suspense>
+          </AppErrorBoundary>
         </div>
       </main>
 

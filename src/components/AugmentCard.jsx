@@ -12,6 +12,8 @@ const AugmentCard = React.memo(function AugmentCard({
   isCompareSelected = false,
   onToggleCompare = null
 }) {
+  if (!augment || augment.id == null) return null;
+
   const primaryName =
     languageMode === 'en_only' ? augment.name : augment.namePl || augment.name;
   const secondaryName =
@@ -68,8 +70,13 @@ const AugmentCard = React.memo(function AugmentCard({
                 <button
                   type="button"
                   className={`star-btn ${augment.isFavorite ? 'active' : ''}`}
-                  onClick={() => {
-                    onToggleFavorite(augment.id);
+                  onClick={(ev) => {
+                    ev.stopPropagation();
+                    try {
+                      onToggleFavorite(augment.id);
+                    } catch (err) {
+                      console.error('[ChaosHub] favorite toggle failed', err);
+                    }
                   }}
                   title={augment.isFavorite ? 'Usuń z ulubionych' : 'Dodaj do ulubionych dla tej postaci'}
                 >
@@ -105,18 +112,20 @@ const AugmentCard = React.memo(function AugmentCard({
       </div>
 
       {/* ONLY REAL MECHANICALLY VERIFIED SYNERGIES WITH PREVIOUS CARDS */}
-      {hasPrevSynergy && (
+      {hasPrevSynergy && augment.activeSynergies?.[0] && (
         <div className="synergy-box">
           <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontWeight: 600 }}>
             <Sparkles size={11} color="#34d399" style={{ flexShrink: 0 }} />
             <span>
-              {augment.activeSynergies[0].label}
-              {augment.activeSynergies[0].partners
+              {typeof augment.activeSynergies[0] === 'string'
+                ? augment.activeSynergies[0]
+                : augment.activeSynergies[0]?.label || augment.activeSynergies[0]?.name || 'Synergia'}
+              {augment.activeSynergies[0]?.partners
                 ? ` · z: ${augment.activeSynergies[0].partners}`
                 : ''}
             </span>
           </div>
-          {augment.activeSynergies[0].why && (
+          {augment.activeSynergies[0]?.why && (
             <div style={{ fontSize: 11, color: '#a7f3d0', opacity: 0.88, marginTop: 2 }}>
               {augment.activeSynergies[0].why}
             </div>
@@ -237,7 +246,14 @@ const AugmentCard = React.memo(function AugmentCard({
             <button
               type="button"
               className={`btn btn-xs ${augment.isPicked ? 'btn-cyan' : ''}`}
-              onClick={() => onTogglePick(augment.id)}
+              onClick={(ev) => {
+                ev.stopPropagation();
+                try {
+                  onTogglePick(augment.id);
+                } catch (err) {
+                  console.error('[ChaosHub] card pick failed', err);
+                }
+              }}
               title="Dodaj testowo do slotu (w grze zapisuje się automatycznie)"
             >
               {augment.isPicked ? <Check size={11} /> : <Plus size={11} />}

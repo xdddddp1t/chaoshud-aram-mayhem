@@ -1110,8 +1110,12 @@ export default function OverlayView({
                     key={p.id}
                     className={`hud-picked-chip rarity-${p.tier}`}
                     onClick={() => {
-                      playSoftTap(cfg.soundEffects, cfg.soundVolume);
-                      onTogglePick(p.id);
+                      try {
+                        playSoftTap(cfg.soundEffects, cfg.soundVolume);
+                        if (typeof onTogglePick === 'function') onTogglePick(p.id);
+                      } catch (err) {
+                        console.error('[ChaosHub] overlay chip click error', err);
+                      }
                     }}
                     title={`W meczu: ${p.namePl || p.name} (kliknij, aby usunąć)`}
                   >
@@ -1860,10 +1864,15 @@ export default function OverlayView({
                 </div>
               )}
 
-              {!favVfxActive && hasPrevCardSynergy && (
+              {!favVfxActive && hasPrevCardSynergy && aug.activeSynergies?.[0] && (
                 <div className="combo-complete-banner">
                   <Sparkles size={10} />
-                  <span>DOMYKA COMBO · {aug.activeSynergies[0].label}</span>
+                  <span>
+                    DOMYKA COMBO ·{' '}
+                    {typeof aug.activeSynergies[0] === 'string'
+                      ? aug.activeSynergies[0]
+                      : aug.activeSynergies[0]?.label || aug.activeSynergies[0]?.name || 'Synergia'}
+                  </span>
                 </div>
               )}
 
@@ -1940,7 +1949,9 @@ export default function OverlayView({
                       >
                         <Sparkles size={10.5} style={{ flexShrink: 0, color: '#34d399', marginTop: isHovered ? 2 : 0 }} />
                         <span style={{ overflow: isHovered ? 'visible' : 'hidden', textOverflow: isHovered ? 'clip' : 'ellipsis' }}>
-                          {aug.activeSynergies[0].label}: {aug.activeSynergies[0].partners}
+                          {typeof aug.activeSynergies?.[0] === 'string'
+                            ? aug.activeSynergies[0]
+                            : `${aug.activeSynergies?.[0]?.label || 'Synergia'}${aug.activeSynergies?.[0]?.partners ? `: ${aug.activeSynergies[0].partners}` : ''}`}
                         </span>
                       </div>
                     ) : (

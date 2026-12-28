@@ -6173,6 +6173,27 @@ pub async fn poll_league_once_ex(
                 }
             }
         }
+        // Riot's lobby search-state leaves `timeInQueue` at 0 — read live queue seconds from `/lol-matchmaking/v1/search`!
+        if in_queue && queue_time == 0 {
+            if let Ok(m_res) = client
+                .get(format!("{}/lol-matchmaking/v1/search", base_url))
+                .header("Authorization", &auth_header)
+                .send()
+                .await
+            {
+                if m_res.status().is_success() {
+                    if let Ok(mj) = m_res.json::<Value>().await {
+                        let secs = mj
+                            .get("timeInQueue")
+                            .and_then(|v| v.as_f64())
+                            .unwrap_or(0.0);
+                        if secs >= 0.0 {
+                            queue_time = secs.floor() as u64;
+                        }
+                    }
+                }
+            }
+        }
 
         let local_sid = cache
             .cached_profile

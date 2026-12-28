@@ -1770,6 +1770,10 @@ pub struct PendingInvite {
     pub kind: String, // "party" | "friend"
     pub from_name: String,
     pub detail: String,
+    #[serde(default)]
+    pub from_summoner_id: i64,
+    #[serde(default)]
+    pub from_puuid: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1828,11 +1832,23 @@ pub async fn lcu_get_pending_invites(client: &Client) -> Vec<PendingInvite> {
                         450 => "Zaproszenie do ARAM".to_string(),
                         _ => "Zaproszenie do poczekalni LoL".to_string(),
                     };
+                    let from_summoner_id = inv
+                        .get("fromSummonerId")
+                        .and_then(|v| v.as_i64())
+                        .unwrap_or(0);
+                    let from_puuid = inv
+                        .get("fromSummonerPuuid")
+                        .or_else(|| inv.get("fromPuuid"))
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string();
                     out.push(PendingInvite {
                         id,
                         kind: "party".to_string(),
                         from_name,
                         detail,
+                        from_summoner_id,
+                        from_puuid,
                     });
                 }
             }
@@ -1877,6 +1893,12 @@ pub async fn lcu_get_pending_invites(client: &Client) -> Vec<PendingInvite> {
                         kind: "friend".to_string(),
                         from_name,
                         detail: "Zaproszenie do znajomych".to_string(),
+                        from_summoner_id: 0,
+                        from_puuid: req
+                            .get("puuid")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string(),
                     });
                 }
             }

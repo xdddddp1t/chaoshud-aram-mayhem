@@ -1474,6 +1474,39 @@ function SettingsTab({
               ))}
             </div>
           </div>
+
+          <div style={{ borderTop: '1px solid var(--border-1)', paddingTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <ToggleRow
+              title="Szybki powrót do lobby po meczu (Skip Honor + Play Again)"
+              desc="Po zakończeniu meczu automatycznie pomija ekran honoru (po ewentualnej Auto-Honorce) i wraca do poczekalni (raz na mecz)."
+              checked={Boolean(settings.fastReturnToLobby)}
+              onChange={() =>
+                onToggleRiskAutomation
+                  ? onToggleRiskAutomation('fastReturnToLobby', !settings.fastReturnToLobby)
+                  : set('fastReturnToLobby', !settings.fastReturnToLobby)
+              }
+            />
+            <ToggleRow
+              title={`Auto-Zapraszanie zaufanych znajomych (${(settings.trustedFriendPuuids || []).length})`}
+              desc="Zaprasza dostępnych zaufanych znajomych (oznaczonych tarczą na liście Online) raz na sesję poczekalni."
+              checked={Boolean(settings.autoInviteTrustedFriends)}
+              onChange={() =>
+                onToggleRiskAutomation
+                  ? onToggleRiskAutomation('autoInviteTrustedFriends', !settings.autoInviteTrustedFriends)
+                  : set('autoInviteTrustedFriends', !settings.autoInviteTrustedFriends)
+              }
+            />
+            <ToggleRow
+              title="Auto-Dołączanie do zaufanych znajomych"
+              desc="Automatycznie akceptuje zaproszenia do pokoju od zaufanych znajomych (tylko poza kolejką i grą)."
+              checked={Boolean(settings.autoJoinTrustedFriends)}
+              onChange={() =>
+                onToggleRiskAutomation
+                  ? onToggleRiskAutomation('autoJoinTrustedFriends', !settings.autoJoinTrustedFriends)
+                  : set('autoJoinTrustedFriends', !settings.autoJoinTrustedFriends)
+              }
+            />
+          </div>
         </div>
 
         {/* PRECISION CALIBRATION & PERFORMANCE (3 SEPARATE ROWS) */}

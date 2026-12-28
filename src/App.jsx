@@ -229,6 +229,10 @@ export default function App() {
   const [postGameSummary, setPostGameSummary] = useState(null);
   const [dismissedHonorGameId, setDismissedHonorGameId] = useState(null);
   const autoHonoredGameIdRef = useRef(null);
+  const fastReturnDoneGameIdRef = useRef(null);
+  const autoJoinHandledInviteIdsRef = useRef(new Set());
+  const autoJoinLastAtRef = useRef(0);
+  const autoInviteSessionRef = useRef({ key: '', invited: new Set(), lastAt: 0 });
   const [clockTick, setClockTick] = useState(0);
   const [champExplicitlySet, setChampExplicitlySet] = useState(false);
   const [summonerInfo, setSummonerInfo] = useState({ riotId: '', region: 'eune' });
@@ -406,6 +410,44 @@ export default function App() {
         }
         for (const inv of list) {
           const key = `${inv.kind}:${inv.id}`;
+          const curSettings = settingsRef.current || DEFAULT_SETTINGS;
+          const trustedList = Array.isArray(curSettings.trustedFriendPuuids)
+            ? curSettings.trustedFriendPuuids
+            : [];
+          const phaseNow = leagueStatus.phase || 'offline';
+          const safeAutoJoinPhase =
+            (phaseNow === 'lobby' || phaseNow === 'offline' || phaseNow === 'none') &&
+            !leagueStatus.inQueue &&
+            !leagueStatus.readyCheckActive;
+          const alreadyInGroup = (leagueStatus.partyLobby?.members?.length || 0) >= 2;
+          const isTrustedSender =
+            inv.kind === 'party' &&
+            Boolean(inv.fromPuuid) &&
+            trustedList.includes(inv.fromPuuid);
+
+          // Safe Trusted Friends Auto-Join (1 attempt per invitationId per session, 8s cooldown, outside queue/game)
+          if (
+            curSettings.autoJoinTrustedFriends &&
+            isTrustedSender &&
+            safeAutoJoinPhase &&
+            !alreadyInGroup &&
+            !autoJoinHandledInviteIdsRef.current.has(inv.id) &&
+            Date.now() - autoJoinLastAtRef.current >= 8000
+          ) {
+            autoJoinHandledInviteIdsRef.current.add(inv.id);
+            autoJoinLastAtRef.current = Date.now();
+            seenInviteIdsRef.current.add(key);
+            rustBridge
+              .respondPartyInvite(inv.id, true)
+              .then((res) => {
+                if (res?.ok) {
+                  showToast(`Auto-dołączono do zaufanego znajomego (${inv.fromName})!`);
+                }
+              })
+              .catch(() => {});
+            continue;
+          }
+
           if (seenInviteIdsRef.current.has(key)) continue;
           seenInviteIdsRef.current.add(key);
           playSoftNotify(settingsRef.current?.soundEffects, false, settingsRef.current?.soundVolume);
@@ -424,6 +466,9 @@ export default function App() {
             },
             secondaryActionLabel: 'Odrzuć',
             onSecondaryAction: async () => {
+              if (inv.kind === 'party') {
+                autoJoinHandledInviteIdsRef.current.add(inv.id);
+              }
               const res =
                 inv.kind === 'party'
                   ? await rustBridge.respondPartyInvite(inv.id, false)
@@ -440,7 +485,74 @@ export default function App() {
       alive = false;
       clearInterval(id);
     };
-  }, [leagueStatus.connected, leagueStatus.phase, pushNotification, showToast]);
+  }, [leagueStatus.connected, leagueStatus.phase, leagueStatus.inQueue, leagueStatus.readyCheckActive, leagueStatus.partyLobby?.members?.length, pushNotification, showToast]);
+
+  // Safe Trusted Friends Auto-Invite (ONLY in active lobby outside queue/champ-select/in-game, max 1 per friend per lobby, 10s cooldown, max 4)
+  useEffect(() => {
+    if (
+      !rustBridge.isDesktop ||
+      !leagueStatus.connected ||
+      !settings.autoInviteTrustedFriends ||
+      leagueStatus.phase !== 'lobby' ||
+      leagueStatus.inQueue ||
+      leagueStatus.readyCheckActive ||
+      !leagueStatus.partyLobby
+    ) {
+      return;
+    }
+    const trusted = Array.isArray(settings.trustedFriendPuuids) ? settings.trustedFriendPuuids : [];
+    if (trusted.length === 0) return;
+
+    const lobbyKey = `${leagueStatus.partyLobby.queueId || 0}_${leagueStatus.partyLobby.members?.find((m) => m.isLeader)?.summonerId || 0}`;
+    if (autoInviteSessionRef.current.key !== lobbyKey) {
+      autoInviteSessionRef.current = { key: lobbyKey, invited: new Set(), lastAt: 0 };
+    }
+    const memberSids = new Set((leagueStatus.partyLobby.members || []).map((m) => Number(m.summonerId)));
+    if (memberSids.size >= 5) return;
+
+    let alive = true;
+    const runAutoInvite = async () => {
+      if (!alive || document.hidden) return;
+      const st = autoInviteSessionRef.current;
+      if (st.invited.size >= 4 || Date.now() - st.lastAt < 10000) return;
+      try {
+        const friends = await rustBridge.getOnlineFriends();
+        if (!alive || !Array.isArray(friends)) return;
+        const candidate = friends.find(
+          (f) =>
+            f.puuid &&
+            trusted.includes(f.puuid) &&
+            f.availability === 'chat' &&
+            f.product === 'league_of_legends' &&
+            !memberSids.has(Number(f.summonerId)) &&
+            !st.invited.has(f.puuid)
+        );
+        if (!candidate) return;
+        st.invited.add(candidate.puuid);
+        st.lastAt = Date.now();
+        const res = await rustBridge.inviteFriend(candidate.summonerId);
+        if (res?.ok) {
+          showToast(`Auto-zaproszono zaufanego znajomego: ${candidate.gameName}`);
+        }
+      } catch {}
+    };
+
+    runAutoInvite();
+    const id = setInterval(runAutoInvite, 11000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [
+    leagueStatus.connected,
+    leagueStatus.phase,
+    leagueStatus.inQueue,
+    leagueStatus.readyCheckActive,
+    leagueStatus.partyLobby,
+    settings.autoInviteTrustedFriends,
+    settings.trustedFriendPuuids,
+    showToast
+  ]);
 
   const syncLcuMatchHistory = useCallback(
     async (silent = false) => {
@@ -574,6 +686,12 @@ export default function App() {
           ? 'Auto-Wybór ulubionych postaci w Lobby'
           : key === 'autoHonorMode'
           ? 'Auto-Honorka po meczu (Znajomi / MVP)'
+          : key === 'fastReturnToLobby'
+          ? 'Szybki powrót do lobby po meczu (Skip Honor / Play Again)'
+          : key === 'autoInviteTrustedFriends'
+          ? 'Auto-Zapraszanie zaufanych znajomych do pokoju'
+          : key === 'autoJoinTrustedFriends'
+          ? 'Auto-Dołączanie do zaproszeń od zaufanych znajomych'
           : 'Auto-Akceptuj znaleziony mecz';
       setRiskModal({ key, value: nextVal, featureLabel });
     },
@@ -1093,6 +1211,35 @@ export default function App() {
           if (res?.message) showToast(res.message);
         })
         .catch(() => {});
+    }
+
+    // Optional "Szybki powrót do lobby po meczu" (Skip Honor -> Play Again, strictly ONCE per gameId!)
+    const postGameId = st.honorBallot?.gameId || st.lastEogResult?.gameId || 0;
+    if (
+      rustBridge.isDesktop &&
+      settingsRef.current?.fastReturnToLobby &&
+      postGameId > 0 &&
+      (st.phase === 'end_of_game' || Boolean(st.honorBallot)) &&
+      fastReturnDoneGameIdRef.current !== postGameId
+    ) {
+      fastReturnDoneGameIdRef.current = postGameId;
+      const hadAutoHonor =
+        Boolean(st.honorBallot) &&
+        settingsRef.current?.autoHonorMode &&
+        settingsRef.current.autoHonorMode !== 'off';
+      const initialDelay = hadAutoHonor ? 1800 : 600;
+      setTimeout(async () => {
+        try {
+          if (st.honorBallot) {
+            await rustBridge.skipHonor(postGameId);
+          }
+          await new Promise((r) => setTimeout(r, 2400));
+          const res = await rustBridge.lobbyPlayAgain();
+          if (res?.ok) {
+            showToast('Szybki powrót do poczekalni (Play Again)!');
+          }
+        } catch {}
+      }, initialDelay);
     }
 
     if (

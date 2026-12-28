@@ -6,6 +6,7 @@ mod itemsets;
 mod league;
 mod rso;
 mod scanner;
+mod party_room;
 mod telemetry;
 mod updater;
 
@@ -13,6 +14,11 @@ use discord_rpc::{
     build_activity_payload, discord_oauth_pkce_login, now_unix_secs, with_logo_fallback_assets,
     DiscordActivitySnapshot, DiscordOAuthResult, DiscordRpcConfig, DiscordRpcStatus,
     LocalDiscordPipe, DEFAULT_DISCORD_APP_ID,
+};
+use party_room::{
+    party_room_action as rpc_party_action, party_room_configure as rpc_party_configure,
+    party_room_create as rpc_party_create, party_room_join as rpc_party_join,
+    party_room_leave as rpc_party_leave, party_room_poll as rpc_party_poll, PartyRoomResult,
 };
 use telemetry::{
     fetch_community_meta, submit_anonymous_match, CommunityMetaSnapshot, MatchStatsSubmission,
@@ -972,6 +978,64 @@ async fn submit_community_match_stats(
 #[tauri::command]
 async fn fetch_community_meta_stats(patch: String) -> Result<CommunityMetaSnapshot, String> {
     Ok(fetch_community_meta(&patch).await)
+}
+
+#[tauri::command]
+async fn party_room_create(
+    label: String,
+    max_slots: i32,
+    everyone_can_start: bool,
+) -> Result<PartyRoomResult, String> {
+    Ok(rpc_party_create(&label, max_slots, everyone_can_start).await)
+}
+
+#[tauri::command]
+async fn party_room_join(code: String, label: String) -> Result<PartyRoomResult, String> {
+    Ok(rpc_party_join(&code, &label).await)
+}
+
+#[tauri::command]
+async fn party_room_poll(
+    code: String,
+    token: String,
+    ready: Option<bool>,
+    label: Option<String>,
+) -> Result<PartyRoomResult, String> {
+    Ok(rpc_party_poll(&code, &token, ready, label).await)
+}
+
+#[tauri::command]
+async fn party_room_action(
+    code: String,
+    token: String,
+    action: String,
+) -> Result<PartyRoomResult, String> {
+    Ok(rpc_party_action(&code, &token, &action).await)
+}
+
+#[tauri::command]
+async fn party_room_configure(
+    code: String,
+    token: String,
+    max_slots: Option<i32>,
+    locked: Option<bool>,
+    everyone_can_start: Option<bool>,
+    leader_whitelist: Option<Vec<String>>,
+) -> Result<PartyRoomResult, String> {
+    Ok(rpc_party_configure(
+        &code,
+        &token,
+        max_slots,
+        locked,
+        everyone_can_start,
+        leader_whitelist,
+    )
+    .await)
+}
+
+#[tauri::command]
+async fn party_room_leave(code: String, token: String) -> Result<PartyRoomResult, String> {
+    Ok(rpc_party_leave(&code, &token).await)
 }
 
 #[tauri::command]
@@ -2061,6 +2125,12 @@ fn main() {
             auto_honor_ballot,
             submit_community_match_stats,
             fetch_community_meta_stats,
+            party_room_create,
+            party_room_join,
+            party_room_poll,
+            party_room_action,
+            party_room_configure,
+            party_room_leave,
             restart_client_ux,
             window_minimize,
             window_toggle_maximize,

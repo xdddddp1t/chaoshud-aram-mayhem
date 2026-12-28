@@ -37,6 +37,10 @@ export const DEFAULT_SETTINGS = {
   autoAcceptMatch: false,
   autoPickFavorites: false,
   autoHonorMode: 'off', // 'off' | 'friends_then_mvp' | 'friends_only' | 'mvp_only'
+  fastReturnToLobby: false, // Optional: Skip Honor + Play Again once per finished gameId
+  autoInviteTrustedFriends: false,
+  autoJoinTrustedFriends: false,
+  trustedFriendPuuids: [], // Local-only list of trusted friend PUUIDs (never leaves device)
   favoriteChampionKeys: [],
   favoriteItemKeys: [],
   communityStatsConsent: false, // Opt-in anonymous Supabase stats (pickrate/winrate/KDA, zero PII)

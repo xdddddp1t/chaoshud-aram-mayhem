@@ -298,6 +298,77 @@ export const rustBridge = {
           items: [],
           message: 'Tryb przeglądarkowy'
         }),
+  partyRoomCreate: (label = 'Lider', maxSlots = 5, everyoneCanStart = false) =>
+    isTauri
+      ? invoke('party_room_create', {
+          label: String(label || 'Lider'),
+          maxSlots: Number(maxSlots || 5),
+          everyoneCanStart: Boolean(everyoneCanStart)
+        })
+      : Promise.resolve({
+          ok: true,
+          denied: false,
+          message: 'OK',
+          room: {
+            code: 'CH40SH',
+            maxSlots: Number(maxSlots || 5),
+            locked: false,
+            everyoneCanStart: Boolean(everyoneCanStart),
+            leaderWhitelist: [],
+            actionSeq: 0,
+            lastAction: null,
+            expiresAt: new Date(Date.now() + 6 * 3600 * 1000).toISOString(),
+            mySlot: 1,
+            isLeader: true,
+            canStart: true,
+            memberToken: '0123456789abcdef0123456789abcdef',
+            members: [
+              { slot: 1, label: String(label || 'Lider').slice(0, 16), ready: true, isLeader: true, isSelf: true, canStart: true }
+            ]
+          }
+        }),
+  partyRoomJoin: (code, label = 'Gracz') =>
+    isTauri
+      ? invoke('party_room_join', {
+          code: String(code || ''),
+          label: String(label || 'Gracz')
+        })
+      : Promise.resolve({ ok: false, denied: true, message: 'Tryb przeglądarkowy', room: null }),
+  partyRoomPoll: (code, token, ready = null, label = null) =>
+    isTauri
+      ? invoke('party_room_poll', {
+          code: String(code || ''),
+          token: String(token || ''),
+          ready: ready === null || ready === undefined ? null : Boolean(ready),
+          label: label === null || label === undefined ? null : String(label)
+        })
+      : Promise.resolve({ ok: false, denied: false, message: 'Tryb przeglądarkowy', room: null }),
+  partyRoomAction: (code, token, action) =>
+    isTauri
+      ? invoke('party_room_action', {
+          code: String(code || ''),
+          token: String(token || ''),
+          action: String(action || '')
+        })
+      : Promise.resolve({ ok: false, denied: false, message: 'Tryb przeglądarkowy', room: null }),
+  partyRoomConfigure: (code, token, { maxSlots = null, locked = null, everyoneCanStart = null, leaderWhitelist = null } = {}) =>
+    isTauri
+      ? invoke('party_room_configure', {
+          code: String(code || ''),
+          token: String(token || ''),
+          maxSlots: maxSlots === null || maxSlots === undefined ? null : Number(maxSlots),
+          locked: locked === null || locked === undefined ? null : Boolean(locked),
+          everyoneCanStart: everyoneCanStart === null || everyoneCanStart === undefined ? null : Boolean(everyoneCanStart),
+          leaderWhitelist: Array.isArray(leaderWhitelist) ? leaderWhitelist.map(String) : null
+        })
+      : Promise.resolve({ ok: false, denied: false, message: 'Tryb przeglądarkowy', room: null }),
+  partyRoomLeave: (code, token) =>
+    isTauri
+      ? invoke('party_room_leave', {
+          code: String(code || ''),
+          token: String(token || '')
+        })
+      : Promise.resolve({ ok: true, denied: false, message: 'Opuszczono pokój.', room: null }),
   restartClientUx: () =>
     isTauri
       ? invoke('restart_client_ux')

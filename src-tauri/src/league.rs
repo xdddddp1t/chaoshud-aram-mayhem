@@ -315,6 +315,12 @@ pub struct FriendPreview {
     pub background_skin_id: Option<i64>,
     #[serde(default)]
     pub summoner_level: Option<i64>,
+    #[serde(default)]
+    pub winrate: Option<i32>,
+    #[serde(default)]
+    pub avg_kda: Option<String>,
+    #[serde(default)]
+    pub games: i32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -2465,13 +2471,45 @@ pub async fn lcu_get_friend_preview(
         mastery_points: Vec::new(),
         background_skin_id: None,
         summoner_level: None,
+        winrate: None,
+        avg_kda: None,
+        games: 0,
     };
     let Some(lock) = read_lockfile() else {
         return empty;
     };
     let base = lock.base_url();
     let auth = lock.auth_header();
-    let clean_puuid = puuid.trim();
+    let mut resolved_puuid = puuid.trim().to_string();
+
+    // Fetch teammate's summonerLevel & fallback puuid via /lol-summoner/v1/summoners/{id}
+    let mut summoner_level: Option<i64> = None;
+    if summoner_id > 0 {
+        let sum_url = format!("{}/lol-summoner/v1/summoners/{}", base, summoner_id);
+        if let Ok(resp) = client
+            .get(&sum_url)
+            .header("Authorization", &auth)
+            .send()
+            .await
+        {
+            if resp.status().is_success() {
+                if let Ok(v) = resp.json::<Value>().await {
+                    let lvl = v.get("summonerLevel").and_then(|x| x.as_i64()).unwrap_or(0);
+                    if lvl > 0 {
+                        summoner_level = Some(lvl);
+                    }
+                    if resolved_puuid.is_empty() {
+                        if let Some(p) = v.get("puuid").and_then(|x| x.as_str()) {
+                            if !p.trim().is_empty() {
+                                resolved_puuid = p.trim().to_string();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let clean_puuid = resolved_puuid.as_str();
 
     let mut keys = Vec::new();
     let mut pts = Vec::new();
@@ -2549,21 +2587,72 @@ pub async fn lcu_get_friend_preview(
         }
     }
 
-    // Fetch teammate's summonerLevel via /lol-summoner/v1/summoners/{id}
-    let mut summoner_level: Option<i64> = None;
-    if summoner_id > 0 {
-        let sum_url = format!("{}/lol-summoner/v1/summoners/{}", base, summoner_id);
+    // Fetch teammate's recent match history stats (Winrate, Avg KDA, Games, fallback top champions) via LCU!
+    let mut winrate: Option<i32> = None;
+    let mut avg_kda: Option<String> = None;
+    let mut games: i32 = 0;
+    if !clean_puuid.is_empty() {
+        let mh_url = format!(
+            "{}/lol-match-history/v1/products/lol/{}/matches?begIndex=0&endIndex=20",
+            base, clean_puuid
+        );
         if let Ok(resp) = client
-            .get(&sum_url)
+            .get(&mh_url)
             .header("Authorization", &auth)
             .send()
             .await
         {
             if resp.status().is_success() {
                 if let Ok(v) = resp.json::<Value>().await {
-                    let lvl = v.get("summonerLevel").and_then(|x| x.as_i64()).unwrap_or(0);
-                    if lvl > 0 {
-                        summoner_level = Some(lvl);
+                    let game_list = v
+                        .get("games")
+                        .and_then(|g| g.get("games"))
+                        .and_then(|a| a.as_array());
+                    if let Some(arr) = game_list {
+                        let mut wins = 0i32;
+                        let mut kda_sum = 0.0f64;
+                        let mut champ_counts: std::collections::HashMap<i64, i32> =
+                            std::collections::HashMap::new();
+                        for gm in arr {
+                            let part = gm
+                                .get("participants")
+                                .and_then(|p| p.as_array())
+                                .and_then(|p| p.first());
+                            if let Some(p) = part {
+                                let cid =
+                                    p.get("championId").and_then(|x| x.as_i64()).unwrap_or(0);
+                                if cid > 0 {
+                                    *champ_counts.entry(cid).or_insert(0) += 1;
+                                }
+                                if let Some(st) = p.get("stats") {
+                                    games += 1;
+                                    if st.get("win").and_then(|x| x.as_bool()).unwrap_or(false) {
+                                        wins += 1;
+                                    }
+                                    let k = st.get("kills").and_then(|x| x.as_f64()).unwrap_or(0.0);
+                                    let d = st
+                                        .get("deaths")
+                                        .and_then(|x| x.as_f64())
+                                        .unwrap_or(0.0)
+                                        .max(1.0);
+                                    let a =
+                                        st.get("assists").and_then(|x| x.as_f64()).unwrap_or(0.0);
+                                    kda_sum += (k + a) / d;
+                                }
+                            }
+                        }
+                        if games > 0 {
+                            winrate = Some(((wins as f64 / games as f64) * 100.0).round() as i32);
+                            avg_kda = Some(format!("{:.1}", kda_sum / games as f64));
+                        }
+                        if keys.is_empty() && !champ_counts.is_empty() {
+                            let mut ranked: Vec<(i64, i32)> = champ_counts.into_iter().collect();
+                            ranked.sort_by_key(|a| std::cmp::Reverse(a.1));
+                            for (cid, _) in ranked.into_iter().take(3) {
+                                keys.push(cid);
+                                pts.push(0);
+                            }
+                        }
                     }
                 }
             }
@@ -2571,12 +2660,18 @@ pub async fn lcu_get_friend_preview(
     }
 
     FriendPreview {
-        ok: !keys.is_empty() || background_skin_id.is_some() || summoner_level.is_some(),
+        ok: !keys.is_empty()
+            || background_skin_id.is_some()
+            || summoner_level.is_some()
+            || games > 0,
         summoner_id,
         top_champion_keys: keys,
         mastery_points: pts,
         background_skin_id,
         summoner_level,
+        winrate,
+        avg_kda,
+        games,
     }
 }
 

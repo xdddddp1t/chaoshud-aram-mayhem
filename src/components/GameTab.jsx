@@ -1353,8 +1353,35 @@ const GameTab = React.memo(function GameTab({
             </div>
           </div>
 
-          {/* CINEMATIC HERO BUILD — EXPOSED EQUIPPED SKIN SPLASH, ICON-ONLY KARTY */}
-          <div className="card-surface live-hero-build">
+          {/* CINEMATIC HERO BUILD — v0.42 COMPACT BALANCED CARD, STAT ICONS IN CARD COLOR, ZERO OVERFLOW */}
+          {(() => {
+            const dmgColor =
+              selectedBuild?.damageType === 'AP'
+                ? '#a78bfa'
+                : selectedBuild?.damageType === 'Tank'
+                ? '#34d399'
+                : selectedBuild?.damageType === 'Enchanter'
+                ? '#5eead4'
+                : '#fb923c';
+            const useAp = (st.abilityPower ?? 0) >= (st.attackDamage ?? 0);
+            const statChips = [
+              useAp
+                ? { key: 'ap', val: Math.round(st.abilityPower ?? 0), unit: 'AP' }
+                : { key: 'ad', val: Math.round(st.attackDamage ?? 0), unit: 'AD' },
+              { key: 'ah', val: Math.round(st.abilityHaste ?? 0), unit: 'AH' },
+              { key: 'hp', val: Math.round(st.maxHealth ?? 0), unit: 'HP' },
+              ...(Number(st.armor || 0) > 0
+                ? [{ key: 'armor', val: Math.round(st.armor), unit: 'ARM' }]
+                : []),
+              ...(Number(st.magicResist || 0) > 0
+                ? [{ key: 'mr', val: Math.round(st.magicResist), unit: 'MR' }]
+                : [])
+            ];
+            return (
+          <div
+            className="card-surface live-hero-build v42-hero-card"
+            style={{ '--v42-card-tint': dmgColor }}
+          >
             <img
               className="live-hero-splash-img"
               aria-hidden="true"
@@ -1368,17 +1395,20 @@ const GameTab = React.memo(function GameTab({
               <div className="live-hero-top">
                 <img src={champion.icon} alt={champion.name} className="live-hero-portrait" />
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <div className="live-hero-name">{champion.name}</div>
-                  <div className="live-hero-stats-line">
-                    {(st.abilityPower ?? 0) >= (st.attackDamage ?? 0) ? (
-                      <span>{st.abilityPower ?? 0} AP</span>
-                    ) : (
-                      <span>{st.attackDamage ?? 0} AD</span>
-                    )}
-                    <span>·</span>
-                    <span>{st.abilityHaste ?? 0} AH</span>
-                    <span>·</span>
-                    <span>{st.maxHealth ?? 0} HP</span>
+                  <div className="v42-hero-name-row">
+                    <div className="live-hero-name">{champion.name}</div>
+                    <div className="v42-stat-icon-row">
+                      {statChips.map((chip) => (
+                        <span
+                          key={chip.key}
+                          className="v42-stat-chip"
+                          title={`${chip.val} ${chip.unit}`}
+                        >
+                          <LolStatIcon stat={chip.key} size={13} />
+                          <span>{chip.val}</span>
+                        </span>
+                      ))}
+                    </div>
                   </div>
                   <div className="live-hero-styles">
                     {preferredBuilds.map((b) => {
@@ -1551,6 +1581,8 @@ const GameTab = React.memo(function GameTab({
               </div>
             </div>
           </div>
+            );
+          })()}
         </div>
       )}
 

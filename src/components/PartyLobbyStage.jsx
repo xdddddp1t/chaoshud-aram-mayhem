@@ -321,7 +321,10 @@ export default function PartyLobbyStage({
             loaded: true,
             champs,
             bgSkinId: Number(res?.backgroundSkinId || 0) >= 1000 ? Number(res.backgroundSkinId) : null,
-            summonerLevel: Number(res?.summonerLevel || 0) > 0 ? Number(res.summonerLevel) : null
+            summonerLevel: Number(res?.summonerLevel || 0) > 0 ? Number(res.summonerLevel) : null,
+            winrate: typeof res?.winrate === 'number' ? res.winrate : null,
+            avgKda: res?.avgKda || null,
+            games: Number(res?.games || 0)
           }
         }));
       } catch (_) {
@@ -332,7 +335,10 @@ export default function PartyLobbyStage({
             loaded: true,
             champs: [],
             bgSkinId: null,
-            summonerLevel: null
+            summonerLevel: null,
+            winrate: null,
+            avgKda: null,
+            games: 0
           }
         }));
       }
@@ -478,11 +484,11 @@ export default function PartyLobbyStage({
           <span className="party-name-ellipsis">{displayName}</span>
           {isChaosHubUser && (
             <span
-              className="party-ch-badge"
+              className="party-ch-badge v42-ch-badge-lg"
               title="Aktywnie korzysta z ChaosHub"
               aria-label="Użytkownik ChaosHub"
             >
-              <BrandLogo size={13} />
+              <BrandLogo size={19} />
             </span>
           )}
         </div>
@@ -492,15 +498,19 @@ export default function PartyLobbyStage({
 
         <div className="party-my-stats">
           <div className="party-stat-cell">
-            <span className="party-stat-val">—</span>
+            <span className="party-stat-val">
+              {preview?.winrate != null ? `${preview.winrate}%` : '—'}
+            </span>
             <span className="party-stat-lbl">Winrate</span>
           </div>
           <div className="party-stat-cell">
-            <span className="party-stat-val">—</span>
+            <span className="party-stat-val">{preview?.avgKda || '—'}</span>
             <span className="party-stat-lbl">Śr. KDA</span>
           </div>
           <div className="party-stat-cell">
-            <span className="party-stat-val">—</span>
+            <span className="party-stat-val">
+              {preview?.games > 0 ? preview.games : '—'}
+            </span>
             <span className="party-stat-lbl">Mecze</span>
           </div>
         </div>
@@ -555,6 +565,7 @@ export default function PartyLobbyStage({
           )}
           <span className="v41-aurora a" />
           <span className="v41-aurora b" />
+          <span className="v41-beam" />
           <span className="v41-grid" />
           <span className="v31-ring" />
           <span className="v41-ember e1" />

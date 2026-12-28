@@ -1608,7 +1608,12 @@ export default function App() {
     settings.toneContrast,
     settings.accentTheme,
     settings.customAccentHex,
+    settings.borderStyle,
+    settings.uiRadius,
     settings.uiDensity,
+    settings.uiScale,
+    settings.animationLevel,
+    settings.enableUiAnimations,
     champion,
     useArgbIdle
   ]);
@@ -3297,8 +3302,13 @@ export default function App() {
               <button
                 type="button"
                 className="win-ctrl-btn"
-                onClick={() => rustBridge.windowToggleMaximize()}
-                title="Maksymalizuj / Przywróć"
+                onClick={() => {
+                  const nextSize = settings.windowSize === '1152x648' ? '1280x720' : '1152x648';
+                  const [w, h] = nextSize === '1152x648' ? [1152, 648] : [1280, 720];
+                  updateSettings({ windowSize: nextSize });
+                  rustBridge.windowSetSize(w, h);
+                }}
+                title="Przełącz rozmiar okna: HD (1280×720) ⇄ Klasyczny (1152×648)"
               >
                 <Square size={11} />
               </button>
@@ -3520,7 +3530,7 @@ export default function App() {
 
                 {bazaSubView === 'cards' && (
                   <>
-                    <div className="baza-mini-switch">
+                    <div className="v42-baza-seg" role="tablist" aria-label="Widok kart">
                       {[
                         ['tierlist', 'Tier Lista'],
                         ['combos', 'Kombosy'],
@@ -3529,7 +3539,9 @@ export default function App() {
                         <button
                           key={id}
                           type="button"
-                          className={`pill-btn ${cardsSubView === id ? 'active' : ''}`}
+                          role="tab"
+                          aria-selected={cardsSubView === id}
+                          className={`v42-baza-seg-btn ${cardsSubView === id ? 'active' : ''}`}
                           onClick={() => setCardsSubView(id)}
                         >
                           {label}

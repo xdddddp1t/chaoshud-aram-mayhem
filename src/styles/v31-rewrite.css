@@ -2635,22 +2635,55 @@ html:not(.overlay-mode) .honor-stage-footer {
   will-change: transform, opacity;
 }
 .v31-lobby-ambient .v41-aurora.a {
-  width: 520px;
-  height: 320px;
-  top: -110px;
-  left: 8%;
-  opacity: 0.22;
-  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--accent, #818cf8) 72%, #38bdf8 28%) 0%, transparent 72%);
-  animation: v31OrbDriftA 19s ease-in-out infinite;
+  width: 580px;
+  height: 360px;
+  top: -90px;
+  left: 4%;
+  opacity: 0.34;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--accent, #818cf8) 74%, #38bdf8 26%) 0%, transparent 70%);
+  animation: v42AuroraSweepA 14s ease-in-out infinite;
 }
 .v31-lobby-ambient .v41-aurora.b {
-  width: 540px;
-  height: 300px;
-  bottom: -120px;
-  right: 6%;
-  opacity: 0.18;
-  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--accent, #c084fc) 55%, #0ea5e9 45%) 0%, transparent 72%);
-  animation: v31OrbDriftB 24s ease-in-out infinite;
+  width: 600px;
+  height: 340px;
+  bottom: -100px;
+  right: 2%;
+  opacity: 0.28;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--accent, #c084fc) 58%, #0ea5e9 42%) 0%, transparent 70%);
+  animation: v42AuroraSweepB 18s ease-in-out infinite;
+}
+@keyframes v42AuroraSweepA {
+  0%, 100% { transform: translate3d(-24px, 0, 0) scale(1); }
+  50% { transform: translate3d(78px, 34px, 0) scale(1.14); }
+}
+@keyframes v42AuroraSweepB {
+  0%, 100% { transform: translate3d(20px, 0, 0) scale(1.04); }
+  50% { transform: translate3d(-72px, -36px, 0) scale(1.16); }
+}
+@keyframes v42BeamSpin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+.v31-lobby-ambient .v41-beam {
+  position: absolute;
+  top: 48%;
+  left: 50%;
+  width: 760px;
+  height: 760px;
+  border-radius: 50%;
+  opacity: 0.14;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    color-mix(in srgb, var(--accent, #60a5fa) 65%, transparent) 42deg,
+    transparent 96deg,
+    transparent 180deg,
+    color-mix(in srgb, var(--accent, #a78bfa) 55%, transparent) 225deg,
+    transparent 280deg
+  );
+  filter: blur(26px);
+  will-change: transform;
+  animation: v42BeamSpin 26s linear infinite;
 }
 .v31-lobby-ambient .v41-grid {
   position: absolute;
@@ -2823,6 +2856,198 @@ html.no-ui-motion .v31-lobby-ambient * {
 .champ-card:hover,
 .item-card:hover {
   transform: translateY(-2px);
+}
+
+/* ============================================================================
+   v0.42 LIVE APPEARANCE TOKEN WIRING (borderStyle / uiRadius / uiDensity / uiScale / anim)
+   ============================================================================ */
+html[data-border-style="hairline"] .v31-card,
+html[data-border-style="hairline"] .card-surface,
+html[data-border-style="hairline"] .aug-card {
+  border-width: 1px !important;
+  border-color: var(--border-1) !important;
+}
+html[data-border-style="soft"] .v31-card,
+html[data-border-style="soft"] .card-surface,
+html[data-border-style="soft"] .aug-card {
+  border-width: 1px !important;
+  border-color: var(--border-2) !important;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.24);
+}
+html[data-border-style="strong"] .v31-card,
+html[data-border-style="strong"] .card-surface,
+html[data-border-style="strong"] .aug-card {
+  border-width: 1.5px !important;
+  border-color: var(--border-3) !important;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.34);
+}
+
+html[data-radius] .v31-card,
+html[data-radius] .card-surface,
+html[data-radius] .aug-card,
+html[data-radius] .party-center-banner {
+  border-radius: var(--radius-card, 12px) !important;
+}
+html[data-radius] .v31-btn,
+html[data-radius] .pill-btn,
+html[data-radius] .v31-seg,
+html[data-radius] .v42-baza-seg,
+html[data-radius] .v31-setting-row {
+  border-radius: var(--radius-ctrl, 8px) !important;
+}
+
+html[data-density="compact"] .v31-card,
+html[data-density="compact"] .v31-setting-row {
+  padding: 9px 12px !important;
+}
+html[data-density="compact"] .v31-settings-pane {
+  gap: 8px !important;
+}
+
+html[data-ui-scale="90"] .page-wrap {
+  zoom: 0.92;
+}
+html[data-ui-scale="110"] .page-wrap {
+  zoom: 1.06;
+}
+
+html[data-anim="subtle"] .v31-lobby-ambient .v41-aurora,
+html[data-anim="subtle"] .v31-lobby-ambient .v41-beam {
+  opacity: 0.14 !important;
+}
+html[data-anim="eco"] .v31-lobby-ambient *,
+html[data-anim="eco"] .keep-pane-active,
+html[data-anim="eco"] .keep-pane-active-flex {
+  animation: none !important;
+  animation-play-state: paused !important;
+  transition: none !important;
+}
+
+/* Fix bottom row clipping in Settings -> Wygląd & uniform wrapping */
+.v31-settings-pane {
+  padding-bottom: 28px !important;
+}
+.v31-setting-row {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* v0.42 Enlarged ChaosHub (CH) badge next to friend's nick in Lobby */
+.party-ch-badge.v42-ch-badge-lg {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 0 10px rgba(129, 140, 248, 0.28);
+  flex-shrink: 0;
+}
+
+/* v0.42 Match View (Mecz) Hero Card: Centered, Compact, Zero Right-Edge Overflow, Card-Tinted Stat Icons */
+.live-match-shell,
+.v42-hero-card {
+  max-width: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.v42-hero-card {
+  min-height: 218px !important;
+  padding: 16px 18px !important;
+  border-color: color-mix(in srgb, var(--v42-card-tint, var(--accent, #818cf8)) 38%, rgba(255, 255, 255, 0.12)) !important;
+}
+.v42-hero-card .live-hero-content {
+  gap: 14px !important;
+  max-width: 100%;
+  overflow: hidden;
+}
+.v42-hero-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+.v42-stat-icon-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.v42-stat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--v42-card-tint, #f2f3f5) 40%, #f8fafc 60%);
+  background: color-mix(in srgb, var(--v42-card-tint, #818cf8) 14%, rgba(15, 17, 23, 0.82));
+  border: 1px solid color-mix(in srgb, var(--v42-card-tint, #818cf8) 42%, rgba(255, 255, 255, 0.14));
+}
+.v42-stat-chip .lol-stat-img {
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--v42-card-tint, #818cf8) 70%, transparent));
+}
+.v42-hero-card .live-hero-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px 22px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.v42-hero-card .live-core-slot {
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(15, 17, 23, 0.75);
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.v42-hero-card .live-core-slot:hover {
+  transform: translateY(-2px) scale(1.04);
+  border-color: var(--v42-card-tint, var(--accent, #f2f3f5));
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+.v42-hero-card .live-core-slot.next {
+  border-color: #fbbf24;
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.35);
+}
+
+/* v0.42 Modern Baza Segmented Bar (replaces old Tier Lista / Kombosy / Wszystkie pills) */
+.v42-baza-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  margin: 0 auto 12px auto;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-1, rgba(255, 255, 255, 0.09));
+  border-radius: var(--radius-ctrl, 10px);
+}
+.v42-baza-seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-3, #949ba4);
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 6px 14px;
+  border-radius: calc(var(--radius-ctrl, 10px) - 2px);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+.v42-baza-seg-btn:hover {
+  color: var(--text-1, #f2f3f5);
+  background: rgba(255, 255, 255, 0.06);
+}
+.v42-baza-seg-btn.active {
+  color: var(--accent-ink, #111214);
+  background: var(--accent, #f2f3f5);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
 }
 
 /* Profile Contrast, Density & Clickable 5v5 Match Rows */

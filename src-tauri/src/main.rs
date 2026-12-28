@@ -1148,15 +1148,27 @@ fn window_minimize(app: AppHandle) {
 
 #[tauri::command]
 fn window_toggle_maximize(app: AppHandle) -> bool {
+    // v0.42: Strictly allow ONLY 2 resolutions: HD (1280x720) and Klasyczny (1152x648)
     if let Some(w) = app.get_webview_window("main") {
-        let is_max = w.is_maximized().unwrap_or(false);
-        if is_max {
+        if w.is_maximized().unwrap_or(false) {
             let _ = w.unmaximize();
-            return false;
-        } else {
-            let _ = w.maximize();
-            return true;
         }
+        let cur_w = w
+            .inner_size()
+            .ok()
+            .map(|sz| {
+                let sf = w.scale_factor().unwrap_or(1.0);
+                (sz.width as f64 / sf).round() as u32
+            })
+            .unwrap_or(1280);
+        let (target_w, target_h, is_hd) = if cur_w >= 1220 {
+            (1152.0, 648.0, false)
+        } else {
+            (1280.0, 720.0, true)
+        };
+        let _ = w.set_size(LogicalSize::new(target_w, target_h));
+        let _ = w.center();
+        return is_hd;
     }
     false
 }
@@ -1167,14 +1179,18 @@ fn window_close(app: AppHandle) {
 }
 
 #[tauri::command]
-fn window_set_size(app: AppHandle, width: u32, height: u32) -> Result<bool, String> {
-    let w = width.clamp(960, 2560);
-    let h = height.clamp(540, 1440);
+fn window_set_size(app: AppHandle, width: u32, _height: u32) -> Result<bool, String> {
+    // v0.42: Strictly lock window to ONLY 1280x720 (HD) or 1152x648 (Klasyczny)
+    let (w, h) = if width <= 1200 {
+        (1152.0, 648.0)
+    } else {
+        (1280.0, 720.0)
+    };
     if let Some(win) = app.get_webview_window("main") {
         if win.is_maximized().unwrap_or(false) {
             let _ = win.unmaximize();
         }
-        win.set_size(LogicalSize::new(w as f64, h as f64))
+        win.set_size(LogicalSize::new(w, h))
             .map_err(|e| format!("Nie udało się zmienić rozmiaru okna: {}", e))?;
         let _ = win.center();
         return Ok(true);

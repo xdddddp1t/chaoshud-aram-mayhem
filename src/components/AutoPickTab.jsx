@@ -46,36 +46,39 @@ export default function AutoPickTab({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      {/* TOP AUTOMATION TOGGLES */}
-      <div className="v31-card v31-row-between" style={{ flexWrap: 'wrap', gap: 12 }}>
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div className="v31-row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            <span className="v31-title" style={{ fontSize: 15 }}>
-              Auto-Wybór Ulubionych Postaci w Lobby
-            </span>
-            <span className="risk-warn-pill">Na własną odpowiedzialność</span>
+      {/* TOP AUTOMATION TOGGLES (v0.42 UNIFORM DESIGN) */}
+      <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="v31-row-between" style={{ flexWrap: 'wrap', gap: 12 }}>
+          <div style={{ minWidth: 0, flex: '1 1 260px' }}>
+            <div className="v31-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <span className="v31-title" style={{ fontSize: 15 }}>
+                Auto-Wybór Ulubionych Postaci w Lobby
+              </span>
+              <span className="risk-warn-pill">Na własną odpowiedzialność</span>
+            </div>
+            <div className="v31-muted" style={{ marginTop: 4, lineHeight: 1.45 }}>
+              Gdy jedna z poniższych postaci pojawi się w ofertach lub na ławce, aplikacja wybierze ją automatycznie zgodnie z kolejnością priorytetu.
+            </div>
           </div>
-          <div className="v31-muted" style={{ marginTop: 4, lineHeight: 1.45 }}>
-            Gdy jedna z poniższych postaci pojawi się w ofertach lub na ławce, aplikacja wybierze ją automatycznie zgodnie z kolejnością priorytetu.
-          </div>
-        </div>
 
-        <div className="v31-row" style={{ gap: 8, flexShrink: 0 }}>
-          <button
-            type="button"
-            className={`v31-btn ${autoPickFavorites ? 'primary' : ''}`}
-            onClick={() => onToggleAutoPick(!autoPickFavorites)}
-          >
-            <Zap size={13} />
-            Auto-Wybór: {autoPickFavorites ? 'Włączony' : 'Wyłączony'}
-          </button>
-          <button
-            type="button"
-            className={`v31-btn ${autoAcceptMatch ? 'primary' : ''}`}
-            onClick={() => onToggleAutoAccept(!autoAcceptMatch)}
-          >
-            Auto-Akceptuj: {autoAcceptMatch ? 'Wł.' : 'Wył.'}
-          </button>
+          <div className="v31-row" style={{ gap: 8, flexShrink: 0, flexWrap: 'wrap' }}>
+            <div className="v31-seg">
+              <button
+                type="button"
+                className={`v31-seg-btn ${autoPickFavorites ? 'active' : ''}`}
+                onClick={() => onToggleAutoPick(!autoPickFavorites)}
+              >
+                <Zap size={12} /> Auto-Wybór: {autoPickFavorites ? 'Wł.' : 'Wył.'}
+              </button>
+              <button
+                type="button"
+                className={`v31-seg-btn ${autoAcceptMatch ? 'active' : ''}`}
+                onClick={() => onToggleAutoAccept(!autoAcceptMatch)}
+              >
+                Auto-Akceptuj: {autoAcceptMatch ? 'Wł.' : 'Wył.'}
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 

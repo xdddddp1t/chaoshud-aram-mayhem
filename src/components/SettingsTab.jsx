@@ -700,7 +700,12 @@ function SettingsTab({
             </div>
 
             <div className="v31-setting-row">
-              <span className="v31-setting-title">Animacje i efekty</span>
+              <div style={{ minWidth: 0, flex: '1 1 200px' }}>
+                <span className="v31-setting-title">Animacje i efekty</span>
+                <div className="v31-muted" style={{ fontSize: 11.5, marginTop: 2, lineHeight: 1.35 }}>
+                  Wydajność: automatyczna pauza w trayu i po zminimalizowaniu (0% CPU w tle).
+                </div>
+              </div>
               <SegControl
                 value={curAnim}
                 options={[
@@ -709,7 +714,11 @@ function SettingsTab({
                   ['eco', 'Eco (brak)']
                 ]}
                 onChange={(id) =>
-                  onUpdateSettings({ ...settings, animationLevel: id, enableUiAnimations: id !== 'eco' })
+                  onUpdateSettings((prev) => ({
+                    ...(prev || settings),
+                    animationLevel: id,
+                    enableUiAnimations: id !== 'eco'
+                  }))
                 }
               />
             </div>
@@ -799,15 +808,43 @@ function SettingsTab({
                   style={{ transform: `translate(-50%, -50%) scale(${(settings.hudScale || 100) / 100})` }}
                 >
                   {[
-                    { name: 'Piekielny', tier: 'S+', rarity: 'prismatic', best: true },
-                    { name: 'Erozja', tier: 'S', rarity: 'gold', best: false },
-                    { name: 'Brylant', tier: 'A', rarity: 'silver', best: false }
+                    { name: 'Piekielny', tier: 'S+', badge: '#1 TOP', rarity: 'prismatic', best: true },
+                    { name: 'Erozja', tier: 'S', badge: '84', rarity: 'gold', best: false },
+                    { name: 'Brylant', tier: 'B', badge: '⚡ HACK → PRISM', rarity: 'gold', hacked: true }
                   ].map((c) => (
                     <div key={c.name} className={`hud-sim-aug-card rarity-${c.rarity} ${c.best ? 'best' : ''}`}>
                       <span className={`hud-sim-tier ${c.best ? 'must' : ''}`}>{c.tier}</span>
                       <span className="hud-sim-aug-name">{c.name}</span>
+                      <span
+                        style={{
+                          fontSize: 8.5,
+                          fontWeight: 800,
+                          marginTop: 2,
+                          color: c.hacked ? '#67e8f9' : c.best ? '#fde68a' : '#a1a1aa'
+                        }}
+                      >
+                        {c.badge}
+                      </span>
                     </div>
                   ))}
+                </div>
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: 34,
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    fontSize: 9.5,
+                    fontWeight: 800,
+                    padding: '2px 8px',
+                    borderRadius: 99,
+                    background: 'rgba(6, 182, 212, 0.2)',
+                    border: '1px solid rgba(34, 211, 238, 0.5)',
+                    color: '#67e8f9',
+                    pointerEvents: 'none'
+                  }}
+                >
+                  COMMAND LINE · 3/4 KARTY · EV v0.42
                 </div>
 
                 <div className="hud-sim-qwer-dock">
@@ -1558,95 +1595,85 @@ function SettingsTab({
             </div>
           </>
         )}
-        {/* 3b. POKÓJ & OWNER (v0.41 HOST CONTROLS) */}
+        {/* 3b. POKÓJ & OWNER (v0.42 UNIFORM CONTROLS) */}
         {activeCat === 'owner' && (
           <>
-            <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div className="v31-row-between">
-                <div>
-                  <div className="v31-title" style={{ fontSize: 14.5 }}>Ustawienia Ownera pokoju</div>
-                  <div className="v31-muted" style={{ fontSize: 12, marginTop: 2 }}>
-                    Domyślne zasady dla automatycznie tworzonego pokoju ChaosHub po założeniu lobby w LoLu.
-                  </div>
+            <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div>
+                <div className="v31-title" style={{ fontSize: 14.5 }}>Ustawienia Ownera pokoju</div>
+                <div className="v31-muted" style={{ fontSize: 12, marginTop: 2 }}>
+                  Domyślne zasady dla automatycznie tworzonego pokoju ChaosHub po założeniu lobby w LoLu.
                 </div>
               </div>
-
-              <div className="v31-row-between" style={{ padding: '6px 0', borderBottom: '1px solid var(--border-1)' }}>
-                <div>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>Domyślny limit miejsc w pokoju</div>
-                  <div className="v31-muted" style={{ fontSize: 11.5 }}>Maksymalna liczba graczy w zsynchronizowanym pokoju party</div>
-                </div>
-                <div style={{ display: 'flex', gap: 5 }}>
-                  {[2, 3, 4, 5].map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      className={`pill-btn ${Number(settings.ownerDefaultMaxSlots || 5) === n ? 'active' : ''}`}
-                      style={{ padding: '4px 10px', fontSize: 12 }}
-                      onClick={() => set('ownerDefaultMaxSlots', n)}
-                    >
-                      {n}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {[
-                [
-                  'ownerDefaultEveryoneCanStart',
-                  'Wszyscy w pokoju mogą odpalać kolejkę',
-                  'Domyślnie włącza uprawnienie „Wspólny Lider” dla znajomych w Twoim lobby',
-                  true
-                ],
-                [
-                  'ownerAutoLockRoom',
-                  'Blokuj pokój po zapełnieniu slotów',
-                  'Automatycznie zamyka dołączanie po osiągnięciu limitu graczy',
-                  false
-                ],
-                [
-                  'ownerAllowMemberPings',
-                  'Odbieraj pingi gotowości z pokoju',
-                  'Wyświetla baner i powiadomienie, gdy znajomy kliknie Ping w lobby',
-                  true
-                ],
-                [
-                  'ownerPingSound',
-                  'Dźwięk przy odbiorze Pingu',
-                  'Krótki sygnał dźwiękowy po otrzymaniu pingu w pokoju',
-                  true
-                ],
-                [
-                  'ownerAllowBuildShare',
-                  'Przyjmuj udostępnione buildy z party',
-                  'Pokazuje powiadomienie z przyciskiem 1-kliknięcia „Zastosuj build” od znajomych',
-                  true
-                ]
-              ].map(([key, title, desc, defVal]) => {
-                const isOn = settings[key] !== undefined ? Boolean(settings[key]) : defVal;
-                return (
-                  <div
-                    key={key}
-                    className="v31-row-between"
-                    style={{ padding: '6px 0', borderBottom: '1px solid var(--border-1)' }}
-                  >
-                    <div style={{ paddingRight: 12 }}>
-                      <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>{title}</div>
-                      <div className="v31-muted" style={{ fontSize: 11.5 }}>{desc}</div>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={isOn}
-                      className={`v31-switch ${isOn ? 'on' : ''}`}
-                      onClick={() => set(key, !isOn)}
-                    >
-                      <span className="v31-switch-knob" />
-                    </button>
-                  </div>
-                );
-              })}
             </div>
+
+            <div className="v31-setting-row">
+              <div>
+                <span className="v31-setting-title">Domyślny limit miejsc w pokoju</span>
+                <div className="v31-muted" style={{ fontSize: 11.5 }}>Maksymalna liczba graczy w zsynchronizowanym pokoju</div>
+              </div>
+              <SegControl
+                value={Number(settings.ownerDefaultMaxSlots || 5)}
+                options={[
+                  [2, '2'],
+                  [3, '3'],
+                  [4, '4'],
+                  [5, '5']
+                ]}
+                onChange={(n) => set('ownerDefaultMaxSlots', n)}
+              />
+            </div>
+
+            {[
+              [
+                'ownerDefaultEveryoneCanStart',
+                'Wszyscy w pokoju mogą odpalać kolejkę',
+                'Domyślnie włącza uprawnienie „Wspólny Lider” dla znajomych w Twoim lobby',
+                true
+              ],
+              [
+                'ownerAutoLockRoom',
+                'Blokuj pokój po zapełnieniu slotów',
+                'Automatycznie zamyka dołączanie po osiągnięciu limitu graczy',
+                false
+              ],
+              [
+                'ownerAllowMemberPings',
+                'Odbieraj pingi gotowości z pokoju',
+                'Wyświetla baner i powiadomienie, gdy znajomy kliknie Ping w lobby',
+                true
+              ],
+              [
+                'ownerPingSound',
+                'Dźwięk przy odbiorze Pingu',
+                'Krótki sygnał dźwiękowy po otrzymaniu pingu w pokoju',
+                true
+              ],
+              [
+                'ownerAllowBuildShare',
+                'Przyjmuj udostępnione buildy z party',
+                'Pokazuje powiadomienie z przyciskiem 1-kliknięcia „Zastosuj build” od znajomych',
+                true
+              ]
+            ].map(([key, title, desc, defVal]) => {
+              const isOn = settings[key] !== undefined ? Boolean(settings[key]) : defVal;
+              return (
+                <div key={key} className="v31-setting-row">
+                  <div style={{ minWidth: 0, flex: '1 1 200px' }}>
+                    <span className="v31-setting-title">{title}</span>
+                    <div className="v31-muted" style={{ fontSize: 11.5 }}>{desc}</div>
+                  </div>
+                  <SegControl
+                    value={isOn ? 'on' : 'off'}
+                    options={[
+                      ['on', 'Włączone'],
+                      ['off', 'Wyłączone']
+                    ]}
+                    onChange={(v) => set(key, v === 'on')}
+                  />
+                </div>
+              );
+            })}
           </>
         )}
 

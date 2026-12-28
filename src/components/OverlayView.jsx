@@ -142,10 +142,11 @@ export default function OverlayView({
       const d = dragRef.current;
       if (!d) return;
       const now = performance.now();
-      if (now - lastMoveTs < 32) return;
+      if (d.target !== 'skill_slots' && now - lastMoveTs < 32) return;
       lastMoveTs = now;
-      const vw = window.innerWidth || 1920;
-      const vh = window.innerHeight || 1080;
+      const rect = canvasRef.current?.getBoundingClientRect();
+      const vw = (rect && rect.width > 0 ? rect.width : window.innerWidth) || 1920;
+      const vh = (rect && rect.height > 0 ? rect.height : window.innerHeight) || 1080;
       const dx = e.clientX - d.startX;
       const dy = e.clientY - d.startY;
       if (d.target === 'capsule') {
@@ -815,14 +816,14 @@ export default function OverlayView({
     ? 'min(14.8vw, 240px)'
     : 'min(16.4vw, 264px)';
 
-  const baseSlotScale = cfg.skillSlotScale ?? 87;
+  const baseSlotScale = cfg.skillSlotScale ?? 100;
   const nudgeScale = cfg.skillNudgeScale ?? 0;
   const nudgeX = cfg.skillNudgeXPct ?? 0;
   const nudgeY = cfg.skillNudgeYPct ?? 0;
-  const effectiveScalePct = Math.max(55, Math.min(150, Math.round(baseSlotScale + nudgeScale)));
+  const effectiveScalePct = Math.max(60, Math.min(165, Math.round(baseSlotScale + nudgeScale)));
   const slotScale = effectiveScalePct / 100;
-  const slotCenterX = Number(((cfg.skillSlotCenterXPct ?? 46.52) + nudgeX).toFixed(2));
-  const slotBottom = Number(((cfg.skillSlotBottomPct ?? 5.02) + nudgeY).toFixed(2));
+  const slotCenterX = Number(((cfg.skillSlotCenterXPct ?? 46.3) + nudgeX).toFixed(2));
+  const slotBottom = Number(((cfg.skillSlotBottomPct ?? 5.2) + nudgeY).toFixed(2));
 
   // 4 independent Health Relic timers directly over the ARAM minimap (replaces old single top-bar Relic pill!)
   const visibleMinimapRelics = useMemo(() => {
@@ -1841,19 +1842,15 @@ export default function OverlayView({
                 zIndex: isHovered ? 65 : aug.isFavorite ? 45 : isBest ? 35 : 30,
                 transform: `translateX(-50%) scale(${scale})`,
                 transformOrigin: 'bottom center',
-                backgroundColor: `rgba(9, 9, 13, ${alpha})`
+                backgroundColor: `rgba(19, 22, 29, ${alpha})`
               }}
             >
-              {/* GPU-COMPOSITED TIER SHIMMER & SPARKS FOR MUST / S+ CARDS */}
-              {fxEnabled && (tierVfxClass === 'tier-vfx-must' || tierVfxClass === 'tier-vfx-s') && (
+              {/* GPU-COMPOSITED TIER SHIMMER & SPARKS STRICTLY FOR S+ / MUST / FAVORITE CARDS */}
+              {fxEnabled && tierVfxClass === 'tier-vfx-must' && (
                 <div className="crest-tier-fx-layer" aria-hidden="true">
                   <span className="crest-shimmer-beam" />
-                  {tierVfxClass === 'tier-vfx-must' && (
-                    <>
-                      <span className="crest-must-spark sp-a">✦</span>
-                      <span className="crest-must-spark sp-b">✦</span>
-                    </>
-                  )}
+                  <span className="crest-must-spark sp-a">✦</span>
+                  <span className="crest-must-spark sp-b">✦</span>
                 </div>
               )}
               {favVfxActive && favVfxStyle !== 'minimal_glow' && (
@@ -2119,7 +2116,8 @@ export default function OverlayView({
           style={{
             left: `${slotCenterX}%`,
             bottom: `${slotBottom}%`,
-            transform: `translateX(-50%) scale(${slotScale})`,
+            '--qwer-k': slotScale,
+            transform: 'translateX(-50%)',
             transformOrigin: 'bottom center',
             pointerEvents: isPreview ? 'auto' : 'none',
             cursor: isPreview ? 'grab' : 'default'

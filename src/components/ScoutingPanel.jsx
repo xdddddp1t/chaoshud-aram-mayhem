@@ -514,17 +514,14 @@ function ScoutingPanel({
           </div>
         </div>
 
-        {/* VERDICT & COUNTERS ALWAYS UPFRONT */}
+        {/* VERDICT & COUNTERS ALWAYS UPFRONT — MAX 3 SHORT ACTIONABLE TAGS */}
         {(topVerdict || counterItems.length > 0) && (
           <div className="scout-verdict-strip">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexWrap: 'wrap' }}>
-              <ShieldAlert size={15} color="#fb7185" style={{ flexShrink: 0 }} />
-              <span className="scout-verdict-title">
-                {topVerdict ? topVerdict.title : 'Rekomendowane kontry'}
-              </span>
-              {counters.slice(1, 3).map((c, idx) => (
-                <span key={idx} className="scout-verdict-sub">
-                  · {c.title}
+            <div className="tactical-tags-row" style={{ minWidth: 0 }}>
+              <ShieldAlert size={14} color="#fb7185" style={{ flexShrink: 0 }} />
+              {counters.slice(0, 3).map((c, idx) => (
+                <span key={idx} className={`tactical-tag-chip ${idx === 0 ? 'warn' : idx === 1 ? 'gold' : ''}`}>
+                  {c.title}
                 </span>
               ))}
             </div>

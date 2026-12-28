@@ -261,11 +261,12 @@ export function computeSkillHudCalibration(lolHudConfig) {
   const aspect = width > 0 && height > 0 ? width / height : 16 / 9;
 
   const m = 0.65 + 0.35 * gs;
-  // Pixel-calibrated against 1920x1080 Borderless LoL HUD frames (Ambessa / Morgana):
-  // Shifted ~3.5px left & ~2px up so Q/W/E/R border sits dead-center in Borderless mode!
-  const skillSlotScale = Math.max(65, Math.min(140, Math.round(((5.15 * m) / 4.18) * 100)));
-  const skillSlotBottomPct = Number((7.68 * m).toFixed(2));
-  const skillSlotCenterXPct = Number((50.0 - (9.88 / aspect) * m).toFixed(2));
+  // Exact pixel-lock calibration against measured 1920x1080 Borderless LoL HUD frame at GlobalScale = 0.10:
+  // k = 1.000 at gs = 0.10 -> centerX = 46.30%, bottom = 5.20%, box = 3.65vh, gap = 0.67vh, scale = 100%.
+  const k = m / 0.685;
+  const skillSlotScale = Math.max(70, Math.min(160, Math.round(k * 100)));
+  const skillSlotBottomPct = Number((5.2 * k).toFixed(2));
+  const skillSlotCenterXPct = Number((50.0 - ((3.7 * (16 / 9)) / aspect) * k).toFixed(2));
 
   return {
     globalScalePct: Math.round(gs * 100),

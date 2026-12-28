@@ -7,14 +7,14 @@
 export const SURFACE_PRESETS = [
   {
     id: 'elevated_slate',
-    name: 'Slate (Domyślny)',
-    desc: 'Jaśniejszy, czytelny grafitowy ciemny z ostrymi krawędziami.',
-    canvas: '#0f131c',
-    card: '#171c28',
-    elevated: '#202738',
-    subtle: '#293247',
-    border: '#303b52',
-    borderStrong: '#43516e'
+    name: 'Grafit Matowy (Domyślny)',
+    desc: 'Matowy ciemny grafit z czytelnymi kartami i ostrymi krawędziami.',
+    canvas: '#13161d',
+    card: '#1b1f29',
+    elevated: '#242937',
+    subtle: '#2c3242',
+    border: '#323a4c',
+    borderStrong: '#444f66'
   },
   {
     id: 'graphite',
@@ -53,12 +53,12 @@ export const SURFACE_PRESETS = [
     id: 'custom',
     name: 'Własne kolory',
     desc: 'Wybierz samodzielnie kolor tła i kolor paneli poniżej.',
-    canvas: '#0f131c',
-    card: '#171c28',
-    elevated: '#202738',
-    subtle: '#293247',
-    border: '#303b52',
-    borderStrong: '#43516e'
+    canvas: '#13161d',
+    card: '#1b1f29',
+    elevated: '#242937',
+    subtle: '#2c3242',
+    border: '#323a4c',
+    borderStrong: '#444f66'
   }
 ];
 
@@ -224,7 +224,7 @@ export function resolveSurfaceTokens(settings = {}) {
   let borderStrong = preset.borderStrong;
 
   if (presetId === 'custom') {
-    canvas = isHex6(settings.customCanvasHex) ? settings.customCanvasHex.trim() : '#0f131c';
+    canvas = isHex6(settings.customCanvasHex) ? settings.customCanvasHex.trim() : '#13161d';
     card = isHex6(settings.customCardHex) ? settings.customCardHex.trim() : mixHex(canvas, '#ffffff', 0.055);
     elevated = mixHex(card, '#ffffff', 0.065);
     subtle = mixHex(card, '#ffffff', 0.12);

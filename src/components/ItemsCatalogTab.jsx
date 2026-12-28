@@ -332,6 +332,7 @@ function ItemsCatalogTab({
                     key={it.key}
                     role="button"
                     tabIndex={0}
+                    title={it.plainDesc || labelFor(it)}
                     className={`card-clean-row ${isSel ? 'selected' : ''}`}
                     onClick={() => setActiveItemKey(it.key)}
                     onKeyDown={(e) => {

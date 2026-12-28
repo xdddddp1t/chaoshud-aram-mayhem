@@ -1145,25 +1145,34 @@ const GameTab = React.memo(function GameTab({
             </div>
           )}
 
-          {/* MINIMAL 1-LINE COUNTERS (MAX 3 ITEMS) */}
+          {/* LIVE COUNTERS STRIP (SHORT ACTIONABLE TAGS + MAX 3 COUNTER ITEMS) */}
           {minimalCounterItems.length > 0 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', paddingTop: 6, borderTop: '1px solid var(--border-1)' }}>
-              <ShieldAlert size={12} color="#f87171" />
-              <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-3)' }}>Kontry:</span>
-              {minimalCounterItems.map(({ item: it, reason }) => {
-                const owned = ownedSet.has(String(it.id));
-                return (
-                  <div
-                    key={it.key}
-                    className={`item-chip-compact ${owned ? 'owned' : ''}`}
-                    title={reason}
-                  >
-                    <img src={it.icon} alt="" />
-                    <span>{settings.languageMode === 'en_only' ? it.name : it.namePl || it.name}</span>
-                    {owned && <Check size={10} color="#34d399" />}
-                  </div>
-                );
-              })}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 7, borderTop: '1px solid var(--border-1)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <ShieldAlert size={12} color="#f87171" />
+                <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-3)' }}>Kontry LIVE:</span>
+                {(quickCounters || []).slice(0, 3).map((grp, gi) => (
+                  <span key={gi} className={`tactical-tag-chip ${gi === 0 ? 'warn' : ''}`}>
+                    {grp.title}
+                  </span>
+                ))}
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                {minimalCounterItems.map(({ item: it, reason }) => {
+                  const owned = ownedSet.has(String(it.id));
+                  return (
+                    <div
+                      key={it.key}
+                      className={`item-chip-compact ${owned ? 'owned' : ''}`}
+                      title={reason}
+                    >
+                      <img src={it.icon} alt="" />
+                      <span>{settings.languageMode === 'en_only' ? it.name : it.namePl || it.name}</span>
+                      {owned && <Check size={10} color="#34d399" />}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>
@@ -1366,22 +1375,29 @@ const GameTab = React.memo(function GameTab({
                     </div>
                   </div>
 
-                  {/* EXPANDED ENEMY TACTICAL DRAWER (ZERO DUPLICATE LABELS) */}
+                  {/* EXPANDED ENEMY TACTICAL DRAWER — MAX 3 CRISP ACTIONABLE TAGS + COUNTER ITEMS */}
                   {isOpen && weak && (
                     <div className="enemy-weakness-drawer">
-                      {weak.liveBuild && (
-                        <div style={{ fontSize: 11.5, color: 'var(--text-1)', lineHeight: 1.45, marginBottom: 6, padding: '6px 9px', borderRadius: 7, background: 'var(--bg-0)', borderLeft: '2px solid var(--cyan)' }}>
-                          <strong>Jak pokonać:</strong> {weak.liveBuild.howToBeat}
-                        </div>
-                      )}
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                        {weak.weaknesses
-                          .filter((w) => w.tag !== weak.liveBuild?.label)
+                      <div className="tactical-tags-row">
+                        {[
+                          weak.liveBuild?.label,
+                          ...(weak.weaknesses || []).map((w) => w.tag)
+                        ]
+                          .filter(Boolean)
+                          .filter((v, idx, arr) => arr.indexOf(v) === idx)
                           .slice(0, 3)
-                          .map((w, wi) => (
-                            <div key={wi} style={{ fontSize: 11.5, color: 'var(--text-2)', lineHeight: 1.4 }}>
-                              <strong style={{ color: 'var(--text-1)' }}>• {w.tag}:</strong> {w.detail}
-                            </div>
+                          .map((tagText, ti) => (
+                            <span
+                              key={ti}
+                              className={`tactical-tag-chip ${ti === 0 ? 'warn' : ti === 1 ? 'gold' : ''}`}
+                              title={
+                                ti === 0
+                                  ? weak.liveBuild?.howToBeat || tagText
+                                  : weak.weaknesses?.find((w) => w.tag === tagText)?.detail || tagText
+                              }
+                            >
+                              {tagText}
+                            </span>
                           ))}
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginTop: 7, paddingTop: 7, borderTop: '1px solid var(--border-1)' }}>

@@ -347,10 +347,10 @@ function SettingsTab({
   itemSetStatus,
   favoritesCount = 0,
   onTogglePreview,
-  previewActive
+  previewActive,
+  requestedCategory = null
 }) {
   const importInputRef = useRef(null);
-  const [showAdvanced, setShowAdvanced] = useState(false);
   const [ocrDiag, setOcrDiag] = useState(null);
   const [ocrTesting, setOcrTesting] = useState(false);
   const [updateInfo, setUpdateInfo] = useState(null);
@@ -562,11 +562,18 @@ function SettingsTab({
     }
   };
 
+  useEffect(() => {
+    if (requestedCategory?.cat) {
+      setActiveCat(requestedCategory.cat);
+    }
+  }, [requestedCategory]);
+
   const navItems = [
     ['appearance', 'Wygląd', Palette],
     ['hud', 'Nakładka HUD', Monitor],
     ['automation', 'Automatyzacja', Zap],
     ['integrations', 'Discord & Dane', MessageSquare],
+    ['advanced', 'Zaawansowane', Sliders],
     ['updates', 'Aktualizacje', RefreshCw],
     ...(settings.developerMode ? [['developer', 'Deweloper', Terminal]] : [])
   ];
@@ -1088,60 +1095,7 @@ function SettingsTab({
           </div>
         </div>
 
-        {/* 4B. INDEPENDENT AUTO-HONOR ROW WITH OWN ON/OFF + INLINE MODE */}
-        <div className="card-surface auto-honor-row-v2">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <button
-              type="button"
-              className={`vodka-switch ${honorEnabled ? 'on' : ''}`}
-              aria-label="Przełącz Auto-Honorkę"
-              onClick={() => {
-                if (honorEnabled) {
-                  set('autoHonorMode', 'off');
-                } else {
-                  const targetMode = curHonorMode || 'friends_then_mvp';
-                  if (!settings.riskAutomationAccepted && onToggleRiskAutomation) {
-                    onToggleRiskAutomation('autoHonorMode', targetMode);
-                  } else {
-                    set('autoHonorMode', targetMode);
-                  }
-                }
-              }}
-            >
-              <span className="vodka-switch-knob" />
-            </button>
-            <span style={{ fontSize: 13, fontWeight: 750, color: 'var(--text-1)', whiteSpace: 'nowrap' }}>
-              Auto-Honorka
-            </span>
-          </div>
-
-          <div className={`auto-spells-mode-group ${!honorEnabled ? 'dimmed' : ''}`}>
-            {[
-              ['friends_then_mvp', 'Znajomi → MVP'],
-              ['friends_only', 'Tylko Znajomi'],
-              ['mvp_only', 'Tylko MVP']
-            ].map(([val, label]) => (
-              <button
-                key={val}
-                type="button"
-                className={`pill-btn ${curHonorMode === val && honorEnabled ? 'active' : ''}`}
-                style={{ padding: '4px 10px', fontSize: 12 }}
-                onClick={() => {
-                  setLastHonorMode(val);
-                  if (!settings.riskAutomationAccepted && onToggleRiskAutomation) {
-                    onToggleRiskAutomation('autoHonorMode', val);
-                  } else {
-                    set('autoHonorMode', val);
-                  }
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* 4C. FEATURE TILES GRID */}
+        {/* 4B. FEATURE TILES GRID (SAFE MODULES — RISK AUTOMATIONS LIVE IN ZAAWANSOWANE!) */}
         <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <span className="section-title">
             <ShieldCheck size={14} color="var(--cyan)" /> Moduły
@@ -1149,28 +1103,6 @@ function SettingsTab({
 
           <div className="feature-tiles-grid">
             {[
-              {
-                key: 'autoAcceptMatch',
-                title: 'Auto-Akceptuj',
-                sub: 'Na własną odpowiedzialność',
-                icon: Zap,
-                on: Boolean(settings.autoAcceptMatch),
-                toggle: () =>
-                  onToggleRiskAutomation
-                    ? onToggleRiskAutomation('autoAcceptMatch', !settings.autoAcceptMatch)
-                    : set('autoAcceptMatch', !settings.autoAcceptMatch)
-              },
-              {
-                key: 'autoPickFavorites',
-                title: 'Auto-Pick',
-                sub: 'Na własną odpowiedzialność',
-                icon: Star,
-                on: Boolean(settings.autoPickFavorites),
-                toggle: () =>
-                  onToggleRiskAutomation
-                    ? onToggleRiskAutomation('autoPickFavorites', !settings.autoPickFavorites)
-                    : set('autoPickFavorites', !settings.autoPickFavorites)
-              },
               {
                 key: 'autoRecordCards',
                 title: 'Auto-zapis kart',
@@ -1394,43 +1326,63 @@ function SettingsTab({
       </div>
       )}
 
-      {/* 5. SHORTCUTS + COLLAPSIBLE ADVANCED PANEL */}
-      {showCat('automation') && (
-      <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <span className="section-title">
-              <Keyboard size={14} /> Skróty
-            </span>
-            {[
-              ['Alt+M', 'HUD'],
-              ['Alt+T', 'Taktyka'],
-              ['Alt+A', 'Wczytaj karty'],
-              ['Alt+S', 'Skan kart'],
-              ['Alt+B', 'Build'],
-              ['Ctrl+K', 'Postać']
-            ].map(([k, lbl]) => (
-              <span key={k} className="shortcut-inline-chip">
-                <strong>{k}</strong> {lbl}
-              </span>
-            ))}
+      {/* 4C. LOL ITEM SETS EXPORT & DATA SYNC (IN DISCORD & DANE) */}
+      {showCat('integrations') && (
+      <div className="card-surface" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+        <div>
+          <div style={{ fontSize: 13.5, fontWeight: 750, color: 'var(--text-1)', display: 'flex', alignItems: 'center', gap: 7 }}>
+            <Package size={14} color="var(--cyan)" /> Zestawy przedmiotów w sklepie LoL
           </div>
-
-          <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
-            <button type="button" className="btn btn-xs" onClick={onForceExportItemSet}>
-              Eksportuj ZESTAWY LoL
-            </button>
-            <button
-              type="button"
-              className="btn btn-xs"
-              onClick={() => setShowAdvanced((v) => !v)}
-            >
-              {showAdvanced ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-              Zaawansowane
-            </button>
+          <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 2 }}>
+            Zapisuje rekomendowane buildy ARAM: Mayhem bezpośrednio do folderu klienta League of Legends.
           </div>
         </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {itemSetStatus?.ok && (
+            <span className="party-region-pill" style={{ color: '#34d399', borderColor: 'rgba(52,211,153,0.4)' }}>
+              Zestawy ✓
+            </span>
+          )}
+          <button type="button" className="btn btn-xs btn-cyan" onClick={onForceExportItemSet}>
+            <Download size={12} /> Eksportuj ZESTAWY LoL
+          </button>
+        </div>
+      </div>
+      )}
 
+      {/* 5A. KEYBOARD SHORTCUTS (IN AUTOMATION) */}
+      {showCat('automation') && (
+      <div className="card-surface" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <span className="section-title">
+            <Keyboard size={14} /> Skróty
+          </span>
+          {[
+            ['Alt+M', 'HUD'],
+            ['Alt+T', 'Taktyka'],
+            ['Alt+A', 'Wczytaj karty'],
+            ['Alt+S', 'Skan kart'],
+            ['Alt+B', 'Build'],
+            ['Ctrl+K', 'Postać']
+          ].map(([k, lbl]) => (
+            <span key={k} className="shortcut-inline-chip">
+              <strong>{k}</strong> {lbl}
+            </span>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="btn btn-xs"
+          onClick={() => setActiveCat('advanced')}
+        >
+          <Sliders size={12} /> Zaawansowane →
+        </button>
+      </div>
+      )}
+
+      {/* 5B. DEDICATED ZAAWANSOWANE TAB (AUTO-PICK, AUTO-ACCEPT, AUTO-HONOR + CALIBRATION + 3 SEPARATE PERF ROWS) */}
+      {showCat('advanced') && (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <input
           ref={importInputRef}
           type="file"
@@ -1439,229 +1391,327 @@ function SettingsTab({
           onChange={handleImportFile}
         />
 
-        {showAdvanced && (
-          <div className="advanced-settings-drawer">
-            <div className="settings-two-col">
-              {/* PRECISION CALIBRATION & HUD TOGGLES */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div className="setting-group-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Crosshair size={12} /> Kalibracja i detale HUD
-                </div>
+        {/* RISK AUTOMATIONS GROUPED TOGETHER: AUTO-ACCEPT, AUTO-PICK, AUTO-HONOR */}
+        <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+            <span className="section-title">
+              <Zap size={14} color="#fbbf24" /> Automatyzacja klienta (na własną odpowiedzialność)
+            </span>
+            <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
+              Opcje wymagają jednorazowego potwierdzenia
+            </span>
+          </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                  <div>
-                    <div className="slider-label-row">
-                      <span>Wysokość kart</span>
-                      <strong>{(settings.crestBottomPct || 82.6).toFixed(1)}%</strong>
-                    </div>
-                    <input
-                      type="range"
-                      min={76}
-                      max={90}
-                      step={0.2}
-                      value={settings.crestBottomPct || 82.6}
-                      onChange={(e) => set('crestBottomPct', Number(e.target.value))}
-                      className="clean-slider"
-                    />
-                  </div>
-                  <div>
-                    <div className="slider-label-row">
-                      <span>Krycie tła</span>
-                      <strong>{settings.crestOpacity}%</strong>
-                    </div>
-                    <input
-                      type="range"
-                      min={65}
-                      max={100}
-                      step={1}
-                      value={settings.crestOpacity}
-                      onChange={(e) => set('crestOpacity', Number(e.target.value))}
-                      className="clean-slider"
-                    />
-                  </div>
-                  <div>
-                    <div className="slider-label-row">
-                      <span>QWER Pozycja X</span>
-                      <strong>{(settings.skillSlotCenterXPct ?? 46.18).toFixed(1)}%</strong>
-                    </div>
-                    <input
-                      type="range"
-                      min={36}
-                      max={56}
-                      step={0.15}
-                      value={settings.skillSlotCenterXPct ?? 46.18}
-                      onChange={(e) => set('skillSlotCenterXPct', Number(e.target.value))}
-                      className="clean-slider"
-                    />
-                  </div>
-                  <div>
-                    <div className="slider-label-row">
-                      <span>QWER Pozycja Y</span>
-                      <strong>{(settings.skillSlotBottomPct ?? 5.26).toFixed(1)}%</strong>
-                    </div>
-                    <input
-                      type="range"
-                      min={1.5}
-                      max={14}
-                      step={0.15}
-                      value={settings.skillSlotBottomPct ?? 5.26}
-                      onChange={(e) => set('skillSlotBottomPct', Number(e.target.value))}
-                      className="clean-slider"
-                    />
-                  </div>
-                </div>
+          <ToggleRow
+            title="Auto-Akceptuj mecz"
+            desc="Automatycznie akceptuje znalezioną kolejkę ARAM: Mayhem."
+            checked={Boolean(settings.autoAcceptMatch)}
+            onChange={() =>
+              onToggleRiskAutomation
+                ? onToggleRiskAutomation('autoAcceptMatch', !settings.autoAcceptMatch)
+                : set('autoAcceptMatch', !settings.autoAcceptMatch)
+            }
+          />
+          <ToggleRow
+            title="Auto-Pick ulubionych bohaterów"
+            desc="Automatycznie wybiera lub podmienia z ławki bohatera oznaczonego gwiazdką (tylko kolejka 2400)."
+            checked={Boolean(settings.autoPickFavorites)}
+            onChange={() =>
+              onToggleRiskAutomation
+                ? onToggleRiskAutomation('autoPickFavorites', !settings.autoPickFavorites)
+                : set('autoPickFavorites', !settings.autoPickFavorites)
+            }
+          />
 
-                <ToggleRow
-                  title="Uczenie na podstawie Twoich meczów"
-                  checked={settings.enablePersonalLearning !== false}
-                  onChange={(v) => set('enablePersonalLearning', v)}
-                />
-                <ToggleRow
-                  title="Dźwięki rzadkich wydarzeń"
-                  desc="Ulubiona postać w lobby, najlepsza karta (S+ / ★) lub znaleziony mecz"
-                  checked={settings.soundEffects !== false}
-                  onChange={(v) => set('soundEffects', v)}
-                />
-                <ToggleRow
-                  title="Auto-przełączanie na zakładkę GRA (zamiast powiadomień)"
-                  checked={Boolean(settings.autoSwitchToGameTab)}
-                  onChange={(v) => set('autoSwitchToGameTab', v)}
-                />
-                <ToggleRow
-                  title="Postęp poziomu (%) do Poz. 7 / 11 / 15"
-                  checked={settings.showLevelProgressHud !== false}
-                  onChange={(v) => set('showLevelProgressHud', v)}
-                />
-                <ToggleRow
-                  title="Przepuszczaj prawy klik przez nakładkę (PPM)"
-                  checked={settings.blockRightClick !== false}
-                  onChange={(v) => set('blockRightClick', v)}
-                />
-                <ToggleRow
-                  title="Animacje interfejsu"
-                  checked={settings.enableUiAnimations !== false}
-                  onChange={(v) => set('enableUiAnimations', v)}
+          <div className="auto-honor-row-v2" style={{ padding: '8px 0 2px', borderTop: '1px solid var(--border-1)', minHeight: 42 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <button
+                type="button"
+                className={`vodka-switch ${honorEnabled ? 'on' : ''}`}
+                aria-label="Przełącz Auto-Honorkę"
+                onClick={() => {
+                  if (honorEnabled) {
+                    set('autoHonorMode', 'off');
+                  } else {
+                    const targetMode = curHonorMode || 'friends_then_mvp';
+                    if (!settings.riskAutomationAccepted && onToggleRiskAutomation) {
+                      onToggleRiskAutomation('autoHonorMode', targetMode);
+                    } else {
+                      set('autoHonorMode', targetMode);
+                    }
+                  }
+                }}
+              >
+                <span className="vodka-switch-knob" />
+              </button>
+              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-1)', whiteSpace: 'nowrap' }}>
+                Auto-Honorka
+              </span>
+            </div>
+
+            <div className={`auto-spells-mode-group ${!honorEnabled ? 'dimmed' : ''}`}>
+              {[
+                ['friends_then_mvp', 'Znajomi → MVP'],
+                ['friends_only', 'Tylko Znajomi'],
+                ['mvp_only', 'Tylko MVP']
+              ].map(([val, label]) => (
+                <button
+                  key={val}
+                  type="button"
+                  className={`pill-btn ${curHonorMode === val && honorEnabled ? 'active' : ''}`}
+                  style={{ padding: '4px 10px', fontSize: 12 }}
+                  onClick={() => {
+                    setLastHonorMode(val);
+                    if (!settings.riskAutomationAccepted && onToggleRiskAutomation) {
+                      onToggleRiskAutomation('autoHonorMode', val);
+                    } else {
+                      set('autoHonorMode', val);
+                    }
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* PRECISION CALIBRATION & PERFORMANCE (3 SEPARATE ROWS) */}
+        <div className="card-surface">
+          <div className="settings-two-col">
+            {/* PRECISION CALIBRATION & HUD TOGGLES */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div className="setting-group-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Crosshair size={12} /> Kalibracja i detale HUD
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div>
+                  <div className="slider-label-row">
+                    <span>Wysokość kart</span>
+                    <strong>{(settings.crestBottomPct || 82.6).toFixed(1)}%</strong>
+                  </div>
+                  <input
+                    type="range"
+                    min={76}
+                    max={90}
+                    step={0.2}
+                    value={settings.crestBottomPct || 82.6}
+                    onChange={(e) => set('crestBottomPct', Number(e.target.value))}
+                    className="clean-slider"
+                  />
+                </div>
+                <div>
+                  <div className="slider-label-row">
+                    <span>Krycie tła</span>
+                    <strong>{settings.crestOpacity}%</strong>
+                  </div>
+                  <input
+                    type="range"
+                    min={65}
+                    max={100}
+                    step={1}
+                    value={settings.crestOpacity}
+                    onChange={(e) => set('crestOpacity', Number(e.target.value))}
+                    className="clean-slider"
+                  />
+                </div>
+                <div>
+                  <div className="slider-label-row">
+                    <span>QWER Pozycja X</span>
+                    <strong>{(settings.skillSlotCenterXPct ?? 46.3).toFixed(1)}%</strong>
+                  </div>
+                  <input
+                    type="range"
+                    min={36}
+                    max={56}
+                    step={0.15}
+                    value={settings.skillSlotCenterXPct ?? 46.3}
+                    onChange={(e) => set('skillSlotCenterXPct', Number(e.target.value))}
+                    className="clean-slider"
+                  />
+                </div>
+                <div>
+                  <div className="slider-label-row">
+                    <span>QWER Pozycja Y</span>
+                    <strong>{(settings.skillSlotBottomPct ?? 5.2).toFixed(1)}%</strong>
+                  </div>
+                  <input
+                    type="range"
+                    min={1.5}
+                    max={14}
+                    step={0.15}
+                    value={settings.skillSlotBottomPct ?? 5.2}
+                    onChange={(e) => set('skillSlotBottomPct', Number(e.target.value))}
+                    className="clean-slider"
+                  />
+                </div>
+              </div>
+
+              <ToggleRow
+                title="Uczenie na podstawie Twoich meczów"
+                checked={settings.enablePersonalLearning !== false}
+                onChange={(v) => set('enablePersonalLearning', v)}
+              />
+              <ToggleRow
+                title="Dźwięki rzadkich wydarzeń"
+                desc="Ulubiona postać w lobby, najlepsza karta (S+ / ★) lub znaleziony mecz"
+                checked={settings.soundEffects !== false}
+                onChange={(v) => set('soundEffects', v)}
+              />
+              <ToggleRow
+                title="Auto-przełączanie na zakładkę GRA (zamiast powiadomień)"
+                checked={Boolean(settings.autoSwitchToGameTab)}
+                onChange={(v) => set('autoSwitchToGameTab', v)}
+              />
+              <ToggleRow
+                title="Postęp poziomu (%) do Poz. 7 / 11 / 15"
+                checked={settings.showLevelProgressHud !== false}
+                onChange={(v) => set('showLevelProgressHud', v)}
+              />
+              <ToggleRow
+                title="Przepuszczaj prawy klik przez nakładkę (PPM)"
+                checked={settings.blockRightClick !== false}
+                onChange={(v) => set('blockRightClick', v)}
+              />
+              <ToggleRow
+                title="Animacje interfejsu"
+                checked={settings.enableUiAnimations !== false}
+                onChange={(v) => set('enableUiAnimations', v)}
+              />
+            </div>
+
+            {/* 3 SEPARATE PERFORMANCE/HUD/OCR ROWS + PATH + BACKUP */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div className="setting-group-label">Wydajność, Itemy i OCR</div>
+
+              <div className="adv-pill-row">
+                <span className="adv-pill-row-label">FPS HUD</span>
+                <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                  {[
+                    ['eco_30', '30 Eco'],
+                    ['ultra_eco', 'Brak'],
+                    ['smooth_60', '60']
+                  ].map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      className={`pill-btn ${(settings.perfMode || 'eco_30') === val ? 'active' : ''}`}
+                      onClick={() => set('perfMode', val)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="adv-pill-row">
+                <span className="adv-pill-row-label">Itemy HUD</span>
+                <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                  {[
+                    ['hover', 'Hover'],
+                    ['always', 'Zawsze'],
+                    ['hidden', 'Ukryte']
+                  ].map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      className={`pill-btn ${synergyMode === val ? 'active' : ''}`}
+                      onClick={() => set('itemSynergyMode', val)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="adv-pill-row">
+                <span className="adv-pill-row-label">Tryb OCR</span>
+                <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                  {[
+                    ['eco', 'Eco'],
+                    ['balanced', 'Balans'],
+                    ['fast', 'Szybki']
+                  ].map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      className={`pill-btn ${scanSpeed === val ? 'active' : ''}`}
+                      onClick={() => set('scanSpeed', val)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="adv-pill-row">
+                <span className="adv-pill-row-label">QWER HUD</span>
+                <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                  {[
+                    ['on_levelup', 'Gdy masz punkt'],
+                    ['always', 'Zawsze'],
+                    ['hidden', 'Ukryte']
+                  ].map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      className={`pill-btn ${(settings.skillOverlayMode || 'on_levelup') === val ? 'active' : ''}`}
+                      onClick={() => set('skillOverlayMode', val)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="ocr-diag-box" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <span style={{ fontSize: 12, fontWeight: 700 }}>Ścieżka League of Legends</span>
+                  <span style={{ fontSize: 10.5, color: 'var(--text-3)' }}>
+                    {(() => {
+                      const pi = getPatchMismatchInfo(clientPatch);
+                      return pi.clientShort
+                        ? `Baza: ${pi.dataPatch} · LoL: ${pi.clientShort}`
+                        : `Patch ${pi.dataPatch}`;
+                    })()}
+                  </span>
+                </div>
+                <input
+                  type="text"
+                  className="search-input"
+                  style={{ paddingLeft: 10, fontSize: 11.5 }}
+                  placeholder="Auto — np. E:\Riot\Riot Games\League of Legends"
+                  value={settings.lolInstallPath || ''}
+                  onChange={(e) => set('lolInstallPath', e.target.value)}
                 />
               </div>
 
-              {/* OCR DIAGNOSTICS, PERFORMANCE, BACKUP & RESET */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div>
-                  <div className="setting-group-label">Wydajność, Itemy i OCR</div>
-                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-                    {[
-                      ['eco_30', 'FPS: 30 Eco'],
-                      ['ultra_eco', 'FPS: Brak'],
-                      ['smooth_60', 'FPS: 60']
-                    ].map(([val, label]) => (
-                      <button
-                        key={val}
-                        type="button"
-                        className={`pill-btn ${(settings.perfMode || 'eco_30') === val ? 'active' : ''}`}
-                        onClick={() => set('perfMode', val)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                    {[
-                      ['hover', 'Itemy: Hover'],
-                      ['always', 'Itemy: Zawsze'],
-                      ['hidden', 'Itemy: Ukryte']
-                    ].map(([val, label]) => (
-                      <button
-                        key={val}
-                        type="button"
-                        className={`pill-btn ${synergyMode === val ? 'active' : ''}`}
-                        onClick={() => set('itemSynergyMode', val)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                    {[
-                      ['eco', 'OCR: Eco'],
-                      ['balanced', 'OCR: Balans'],
-                      ['fast', 'OCR: Szybki']
-                    ].map(([val, label]) => (
-                      <button
-                        key={val}
-                        type="button"
-                        className={`pill-btn ${scanSpeed === val ? 'active' : ''}`}
-                        onClick={() => set('scanSpeed', val)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, paddingTop: 6, borderTop: '1px solid var(--border-1)' }}>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <button type="button" className="btn btn-xs" onClick={handleExportBackup}>
+                    <Download size={11} /> Kopia (.json)
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-xs"
+                    onClick={() => importInputRef.current?.click()}
+                  >
+                    <Upload size={11} /> Importuj
+                  </button>
                 </div>
-
-                <div>
-                  <div className="setting-group-label">Kiedy pokazywać QWER</div>
-                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-                    {[
-                      ['on_levelup', 'Gdy masz punkt'],
-                      ['always', 'Zawsze'],
-                      ['hidden', 'Ukryte']
-                    ].map(([val, label]) => (
-                      <button
-                        key={val}
-                        type="button"
-                        className={`pill-btn ${(settings.skillOverlayMode || 'on_levelup') === val ? 'active' : ''}`}
-                        onClick={() => set('skillOverlayMode', val)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="ocr-diag-box" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    <span style={{ fontSize: 12, fontWeight: 700 }}>Ścieżka League of Legends</span>
-                    <span style={{ fontSize: 10.5, color: 'var(--text-3)' }}>
-                      {(() => {
-                        const pi = getPatchMismatchInfo(clientPatch);
-                        return pi.clientShort
-                          ? `Baza: ${pi.dataPatch} · LoL: ${pi.clientShort}`
-                          : `Patch ${pi.dataPatch}`;
-                      })()}
-                    </span>
-                  </div>
-                  <input
-                    type="text"
-                    className="search-input"
-                    style={{ paddingLeft: 10, fontSize: 11.5 }}
-                    placeholder="Auto — np. E:\Riot\Riot Games\League of Legends"
-                    value={settings.lolInstallPath || ''}
-                    onChange={(e) => set('lolInstallPath', e.target.value)}
-                  />
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, paddingTop: 6, borderTop: '1px solid var(--border-1)' }}>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <button type="button" className="btn btn-xs" onClick={handleExportBackup}>
-                      <Download size={11} /> Kopia (.json)
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-xs"
-                      onClick={() => importInputRef.current?.click()}
-                    >
-                      <Upload size={11} /> Importuj
-                    </button>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
-                      ★ {favoritesCount} {itemSetStatus?.ok ? '· Zestawy ✓' : ''}
-                    </span>
-                    <button type="button" className="btn btn-xs btn-danger" onClick={onResetSettings}>
-                      <RotateCcw size={11} /> Resetuj
-                    </button>
-                  </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                    ★ {favoritesCount} {itemSetStatus?.ok ? '· Zestawy ✓' : ''}
+                  </span>
+                  <button type="button" className="btn btn-xs btn-danger" onClick={onResetSettings}>
+                    <RotateCcw size={11} /> Resetuj
+                  </button>
                 </div>
               </div>
             </div>
           </div>
-        )}
+        </div>
       </div>
       )}
 

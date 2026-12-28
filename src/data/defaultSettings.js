@@ -15,9 +15,9 @@ export const DEFAULT_SETTINGS = {
   autoCalibrateSkillHud: true,
   skillOverlayMode: 'on_levelup', // 'on_levelup' | 'always' | 'hidden'
   skillOverlayStyle: 'slot_border', // 'slot_border' | 'arrow_glow' | 'bar'
-  skillSlotCenterXPct: 46.18,
-  skillSlotBottomPct: 5.26,
-  skillSlotScale: 84,
+  skillSlotCenterXPct: 46.3,
+  skillSlotBottomPct: 5.2,
+  skillSlotScale: 100,
   skillNudgeXPct: 0,
   skillNudgeYPct: 0,
   skillNudgeScale: 0,
@@ -64,8 +64,8 @@ export const DEFAULT_SETTINGS = {
   uiSkin: 'obsidian',
   surfacePreset: 'elevated_slate', // 'elevated_slate' | 'graphite' | 'midnight' | 'oled_black' | 'custom'
   surfaceStyle: 'obsidian_glow', // 'obsidian_pure' | 'obsidian_glow' | 'obsidian_grid'
-  customCanvasHex: '#0e1118',
-  customCardHex: '#161a24',
+  customCanvasHex: '#13161d',
+  customCardHex: '#1b1f29',
   toneBrightness: 100, // 85..115
   toneContrast: 100, // 90..115
   uiDensity: 'comfortable', // 'comfortable' | 'compact'

@@ -24,24 +24,24 @@ import omnivampIcon from '../assets/lol-stats/omnivamp.png';
  * grievous renders as a flat monochrome #e6dfca silhouette matching the rest of the LoL stat icon set.
  */
 const STAT_META = {
-  ap: { color: '#9b7eff', title: 'Moc Umiejętności (AP)', src: apIcon },
-  ad: { color: '#f97316', title: 'Obrażenia od Ataku (AD)', src: adIcon },
-  armor: { color: '#eab308', title: 'Pancerz (Armor)', src: armorIcon },
+  ap: { color: '#a78bfa', title: 'Moc Umiejętności (AP)', src: apIcon },
+  ad: { color: '#fb923c', title: 'Obrażenia od Ataku (AD)', src: adIcon },
+  armor: { color: '#facc15', title: 'Pancerz (Armor)', src: armorIcon },
   mr: { color: '#38bdf8', title: 'Odporność na Magię (MR)', src: mrIcon },
-  hp: { color: '#22c55e', title: 'Zdrowie (HP)', src: hpIcon },
-  as: { color: '#facc15', title: 'Prędkość Ataku (AS)', src: asIcon },
-  ah: { color: '#cbd5e1', title: 'Przyspieszenie Umiejętności (AH)', src: ahIcon },
-  crit: { color: '#ef4444', title: 'Szansa na Trafienie Krytyczne (Crit)', src: critIcon },
-  ms: { color: '#e2e8f0', title: 'Prędkość Ruchu (MS)', src: msIcon },
+  hp: { color: '#4ade80', title: 'Zdrowie (HP)', src: hpIcon },
+  as: { color: '#fde047', title: 'Prędkość Ataku (AS)', src: asIcon },
+  ah: { color: '#22d3ee', title: 'Przyspieszenie Umiejętności (AH)', src: ahIcon },
+  crit: { color: '#f87171', title: 'Szansa na Trafienie Krytyczne (Crit)', src: critIcon },
+  ms: { color: '#93c5fd', title: 'Prędkość Ruchu (MS)', src: msIcon },
   lethality: { color: '#fb7185', title: 'Destrukcja / Przebicie Pancerza', src: lethalityIcon },
   mpen: { color: '#c084fc', title: 'Przebicie Odporności na Magię', src: mpenIcon },
   lifesteal: { color: '#f43f5e', title: 'Kradzież Życia / Wszechwampiryzm', src: lifestealIcon },
   omnivamp: { color: '#fb7185', title: 'Wszechwampiryzm (Omnivamp)', src: omnivampIcon },
   grievous: { color: '#f87171', title: 'Głębokie Rany (Anti-Heal)' },
-  tenacity: { color: '#94a3b8', title: 'Nieustępliwość (Tenacity)', src: tenacityIcon },
+  tenacity: { color: '#a5b4fc', title: 'Nieustępliwość (Tenacity)', src: tenacityIcon },
   mana: { color: '#60a5fa', title: 'Mana / Regeneracja Many', src: manaIcon },
   heal: { color: '#34d399', title: 'Siła Leczenia i Tarcz', src: healIcon },
-  range: { color: '#a5b4fc', title: 'Zasięg Ataku', src: rangeIcon },
+  range: { color: '#818cf8', title: 'Zasięg Ataku', src: rangeIcon },
   gold: { color: '#fbbf24', title: 'Złoto', src: goldIcon }
 };
 
@@ -86,7 +86,7 @@ export default function LolStatIcon({ stat = 'ap', size = 14, className = '', st
           </mask>
         </defs>
         <path
-          fill="#e6dfca"
+          fill={meta.color}
           mask={`url(#${maskId})`}
           d="M12 20.9c-.4 0-8.1-4.65-9.85-8.75C.65 8.65 1.4 5.05 4.5 3.65c2.25-1.02 4.5-.38 6.05 1.38L12 6.7l1.45-1.67c1.55-1.76 3.8-2.4 6.05-1.38 3.1 1.4 3.85 5 2.35 8.5C20.1 16.25 12.4 20.9 12 20.9z"
         />
@@ -94,18 +94,25 @@ export default function LolStatIcon({ stat = 'ap', size = 14, className = '', st
     );
   }
 
+  // v0.43: Render official LoL stat silhouette tinted vibrantly to each stat's real color via CSS mask!
   return (
-    <img
-      src={meta.src}
-      width={size}
-      height={size}
-      alt={meta.title}
+    <span
+      role="img"
+      aria-label={meta.title}
       title={meta.title}
-      draggable={false}
-      className={`lol-stat-img ${className}`}
+      className={`lol-stat-img lol-stat-tinted ${className}`}
       style={{
         ...box,
-        objectFit: 'contain'
+        backgroundColor: meta.color,
+        WebkitMaskImage: `url(${meta.src})`,
+        maskImage: `url(${meta.src})`,
+        WebkitMaskRepeat: 'no-repeat',
+        maskRepeat: 'no-repeat',
+        WebkitMaskPosition: 'center',
+        maskPosition: 'center',
+        WebkitMaskSize: 'contain',
+        maskSize: 'contain',
+        filter: `drop-shadow(0 0 4px ${meta.color}66)`
       }}
     />
   );

@@ -166,6 +166,10 @@ export const rustBridge = {
     isTauri
       ? invoke('invite_friend', { summonerId: Number(summonerId) })
       : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
+  kickLobbyMember: (summonerId) =>
+    isTauri
+      ? invoke('kick_lobby_member', { summonerId: Number(summonerId) })
+      : Promise.resolve({ ok: false, message: 'Tryb przeglądarkowy' }),
   sendLobbyChat: (message) =>
     isTauri
       ? invoke('send_lobby_chat', { message: String(message || '') })

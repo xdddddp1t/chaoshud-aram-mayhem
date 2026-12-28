@@ -2189,12 +2189,20 @@ export default function App() {
     };
   }, []);
 
-  // Pause decorative Lobby CSS animations whenever window is hidden / unfocused (~0% idle CPU!)
+  // Pause decorative Lobby CSS animations ONLY when window is actually hidden/minimized/in tray (~0% idle CPU!)
+  // Do NOT freeze animations merely when window loses focus on a 2nd monitor!
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    document.documentElement.classList.toggle('ch-window-idle', !windowActive);
-    return () => document.documentElement.classList.remove('ch-window-idle');
-  }, [windowActive]);
+    const syncHidden = () => {
+      document.documentElement.classList.toggle('ch-window-idle', Boolean(document.hidden));
+    };
+    syncHidden();
+    document.addEventListener('visibilitychange', syncHidden);
+    return () => {
+      document.removeEventListener('visibilitychange', syncHidden);
+      document.documentElement.classList.remove('ch-window-idle');
+    };
+  }, []);
 
   const applySharedBuildFromParty = useCallback(
     (sharedBuild) => {
@@ -3575,12 +3583,11 @@ export default function App() {
                     )}
 
                     {cardsSubView === 'catalog' && (
-                      <div className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-                          <div className="search-wrap" style={{ flex: 1, maxWidth: 300 }}>
-                            <Search size={14} className="search-icon" />
+                      <div className="v43-catalog-shell">
+                        <div className="v31-toolbar v43-catalog-toolbar">
+                          <div className="v31-search" style={{ flex: 1, maxWidth: 280 }}>
+                            <Search size={14} className="v31-search-ico" />
                             <input
-                              className="search-input"
                               placeholder="Szukaj karty..."
                               value={augSearch}
                               onChange={(e) => {
@@ -3589,53 +3596,44 @@ export default function App() {
                               }}
                             />
                           </div>
-                          <button
-                            type="button"
-                            className={`pill-btn ${cardsCatalogFiltersOpen || augRarity !== 'ALL' || augFilter !== 'ALL' ? 'active' : ''}`}
-                            style={{ height: 34, padding: '0 12px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                            onClick={() => setCardsCatalogFiltersOpen((v) => !v)}
-                          >
-                            <SlidersHorizontal size={13} />
-                            <span>
-                              Filtry
-                              {(augRarity !== 'ALL' ? 1 : 0) + (augFilter !== 'ALL' ? 1 : 0) > 0
-                                ? ` (${(augRarity !== 'ALL' ? 1 : 0) + (augFilter !== 'ALL' ? 1 : 0)})`
-                                : ''}
-                            </span>
-                          </button>
-                        </div>
-
-                        {cardsCatalogFiltersOpen && (
-                          <div className="filter-bar" style={{ marginBottom: 0, paddingTop: 10, borderTop: '1px solid var(--border-1)' }}>
-                            {['ALL', 'Prismatic', 'Gold', 'Silver'].map((r) => (
+                          <div className="v43-rarity-chips">
+                            {[
+                              ['ALL', 'Wszystkie'],
+                              ['Prismatic', 'Prismatic'],
+                              ['Gold', 'Gold'],
+                              ['Silver', 'Silver']
+                            ].map(([r, lbl]) => (
                               <button
                                 key={r}
-                                className={`pill-btn ${augRarity === r ? 'active' : ''}`}
+                                type="button"
+                                data-rarity={r !== 'ALL' ? r : undefined}
+                                className={`v43-rarity-chip ${augRarity === r ? 'active' : ''}`}
                                 onClick={() => {
                                   setAugRarity(r);
                                   setAugVisibleLimit(36);
                                 }}
                               >
-                                {r === 'ALL' ? 'Wszystkie' : r}
+                                {lbl}
                               </button>
                             ))}
                             <button
-                              className={`pill-btn ${augFilter === 'MUST' ? 'active' : ''}`}
+                              type="button"
+                              className={`v43-rarity-chip ${augFilter === 'MUST' ? 'active' : ''}`}
                               onClick={() => setAugFilter(augFilter === 'MUST' ? 'ALL' : 'MUST')}
                             >
-                              <Sparkles size={12} style={{ display: 'inline', verticalAlign: '-1px', marginRight: 4 }} />
-                              S+ ({mustHaveAugObjects.length})
+                              <Sparkles size={11} /> S+ ({mustHaveAugObjects.length})
                             </button>
                             <button
-                              className={`pill-btn ${augFilter === 'FAV' ? 'active' : ''}`}
+                              type="button"
+                              className={`v43-rarity-chip ${augFilter === 'FAV' ? 'active' : ''}`}
                               onClick={() => setAugFilter(augFilter === 'FAV' ? 'ALL' : 'FAV')}
                             >
                               ★ ({favoriteAugObjects.length})
                             </button>
                           </div>
-                        )}
+                        </div>
 
-                        <div className="aug-grid">
+                        <div className="aug-grid v43-aug-grid">
                           {filteredAugments.slice(0, augVisibleLimit).map((a) => (
                             <AugmentCard
                               key={a.id}

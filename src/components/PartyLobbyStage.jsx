@@ -50,6 +50,155 @@ function buildPlayAramUrl(riotId, region = 'eune') {
   return `https://playaram.gg/en/profile/${encodeURIComponent(reg)}/${encodeURIComponent(gameName)}%23${encodeURIComponent(tagLine)}`;
 }
 
+/**
+ * v0.43 Real, visibly moving HTML5 Canvas background for Lobby:
+ * Silky flowing Hextech wave ribbons + drifting glowing particles + soft filaments.
+ * Strictly pauses rAF (0% CPU) when hidden/tray/unfocused, reduced-motion, or animationLevel === 'eco'!
+ */
+function LobbyAmbientCanvas({ enabled = true, subtle = false }) {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !enabled) return;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let rafId = 0;
+    let lastFrame = 0;
+    let t = 0;
+    let width = 0;
+    let height = 0;
+
+    const particles = Array.from({ length: subtle ? 18 : 34 }, (_, i) => ({
+      x: (i * 97) % 1000 / 1000,
+      y: (i * 173) % 1000 / 1000,
+      vx: ((i % 7) - 3) * 0.00018 + 0.00008,
+      vy: -0.00022 - (i % 5) * 0.00009,
+      r: 1.5 + (i % 4) * 0.9,
+      hue: i % 3 === 0 ? '#60a5fa' : i % 3 === 1 ? '#a78bfa' : '#38bdf8',
+      phase: i * 0.7
+    }));
+
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      width = Math.max(300, Math.floor(rect.width));
+      height = Math.max(200, Math.floor(rect.height));
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+    };
+    resize();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+    if (ro) ro.observe(canvas);
+
+    const isPaused = () =>
+      document.hidden ||
+      document.documentElement.classList.contains('ch-window-idle') ||
+      document.documentElement.classList.contains('no-ui-motion');
+
+    const draw = (now) => {
+      rafId = requestAnimationFrame(draw);
+      if (isPaused()) return;
+      if (now - lastFrame < 32) return; // cap at ~30fps for silky low-CPU motion
+      lastFrame = now;
+      t += 0.018;
+
+      ctx.clearRect(0, 0, width, height);
+      const alphaMul = subtle ? 0.52 : 1.0;
+
+      // 1. Two flowing silk aurora wave ribbons
+      for (let w = 0; w < 2; w++) {
+        ctx.beginPath();
+        const baseY = height * (w === 0 ? 0.34 : 0.66);
+        const amp = (w === 0 ? 34 : 28) * alphaMul;
+        const speed = w === 0 ? 1.0 : -0.78;
+        ctx.moveTo(0, height);
+        for (let x = 0; x <= width; x += 28) {
+          const nx = x / width;
+          const y =
+            baseY +
+            Math.sin(nx * 4.2 + t * speed) * amp +
+            Math.cos(nx * 7.1 - t * speed * 0.7) * (amp * 0.45);
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(width, height);
+        ctx.closePath();
+        const grad = ctx.createLinearGradient(0, baseY - 60, width, baseY + 120);
+        if (w === 0) {
+          grad.addColorStop(0, `rgba(99, 102, 241, ${0.09 * alphaMul})`);
+          grad.addColorStop(0.5, `rgba(56, 189, 248, ${0.13 * alphaMul})`);
+          grad.addColorStop(1, `rgba(168, 85, 247, ${0.08 * alphaMul})`);
+        } else {
+          grad.addColorStop(0, `rgba(14, 165, 233, ${0.06 * alphaMul})`);
+          grad.addColorStop(0.5, `rgba(139, 92, 246, ${0.11 * alphaMul})`);
+          grad.addColorStop(1, `rgba(56, 189, 248, ${0.05 * alphaMul})`);
+        }
+        ctx.fillStyle = grad;
+        ctx.fill();
+      }
+
+      // 2. Drifting glowing particles + soft connecting filaments
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.y < -0.04) {
+          p.y = 1.04;
+          p.x = (p.x + 0.31) % 1;
+        }
+        if (p.x < -0.04) p.x = 1.04;
+        if (p.x > 1.04) p.x = -0.04;
+
+        const px = p.x * width;
+        const py = p.y * height;
+        const pulse = 0.55 + 0.45 * Math.sin(t * 2.2 + p.phase);
+
+        ctx.beginPath();
+        ctx.arc(px, py, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = p.hue;
+        ctx.globalAlpha = pulse * 0.65 * alphaMul;
+        ctx.fill();
+
+        // Connect nearby particles with subtle constellation lines
+        for (let j = i + 1; j < particles.length; j++) {
+          const q = particles[j];
+          const dx = px - q.x * width;
+          const dy = py - q.y * height;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < 12500) {
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.lineTo(q.x * width, q.y * height);
+            ctx.strokeStyle = '#93c5fd';
+            ctx.globalAlpha = (1 - d2 / 12500) * 0.16 * alphaMul;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+        }
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    rafId = requestAnimationFrame(draw);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      if (ro) ro.disconnect();
+    };
+  }, [enabled, subtle]);
+
+  if (!enabled) return null;
+  return (
+    <canvas
+      ref={canvasRef}
+      className="v43-lobby-canvas"
+      aria-hidden="true"
+    />
+  );
+}
+
 export default function PartyLobbyStage({
   leagueStatus,
   summonerInfo,
@@ -197,10 +346,36 @@ export default function PartyLobbyStage({
     };
   }, [personalProfile]);
 
+  // v0.43 Hard deduplication of lobby teammates by normalized PUUID -> summonerId -> riotId/gameName
+  // Also excludes host's own PUUID/riotId in case LCU briefly omits `isMe` after reconnect/update!
   const otherPartyMembers = useMemo(() => {
     const members = party?.members || [];
-    return members.filter((m) => !m.isMe).slice(0, 4);
-  }, [party]);
+    const myPuuid = String(profile?.puuid || '').trim().toLowerCase();
+    const mySummId = Number(profile?.summonerId || 0);
+    const myRiotNorm = String(myRiotId || '').trim().toLowerCase();
+    const seenPuuids = new Set();
+    const seenSummIds = new Set();
+    const seenNames = new Set();
+    const out = [];
+    for (const m of members) {
+      if (!m || m.isMe) continue;
+      const p = String(m.puuid || '').trim().toLowerCase();
+      const sid = Number(m.summonerId || 0);
+      const rNorm = String(m.riotId || m.gameName || '').trim().toLowerCase();
+      if (myPuuid && p && p === myPuuid) continue;
+      if (mySummId > 0 && sid > 0 && sid === mySummId) continue;
+      if (myRiotNorm && rNorm && rNorm === myRiotNorm) continue;
+      if (p && seenPuuids.has(p)) continue;
+      if (sid > 0 && seenSummIds.has(sid)) continue;
+      if (rNorm && seenNames.has(rNorm)) continue;
+      if (p) seenPuuids.add(p);
+      if (sid > 0) seenSummIds.add(sid);
+      if (rNorm) seenNames.add(rNorm);
+      out.push(m);
+      if (out.length >= 4) break;
+    }
+    return out;
+  }, [party, profile?.puuid, profile?.summonerId, myRiotId]);
 
   // Always place filled teammates closest to the center host card, expanding symmetrically outward:
   // 1st -> Inner Left, 2nd -> Inner Right, 3rd -> Outer Left, 4th -> Outer Right!
@@ -491,6 +666,27 @@ export default function PartyLobbyStage({
               <BrandLogo size={19} />
             </span>
           )}
+          {Boolean(party?.members?.find((m) => m.isMe)?.isLeader) && member.summonerId > 0 && (
+            <button
+              type="button"
+              className="v43-kick-btn"
+              title={`Wyrzuć ${displayName} z poczekalni`}
+              aria-label={`Wyrzuć ${displayName} z poczekalni`}
+              onClick={async (e) => {
+                e.stopPropagation();
+                const res = await rustBridge.kickLobbyMember(member.summonerId);
+                if (onToast) {
+                  onToast(
+                    res?.ok
+                      ? `Wyrzucono ${displayName} z poczekalni.`
+                      : res?.message || 'Nie udało się wyrzucić gracza.'
+                  );
+                }
+              }}
+            >
+              <X size={12} />
+            </button>
+          )}
         </div>
         <div className="party-my-sub">
           {friendTag} · {region}
@@ -555,7 +751,7 @@ export default function PartyLobbyStage({
     <div className="party-lobby-layout">
       {/* LEFT / CENTER: OPEN CINEMATIC 5-SLOT PARTY FORMATION (ZERO NESTED GREY FRAME) */}
       <div className="party-stage-panel party-stage-open">
-        {/* v0.41 Atmospheric Skin-Tinted Aurora + Arcane Grid + Embers (0% CPU when hidden/tray!) */}
+        {/* v0.43 Real Animated Canvas + Skin-Tinted Aurora (0% CPU when hidden/tray/eco!) */}
         <div className="v31-lobby-ambient" aria-hidden="true">
           {myBgSplashUrl && (
             <div
@@ -563,15 +759,14 @@ export default function PartyLobbyStage({
               style={{ backgroundImage: `url(${myBgSplashUrl})` }}
             />
           )}
+          <LobbyAmbientCanvas
+            enabled={settings?.enableUiAnimations !== false && settings?.animationLevel !== 'eco'}
+            subtle={settings?.animationLevel === 'subtle'}
+          />
           <span className="v41-aurora a" />
           <span className="v41-aurora b" />
           <span className="v41-beam" />
           <span className="v41-grid" />
-          <span className="v31-ring" />
-          <span className="v41-ember e1" />
-          <span className="v41-ember e2" />
-          <span className="v41-ember e3" />
-          <span className="v41-ember e4" />
         </div>
         {/* Top Lobby Meta Strip + Ghost Pill for Pokój · Kod + 1-click Ping */}
         <div className="party-stage-top" style={{ position: 'relative' }}>

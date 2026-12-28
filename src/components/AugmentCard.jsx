@@ -32,8 +32,10 @@ const AugmentCard = React.memo(function AugmentCard({
 
   return (
     <div
+      data-rarity={augment.tier || 'Gold'}
       className={[
         'aug-card',
+        'v43-aug-card',
         compact ? 'compact' : '',
         augment.isPicked ? 'picked' : '',
         augment.isFavorite ? 'fav-glow' : '',

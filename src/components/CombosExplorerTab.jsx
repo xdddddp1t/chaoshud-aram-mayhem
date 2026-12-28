@@ -46,10 +46,11 @@ export default function CombosExplorerTab({
     return (
       <div
         key={aug.id}
-        className={`v31-combo-pill ${aug.isPicked ? 'picked' : ''} ${
+        data-rarity={aug.tier || 'Gold'}
+        className={`v31-combo-pill v43-combo-chip ${aug.isPicked ? 'picked' : ''} ${
           aug.isFavorite ? 'fav' : ''
         }`}
-        title={`${disp} (${aug.dynamicTier} · ${aug.score} pkt)`}
+        title={`${disp} (${aug.tier || 'Gold'} · ${aug.dynamicTier} · ${aug.score} pkt)`}
       >
         {aug.icon && <img src={aug.icon} alt="" loading="lazy" />}
         <span className="combo-aug-name">{disp}</span>

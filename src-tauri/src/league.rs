@@ -2675,6 +2675,50 @@ pub async fn lcu_get_friend_preview(
     }
 }
 
+/// Kick a member from the current LoL party lobby (Host only, via LCU API).
+pub async fn lcu_kick_lobby_member(client: &Client, summoner_id: i64) -> LobbyActionResult {
+    if summoner_id <= 0 {
+        return LobbyActionResult {
+            ok: false,
+            message: "Nieprawidłowe ID gracza".to_string(),
+        };
+    }
+    let lock = match read_lockfile() {
+        Some(l) => l,
+        None => {
+            return LobbyActionResult {
+                ok: false,
+                message: "Klient LoL nie jest uruchomiony".to_string(),
+            }
+        }
+    };
+    let url = format!(
+        "{}/lol-lobby/v2/lobby/members/{}/kick",
+        lock.base_url(),
+        summoner_id
+    );
+    match client
+        .post(&url)
+        .header("Authorization", lock.auth_header())
+        .header("Content-Length", "0")
+        .send()
+        .await
+    {
+        Ok(resp) if resp.status().is_success() => LobbyActionResult {
+            ok: true,
+            message: "Wyrzucono gracza z poczekalni.".to_string(),
+        },
+        Ok(resp) => LobbyActionResult {
+            ok: false,
+            message: format_lcu_http_error(resp).await,
+        },
+        Err(e) => LobbyActionResult {
+            ok: false,
+            message: format!("Błąd połączenia z LCU: {}", e),
+        },
+    }
+}
+
 /// Return to party lobby from Post-Game screen.
 /// ONLY starts matchmaking queue when `auto_start_queue` is explicitly `true` (default: `false`!).
 pub async fn lcu_play_again(client: &Client, auto_start_queue: bool) -> LobbyActionResult {

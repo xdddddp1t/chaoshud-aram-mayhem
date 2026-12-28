@@ -704,6 +704,12 @@ function SettingsTab({
                 <span className="v31-setting-title">Animacje i efekty</span>
                 <div className="v31-muted" style={{ fontSize: 11.5, marginTop: 2, lineHeight: 1.35 }}>
                   Wydajność: automatyczna pauza w trayu i po zminimalizowaniu (0% CPU w tle).
+                  {typeof window !== 'undefined' &&
+                    window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches && (
+                      <span style={{ color: '#fbbf24', display: 'block', marginTop: 2 }}>
+                        System Windows ma wyłączone animacje — tryb Pełne/Subtelne w ChaosHub nadpisuje to ustawienie.
+                      </span>
+                    )}
                 </div>
               </div>
               <SegControl

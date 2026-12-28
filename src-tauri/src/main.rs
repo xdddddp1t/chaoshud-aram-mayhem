@@ -40,7 +40,7 @@ use league::{
     lcu_fetch_match_scouting,
     lcu_get_champ_select_chat, lcu_get_champion_bg_skins, lcu_get_friend_preview,
     lcu_get_online_friends, lcu_get_owned_icons, lcu_get_pending_invites,
-    lcu_get_riot_account_details, lcu_honor_player, lcu_invite_friend, lcu_pick_champion,
+    lcu_get_riot_account_details, lcu_honor_player, lcu_invite_friend, lcu_kick_lobby_member, lcu_pick_champion,
     lcu_play_again, lcu_reroll, lcu_respond_friend_request, lcu_respond_party_invite,
     lcu_respond_ready_check, lcu_restart_client_ux, lcu_select_skin, lcu_send_lobby_chat,
     lcu_set_profile_background, lcu_set_profile_icon, lcu_set_spells, lcu_skip_honor,
@@ -758,6 +758,23 @@ async fn invite_friend(
     let client = state.http_client.clone();
     let (auto_acc, auto_pick, fav_keys) = extract_poll_flags(&state);
     let res = lcu_invite_friend(&client, summoner_id).await;
+    if res.ok {
+        let next = poll_league_once(&client, auto_acc, auto_pick, &fav_keys).await;
+        *state.league.lock().unwrap() = next.clone();
+        let _ = app.emit("league:update", next);
+    }
+    Ok(res)
+}
+
+#[tauri::command]
+async fn kick_lobby_member(
+    app: AppHandle,
+    state: State<'_, SharedState>,
+    summoner_id: i64,
+) -> Result<LobbyActionResult, String> {
+    let client = state.http_client.clone();
+    let (auto_acc, auto_pick, fav_keys) = extract_poll_flags(&state);
+    let res = lcu_kick_lobby_member(&client, summoner_id).await;
     if res.ok {
         let next = poll_league_once(&client, auto_acc, auto_pick, &fav_keys).await;
         *state.league.lock().unwrap() = next.clone();
@@ -2205,6 +2222,7 @@ fn main() {
             get_online_friends,
             create_mayhem_lobby,
             invite_friend,
+            kick_lobby_member,
             send_lobby_chat,
             get_pending_invites,
             respond_party_invite,

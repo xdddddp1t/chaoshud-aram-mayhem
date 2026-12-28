@@ -20,6 +20,7 @@ import {
   LogIn,
   LogOut,
   ScanLine,
+  Crown,
   X
 } from 'lucide-react';
 import { DEFAULT_SETTINGS } from '../data/defaultSettings';
@@ -331,7 +332,15 @@ function SettingsTab({
     };
   }, []);
 
-  const set = (key, val) => onUpdateSettings({ ...settings, [key]: val });
+  const [savedFlash, setSavedFlash] = useState(false);
+  const savedTimerRef = useRef(null);
+
+  const set = (key, val) => {
+    onUpdateSettings((prev) => ({ ...(prev || settings), [key]: val }));
+    setSavedFlash(true);
+    if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+    savedTimerRef.current = setTimeout(() => setSavedFlash(false), 1800);
+  };
   const setRisk = (key, val) => {
     if (val && val !== 'off' && !settings.riskAutomationAccepted && onToggleRiskAutomation) {
       onToggleRiskAutomation(key, val);
@@ -479,6 +488,7 @@ function SettingsTab({
     ['appearance', 'Wygląd', Palette],
     ['hud', 'Nakładka HUD', Monitor],
     ['automation', 'Automatyzacja', Zap],
+    ['owner', 'Pokój & Owner', Crown],
     ['advanced', 'Zaawansowane', Sliders],
     ['updates', 'Aktualizacje', RefreshCw],
     ...(settings.developerMode ? [['developer', 'Deweloper', Terminal]] : [])
@@ -510,6 +520,13 @@ function SettingsTab({
             <span>{label}</span>
           </button>
         ))}
+        <div
+          className={`v41-settings-saved-pill ${savedFlash ? 'flash' : ''}`}
+          title="Wszystkie ustawienia zapisują się automatycznie na dysku i przed zamknięciem aplikacji"
+        >
+          <CheckCircle2 size={12} />
+          <span>{savedFlash ? 'Zapisano!' : 'Auto-zapis OK'}</span>
+        </div>
       </aside>
 
       {/* INDEPENDENTLY SCROLLABLE RIGHT PANE (RESETS SCROLLTOP ON TAB SWITCH) */}
@@ -1541,6 +1558,98 @@ function SettingsTab({
             </div>
           </>
         )}
+        {/* 3b. POKÓJ & OWNER (v0.41 HOST CONTROLS) */}
+        {activeCat === 'owner' && (
+          <>
+            <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="v31-row-between">
+                <div>
+                  <div className="v31-title" style={{ fontSize: 14.5 }}>Ustawienia Ownera pokoju</div>
+                  <div className="v31-muted" style={{ fontSize: 12, marginTop: 2 }}>
+                    Domyślne zasady dla automatycznie tworzonego pokoju ChaosHub po założeniu lobby w LoLu.
+                  </div>
+                </div>
+              </div>
+
+              <div className="v31-row-between" style={{ padding: '6px 0', borderBottom: '1px solid var(--border-1)' }}>
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>Domyślny limit miejsc w pokoju</div>
+                  <div className="v31-muted" style={{ fontSize: 11.5 }}>Maksymalna liczba graczy w zsynchronizowanym pokoju party</div>
+                </div>
+                <div style={{ display: 'flex', gap: 5 }}>
+                  {[2, 3, 4, 5].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      className={`pill-btn ${Number(settings.ownerDefaultMaxSlots || 5) === n ? 'active' : ''}`}
+                      style={{ padding: '4px 10px', fontSize: 12 }}
+                      onClick={() => set('ownerDefaultMaxSlots', n)}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {[
+                [
+                  'ownerDefaultEveryoneCanStart',
+                  'Wszyscy w pokoju mogą odpalać kolejkę',
+                  'Domyślnie włącza uprawnienie „Wspólny Lider” dla znajomych w Twoim lobby',
+                  true
+                ],
+                [
+                  'ownerAutoLockRoom',
+                  'Blokuj pokój po zapełnieniu slotów',
+                  'Automatycznie zamyka dołączanie po osiągnięciu limitu graczy',
+                  false
+                ],
+                [
+                  'ownerAllowMemberPings',
+                  'Odbieraj pingi gotowości z pokoju',
+                  'Wyświetla baner i powiadomienie, gdy znajomy kliknie Ping w lobby',
+                  true
+                ],
+                [
+                  'ownerPingSound',
+                  'Dźwięk przy odbiorze Pingu',
+                  'Krótki sygnał dźwiękowy po otrzymaniu pingu w pokoju',
+                  true
+                ],
+                [
+                  'ownerAllowBuildShare',
+                  'Przyjmuj udostępnione buildy z party',
+                  'Pokazuje powiadomienie z przyciskiem 1-kliknięcia „Zastosuj build” od znajomych',
+                  true
+                ]
+              ].map(([key, title, desc, defVal]) => {
+                const isOn = settings[key] !== undefined ? Boolean(settings[key]) : defVal;
+                return (
+                  <div
+                    key={key}
+                    className="v31-row-between"
+                    style={{ padding: '6px 0', borderBottom: '1px solid var(--border-1)' }}
+                  >
+                    <div style={{ paddingRight: 12 }}>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>{title}</div>
+                      <div className="v31-muted" style={{ fontSize: 11.5 }}>{desc}</div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={isOn}
+                      className={`v31-switch ${isOn ? 'on' : ''}`}
+                      onClick={() => set(key, !isOn)}
+                    >
+                      <span className="v31-switch-knob" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+
       </div>
 
       {/* UPDATE PROGRESS MODAL (VARIANT B — ZERO CYAN BORDER) */}

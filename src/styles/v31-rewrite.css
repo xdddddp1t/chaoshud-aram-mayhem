@@ -2617,46 +2617,212 @@ html:not(.overlay-mode) .honor-stage-footer {
 .party-stage-open > .party-stage-top {
   z-index: 40;
 }
-.v31-lobby-ambient .v31-orb {
+/* v0.41 Atmospheric Skin-Tinted Backdrop + Multi-Layer Hextech Aurora + Floating Embers */
+.v31-lobby-ambient .v41-skin-backdrop {
   position: absolute;
-  width: 340px;
-  height: 340px;
-  border-radius: 50%;
+  inset: -16px;
+  background-size: cover;
+  background-position: center 22%;
   opacity: 0.14;
-  will-change: transform;
+  filter: blur(22px) saturate(1.18);
+  mask-image: radial-gradient(ellipse 84% 72% at 50% 44%, #000 18%, transparent 82%);
+  -webkit-mask-image: radial-gradient(ellipse 84% 72% at 50% 44%, #000 18%, transparent 82%);
 }
-.v31-lobby-ambient .v31-orb.a {
-  top: -80px;
-  left: 18%;
-  background: radial-gradient(circle, var(--accent, #818cf8) 0%, transparent 70%);
-  animation: v31OrbDriftA 18s ease-in-out infinite;
+.v31-lobby-ambient .v41-aurora {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(42px);
+  will-change: transform, opacity;
 }
-.v31-lobby-ambient .v31-orb.b {
-  bottom: -110px;
-  right: 16%;
-  background: radial-gradient(circle, #38bdf8 0%, transparent 70%);
-  animation: v31OrbDriftB 22s ease-in-out infinite;
+.v31-lobby-ambient .v41-aurora.a {
+  width: 520px;
+  height: 320px;
+  top: -110px;
+  left: 8%;
+  opacity: 0.22;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--accent, #818cf8) 72%, #38bdf8 28%) 0%, transparent 72%);
+  animation: v31OrbDriftA 19s ease-in-out infinite;
+}
+.v31-lobby-ambient .v41-aurora.b {
+  width: 540px;
+  height: 300px;
+  bottom: -120px;
+  right: 6%;
+  opacity: 0.18;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--accent, #c084fc) 55%, #0ea5e9 45%) 0%, transparent 72%);
+  animation: v31OrbDriftB 24s ease-in-out infinite;
+}
+.v31-lobby-ambient .v41-grid {
+  position: absolute;
+  inset: 0;
+  opacity: 0.045;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.35) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.35) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 75% 70% at 50% 48%, #000 10%, transparent 78%);
+  -webkit-mask-image: radial-gradient(ellipse 75% 70% at 50% 48%, #000 10%, transparent 78%);
 }
 .v31-lobby-ambient .v31-ring {
   position: absolute;
-  top: 52%;
+  top: 50%;
   left: 50%;
-  width: 460px;
-  height: 460px;
+  width: 520px;
+  height: 520px;
   border-radius: 50%;
-  border: 1px dashed rgba(255, 255, 255, 0.05);
+  border: 1px dashed rgba(255, 255, 255, 0.065);
   will-change: transform;
-  animation: v31RingSpin 68s linear infinite;
+  animation: v31RingSpin 72s linear infinite;
 }
+@keyframes v41EmberFloat {
+  0% { transform: translate3d(0, 18px, 0) scale(0.8); opacity: 0; }
+  25% { opacity: 0.52; }
+  75% { opacity: 0.36; }
+  100% { transform: translate3d(14px, -74px, 0) scale(1.1); opacity: 0; }
+}
+.v31-lobby-ambient .v41-ember {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent, #93c5fd);
+  box-shadow: 0 0 10px var(--accent, #93c5fd);
+  will-change: transform, opacity;
+  animation: v41EmberFloat 11s ease-in-out infinite;
+}
+.v31-lobby-ambient .v41-ember.e1 { left: 22%; bottom: 18%; animation-duration: 10s; animation-delay: 0s; }
+.v31-lobby-ambient .v41-ember.e2 { left: 46%; bottom: 12%; animation-duration: 13s; animation-delay: 2.5s; }
+.v31-lobby-ambient .v41-ember.e3 { left: 68%; bottom: 20%; animation-duration: 11.5s; animation-delay: 5s; }
+.v31-lobby-ambient .v41-ember.e4 { left: 82%; bottom: 15%; animation-duration: 14s; animation-delay: 7.5s; }
+
 /* Pause ALL decorative animations when window is hidden / unfocused / reduced motion -> ~0% CPU! */
 @media (prefers-reduced-motion: reduce) {
-  .v31-lobby-ambient * {
+  .v31-lobby-ambient *,
+  .keep-pane-active,
+  .keep-pane-active-flex,
+  .shared-room-popover,
+  .v31-modal {
+    animation: none !important;
     animation-play-state: paused !important;
+    transition: none !important;
   }
 }
-html.ch-window-idle .v31-lobby-ambient .v31-orb,
-html.ch-window-idle .v31-lobby-ambient .v31-ring {
+html.ch-window-idle .v31-lobby-ambient *,
+html.no-ui-motion .v31-lobby-ambient * {
   animation-play-state: paused !important;
+}
+
+/* v0.41 Sidebar Bottom Dock: Enlarged Settings above divider + Single Avatar */
+.rail-dock-sep {
+  display: block;
+  width: 24px;
+  height: 1px;
+  margin: 2px auto;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 99px;
+}
+.rail-single-avatar-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.rail-single-avatar-btn:hover {
+  transform: scale(1.06);
+  border-color: var(--accent, #f2f3f5);
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.12);
+}
+.rail-single-avatar-btn.connected {
+  border-color: rgba(52, 211, 153, 0.65);
+}
+.rail-single-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* v0.41 Live Lobby Ping Banner & Button */
+@keyframes v41PingPop {
+  0% { opacity: 0; transform: translateY(-4px) scale(0.95); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.v41-ping-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  animation: v41PingPop 0.18s ease-out;
+}
+.v41-ping-btn:hover {
+  border-color: rgba(251, 191, 36, 0.55) !important;
+  color: #fde68a !important;
+}
+
+/* v0.41 Settings Auto-Save Pill & Smooth Tab / Modal / Popover Transitions */
+.v41-settings-saved-pill {
+  margin-top: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3, #949ba4);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+}
+.v41-settings-saved-pill.flash {
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(16, 185, 129, 0.12);
+}
+
+@keyframes v41FadeSlideIn {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.keep-pane-active,
+.keep-pane-active-flex {
+  animation: v41FadeSlideIn 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.shared-room-popover,
+.v31-modal {
+  animation: v41FadeSlideIn 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* v0.41 Crisp Baza & Settings Card Polish (clean, airy, non-clunky) */
+.v31-card {
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.v31-card:hover {
+  border-color: rgba(255, 255, 255, 0.13);
+}
+.aug-card,
+.champ-card,
+.item-card {
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.aug-card:hover,
+.champ-card:hover,
+.item-card:hover {
+  transform: translateY(-2px);
 }
 
 /* Profile Contrast, Density & Clickable 5v5 Match Rows */

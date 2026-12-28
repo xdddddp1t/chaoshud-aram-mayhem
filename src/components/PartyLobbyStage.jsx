@@ -545,13 +545,24 @@ export default function PartyLobbyStage({
     <div className="party-lobby-layout">
       {/* LEFT / CENTER: OPEN CINEMATIC 5-SLOT PARTY FORMATION (ZERO NESTED GREY FRAME) */}
       <div className="party-stage-panel party-stage-open">
-        {/* Subtle GPU-only ambient light loop (auto-pauses via html.ch-window-idle -> ~0% idle CPU) */}
+        {/* v0.41 Atmospheric Skin-Tinted Aurora + Arcane Grid + Embers (0% CPU when hidden/tray!) */}
         <div className="v31-lobby-ambient" aria-hidden="true">
-          <span className="v31-orb a" />
-          <span className="v31-orb b" />
+          {myBgSplashUrl && (
+            <div
+              className="v41-skin-backdrop"
+              style={{ backgroundImage: `url(${myBgSplashUrl})` }}
+            />
+          )}
+          <span className="v41-aurora a" />
+          <span className="v41-aurora b" />
+          <span className="v41-grid" />
           <span className="v31-ring" />
+          <span className="v41-ember e1" />
+          <span className="v41-ember e2" />
+          <span className="v41-ember e3" />
+          <span className="v41-ember e4" />
         </div>
-        {/* Top Lobby Meta Strip + Ghost Pill for Pokój · Kod */}
+        {/* Top Lobby Meta Strip + Ghost Pill for Pokój · Kod + 1-click Ping */}
         <div className="party-stage-top" style={{ position: 'relative' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span
@@ -568,9 +579,26 @@ export default function PartyLobbyStage({
                 Grupa {party.members.length}/5
               </span>
             )}
+            {sharedRoomCtrl?.lastPing && (
+              <span className="v41-ping-banner" role="status">
+                <Bell size={11} />
+                <span>Ping: {sharedRoomCtrl.lastPing.byLabel}</span>
+              </span>
+            )}
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            {sharedRoom && (
+              <button
+                type="button"
+                className="party-ghost-pill v41-ping-btn"
+                onClick={() => sharedRoomCtrl?.onAction && sharedRoomCtrl.onAction('ping')}
+                title="Wyślij Ping do wszystkich w pokoju"
+              >
+                <Bell size={12} />
+                <span>Ping</span>
+              </button>
+            )}
             <button
               type="button"
               className={`party-ghost-pill ${sharedRoomPopoverOpen || sharedRoom ? 'active' : ''}`}

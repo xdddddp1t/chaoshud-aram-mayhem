@@ -67,6 +67,13 @@ export const DEFAULT_SETTINGS = {
   developerMode: false,
   allowUpdateInMatch: false,
   betaUpdateChannel: false,
+  // v0.41 Owner / Host Party Room Settings
+  ownerDefaultMaxSlots: 5,
+  ownerDefaultEveryoneCanStart: true,
+  ownerAutoLockRoom: false,
+  ownerAllowMemberPings: true,
+  ownerAllowBuildShare: true,
+  ownerPingSound: true,
   // ChaosHub v0.31 Variant B (Discord x Cinematic Art) Theme & Appearance Tokens
   uiSkin: 'obsidian',
   surfacePreset: 'cinematic', // 'cinematic' | 'oled_black' | 'elevated_slate' | 'outbound' | 'custom'

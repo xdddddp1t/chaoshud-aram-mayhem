@@ -675,19 +675,49 @@ export default function App() {
     });
   }, []);
 
-  const updateSettings = useCallback((next) => {
-    setSettings(next);
+  const updateSettings = useCallback((nextOrUpdater) => {
+    const base = settingsRef.current || DEFAULT_SETTINGS;
+    const rawNext =
+      typeof nextOrUpdater === 'function' ? nextOrUpdater(base) : nextOrUpdater;
+    if (!rawNext || typeof rawNext !== 'object') return;
+    const merged = { ...DEFAULT_SETTINGS, ...base, ...rawNext };
+    // Synchronously update ref BEFORE async state flush so rapid toggles never overwrite each other!
+    settingsRef.current = merged;
+    setSettings(merged);
     try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(merged));
     } catch (_) {}
     if (rustBridge.isDesktop) {
-      rustBridge.saveAppConfig(next);
-      rustBridge.setAutoAcceptMatch(Boolean(next.autoAcceptMatch));
+      rustBridge.saveAppConfig(merged).catch?.(() => {});
+      rustBridge.setAutoAcceptMatch(Boolean(merged.autoAcceptMatch));
       rustBridge.setAutoPickConfig(
-        Boolean(next.autoPickFavorites),
-        next.favoriteChampionKeys || []
+        Boolean(merged.autoPickFavorites),
+        merged.favoriteChampionKeys || []
       );
     }
+  }, []);
+
+  // Guarantee settings are flushed to disk on window close / tray hide so changes are NEVER lost
+  useEffect(() => {
+    const flushSettings = () => {
+      const cur = settingsRef.current;
+      if (!cur) return;
+      try {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(cur));
+      } catch (_) {}
+      if (rustBridge.isDesktop) {
+        rustBridge.saveAppConfig(cur).catch?.(() => {});
+      }
+    };
+    const onVis = () => {
+      if (document.hidden) flushSettings();
+    };
+    window.addEventListener('beforeunload', flushSettings);
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.removeEventListener('beforeunload', flushSettings);
+      document.removeEventListener('visibilitychange', onVis);
+    };
   }, []);
 
   const handleToggleRiskAutomation = useCallback(
@@ -2120,6 +2150,8 @@ export default function App() {
   const [sharedRoomReady, setSharedRoomReady] = useState(true);
   const [sharedRoomBusy, setSharedRoomBusy] = useState(false);
   const [sharedRoomAutoHash, setSharedRoomAutoHash] = useState('');
+  const [lastRoomPing, setLastRoomPing] = useState(null);
+  const lastRoomPingTimerRef = useRef(null);
   const [availableUpdateVersion, setAvailableUpdateVersion] = useState(null);
   const sharedRoomGenRef = useRef(0);
   const sharedRoomSeqRef = useRef(0);
@@ -2296,17 +2328,35 @@ export default function App() {
         const act = room.lastAction;
         if (act && act.bySlot !== room.mySlot) {
           if (act.type === 'ping') {
-            showToast(`Wspólny Lider: Ping od slotu #${act.bySlot} — gotowi do gry!`);
+            const curCfg = settingsRef.current || DEFAULT_SETTINGS;
+            if (curCfg.ownerAllowMemberPings !== false) {
+              const sender = act.byLabel || `Slot #${act.bySlot}`;
+              if (curCfg.ownerPingSound !== false) {
+                playSoftNotify(curCfg.soundEffects, true, curCfg.soundVolume);
+              }
+              showToast(`🔔 Ping od ${sender} — gotowi do gry!`);
+              setLastRoomPing({ bySlot: act.bySlot, byLabel: sender, ts: Date.now() });
+              if (lastRoomPingTimerRef.current) clearTimeout(lastRoomPingTimerRef.current);
+              lastRoomPingTimerRef.current = setTimeout(() => setLastRoomPing(null), 6500);
+              pushNotification({
+                title: `Ping w pokoju (${sender})`,
+                body: 'Znajomy pingnął lobby — sprawdź gotowość do gry!',
+                tone: 'accent',
+                ttlMs: 8000
+              });
+            }
           } else if (act.type === 'share_build' && act.build?.championId) {
-            const sender = act.byLabel || `Slot #${act.bySlot}`;
-            pushNotification({
-              title: `${sender} udostępnił build (${act.build.championName || act.build.championId})`,
-              body: act.build.name || 'Własny build z party',
-              tone: 'accent',
-              ttlMs: 22000,
-              actionLabel: 'Zastosuj build',
-              onAction: () => applySharedBuildFromParty(act.build)
-            });
+            if (settingsRef.current?.ownerAllowBuildShare !== false) {
+              const sender = act.byLabel || `Slot #${act.bySlot}`;
+              pushNotification({
+                title: `${sender} udostępnił build (${act.build.championName || act.build.championId})`,
+                body: act.build.name || 'Własny build z party',
+                tone: 'accent',
+                ttlMs: 22000,
+                actionLabel: 'Zastosuj build',
+                onAction: () => applySharedBuildFromParty(act.build)
+              });
+            }
           } else if (act.type === 'start_queue' || act.type === 'stop_queue') {
             const curLg = leagueStatusRef.current;
             const amLolLeader = Boolean(curLg?.partyLobby?.members?.find((m) => m.isMe)?.isLeader);
@@ -2506,7 +2556,20 @@ export default function App() {
           const amLolLeader = Boolean(curLg?.partyLobby?.members?.find((m) => m.isMe)?.isLeader);
           if (amLolLeader && curLg?.partyLobby) handleToggleQueue(actionType === 'start_queue');
         }
-        if (actionType === 'ping') showToast('Wysłano Ping do pokoju!');
+        if (actionType === 'ping') {
+          const curCfg = settingsRef.current || DEFAULT_SETTINGS;
+          if (curCfg.ownerPingSound !== false) {
+            playSoftTap(curCfg.soundEffects, curCfg.soundVolume);
+          }
+          setLastRoomPing({
+            bySlot: res.room.mySlot,
+            byLabel: myRoomProfileRef.current?.label || 'Ty',
+            ts: Date.now()
+          });
+          if (lastRoomPingTimerRef.current) clearTimeout(lastRoomPingTimerRef.current);
+          lastRoomPingTimerRef.current = setTimeout(() => setLastRoomPing(null), 4500);
+          showToast('🔔 Wysłano Ping do pokoju!');
+        }
       } else if (res?.denied) {
         showToast(res?.message || 'Brak uprawnień do tej akcji.');
       }
@@ -2563,60 +2626,79 @@ export default function App() {
   }, [persistRoomSession, showToast]);
 
   // Auto-sync into a code-free room keyed by LCU `partyId` hash whenever in a LoL party lobby!
-  // Room persists cleanly across Lobby -> Champ Select -> InGame -> EOG -> Lobby until the player switches lobby or leaves.
+  // Automatically creates a room when hosting a LoL lobby and auto-joins anyone with ChaosHub who enters that lobby.
+  // Includes automatic retry every 5s if initial RPC fails, and resets cleanly on lobby exit.
   const currentPartyHash = leagueStatus?.partyLobby?.partyHash || '';
   useEffect(() => {
+    if (!currentPartyHash && (leagueStatus.phase === 'idle' || leagueStatus.phase === 'offline')) {
+      autoSyncAttemptedHashRef.current = '';
+      return;
+    }
     if (!rustBridge.isDesktop || !leagueStatus.connected || !currentPartyHash) return;
     if (sharedRoomAutoHashRef.current === currentPartyHash && sharedRoomCodeRef.current && sharedRoomTokenRef.current) {
       return;
     }
-    if (autoSyncAttemptedHashRef.current === currentPartyHash) return;
-    autoSyncAttemptedHashRef.current = currentPartyHash;
 
     let alive = true;
-    const gen = ++sharedRoomGenRef.current;
-    const prof = myRoomProfileRef.current;
-    const existingTok =
-      sharedRoomAutoHashRef.current === currentPartyHash ? sharedRoomTokenRef.current : null;
+    let retryTimer = null;
 
-    rustBridge
-      .partyRoomSyncLobby(
-        currentPartyHash,
-        prof.label,
-        5,
-        false,
-        prof.avatarUrl,
-        prof.riotName,
-        existingTok,
-        prof.bgSkinId
-      )
-      .then((res) => {
-        if (!alive || gen !== sharedRoomGenRef.current) return;
-        if (res?.ok && res.room) {
-          const tok = res.room.memberToken || existingTok || '';
-          sharedRoomSeqRef.current = Number(res.room.actionSeq || 0);
-          sharedRoomTokenRef.current = tok;
-          sharedRoomCodeRef.current = res.room.code || '';
-          sharedRoomAutoHashRef.current = currentPartyHash;
-          setSharedRoomAutoHash(currentPartyHash);
-          setSharedRoomToken(tok);
-          setSharedRoomReady(true);
-          setSharedRoom(res.room);
-          persistRoomSession(res.room.code, tok, sharedRoomSeqRef.current, true);
-        } else {
+    const attemptSync = () => {
+      if (!alive) return;
+      if (sharedRoomAutoHashRef.current === currentPartyHash && sharedRoomCodeRef.current && sharedRoomTokenRef.current) {
+        return;
+      }
+      autoSyncAttemptedHashRef.current = currentPartyHash;
+      const gen = ++sharedRoomGenRef.current;
+      const prof = myRoomProfileRef.current;
+      const curCfg = settingsRef.current || DEFAULT_SETTINGS;
+      const maxSlots = Math.max(2, Math.min(5, Number(curCfg.ownerDefaultMaxSlots || 5)));
+      const everyoneStart = curCfg.ownerDefaultEveryoneCanStart !== false;
+      const existingTok =
+        sharedRoomAutoHashRef.current === currentPartyHash ? sharedRoomTokenRef.current : null;
+
+      rustBridge
+        .partyRoomSyncLobby(
+          currentPartyHash,
+          prof.label,
+          maxSlots,
+          everyoneStart,
+          prof.avatarUrl,
+          prof.riotName,
+          existingTok,
+          prof.bgSkinId
+        )
+        .then((res) => {
+          if (!alive || gen !== sharedRoomGenRef.current) return;
+          if (res?.ok && res.room) {
+            const tok = res.room.memberToken || existingTok || '';
+            sharedRoomSeqRef.current = Number(res.room.actionSeq || 0);
+            sharedRoomTokenRef.current = tok;
+            sharedRoomCodeRef.current = res.room.code || '';
+            sharedRoomAutoHashRef.current = currentPartyHash;
+            setSharedRoomAutoHash(currentPartyHash);
+            setSharedRoomToken(tok);
+            setSharedRoomReady(true);
+            setSharedRoom(res.room);
+            persistRoomSession(res.room.code, tok, sharedRoomSeqRef.current, true);
+          } else {
+            autoSyncAttemptedHashRef.current = '';
+            retryTimer = setTimeout(attemptSync, 5000);
+          }
+        })
+        .catch(() => {
+          if (!alive) return;
           autoSyncAttemptedHashRef.current = '';
-        }
-      })
-      .catch(() => {
-        if (autoSyncAttemptedHashRef.current === currentPartyHash) {
-          autoSyncAttemptedHashRef.current = '';
-        }
-      });
+          retryTimer = setTimeout(attemptSync, 5000);
+        });
+    };
+
+    attemptSync();
 
     return () => {
       alive = false;
+      if (retryTimer) clearTimeout(retryTimer);
     };
-  }, [leagueStatus.connected, currentPartyHash, persistRoomSession]);
+  }, [leagueStatus.connected, leagueStatus.phase, currentPartyHash, persistRoomSession]);
 
   // Immediately push fresh Discord avatarUrl / Riot name to active Shared Room whenever profile updates
   useEffect(() => {
@@ -2646,6 +2728,7 @@ export default function App() {
       myReady: sharedRoomReady,
       busy: sharedRoomBusy,
       isAutoSynced: Boolean(sharedRoomAutoHash && sharedRoom?.code),
+      lastPing: lastRoomPing,
       onCreate: handleCreateSharedRoom,
       onJoin: handleJoinSharedRoom,
       onAction: handleSharedRoomAction,
@@ -3044,8 +3127,24 @@ export default function App() {
           </nav>
         </div>
 
-        {/* BOTTOM DOCK: PATCH 16.24 + DISCORD & LOL MINI ICONS + SETTINGS SQUIRCLE + STATUS DOT */}
+        {/* BOTTOM DOCK (v0.41): SETTINGS ABOVE DIVIDER + PATCH BADGE + SINGLE AVATAR + STATUS DOT */}
         <div className="rail-bottom-dock">
+          <button
+            type="button"
+            data-tip={availableUpdateVersion ? `Ustawienia · Nowa wersja v${availableUpdateVersion}` : 'Ustawienia'}
+            title={availableUpdateVersion ? `Ustawienia — dostępna aktualizacja v${availableUpdateVersion}` : 'Ustawienia'}
+            className={`vodka-nav-tab discord-squircle rail-settings-btn ${activeTab === 'settings' ? 'active' : ''}`}
+            onClick={() => setActiveTab('settings')}
+            style={{ position: 'relative' }}
+          >
+            <span className="vodka-nav-inner">
+              <SlidersHorizontal size={21} className="vodka-nav-icon" />
+            </span>
+            {availableUpdateVersion && <span className="rail-update-dot" aria-label={`Dostępna aktualizacja v${availableUpdateVersion}`} />}
+          </button>
+
+          <span className="rail-dock-sep" aria-hidden="true" />
+
           <button
             type="button"
             data-tip={`Patch ARAM ${patchBadgeShort}`}
@@ -3056,62 +3155,30 @@ export default function App() {
             {patchBadgeShort}
           </button>
 
-          <div className="rail-mini-pair">
-            <button
-              type="button"
-              data-tip={
-                settings.discordUser
-                  ? `Discord: ${settings.discordUser.globalName || settings.discordUser.username}`
-                  : 'Discord · Status & Logowanie'
-              }
-              title={
-                settings.discordUser
-                  ? `Discord: ${settings.discordUser.globalName || settings.discordUser.username}`
-                  : 'Discord · Status & Logowanie'
-              }
-              className={`rail-mini-pair-btn ${settings.discordUser || settings.discordRpcEnabled ? 'connected' : ''}`}
-              onClick={() => {
-                setActiveTab('settings');
-                setSettingsSubView('general');
-                setSettingsNavReq({ cat: 'integrations', seq: Date.now() });
-              }}
-            >
-              {settings.discordUser?.avatarUrl ? (
-                <img src={settings.discordUser.avatarUrl} alt="Discord" className="rail-mini-img" />
-              ) : (
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z" />
-                </svg>
-              )}
-            </button>
-
-            <button
-              type="button"
-              data-tip={`LoL: ${sidebarRiotName} (${sidebarRegion})`}
-              title={`Profil LoL: ${sidebarRiotName} (${sidebarRegion})`}
-              className={`rail-mini-pair-btn ${leagueStatus.connected ? 'connected' : ''}`}
-              onClick={() => setActiveTab('history')}
-            >
-              <img
-                src={getProfileIconUrl(sidebarIconId)}
-                alt="LoL"
-                className="rail-mini-img"
-              />
-            </button>
-          </div>
-
           <button
             type="button"
-            data-tip={availableUpdateVersion ? `Ustawienia · Nowa wersja v${availableUpdateVersion}` : 'Ustawienia'}
-            title={availableUpdateVersion ? `Ustawienia — dostępna aktualizacja v${availableUpdateVersion}` : 'Ustawienia'}
-            className={`vodka-nav-tab discord-squircle rail-settings-btn ${activeTab === 'settings' ? 'active' : ''}`}
-            onClick={() => setActiveTab('settings')}
-            style={{ position: 'relative' }}
+            data-tip={
+              settings.discordUser?.avatarUrl
+                ? `${settings.discordUser.globalName || settings.discordUser.username} · ${sidebarRiotName} (${sidebarRegion})`
+                : `Profil LoL: ${sidebarRiotName} (${sidebarRegion})`
+            }
+            title={
+              settings.discordUser?.avatarUrl
+                ? `${settings.discordUser.globalName || settings.discordUser.username} · ${sidebarRiotName} (${sidebarRegion})`
+                : `Profil LoL: ${sidebarRiotName} (${sidebarRegion})`
+            }
+            className={`rail-single-avatar-btn ${leagueStatus.connected || settings.discordUser ? 'connected' : ''}`}
+            onClick={() => setActiveTab('history')}
           >
-            <span className="vodka-nav-inner">
-              <SlidersHorizontal size={17} className="vodka-nav-icon" />
-            </span>
-            {availableUpdateVersion && <span className="rail-update-dot" aria-label={`Dostępna aktualizacja v${availableUpdateVersion}`} />}
+            <img
+              src={settings.discordUser?.avatarUrl || getProfileIconUrl(sidebarIconId)}
+              alt={settings.discordUser?.avatarUrl ? 'Avatar' : 'LoL'}
+              className="rail-single-avatar-img"
+              onError={(e) => {
+                e.currentTarget.onerror = null;
+                e.currentTarget.src = getProfileIconUrl(sidebarIconId);
+              }}
+            />
           </button>
 
           <button

@@ -55,7 +55,8 @@ export default function PartyLobbyStage({
   onPreviewMatchLayout,
   onPreviewChampSelect,
   onPreviewHonor,
-  onToast
+  onToast,
+  sharedRoomCtrl = null
 }) {
   const [onlineFriends, setOnlineFriends] = useState([]);
   const [loadingFriends, setLoadingFriends] = useState(false);
@@ -66,17 +67,16 @@ export default function PartyLobbyStage({
   const [sendingChat, setSendingChat] = useState(false);
   const searchInputRef = useRef(null);
 
-  // Shared Party Room ("Wspólny Lider") state (ephemeral, memory-only token, zero PII!)
+  // Shared Party Room ("Wspólny Lider") UI popover state — actual room state & keepalive polling live in App.jsx
+  // so the room persists across Lobby -> Champ Select -> InGame -> EOG -> Lobby until all members leave!
   const [sharedRoomPopoverOpen, setSharedRoomPopoverOpen] = useState(false);
-  const [sharedRoom, setSharedRoom] = useState(null);
-  const [roomToken, setRoomToken] = useState('');
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [roomMaxSlots, setRoomMaxSlots] = useState(5);
   const [roomEveryoneStart, setRoomEveryoneStart] = useState(true);
-  const [roomBusy, setRoomBusy] = useState(false);
-  const [myRoomReady, setMyRoomReady] = useState(true);
-  const lastHandledSeqRef = useRef(0);
-  const lastBtnActionAtRef = useRef(0);
+
+  const sharedRoom = sharedRoomCtrl?.room || null;
+  const myRoomReady = Boolean(sharedRoomCtrl?.myReady);
+  const roomBusy = Boolean(sharedRoomCtrl?.busy);
 
   const [myBgSplashUrl, setMyBgSplashUrl] = useState(null);
 
@@ -221,150 +221,28 @@ export default function PartyLobbyStage({
     [settings, onUpdateSettings, onToast]
   );
 
-  // Shared Party Room ("Wspólny Lider") handlers
-  const mySafeAlias = useMemo(() => {
-    const cleaned = String(myName || 'Gracz')
-      .replace(/[^A-Za-z0-9 ._-]/g, '')
-      .trim()
-      .slice(0, 16);
-    return cleaned || 'Gracz';
-  }, [myName]);
-
-  const applyRoomSnapshot = useCallback(
-    (room) => {
-      if (!room) return;
-      setSharedRoom(room);
-      if (room.actionSeq > lastHandledSeqRef.current) {
-        lastHandledSeqRef.current = room.actionSeq;
-        const act = room.lastAction;
-        if (act && act.bySlot !== room.mySlot) {
-          if (act.type === 'ping') {
-            onToast && onToast(`Wspólny Lider: Ping od slotu #${act.bySlot} — gotowi do gry!`);
-          } else if (act.type === 'start_queue' || act.type === 'stop_queue') {
-            const amLolLeader = Boolean(party?.members?.find((m) => m.isMe)?.isLeader);
-            if (amLolLeader && onToggleQueue && leagueStatus?.phase === 'lobby') {
-              onToggleQueue(act.type === 'start_queue');
-              onToast &&
-                onToast(
-                  act.type === 'start_queue'
-                    ? `Slot #${act.bySlot} uruchomił szukanie meczu!`
-                    : `Slot #${act.bySlot} anulował kolejkę.`
-                );
-            }
-          }
-        }
-      }
-    },
-    [party, onToggleQueue, leagueStatus?.phase, onToast]
-  );
-
-  // Poll Shared Party Room every 1.6s ONLY while joined (0 background load when unused!)
-  useEffect(() => {
-    if (!sharedRoom?.code || !roomToken || !rustBridge.isDesktop) return;
-    let alive = true;
-    const poll = async () => {
-      if (!alive || document.hidden) return;
-      const res = await rustBridge.partyRoomPoll(sharedRoom.code, roomToken, null, null);
-      if (!alive) return;
-      if (res?.ok && res.room) {
-        applyRoomSnapshot(res.room);
-      } else if (res?.denied) {
-        setSharedRoom(null);
-        setRoomToken('');
-        onToast && onToast('Sesja pokoju Wspólnego Lidera wygasła lub została zamknięta.');
-      }
-    };
-    const id = setInterval(poll, 1600);
-    return () => {
-      alive = false;
-      clearInterval(id);
-    };
-  }, [sharedRoom?.code, roomToken, applyRoomSnapshot, onToast]);
-
-  const handleCreateSharedRoom = async () => {
-    if (roomBusy) return;
-    setRoomBusy(true);
-    try {
-      const res = await rustBridge.partyRoomCreate(mySafeAlias, roomMaxSlots, roomEveryoneStart);
-      if (res?.ok && res.room) {
-        lastHandledSeqRef.current = res.room.actionSeq || 0;
-        setRoomToken(res.room.memberToken || '');
-        setMyRoomReady(true);
-        setSharedRoom(res.room);
-        onToast && onToast(`Utworzono pokój Wspólnego Lidera: ${res.room.code}`);
-      } else {
-        onToast && onToast(res?.message || 'Nie udało się utworzyć pokoju.');
-      }
-    } finally {
-      setRoomBusy(false);
-    }
-  };
+  // Shared Party Room ("Wspólny Lider") actions — delegated to App.jsx persistent controller
+  const handleCreateSharedRoom = () =>
+    sharedRoomCtrl?.onCreate && sharedRoomCtrl.onCreate(roomMaxSlots, roomEveryoneStart);
 
   const handleJoinSharedRoom = async (e) => {
     if (e) e.preventDefault();
-    const clean = joinCodeInput.trim().toUpperCase();
-    if (roomBusy || clean.length !== 6) {
-      onToast && onToast('Wpisz 6-znakowy kod pokoju (np. CH40SH).');
-      return;
-    }
-    setRoomBusy(true);
-    try {
-      const res = await rustBridge.partyRoomJoin(clean, mySafeAlias);
-      if (res?.ok && res.room) {
-        lastHandledSeqRef.current = res.room.actionSeq || 0;
-        setRoomToken(res.room.memberToken || '');
-        setMyRoomReady(false);
-        setSharedRoom(res.room);
-        setJoinCodeInput('');
-        onToast && onToast(`Dołączono do pokoju ${res.room.code} (Slot #${res.room.mySlot})!`);
-      } else {
-        onToast && onToast(res?.message || 'Nie można dołączyć do pokoju.');
-      }
-    } finally {
-      setRoomBusy(false);
-    }
+    if (!sharedRoomCtrl?.onJoin) return;
+    const ok = await sharedRoomCtrl.onJoin(joinCodeInput);
+    if (ok) setJoinCodeInput('');
   };
 
-  const handleSharedRoomAction = async (actionType) => {
-    if (!sharedRoom?.code || !roomToken || Date.now() - lastBtnActionAtRef.current < 400) return;
-    lastBtnActionAtRef.current = Date.now();
-    const res = await rustBridge.partyRoomAction(sharedRoom.code, roomToken, actionType);
-    if (res?.ok && res.room) {
-      applyRoomSnapshot(res.room);
-      if ((actionType === 'start_queue' || actionType === 'stop_queue') && onToggleQueue && party) {
-        const amLolLeader = Boolean(party?.members?.find((m) => m.isMe)?.isLeader);
-        if (amLolLeader) onToggleQueue(actionType === 'start_queue');
-      }
-      if (actionType === 'ping') {
-        onToast && onToast('Wysłano Ping do pokoju!');
-      }
-    } else if (res?.denied) {
-      onToast && onToast(res?.message || 'Brak uprawnień do tej akcji.');
-    }
-  };
+  const handleSharedRoomAction = (actionType) =>
+    sharedRoomCtrl?.onAction && sharedRoomCtrl.onAction(actionType);
 
-  const handleToggleSharedReady = async () => {
-    if (!sharedRoom?.code || !roomToken) return;
-    const nextReady = !myRoomReady;
-    setMyRoomReady(nextReady);
-    const res = await rustBridge.partyRoomPoll(sharedRoom.code, roomToken, nextReady, null);
-    if (res?.ok && res.room) applyRoomSnapshot(res.room);
-  };
+  const handleToggleSharedReady = () =>
+    sharedRoomCtrl?.onToggleReady && sharedRoomCtrl.onToggleReady();
 
-  const handleConfigureSharedRoom = async (patch) => {
-    if (!sharedRoom?.code || !roomToken || !sharedRoom.isLeader) return;
-    const res = await rustBridge.partyRoomConfigure(sharedRoom.code, roomToken, patch);
-    if (res?.ok && res.room) applyRoomSnapshot(res.room);
-  };
+  const handleConfigureSharedRoom = (patch) =>
+    sharedRoomCtrl?.onConfigure && sharedRoomCtrl.onConfigure(patch);
 
-  const handleLeaveSharedRoom = async () => {
-    if (sharedRoom?.code && roomToken) {
-      await rustBridge.partyRoomLeave(sharedRoom.code, roomToken);
-    }
-    setSharedRoom(null);
-    setRoomToken('');
-    lastHandledSeqRef.current = 0;
-  };
+  const handleLeaveSharedRoom = () =>
+    sharedRoomCtrl?.onLeave && sharedRoomCtrl.onLeave();
 
   const filteredFriends = useMemo(() => {
     const q = friendSearch.trim().toLowerCase();
@@ -460,7 +338,45 @@ export default function PartyLobbyStage({
       );
     }
     const preview = friendPreviews[member.summonerId];
-    const playUrl = buildPlayAramUrl(member.riotId, region.toLowerCase());
+    const matchedFriend = onlineFriends.find(
+      (f) =>
+        (member.summonerId && Number(f.summonerId) === Number(member.summonerId)) ||
+        (member.puuid && f.puuid && f.puuid === member.puuid)
+    );
+    const isPlaceholderName = !member.gameName || /^Gracz\s*#\d+$/i.test(member.gameName.trim());
+    const resolvedRiotId =
+      (member.riotId && member.riotId.includes('#') ? member.riotId : null) ||
+      (matchedFriend?.riotId && matchedFriend.riotId.includes('#') ? matchedFriend.riotId : null) ||
+      member.riotId ||
+      '';
+    const baseNick =
+      (!isPlaceholderName && member.gameName) ||
+      matchedFriend?.gameName ||
+      (resolvedRiotId ? resolvedRiotId.split('#')[0] : '') ||
+      '';
+
+    // Match friend with ChaosHub Shared Room presence to display their Discord avatar & name!
+    const otherRoomMembers = (sharedRoom?.members || []).filter((rm) => !rm.isSelf);
+    const normStr = (s) =>
+      String(s || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '');
+    const baseNorm = normStr(baseNick);
+    let matchedRoomMember =
+      (baseNorm &&
+        otherRoomMembers.find(
+          (rm) => normStr(rm.riotName) === baseNorm || normStr(rm.label) === baseNorm
+        )) ||
+      null;
+    if (!matchedRoomMember && otherPartyMembers.length === 1 && otherRoomMembers.length === 1) {
+      matchedRoomMember = otherRoomMembers[0];
+    }
+
+    const displayName =
+      baseNick || matchedRoomMember?.label || member.gameName || 'Sojusznik';
+    const avatarSrc =
+      matchedRoomMember?.avatarUrl || getProfileIconUrl(member.profileIconId);
+    const playUrl = buildPlayAramUrl(resolvedRiotId, region.toLowerCase());
 
     return (
       <div key={slotKey} className="party-slot-filled">
@@ -471,14 +387,18 @@ export default function PartyLobbyStage({
             </span>
           )}
           <img
-            src={getProfileIconUrl(member.profileIconId)}
-            alt={member.gameName}
+            src={avatarSrc}
+            alt={displayName}
             className="party-slot-avatar"
+            onError={(e) => {
+              e.currentTarget.onerror = null;
+              e.currentTarget.src = getProfileIconUrl(member.profileIconId);
+            }}
           />
           <span className={`party-ready-dot ${member.ready ? 'ready' : ''}`} />
         </div>
-        <div className="party-slot-name" title={member.riotId}>
-          {member.gameName}
+        <div className="party-slot-name" title={resolvedRiotId || displayName}>
+          {displayName}
         </div>
         {preview?.loaded && preview.champs.length > 0 ? (
           <div className="party-slot-champs">
@@ -491,18 +411,14 @@ export default function PartyLobbyStage({
               />
             ))}
           </div>
-        ) : (
+        ) : preview?.loaded ? null : (
           <button
             type="button"
             className="party-slot-mini-btn"
             disabled={preview?.loading}
             onClick={() => handleInspectMember(member)}
           >
-            {preview?.loading
-              ? '...'
-              : preview?.loaded
-              ? 'Brak mastery'
-              : 'Ulubione postacie'}
+            {preview?.loading ? '...' : 'Ulubione postacie'}
           </button>
         )}
         {playUrl && (
@@ -516,7 +432,7 @@ export default function PartyLobbyStage({
               rustBridge.openExternalUrl(playUrl);
             }}
             className="party-slot-link"
-            title={`Otwórz profil ${member.riotId} na playaram.gg (${region})`}
+            title={`Otwórz profil ${resolvedRiotId} na playaram.gg (${region})`}
           >
             playaram.gg <ExternalLink size={9} />
           </a>

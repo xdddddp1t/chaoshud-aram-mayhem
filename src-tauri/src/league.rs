@@ -783,6 +783,33 @@ pub fn normalize_client_patch(raw: &str) -> Option<String> {
     Some(format!("{}.{}.1", major, minor))
 }
 
+pub fn normalize_game_mode_label(raw: &str, queue_id: Option<i64>) -> Option<String> {
+    if let Some(qid) = queue_id {
+        if let Some(lbl) = queue_display_name(Some(qid), None) {
+            return Some(lbl);
+        }
+    }
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let upper = trimmed.to_ascii_uppercase();
+    let mapped = match upper.as_str() {
+        "KIWI" | "ARAM_MAYHEM" | "ARAMMAYHEM" | "MAYHEM" => "ARAM: Mayhem",
+        "CHERRY" | "ARENA" => "Arena",
+        "ARAM" => "ARAM",
+        "SWIFTPLAY" | "QUICKPLAY" => "Swiftplay",
+        "ULTBOOK" => "Ultimate Spellbook",
+        "URF" | "ARURF" => "URF",
+        "STRAWBERRY" => "Swarm",
+        "CLASSIC" => "Summoner's Rift",
+        "PRACTICETOOL" => "Tryb Treningowy",
+        "TUTORIAL" => "Samouczek",
+        _ => return Some(trimmed.to_string()),
+    };
+    Some(mapped.to_string())
+}
+
 pub fn queue_display_name(queue_id: Option<i64>, raw_name: Option<&str>) -> Option<String> {
     match queue_id {
         Some(QUEUE_ID_ARAM_MAYHEM) => Some("ARAM: Mayhem".to_string()),
@@ -1410,6 +1437,7 @@ async fn fetch_party_lobby_state(
     base_url: &str,
     auth_header: &str,
     local_summoner_id: i64,
+    summoner_cache: &mut HashMap<i64, (String, String)>,
 ) -> Option<PartyLobbyState> {
     let resp = client
         .get(format!("{}/lol-lobby/v2/lobby", base_url))
@@ -1451,22 +1479,79 @@ async fn fetch_party_lobby_state(
                 .and_then(|v| v.as_str())
                 .unwrap_or("")
                 .to_string();
-            let gname = m
-                .get("summonerName")
-                .or_else(|| m.get("gameName"))
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            let rname = m
+            let raw_game_name = m
                 .get("gameName")
                 .and_then(|v| v.as_str())
-                .filter(|s| !s.is_empty())
-                .unwrap_or(&gname)
-                .to_string();
-            let rtag = m
-                .get("tagLine")
+                .map(str::trim)
+                .filter(|s| !s.is_empty());
+            let raw_summ_name = m
+                .get("summonerName")
+                .or_else(|| m.get("displayName"))
                 .and_then(|v| v.as_str())
-                .unwrap_or("");
+                .map(str::trim)
+                .filter(|s| !s.is_empty());
+            let mut rname = raw_game_name
+                .or(raw_summ_name)
+                .unwrap_or("")
+                .to_string();
+            let mut rtag = m
+                .get("tagLine")
+                .or_else(|| m.get("gameTag"))
+                .and_then(|v| v.as_str())
+                .map(str::trim)
+                .unwrap_or("")
+                .to_string();
+
+            // Modern LCU /lol-lobby/v2/lobby often omits gameName/summonerName for party teammates!
+            // Resolve ONCE via cached /lol-summoner/v1/summoners/{sid} so we never show "Gracz #84277431".
+            if rname.is_empty() && sid > 0 {
+                if let Some((cached_name, cached_rid)) = summoner_cache.get(&sid) {
+                    rname = cached_name.clone();
+                    if let Some((_, t)) = cached_rid.split_once('#') {
+                        rtag = t.to_string();
+                    }
+                } else if let Ok(sresp) = client
+                    .get(format!("{}/lol-summoner/v1/summoners/{}", base_url, sid))
+                    .header("Authorization", auth_header)
+                    .send()
+                    .await
+                {
+                    if sresp.status().is_success() {
+                        if let Ok(sv) = sresp.json::<Value>().await {
+                            let gn = sv
+                                .get("gameName")
+                                .and_then(|v| v.as_str())
+                                .map(str::trim)
+                                .filter(|s| !s.is_empty())
+                                .or_else(|| {
+                                    sv.get("displayName")
+                                        .and_then(|v| v.as_str())
+                                        .map(str::trim)
+                                        .filter(|s| !s.is_empty())
+                                })
+                                .unwrap_or("")
+                                .to_string();
+                            let tl = sv
+                                .get("tagLine")
+                                .and_then(|v| v.as_str())
+                                .map(str::trim)
+                                .unwrap_or("")
+                                .to_string();
+                            if !gn.is_empty() {
+                                let rid_cached = if !tl.is_empty() {
+                                    format!("{}#{}", gn, tl)
+                                } else {
+                                    gn.clone()
+                                };
+                                summoner_cache.insert(sid, (gn.clone(), rid_cached));
+                                rname = gn;
+                                rtag = tl;
+                            }
+                        }
+                    }
+                }
+            }
+
             let riot_id = if !rname.is_empty() && !rtag.is_empty() {
                 format!("{}#{}", rname, rtag)
             } else {
@@ -5590,11 +5675,13 @@ pub async fn poll_league_once_ex(
                         }
                     }
 
-                    let game_mode = live
+                    let raw_live_mode = live
                         .get("gameData")
                         .and_then(|g| g.get("gameMode"))
                         .and_then(|v| v.as_str())
-                        .map(|s| s.to_string());
+                        .unwrap_or("");
+                    let game_mode = normalize_game_mode_label(raw_live_mode, cache.cached_queue_id)
+                        .or_else(|| cache.cached_queue_name.clone());
                     let game_time = live
                         .get("gameData")
                         .and_then(|g| g.get("gameTime"))
@@ -5702,8 +5789,14 @@ pub async fn poll_league_once_ex(
                 .as_ref()
                 .map(|p| p.summoner_id)
                 .unwrap_or(0);
-            let party_lobby =
-                fetch_party_lobby_state(client, &base_url, &auth_header, local_sid).await;
+            let party_lobby = fetch_party_lobby_state(
+                client,
+                &base_url,
+                &auth_header,
+                local_sid,
+                &mut cache.summoner_cache,
+            )
+            .await;
             return (
                 LeagueStatus {
                     connected: true,
@@ -6245,7 +6338,14 @@ pub async fn poll_league_once_ex(
             .as_ref()
             .map(|p| p.summoner_id)
             .unwrap_or(0);
-        let party_lobby = fetch_party_lobby_state(client, &base_url, &auth_header, local_sid).await;
+        let party_lobby = fetch_party_lobby_state(
+            client,
+            &base_url,
+            &auth_header,
+            local_sid,
+            &mut cache.summoner_cache,
+        )
+        .await;
 
         if ready_active {
             return (

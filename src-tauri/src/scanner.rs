@@ -5,15 +5,16 @@ use windows::Media::Ocr::OcrEngine;
 use windows::Storage::Streams::{DataWriter, InMemoryRandomAccessStream};
 use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
-    BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits,
-    ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, SRCCOPY,
+    BitBlt, ClientToScreen, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject,
+    GetDC, GetDIBits, ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
+    DIB_RGB_COLORS, SRCCOPY,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, VK_CONTROL, VK_LBUTTON, VK_LMENU, VK_RBUTTON, VK_RMENU,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, GetCursorPos, GetForegroundWindow, GetSystemMetrics, GetWindowRect, IsIconic,
-    IsWindowVisible, SM_CXSCREEN, SM_CYSCREEN,
+    FindWindowW, GetClientRect, GetCursorPos, GetForegroundWindow, GetSystemMetrics, GetWindowRect,
+    IsIconic, IsWindowVisible, SM_CXSCREEN, SM_CYSCREEN,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -53,6 +54,25 @@ pub fn find_lol_game_window() -> Option<(isize, WindowRect)> {
         let hwnd: HWND = by_title.or(by_class)?;
         if hwnd.0.is_null() || !IsWindowVisible(hwnd).as_bool() || IsIconic(hwnd).as_bool() {
             return None;
+        }
+        // Prefer exact client area (ClientToScreen + GetClientRect) so windowed mode titlebars/borders
+        // never shift minimap / HUD / OCR coordinates; identical to GetWindowRect in borderless!
+        let mut crect = RECT::default();
+        let mut origin = POINT { x: 0, y: 0 };
+        if GetClientRect(hwnd, &mut crect).is_ok() && ClientToScreen(hwnd, &mut origin).as_bool() {
+            let cw = crect.right - crect.left;
+            let ch = crect.bottom - crect.top;
+            if cw >= 640 && ch >= 480 {
+                return Some((
+                    hwnd.0 as isize,
+                    WindowRect {
+                        left: origin.x,
+                        top: origin.y,
+                        width: cw,
+                        height: ch,
+                    },
+                ));
+            }
         }
         let mut rect = RECT::default();
         if GetWindowRect(hwnd, &mut rect).is_err() {
@@ -1043,15 +1063,23 @@ pub struct MinimapRelicTimer {
     /// "pre_spawn" | "ready" | "cooldown"
     pub state: String,
     pub remaining_sec: u32,
+    /// Lightweight diagnostic counters (displayed in Overlay ONLY when Dev Mode is ON)
+    #[serde(default)]
+    pub green_hits: u32,
+    #[serde(default)]
+    pub locked: bool,
+    #[serde(default)]
+    pub minimap_px: i32,
 }
 
-/// Verified normalized (u, v) positions of all 4 ARAM Health Relics inside the inner minimap square
-/// (identical across Howling Abyss, Butcher's Bridge & Koeshin's Crossing) + initial spawn time (s).
+/// Symmetric normalized (u, v) anchor centers of all 4 ARAM Health Relics inside the inner minimap square
+/// (Howling Abyss / Butcher's Bridge / Koeshin's Crossing). Each anchor searches a generous ±0.052 box
+/// and dynamically auto-locks onto the exact detected green '+' pixel centroid!
 const ARAM_RELIC_SPOTS: [(&str, f64, f64, f64); 4] = [
-    ("sw_inner", 0.328, 0.752, 150.0), // SW Inner (2:30 spawn, 90s respawn)
-    ("sw_outer", 0.408, 0.668, 105.0), // SW Outer (1:45 spawn, 90s respawn)
-    ("ne_outer", 0.676, 0.408, 105.0), // NE Outer (1:45 spawn, 90s respawn)
-    ("ne_inner", 0.752, 0.322, 150.0), // NE Inner (2:30 spawn, 90s respawn)
+    ("sw_inner", 0.312, 0.735, 150.0), // SW Inner (2:30 spawn, 90s respawn)
+    ("sw_outer", 0.398, 0.652, 105.0), // SW Outer (1:45 spawn, 90s respawn)
+    ("ne_outer", 0.620, 0.372, 105.0), // NE Outer (1:45 spawn, 90s respawn)
+    ("ne_inner", 0.708, 0.282, 150.0), // NE Inner (2:30 spawn, 90s respawn)
 ];
 
 #[derive(Debug, Default)]
@@ -1059,6 +1087,8 @@ struct SingleRelicState {
     seen_up: bool,
     miss_streak: u8,
     respawn_at: Option<f64>,
+    /// Auto-calibrated normalized (u, v) centroid once green '+' pixels have been detected in this match
+    locked_uv: Option<(f64, f64)>,
 }
 
 #[derive(Debug, Default)]
@@ -1082,39 +1112,51 @@ pub fn compute_minimap_rect(
     flip_minimap: bool,
 ) -> (f64, f64, f64, f64) {
     let ms = minimap_scale.clamp(0.0, 3.0);
-    let size_h = (target.height as f64) * (0.176 + 0.078 * ms);
-    let size_w = size_h * 0.97;
-    let margin_x = (target.height as f64) * 0.010;
-    let margin_y = (target.height as f64) * 0.011;
+    let size = (target.height as f64) * (0.175 + 0.078 * ms);
+    let margin_x = (target.height as f64) * 0.009;
+    let margin_y = (target.height as f64) * 0.010;
     let left = if flip_minimap {
         target.left as f64 + margin_x
     } else {
-        target.left as f64 + target.width as f64 - size_w - margin_x
+        target.left as f64 + target.width as f64 - size - margin_x
     };
-    let top = target.top as f64 + target.height as f64 - size_h - margin_y;
-    (left, top, size_w, size_h)
+    let top = target.top as f64 + target.height as f64 - size - margin_y;
+    (left, top, size, size)
 }
 
-/// Detects the lime/emerald green '+' Health Relic pixels in a tiny BGRA patch.
+/// Scans a BGRA patch for lime/emerald green '+' Health Relic pixels and returns
+/// `(hit_count, Option<(centroid_x, centroid_y)>)` in patch-local pixel coordinates.
 /// Calibrated for Howling Abyss icy-snow alpha blending, Butcher's Bridge, and Colorblind/low-gamma modes
-/// while still rejecting cyan pings (B near G), blue/red turrets, snow/grey, and gold borders.
-fn patch_has_green_relic(bgra: &[u8], w: i32, h: i32) -> bool {
+/// while still rejecting cyan pings (`B` near `G`), blue/red turrets, snow/grey, and gold borders.
+fn detect_green_relic_centroid(bgra: &[u8], w: i32, h: i32) -> (u32, Option<(f64, f64)>) {
     if w <= 0 || h <= 0 || bgra.len() < (w * h * 4) as usize {
-        return false;
+        return (0, None);
     }
     let mut green_hits = 0u32;
-    for px in bgra.as_chunks::<4>().0.iter().take((w * h) as usize) {
+    let mut sum_x = 0.0_f64;
+    let mut sum_y = 0.0_f64;
+    for (idx, px) in bgra.as_chunks::<4>().0.iter().take((w * h) as usize).enumerate() {
         let b = px[0] as i32;
         let g = px[1] as i32;
         let r = px[2] as i32;
-        if g >= 105 && (g - r) >= 18 && (g - b) >= 30 && (g * 10) >= (b * 13) {
+        if g >= 98 && (g - r) >= 16 && (g - b) >= 24 && (g * 10) >= (b * 125 / 10) {
             green_hits += 1;
-            if green_hits >= 3 {
-                return true;
-            }
+            let x = (idx as i32 % w) as f64;
+            let y = (idx as i32 / w) as f64;
+            sum_x += x;
+            sum_y += y;
         }
     }
-    false
+    if green_hits >= 3 {
+        (green_hits, Some((sum_x / green_hits as f64, sum_y / green_hits as f64)))
+    } else {
+        (green_hits, None)
+    }
+}
+
+#[cfg(test)]
+fn patch_has_green_relic(bgra: &[u8], w: i32, h: i32) -> bool {
+    detect_green_relic_centroid(bgra, w, h).1.is_some()
 }
 
 /// Pure state transition for a single ARAM Health Relic slot (unit-tested independently of GDI).
@@ -1186,27 +1228,59 @@ pub fn scan_minimap_relics(
     tracker.last_game_time = game_time;
 
     let (m_left, m_top, m_w, m_h) = compute_minimap_rect(target, minimap_scale, flip_minimap);
-    let patch_half = ((target.height as f64 * 0.016).round() as i32).clamp(10, 26);
-    let patch_dim = patch_half * 2;
+    // Wide ±0.050 search radius (~18-24px half-size) while unlocking so slight scale/margin shifts never miss;
+    // once auto-locked onto the exact green '+' centroid, tighten to ±0.032 to avoid neighboring lane effects!
+    let wide_half = ((m_w * 0.052).round() as i32).clamp(12, 28);
+    let tight_half = ((m_w * 0.032).round() as i32).clamp(9, 18);
     let mut out = Vec::with_capacity(4);
 
-    for (idx, &(id, u, v, init_spawn)) in ARAM_RELIC_SPOTS.iter().enumerate() {
-        let abs_x = m_left + u * m_w;
-        let abs_y = m_top + v * m_h;
+    for (idx, &(id, base_u, base_v, init_spawn)) in ARAM_RELIC_SPOTS.iter().enumerate() {
+        let slot = &mut tracker.slots[idx];
+        let (use_u, use_v) = slot.locked_uv.unwrap_or((base_u, base_v));
+        let patch_half = if slot.locked_uv.is_some() {
+            tight_half
+        } else {
+            wide_half
+        };
+        let patch_dim = patch_half * 2;
+
+        let abs_x = m_left + use_u * m_w;
+        let abs_y = m_top + use_v * m_h;
         let rx = (abs_x.round() as i32 - patch_half).max(target.left);
         let ry = (abs_y.round() as i32 - patch_half).max(target.top);
         let rw = patch_dim.min(target.left + target.width - rx);
         let rh = patch_dim.min(target.top + target.height - ry);
 
         let capture_ok = rw >= 8 && rh >= 8 && capture_region_into(rx, ry, rw, rh, buf).is_ok();
-        let green_visible = capture_ok && patch_has_green_relic(buf, rw, rh);
+        let (green_hits, centroid) = if capture_ok {
+            detect_green_relic_centroid(buf, rw, rh)
+        } else {
+            (0, None)
+        };
+        let green_visible = centroid.is_some();
 
-        let slot = &mut tracker.slots[idx];
+        // Auto-lock onto the exact green '+' centroid on the minimap (clamped near expected anchor)
+        if let Some((cx, cy)) = centroid {
+            let found_u = ((rx as f64 + cx) - m_left) / m_w.max(1.0);
+            let found_v = ((ry as f64 + cy) - m_top) / m_h.max(1.0);
+            if (found_u - base_u).abs() <= 0.06 && (found_v - base_v).abs() <= 0.06 {
+                slot.locked_uv = Some(match slot.locked_uv {
+                    Some((lu, lv)) => (lu * 0.7 + found_u * 0.3, lv * 0.7 + found_v * 0.3),
+                    None => (found_u, found_v),
+                });
+            }
+        }
+
         let (state, remaining_sec) =
             step_single_relic_slot(slot, capture_ok, green_visible, game_time, init_spawn);
 
-        let screen_x_pct = (((abs_x - target.left as f64) / target.width as f64) * 10000.0).round() / 100.0;
-        let screen_y_pct = (((abs_y - target.top as f64) / target.height as f64) * 10000.0).round() / 100.0;
+        let (final_u, final_v) = slot.locked_uv.unwrap_or((base_u, base_v));
+        let final_x = m_left + final_u * m_w;
+        let final_y = m_top + final_v * m_h;
+        let screen_x_pct =
+            (((final_x - target.left as f64) / target.width as f64) * 10000.0).round() / 100.0;
+        let screen_y_pct =
+            (((final_y - target.top as f64) / target.height as f64) * 10000.0).round() / 100.0;
 
         out.push(MinimapRelicTimer {
             id: id.to_string(),
@@ -1214,6 +1288,9 @@ pub fn scan_minimap_relics(
             screen_y_pct,
             state: state.to_string(),
             remaining_sec,
+            green_hits,
+            locked: slot.locked_uv.is_some(),
+            minimap_px: m_w.round() as i32,
         });
     }
 
@@ -1351,8 +1428,9 @@ mod tests {
         assert!(!patch_has_green_relic(&snow_patch, 16, 16));
 
         let r = WindowRect { left: 0, top: 0, width: 1920, height: 1080 };
-        let (_, _, _, mh) = compute_minimap_rect(&r, 2.1, false);
-        assert!(((mh / 1080.0) - 0.3398).abs() < 0.002);
+        let (_, _, mw, mh) = compute_minimap_rect(&r, 2.1, false);
+        assert!((mw - mh).abs() < 0.01, "ARAM minimap rect must be square");
+        assert!(((mh / 1080.0) - 0.3388).abs() < 0.002);
 
         // State machine test: pre_spawn -> green -> 2 misses -> 89s cooldown -> expiry MUST NOT re-arm!
         let mut slot = SingleRelicState::default();

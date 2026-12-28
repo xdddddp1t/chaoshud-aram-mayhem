@@ -453,6 +453,25 @@ pub fn champion_to_ddragon_id(raw: &str) -> Option<String> {
     }
 }
 
+/// Normalize raw Riot Live Client / LCU mode codes (e.g. `KIWI` -> `ARAM: Mayhem`, `CHERRY` -> `Arena`).
+pub fn normalize_rpc_mode_label(raw: Option<&str>) -> String {
+    let Some(trimmed) = raw.map(str::trim).filter(|s| !s.is_empty()) else {
+        return "ARAM: Mayhem".to_string();
+    };
+    match trimmed.to_ascii_uppercase().as_str() {
+        "KIWI" | "ARAM_MAYHEM" | "ARAMMAYHEM" | "MAYHEM" => "ARAM: Mayhem".to_string(),
+        "CHERRY" | "ARENA" => "Arena".to_string(),
+        "ARAM" => "ARAM".to_string(),
+        "SWIFTPLAY" | "QUICKPLAY" => "Swiftplay".to_string(),
+        "ULTBOOK" => "Ultimate Spellbook".to_string(),
+        "URF" | "ARURF" => "URF".to_string(),
+        "STRAWBERRY" => "Swarm".to_string(),
+        "CLASSIC" => "Summoner's Rift".to_string(),
+        "PRACTICETOOL" => "Tryb Treningowy".to_string(),
+        _ => trimmed.to_string(),
+    }
+}
+
 /// Build Rich Presence activity payload:
 /// - In game / champ select with a champion: Champion square portrait (Data Dragon HTTPS URL) as `large_image`
 ///   + small `chaoshub_logo` (CH badge) in bottom-right as `small_image`!
@@ -462,11 +481,7 @@ pub fn build_activity_payload(
     cfg: &DiscordRpcConfig,
     now_unix_sec: u64,
 ) -> Option<(Value, String)> {
-    let mode_label = snap
-        .queue_name
-        .as_deref()
-        .filter(|s| !s.is_empty())
-        .unwrap_or("ARAM: Mayhem");
+    let mode_label = normalize_rpc_mode_label(snap.queue_name.as_deref());
 
     let active_champ = if cfg.show_champion {
         snap.champion_name
@@ -722,5 +737,18 @@ mod tests {
             ..Default::default()
         };
         assert!(build_activity_payload(&idle_snap, &cfg, 10_000).is_none());
+
+        // Raw Riot codenames (KIWI -> ARAM: Mayhem, CHERRY -> Arena) must NEVER leak to Discord RPC!
+        let kiwi_snap = DiscordActivitySnapshot {
+            phase: "in_game".to_string(),
+            champion_name: Some("Vel'Koz".to_string()),
+            queue_name: Some("KIWI".to_string()),
+            ..Default::default()
+        };
+        let (k_act, k_sum) = build_activity_payload(&kiwi_snap, &cfg, 5000).expect("kiwi activity");
+        assert_eq!(k_act["details"].as_str(), Some("ARAM: Mayhem · Vel'Koz"));
+        assert!(!k_sum.contains("KIWI"));
+        assert_eq!(normalize_rpc_mode_label(Some("CHERRY")), "Arena");
+        assert_eq!(normalize_rpc_mode_label(Some("ARAM")), "ARAM");
     }
 }

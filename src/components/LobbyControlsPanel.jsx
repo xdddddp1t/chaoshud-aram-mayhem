@@ -126,11 +126,20 @@ export default function LobbyControlsPanel({
   const isCurrentFav = curChampKey > 0 && favSet.has(curChampKey);
 
   // Build unified bench pool (offered cards + bench champions, deduplicated, excluding self)
+  // Support BOTH real Rust LeagueStatus keys (`offeredChampionKeys`/`benchChampionKeys`) AND preview aliases!
   const benchItems = useMemo(() => {
     const out = [];
     const seen = new Set();
-    const offered = Array.isArray(leagueStatus?.offeredChampions) ? leagueStatus.offeredChampions : [];
-    const bench = Array.isArray(leagueStatus?.benchChampions) ? leagueStatus.benchChampions : [];
+    const offered = Array.isArray(leagueStatus?.offeredChampionKeys)
+      ? leagueStatus.offeredChampionKeys
+      : Array.isArray(leagueStatus?.offeredChampions)
+      ? leagueStatus.offeredChampions
+      : [];
+    const bench = Array.isArray(leagueStatus?.benchChampionKeys)
+      ? leagueStatus.benchChampionKeys
+      : Array.isArray(leagueStatus?.benchChampions)
+      ? leagueStatus.benchChampions
+      : [];
 
     for (const rawKey of offered) {
       const k = Number(rawKey);
@@ -147,28 +156,19 @@ export default function LobbyControlsPanel({
       }
     }
     return out;
-  }, [leagueStatus?.offeredChampions, leagueStatus?.benchChampions, leagueStatus?.benchEnabled, curChampKey]);
+  }, [
+    leagueStatus?.offeredChampionKeys,
+    leagueStatus?.offeredChampions,
+    leagueStatus?.benchChampionKeys,
+    leagueStatus?.benchChampions,
+    leagueStatus?.benchEnabled,
+    curChampKey
+  ]);
 
   // Random pick pool (offered + bench keys !== curChampKey)
   const randomPool = useMemo(() => {
-    const pool = [];
-    const seen = new Set();
-    for (const k of leagueStatus?.offeredChampions || []) {
-      const n = Number(k);
-      if (n > 0 && n !== curChampKey && !seen.has(n)) {
-        seen.add(n);
-        pool.push({ key: n, source: 'offered' });
-      }
-    }
-    for (const k of leagueStatus?.benchChampions || []) {
-      const n = Number(k);
-      if (n > 0 && n !== curChampKey && !seen.has(n)) {
-        seen.add(n);
-        pool.push({ key: n, source: 'bench' });
-      }
-    }
-    return pool;
-  }, [leagueStatus?.offeredChampions, leagueStatus?.benchChampions, curChampKey]);
+    return benchItems.map((b) => ({ key: b.key, source: b.source }));
+  }, [benchItems]);
 
   // Group flattened ownedSkins into 1 card per base skinNum + its child chromas
   const skinGroups = useMemo(() => {
@@ -203,9 +203,14 @@ export default function LobbyControlsPanel({
     [leagueStatus?.ownedSkins, selectedSkinId]
   );
 
-  // Team roster for left column (self + teammates with trades)
+  // Team roster for left column (self + real LCU `teammates` with trade state, or fallback `allyChampionKeys`)
   const teamRows = useMemo(() => {
-    const trades = Array.isArray(leagueStatus?.trades) ? leagueStatus.trades : [];
+    const teammates =
+      Array.isArray(leagueStatus?.teammates) && leagueStatus.teammates.length > 0
+        ? leagueStatus.teammates
+        : Array.isArray(leagueStatus?.trades)
+        ? leagueStatus.trades
+        : [];
     const meName =
       leagueStatus?.summonerProfile?.gameName ||
       settings?.discordUser?.globalName ||
@@ -221,21 +226,51 @@ export default function LobbyControlsPanel({
         tradeState: null
       }
     ];
-    for (const tr of trades) {
-      const ck = Number(tr.championKey || 0);
-      const ch = ck > 0 ? getChampionByKey(ck) : null;
-      rows.push({
-        id: `ally-${tr.cellId ?? tr.tradeId ?? rows.length}`,
-        isMe: false,
-        name: tr.summonerName || ch?.name || 'Sojusznik',
-        championKey: ck,
-        champ: ch,
-        tradeId: tr.tradeId ?? null,
-        tradeState: tr.tradeState || null
-      });
+    if (teammates.length > 0) {
+      for (const tr of teammates) {
+        const ck = Number(tr.championKey || 0);
+        const ch = ck > 0 ? getChampionByKey(ck) : null;
+        const displayNick =
+          (tr.riotId && String(tr.riotId).trim()) ||
+          (tr.summonerName && String(tr.summonerName).trim()) ||
+          ch?.name ||
+          'Sojusznik';
+        rows.push({
+          id: `ally-${tr.cellId ?? tr.tradeId ?? rows.length}`,
+          isMe: false,
+          name: displayNick,
+          championKey: ck,
+          champ: ch,
+          tradeId: tr.tradeId ?? null,
+          tradeState: tr.tradeState || null
+        });
+      }
+    } else if (Array.isArray(leagueStatus?.allyChampionKeys)) {
+      for (const rawKey of leagueStatus.allyChampionKeys) {
+        const ck = Number(rawKey || 0);
+        if (ck <= 0 || ck === curChampKey) continue;
+        const ch = getChampionByKey(ck);
+        rows.push({
+          id: `ally-key-${ck}-${rows.length}`,
+          isMe: false,
+          name: ch?.name || 'Sojusznik',
+          championKey: ck,
+          champ: ch,
+          tradeId: null,
+          tradeState: null
+        });
+      }
     }
     return rows;
-  }, [leagueStatus?.trades, leagueStatus?.summonerProfile?.gameName, settings?.discordUser?.globalName, curChampKey, champion]);
+  }, [
+    leagueStatus?.teammates,
+    leagueStatus?.trades,
+    leagueStatus?.allyChampionKeys,
+    leagueStatus?.summonerProfile?.gameName,
+    settings?.discordUser?.globalName,
+    curChampKey,
+    champion
+  ]);
 
   const spell1Id = Number(leagueStatus?.spell1Id || 32);
   const spell2Id = Number(leagueStatus?.spell2Id || 4);

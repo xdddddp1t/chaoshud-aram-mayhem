@@ -2255,8 +2255,8 @@ export default function OverlayView({
           </div>
         </div>
       )}
-      {/* 4. INDEPENDENT 4-HEALTH-RELIC MINIMAP TIMERS (100% CLICK-THROUGH!) */}
-      {visibleMinimapRelics.length > 0 && (
+      {/* 4. INDEPENDENT 4-HEALTH-RELIC MINIMAP TIMERS (100% CLICK-THROUGH, OFFSET ABOVE '+' SO IT NEVER OCCLUDES PIXEL SCAN!) */}
+      {(visibleMinimapRelics.length > 0 || (cfg.developerMode && inGame && minimapRelics.length > 0)) && (
         <div className="minimap-relics-layer">
           {visibleMinimapRelics.map((rel) => (
             <div
@@ -2264,12 +2264,39 @@ export default function OverlayView({
               className={`minimap-heal-timer ${rel.remainingSec <= 12 ? 'soon' : ''}`}
               style={{
                 left: `${rel.screenXPct}%`,
-                top: `${rel.screenYPct}%`
+                top: `${rel.screenYPct}%`,
+                transform: 'translate(-50%, -125%)'
               }}
             >
               {formatRelicClock(rel.remainingSec)}
             </div>
           ))}
+          {cfg.developerMode && inGame && minimapRelics.length > 0 && (
+            <div
+              style={{
+                position: 'fixed',
+                right: 12,
+                bottom: '36.5%',
+                padding: '2px 7px',
+                borderRadius: 6,
+                background: 'rgba(11, 12, 16, 0.85)',
+                border: '1px solid rgba(110, 231, 183, 0.35)',
+                color: '#a7f3d0',
+                fontSize: 10,
+                fontFamily: 'monospace',
+                pointerEvents: 'none',
+                zIndex: 90
+              }}
+            >
+              Relics ({minimapRelics[0]?.minimapPx || 0}px):{' '}
+              {minimapRelics
+                .map(
+                  (r) =>
+                    `${r.id.replace('sw_', 'SW').replace('ne_', 'NE').slice(0, 3)}:${r.greenHits ?? 0}${r.locked ? '✓' : ''}(${r.state === 'ready' ? 'OK' : `${r.remainingSec}s`})`
+                )
+                .join(' · ')}
+            </div>
+          )}
         </div>
       )}
     </div>

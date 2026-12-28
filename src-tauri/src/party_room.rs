@@ -27,6 +27,10 @@ pub struct PartyRoomMember {
     pub is_leader: bool,
     pub is_self: bool,
     pub can_start: bool,
+    #[serde(default)]
+    pub avatar_url: Option<String>,
+    #[serde(default)]
+    pub riot_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -157,25 +161,53 @@ async fn call_party_rpc(rpc_name: &str, body: Value) -> PartyRoomResult {
     }
 }
 
+pub fn sanitize_avatar_url(raw: Option<String>) -> Option<String> {
+    let s = raw?.trim().to_string();
+    if s.is_empty() || s.len() > 256 {
+        return None;
+    }
+    let lower = s.to_ascii_lowercase();
+    if lower.starts_with("https://cdn.discordapp.com/")
+        || lower.starts_with("https://ddragon.leagueoflegends.com/")
+    {
+        Some(s)
+    } else {
+        None
+    }
+}
+
 pub async fn party_room_create(
     label: &str,
     max_slots: i32,
     everyone_can_start: bool,
+    avatar_url: Option<String>,
+    riot_name: Option<String>,
 ) -> PartyRoomResult {
     let clean_label = sanitize_room_label(label, "Lider");
+    let clean_avatar = sanitize_avatar_url(avatar_url);
+    let clean_riot = riot_name
+        .map(|r| sanitize_room_label(&r, ""))
+        .filter(|s| !s.is_empty());
     let slots = max_slots.clamp(2, 5);
     call_party_rpc(
         "party_create",
         json!({
             "p_label": clean_label,
             "p_max_slots": slots,
-            "p_everyone_can_start": everyone_can_start
+            "p_everyone_can_start": everyone_can_start,
+            "p_avatar_url": clean_avatar,
+            "p_riot_name": clean_riot
         }),
     )
     .await
 }
 
-pub async fn party_room_join(code: &str, label: &str) -> PartyRoomResult {
+pub async fn party_room_join(
+    code: &str,
+    label: &str,
+    avatar_url: Option<String>,
+    riot_name: Option<String>,
+) -> PartyRoomResult {
     let Some(clean_code) = normalize_room_code(code) else {
         return PartyRoomResult {
             ok: false,
@@ -185,11 +217,17 @@ pub async fn party_room_join(code: &str, label: &str) -> PartyRoomResult {
         };
     };
     let clean_label = sanitize_room_label(label, "Gracz");
+    let clean_avatar = sanitize_avatar_url(avatar_url);
+    let clean_riot = riot_name
+        .map(|r| sanitize_room_label(&r, ""))
+        .filter(|s| !s.is_empty());
     call_party_rpc(
         "party_join",
         json!({
             "p_code": clean_code,
-            "p_label": clean_label
+            "p_label": clean_label,
+            "p_avatar_url": clean_avatar,
+            "p_riot_name": clean_riot
         }),
     )
     .await
@@ -200,6 +238,8 @@ pub async fn party_room_poll(
     token: &str,
     ready: Option<bool>,
     label: Option<String>,
+    avatar_url: Option<String>,
+    riot_name: Option<String>,
 ) -> PartyRoomResult {
     let Some(clean_code) = normalize_room_code(code) else {
         return PartyRoomResult {
@@ -218,13 +258,19 @@ pub async fn party_room_poll(
         };
     }
     let clean_label = label.map(|l| sanitize_room_label(&l, "Gracz"));
+    let clean_avatar = sanitize_avatar_url(avatar_url);
+    let clean_riot = riot_name
+        .map(|r| sanitize_room_label(&r, ""))
+        .filter(|s| !s.is_empty());
     call_party_rpc(
         "party_poll",
         json!({
             "p_code": clean_code,
             "p_token": token.trim(),
             "p_ready": ready,
-            "p_label": clean_label
+            "p_label": clean_label,
+            "p_avatar_url": clean_avatar,
+            "p_riot_name": clean_riot
         }),
     )
     .await
@@ -385,5 +431,15 @@ mod tests {
         assert!(is_valid_member_token("0123456789abcdef0123456789abcdef"));
         assert!(!is_valid_member_token("0123456789ABCDEF0123456789abcdef"));
         assert!(!is_valid_member_token("short"));
+    }
+
+    #[test]
+    fn test_sanitize_avatar_url() {
+        assert!(sanitize_avatar_url(Some(
+            "https://cdn.discordapp.com/avatars/123/abc.png?size=128".to_string()
+        ))
+        .is_some());
+        assert!(sanitize_avatar_url(Some("https://evil.example/x.png".to_string())).is_none());
+        assert!(sanitize_avatar_url(Some("javascript:alert(1)".to_string())).is_none());
     }
 }

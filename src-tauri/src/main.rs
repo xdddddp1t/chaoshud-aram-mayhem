@@ -986,13 +986,20 @@ async fn party_room_create(
     label: String,
     max_slots: i32,
     everyone_can_start: bool,
+    avatar_url: Option<String>,
+    riot_name: Option<String>,
 ) -> Result<PartyRoomResult, String> {
-    Ok(rpc_party_create(&label, max_slots, everyone_can_start).await)
+    Ok(rpc_party_create(&label, max_slots, everyone_can_start, avatar_url, riot_name).await)
 }
 
 #[tauri::command]
-async fn party_room_join(code: String, label: String) -> Result<PartyRoomResult, String> {
-    Ok(rpc_party_join(&code, &label).await)
+async fn party_room_join(
+    code: String,
+    label: String,
+    avatar_url: Option<String>,
+    riot_name: Option<String>,
+) -> Result<PartyRoomResult, String> {
+    Ok(rpc_party_join(&code, &label, avatar_url, riot_name).await)
 }
 
 #[tauri::command]
@@ -1001,8 +1008,10 @@ async fn party_room_poll(
     token: String,
     ready: Option<bool>,
     label: Option<String>,
+    avatar_url: Option<String>,
+    riot_name: Option<String>,
 ) -> Result<PartyRoomResult, String> {
-    Ok(rpc_party_poll(&code, &token, ready, label).await)
+    Ok(rpc_party_poll(&code, &token, ready, label, avatar_url, riot_name).await)
 }
 
 #[tauri::command]

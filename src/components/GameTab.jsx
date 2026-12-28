@@ -212,7 +212,8 @@ const GameTab = React.memo(function GameTab({
   onSetSpells,
   onOpenTab,
   onInspectChampion,
-  lobbyResetSeq = 0
+  lobbyResetSeq = 0,
+  sharedRoomCtrl = null
 }) {
   const [previewMatchLayout, setPreviewMatchLayout] = useState(false);
   const [previewChampSelect, setPreviewChampSelect] = useState(false);
@@ -599,6 +600,7 @@ const GameTab = React.memo(function GameTab({
           onPreviewChampSelect={() => setPreviewChampSelect(true)}
           onPreviewHonor={() => setPreviewHonor(true)}
           onToast={onToast}
+          sharedRoomCtrl={sharedRoomCtrl}
         />
       </div>
     );
@@ -617,8 +619,8 @@ const GameTab = React.memo(function GameTab({
           championKey: Number(champion?.key || 54),
           benchEnabled: true,
           rerollsRemaining: 1,
-          offeredChampions: [202, 99],
-          benchChampions: [63, 21, 516],
+          offeredChampionKeys: [202, 99],
+          benchChampionKeys: [63, 21, 516],
           spell1Id: 32,
           spell2Id: 4,
           selectedSkinId: Number(champion?.key || 54) * 1000 + 2,
@@ -632,11 +634,11 @@ const GameTab = React.memo(function GameTab({
             { id: Number(champion?.key || 54) * 1000 + 202, skinNum: 2, name: 'Szafirowa', isChroma: true, colors: ['#3b82f6'] },
             { id: Number(champion?.key || 54) * 1000 + 203, skinNum: 2, name: 'Obsydianowa', isChroma: true, colors: ['#c084fc', '#1e1b4b'] }
           ],
-          trades: [
-            { cellId: 1, summonerName: 'urmog', championKey: 82, tradeId: 11, tradeState: 'AVAILABLE' },
-            { cellId: 2, summonerName: 'burzyn', championKey: 25, tradeId: 12, tradeState: 'RECEIVED' },
-            { cellId: 3, summonerName: '3en9', championKey: 222, tradeId: 13, tradeState: 'AVAILABLE' },
-            { cellId: 4, summonerName: 'kamil', championKey: 81, tradeId: 14, tradeState: 'SENT' }
+          teammates: [
+            { cellId: 1, summonerName: 'urmog', riotId: 'urmog#EUNE', championKey: 82, tradeId: 11, tradeState: 'AVAILABLE' },
+            { cellId: 2, summonerName: 'burzyn', riotId: 'burzyn#xdd', championKey: 25, tradeId: 12, tradeState: 'RECEIVED' },
+            { cellId: 3, summonerName: '3en9', riotId: '3en9#EUNE', championKey: 222, tradeId: 13, tradeState: 'AVAILABLE' },
+            { cellId: 4, summonerName: 'kamil', riotId: 'kamil#EUNE', championKey: 81, tradeId: 14, tradeState: 'SENT' }
           ],
           previewChat: [
             { id: 'p1', sender: 'urmog', body: 'bierz morde' },

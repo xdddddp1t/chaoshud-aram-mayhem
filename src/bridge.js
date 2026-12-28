@@ -298,12 +298,14 @@ export const rustBridge = {
           items: [],
           message: 'Tryb przeglądarkowy'
         }),
-  partyRoomCreate: (label = 'Lider', maxSlots = 5, everyoneCanStart = false) =>
+  partyRoomCreate: (label = 'Lider', maxSlots = 5, everyoneCanStart = false, avatarUrl = null, riotName = null) =>
     isTauri
       ? invoke('party_room_create', {
           label: String(label || 'Lider'),
           maxSlots: Number(maxSlots || 5),
-          everyoneCanStart: Boolean(everyoneCanStart)
+          everyoneCanStart: Boolean(everyoneCanStart),
+          avatarUrl: avatarUrl ? String(avatarUrl) : null,
+          riotName: riotName ? String(riotName) : null
         })
       : Promise.resolve({
           ok: true,
@@ -323,24 +325,37 @@ export const rustBridge = {
             canStart: true,
             memberToken: '0123456789abcdef0123456789abcdef',
             members: [
-              { slot: 1, label: String(label || 'Lider').slice(0, 16), ready: true, isLeader: true, isSelf: true, canStart: true }
+              {
+                slot: 1,
+                label: String(label || 'Lider').slice(0, 16),
+                ready: true,
+                isLeader: true,
+                isSelf: true,
+                canStart: true,
+                avatarUrl: avatarUrl ? String(avatarUrl) : null,
+                riotName: riotName ? String(riotName) : null
+              }
             ]
           }
         }),
-  partyRoomJoin: (code, label = 'Gracz') =>
+  partyRoomJoin: (code, label = 'Gracz', avatarUrl = null, riotName = null) =>
     isTauri
       ? invoke('party_room_join', {
           code: String(code || ''),
-          label: String(label || 'Gracz')
+          label: String(label || 'Gracz'),
+          avatarUrl: avatarUrl ? String(avatarUrl) : null,
+          riotName: riotName ? String(riotName) : null
         })
       : Promise.resolve({ ok: false, denied: true, message: 'Tryb przeglądarkowy', room: null }),
-  partyRoomPoll: (code, token, ready = null, label = null) =>
+  partyRoomPoll: (code, token, ready = null, label = null, avatarUrl = null, riotName = null) =>
     isTauri
       ? invoke('party_room_poll', {
           code: String(code || ''),
           token: String(token || ''),
           ready: ready === null || ready === undefined ? null : Boolean(ready),
-          label: label === null || label === undefined ? null : String(label)
+          label: label === null || label === undefined ? null : String(label),
+          avatarUrl: avatarUrl ? String(avatarUrl) : null,
+          riotName: riotName ? String(riotName) : null
         })
       : Promise.resolve({ ok: false, denied: false, message: 'Tryb przeglądarkowy', room: null }),
   partyRoomAction: (code, token, action) =>

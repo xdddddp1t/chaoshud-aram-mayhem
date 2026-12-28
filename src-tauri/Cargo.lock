@@ -1652,7 +1652,7 @@ dependencies = [
 
 [[package]]
 name = "mayhem-overlay"
-version = "0.50.0"
+version = "0.55.0"
 dependencies = [
  "base64 0.22.1",
  "reqwest 0.12.28",

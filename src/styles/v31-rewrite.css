@@ -3637,6 +3637,72 @@ html.overlay-mode .hud-capsule {
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.58) !important;
 }
 
+/* ============================================================================
+   v0.55.0 FIXES: PROFIL OSTATNIE MECZE + MECZ HERO CARD (BRAND)
+   ============================================================================ */
+
+/* 1. Profil -> Ostatnie mecze: zero overlap, zero right-edge chevron overflow */
+.v31-match-row {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+.v31-match-right {
+  gap: 8px !important;
+  flex-shrink: 0;
+  max-width: 60%;
+}
+.v31-match-items {
+  gap: 3px !important;
+  flex-shrink: 0;
+}
+.v31-match-items img,
+.v31-match-item-empty {
+  width: 22px !important;
+  height: 22px !important;
+  flex-shrink: 0;
+}
+.v31-match-meta {
+  min-width: 56px !important;
+  flex-shrink: 0;
+}
+
+/* 2. Mecz Hero Card (Brand): better face/silhouette framing, smooth scrim, NO horizontal line, balanced spacing */
+.v55-hero-card .v55-hero-splash {
+  object-position: 72% 14% !important;
+  opacity: 0.62 !important;
+  mask-image: linear-gradient(92deg, transparent 0%, rgba(0, 0, 0, 0.55) 38%, black 72%) !important;
+  -webkit-mask-image: linear-gradient(92deg, transparent 0%, rgba(0, 0, 0, 0.55) 38%, black 72%) !important;
+}
+.v55-hero-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(13, 15, 22, 0.92) 0%,
+    rgba(13, 15, 22, 0.72) 48%,
+    rgba(13, 15, 22, 0.18) 100%
+  );
+  z-index: 0;
+}
+.v55-hero-card .live-hero-content {
+  position: relative;
+  z-index: 1;
+}
+.v55-hero-portrait {
+  border: 2px solid color-mix(in srgb, var(--v42-card-tint, #786cff) 65%, rgba(255, 255, 255, 0.25)) !important;
+  box-shadow: 0 0 16px color-mix(in srgb, var(--v42-card-tint, #786cff) 32%, transparent) !important;
+}
+.v55-hero-card .live-hero-bottom {
+  border-top: none !important;
+  padding-top: 6px !important;
+  justify-content: flex-start !important;
+  gap: 14px 28px !important;
+}
+
 /* Profile Contrast, Density & Clickable 5v5 Match Rows */
 .v31-match-clickable {
   width: 100%;

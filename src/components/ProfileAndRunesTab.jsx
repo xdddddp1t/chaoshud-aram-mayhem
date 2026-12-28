@@ -514,6 +514,64 @@ function ProfileAndRunesTab({
         </section>
       )}
 
+      {/* 1b. v0.55 FULL-WIDTH RUST-POWERED SESSION SUMMARY BANNER (ABOVE 2-COL GRID!) */}
+      <section className="v31-card v50-session-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="v31-row-between">
+          <span className="v31-label">Dzisiaj / w tej sesji (ostatnie 12h)</span>
+          {sessionSummary?.games > 0 && (
+            <span className="v31-chip" style={{ height: 22, fontSize: 11 }}>
+              {sessionSummary.wins}W – {sessionSummary.losses}L
+            </span>
+          )}
+        </div>
+        {!sessionSummary || sessionSummary.games === 0 ? (
+          <div className="v31-muted" style={{ fontSize: 12 }}>
+            Rozegraj pierwszy mecz w tej sesji — tutaj pojawi się bilans W/L, WR%, najlepszy bohater i najczęstsza karta.
+          </div>
+        ) : (() => {
+          const bestCh = sessionSummary.bestChampionId ? getChampionById(sessionSummary.bestChampionId) : null;
+          const topAug = sessionSummary.topAugmentId
+            ? ALL_AUGMENTS.find((a) => a.id === sessionSummary.topAugmentId)
+            : null;
+          return (
+            <div className="v50-session-grid">
+              <div className="v50-session-kpi">
+                <span className="v50-session-val" style={{ color: (sessionSummary.winrate ?? 0) >= 50 ? '#6ee7b7' : '#fca5a5' }}>
+                  {sessionSummary.winrate != null ? `${sessionSummary.winrate}%` : '—'}
+                </span>
+                <span className="v50-session-lbl">Winrate ({sessionSummary.games} gier)</span>
+              </div>
+              <div className="v50-session-kpi">
+                <span className="v50-session-val">{sessionSummary.avgKda || '—'}</span>
+                <span className="v50-session-lbl">Śr. KDA w sesji</span>
+              </div>
+              <div className="v50-session-kpi">
+                <div className="v31-row" style={{ gap: 7 }}>
+                  {bestCh && (
+                    <img src={bestCh.icon} alt={bestCh.name} style={{ width: 24, height: 24, borderRadius: 6 }} onError={onIconError} />
+                  )}
+                  <span className="v50-session-val" style={{ fontSize: 13 }}>
+                    {bestCh ? `${bestCh.name} (${sessionSummary.bestChampionWr}%)` : '—'}
+                  </span>
+                </div>
+                <span className="v50-session-lbl">Najlepszy bohater</span>
+              </div>
+              <div className="v50-session-kpi">
+                <div className="v31-row" style={{ gap: 7 }}>
+                  {topAug?.icon && (
+                    <img src={topAug.icon} alt="" style={{ width: 24, height: 24, borderRadius: 6 }} onError={onIconError} />
+                  )}
+                  <span className="v50-session-val" style={{ fontSize: 13 }}>
+                    {topAug ? `${topAug.namePl || topAug.name} (×${sessionSummary.topAugmentGames})` : '—'}
+                  </span>
+                </div>
+                <span className="v50-session-lbl">Najczęstsza karta</span>
+              </div>
+            </div>
+          );
+        })()}
+      </section>
+
       {/* 2. TWO-COLUMN BODY: NAJCZĘŚCIEJ GRANE (LEFT 280PX) + OSTATNIE MECZE (RIGHT 1FR) */}
       <div className="v31-prof-grid">
         <section className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -558,65 +616,7 @@ function ProfileAndRunesTab({
           )}
         </section>
 
-        {/* v0.50 RUST-POWERED SESSION SUMMARY CARD ("Dzisiaj / w tej sesji") */}
-        <section className="v31-card v50-session-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div className="v31-row-between">
-            <span className="v31-label">Dzisiaj / w tej sesji (ostatnie 12h)</span>
-            {sessionSummary?.games > 0 && (
-              <span className="v31-chip" style={{ height: 22, fontSize: 11 }}>
-                {sessionSummary.wins}W – {sessionSummary.losses}L
-              </span>
-            )}
-          </div>
-          {!sessionSummary || sessionSummary.games === 0 ? (
-            <div className="v31-muted" style={{ fontSize: 12 }}>
-              Rozegraj pierwszy mecz w tej sesji — tutaj pojawi się bilans W/L, WR%, najlepszy bohater i najczęstsza karta.
-            </div>
-          ) : (() => {
-            const bestCh = sessionSummary.bestChampionId ? getChampionById(sessionSummary.bestChampionId) : null;
-            const topAug = sessionSummary.topAugmentId
-              ? ALL_AUGMENTS.find((a) => a.id === sessionSummary.topAugmentId)
-              : null;
-            return (
-              <div className="v50-session-grid">
-                <div className="v50-session-kpi">
-                  <span className="v50-session-val" style={{ color: (sessionSummary.winrate ?? 0) >= 50 ? '#6ee7b7' : '#fca5a5' }}>
-                    {sessionSummary.winrate != null ? `${sessionSummary.winrate}%` : '—'}
-                  </span>
-                  <span className="v50-session-lbl">Winrate ({sessionSummary.games} gier)</span>
-                </div>
-                <div className="v50-session-kpi">
-                  <span className="v50-session-val">{sessionSummary.avgKda || '—'}</span>
-                  <span className="v50-session-lbl">Śr. KDA w sesji</span>
-                </div>
-                <div className="v50-session-kpi">
-                  <div className="v31-row" style={{ gap: 7 }}>
-                    {bestCh && (
-                      <img src={bestCh.icon} alt={bestCh.name} style={{ width: 24, height: 24, borderRadius: 6 }} onError={onIconError} />
-                    )}
-                    <span className="v50-session-val" style={{ fontSize: 13 }}>
-                      {bestCh ? `${bestCh.name} (${sessionSummary.bestChampionWr}%)` : '—'}
-                    </span>
-                  </div>
-                  <span className="v50-session-lbl">Najlepszy bohater</span>
-                </div>
-                <div className="v50-session-kpi">
-                  <div className="v31-row" style={{ gap: 7 }}>
-                    {topAug?.icon && (
-                      <img src={topAug.icon} alt="" style={{ width: 24, height: 24, borderRadius: 6 }} onError={onIconError} />
-                    )}
-                    <span className="v50-session-val" style={{ fontSize: 13 }}>
-                      {topAug ? `${topAug.namePl || topAug.name} (×${sessionSummary.topAugmentGames})` : '—'}
-                    </span>
-                  </div>
-                  <span className="v50-session-lbl">Najczęstsza karta</span>
-                </div>
-              </div>
-            );
-          })()}
-        </section>
-
-        <section className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <section className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0, overflow: 'hidden' }}>
           <span className="v31-label">Ostatnie mecze</span>
           {recentMatches.length === 0 ? (
             <div className="v31-muted">Brak zapisanych meczów — historia zapisuje się automatycznie po grze.</div>

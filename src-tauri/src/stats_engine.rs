@@ -152,6 +152,131 @@ pub fn compute_session_summary(
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ChampionPersonalStat {
+    pub champion_id: String,
+    pub games: u32,
+    pub wins: u32,
+    pub winrate: Option<u32>,
+    pub avg_kda: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PersonalAugmentDelta {
+    pub augment_id: String,
+    pub games: u32,
+    pub wins: u32,
+    pub shrunk_wr: u32,
+    pub score_delta: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayerAnalyticsSummary {
+    pub total_games: u32,
+    pub total_wins: u32,
+    pub overall_winrate: Option<u32>,
+    pub overall_kda: Option<String>,
+    pub top_champions: Vec<ChampionPersonalStat>,
+    pub augment_deltas: Vec<PersonalAugmentDelta>,
+}
+
+/// Native Rust Bayesian player analytics (`m = 5` prior games at 50% WR) — zero overfitting on 1-2 games.
+pub fn compute_player_analytics(matches: &[MatchRecordInput]) -> PlayerAnalyticsSummary {
+    let mut total_games: u32 = 0;
+    let mut total_wins: u32 = 0;
+    let mut kda_sum: f64 = 0.0;
+    let mut by_champ: HashMap<String, (u32, u32, f64)> = HashMap::new();
+    let mut by_aug: HashMap<String, (u32, u32)> = HashMap::new();
+
+    for m in matches {
+        let is_win = m.result.eq_ignore_ascii_case("win");
+        let is_loss = m.result.eq_ignore_ascii_case("lose") || m.result.eq_ignore_ascii_case("loss");
+        if !is_win && !is_loss {
+            continue;
+        }
+        total_games += 1;
+        if is_win {
+            total_wins += 1;
+        }
+        let kda = (m.kills as f64 + m.assists as f64) / (m.deaths.max(1) as f64);
+        kda_sum += kda;
+
+        if !m.champion_id.trim().is_empty() {
+            let e = by_champ.entry(m.champion_id.trim().to_string()).or_insert((0, 0, 0.0));
+            e.0 += 1;
+            if is_win {
+                e.1 += 1;
+            }
+            e.2 += kda;
+        }
+        for aid in &m.picked_augment_ids {
+            let clean = aid.trim();
+            if !clean.is_empty() {
+                let e = by_aug.entry(clean.to_string()).or_insert((0, 0));
+                e.0 += 1;
+                if is_win {
+                    e.1 += 1;
+                }
+            }
+        }
+    }
+
+    let mut top_champions: Vec<ChampionPersonalStat> = by_champ
+        .into_iter()
+        .map(|(cid, (g, w, ks))| ChampionPersonalStat {
+            champion_id: cid,
+            games: g,
+            wins: w,
+            winrate: if g > 0 {
+                Some(((w as f64 / g as f64) * 100.0).round() as u32)
+            } else {
+                None
+            },
+            avg_kda: format!("{:.1}", ks / g.max(1) as f64),
+        })
+        .collect();
+    top_champions.sort_by_key(|c| std::cmp::Reverse((c.games, c.wins)));
+    top_champions.truncate(8);
+
+    let prior_m = 5.0_f64;
+    let mut augment_deltas: Vec<PersonalAugmentDelta> = by_aug
+        .into_iter()
+        .filter(|(_, (g, _))| *g >= 2)
+        .map(|(aid, (g, w))| {
+            let shrunk = (w as f64 + 0.5 * prior_m) / (g as f64 + prior_m);
+            let delta = ((shrunk - 0.5) * 26.0).round().clamp(-6.0, 8.0) as i32;
+            PersonalAugmentDelta {
+                augment_id: aid,
+                games: g,
+                wins: w,
+                shrunk_wr: (shrunk * 100.0).round() as u32,
+                score_delta: delta,
+            }
+        })
+        .collect();
+    augment_deltas.sort_by_key(|a| std::cmp::Reverse((a.score_delta, a.games)));
+
+    PlayerAnalyticsSummary {
+        total_games,
+        total_wins,
+        overall_winrate: if total_games > 0 {
+            Some(((total_wins as f64 / total_games as f64) * 100.0).round() as u32)
+        } else {
+            None
+        },
+        overall_kda: if total_games > 0 {
+            Some(format!("{:.1}", kda_sum / total_games as f64))
+        } else {
+            None
+        },
+        top_champions,
+        augment_deltas,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -209,5 +334,12 @@ mod tests {
         assert_eq!(s.best_champion_wr, Some(100));
         assert_eq!(s.top_augment_id.as_deref(), Some("eureka"));
         assert_eq!(s.top_augment_games, 2);
+
+        let analytics = compute_player_analytics(&input);
+        assert_eq!(analytics.total_games, 4);
+        assert_eq!(analytics.total_wins, 3);
+        assert_eq!(analytics.overall_winrate, Some(75));
+        assert_eq!(analytics.top_champions[0].champion_id, "Lux");
+        assert!(analytics.augment_deltas.iter().any(|a| a.augment_id == "eureka" && a.score_delta > 0));
     }
 }

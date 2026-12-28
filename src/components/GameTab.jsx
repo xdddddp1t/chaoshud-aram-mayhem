@@ -1353,37 +1353,43 @@ const GameTab = React.memo(function GameTab({
             </div>
           </div>
 
-          {/* CINEMATIC HERO BUILD — v0.42 COMPACT BALANCED CARD, STAT ICONS IN CARD COLOR, ZERO OVERFLOW */}
+          {/* CINEMATIC HERO BUILD — v0.55 REFINED SPLASH FRAMING, AP/AD BUILD-AWARE STAT ICONS, ZERO LINE */}
           {(() => {
+            const dmgType = selectedBuild?.damageType || 'AD';
             const dmgColor =
-              selectedBuild?.damageType === 'AP'
-                ? '#a78bfa'
-                : selectedBuild?.damageType === 'Tank'
-                ? '#34d399'
-                : selectedBuild?.damageType === 'Enchanter'
-                ? '#5eead4'
-                : '#fb923c';
-            const useAp = (st.abilityPower ?? 0) >= (st.attackDamage ?? 0);
+              dmgType === 'AP'
+                ? '#786cff'
+                : dmgType === 'Tank'
+                ? '#39d353'
+                : dmgType === 'Enchanter'
+                ? '#4ce0a0'
+                : '#f09236';
+            // v0.55: Respect champion's build damageType first so AP mages (e.g. Brand at lv3 with 0 AP / 57 AD)
+            // ALWAYS show purple AP icon first instead of misleading orange AD!
+            const preferAp =
+              dmgType === 'AP' ||
+              dmgType === 'Enchanter' ||
+              (Number(st.abilityPower ?? 0) > Number(st.attackDamage ?? 0));
             const statChips = [
-              useAp
-                ? { key: 'ap', val: Math.round(st.abilityPower ?? 0), unit: 'AP' }
-                : { key: 'ad', val: Math.round(st.attackDamage ?? 0), unit: 'AD' },
-              { key: 'ah', val: Math.round(st.abilityHaste ?? 0), unit: 'AH' },
-              { key: 'hp', val: Math.round(st.maxHealth ?? 0), unit: 'HP' },
+              preferAp
+                ? { key: 'ap', val: Math.round(st.abilityPower ?? 0), label: 'Moc Umiejętności (AP)' }
+                : { key: 'ad', val: Math.round(st.attackDamage ?? 0), label: 'Obrażenia od Ataku (AD)' },
+              { key: 'ah', val: Math.round(st.abilityHaste ?? 0), label: 'Przyspieszenie Umiejętności (AH)' },
+              { key: 'hp', val: Math.round(st.maxHealth ?? 0), label: 'Maksymalne Zdrowie (HP)' },
               ...(Number(st.armor || 0) > 0
-                ? [{ key: 'armor', val: Math.round(st.armor), unit: 'ARM' }]
+                ? [{ key: 'armor', val: Math.round(st.armor), label: 'Pancerz (Armor)' }]
                 : []),
               ...(Number(st.magicResist || 0) > 0
-                ? [{ key: 'mr', val: Math.round(st.magicResist), unit: 'MR' }]
+                ? [{ key: 'mr', val: Math.round(st.magicResist), label: 'Odporność na Magię (MR)' }]
                 : [])
             ];
             return (
           <div
-            className="card-surface live-hero-build v42-hero-card"
+            className="card-surface live-hero-build v42-hero-card v55-hero-card"
             style={{ '--v42-card-tint': dmgColor }}
           >
             <img
-              className="live-hero-splash-img"
+              className="live-hero-splash-img v55-hero-splash"
               aria-hidden="true"
               alt=""
               src={`https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${champion.id}_${heroSplashBroken ? 0 : equippedSkinNum}.jpg`}
@@ -1391,9 +1397,14 @@ const GameTab = React.memo(function GameTab({
                 if (!heroSplashBroken && equippedSkinNum !== 0) setHeroSplashBroken(true);
               }}
             />
+            <div className="v55-hero-scrim" aria-hidden="true" />
             <div className="live-hero-content">
               <div className="live-hero-top">
-                <img src={champion.icon} alt={champion.name} className="live-hero-portrait" />
+                <img
+                  src={champion.icon}
+                  alt={champion.name}
+                  className="live-hero-portrait v55-hero-portrait"
+                />
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <div className="v42-hero-name-row">
                     <div className="live-hero-name">{champion.name}</div>
@@ -1402,7 +1413,7 @@ const GameTab = React.memo(function GameTab({
                         <span
                           key={chip.key}
                           className="v42-stat-chip"
-                          title={`${chip.val} ${chip.unit}`}
+                          title={`${chip.label}: ${chip.val}`}
                         >
                           <LolStatIcon stat={chip.key} size={13} />
                           <span>{chip.val}</span>
@@ -1520,15 +1531,20 @@ const GameTab = React.memo(function GameTab({
                         if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
                         return (words[0] || '?').slice(0, 2).toUpperCase();
                       };
-                      return [3, 7, 11, 15, 'Bonus'].map((reqLv, idx) => {
+                      const showBonusSlot =
+                        activeHeadliner === 'kda' ||
+                        activeHeadliner === 'superfans' ||
+                        uniqueCards.length >= 5;
+                      const slotLevels = showBonusSlot ? [3, 7, 11, 15, 'Bonus'] : [3, 7, 11, 15];
+                      return slotLevels.map((reqLv, idx) => {
                         const card = uniqueCards[idx];
                         const isBonus = reqLv === 'Bonus';
                         const cardName = card ? card.namePl || card.name : '';
                         const sharedIcon = Boolean(card && card.icon && (iconCounts.get(card.icon) || 0) > 1);
                         const tip = card
-                          ? `${cardName} (${isBonus ? 'Bonus #5' : `Poz. ${reqLv}`}) — kliknij, aby zmienić w Kartach`
+                          ? `${cardName} (${isBonus ? 'Bonus +5' : `Poz. ${reqLv}`}) — kliknij, aby zmienić w Kartach`
                           : isBonus
-                          ? 'Dodaj 5. kartę Bonus (kliknij → Baza → Karty)'
+                          ? '5. karta Bonus (K/DA / Superfans · poz. 21) — kliknij → Baza → Karty'
                           : `Karta na Poz. ${reqLv} (kliknij → Baza → Karty)`;
                         return (
                           <button
@@ -1571,7 +1587,7 @@ const GameTab = React.memo(function GameTab({
                             ) : (
                               <Plus size={16} />
                             )}
-                            <span className="live-aug-lv">{isBonus ? '5' : reqLv}</span>
+                            <span className="live-aug-lv">{isBonus ? '+5' : reqLv}</span>
                           </button>
                         );
                       });

@@ -1,9 +1,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod card_engine;
 mod discord_rpc;
 mod favorites;
 mod itemsets;
 mod league;
+mod match_logic;
+mod player_learner;
 mod rso;
 mod scanner;
 mod stats_engine;
@@ -1229,6 +1232,55 @@ fn compute_session_summary_cmd(
 }
 
 #[tauri::command]
+fn compute_player_analytics_cmd(
+    matches: Vec<stats_engine::MatchRecordInput>,
+) -> stats_engine::PlayerAnalyticsSummary {
+    stats_engine::compute_player_analytics(&matches)
+}
+
+#[tauri::command]
+fn normalize_augment_baseline_cmd(
+    raw_wr: f64,
+    sample_n: f64,
+    prior_m: f64,
+    sorted_rarity_wrs: Vec<f64>,
+) -> card_engine::NormalizedBaselineRs {
+    card_engine::normalize_augment_baseline_rs(raw_wr, sample_n, prior_m, &sorted_rarity_wrs)
+}
+
+#[tauri::command]
+fn evaluate_reroll_decision_cmd(
+    req: card_engine::RerollEvalRequest,
+) -> card_engine::RerollVerdict {
+    card_engine::evaluate_reroll_decision_rs(&req)
+}
+
+#[tauri::command]
+fn evaluate_pentakill_choice_cmd(
+    skill_order: Vec<String>,
+    level: u8,
+    ult_dependent: bool,
+    empowered_slots: Vec<String>,
+) -> Vec<card_engine::PentakillOption> {
+    card_engine::evaluate_pentakill_choice_rs(&skill_order, level, ult_dependent, &empowered_slots)
+}
+
+#[tauri::command]
+fn build_player_learning_profile_cmd(
+    matches: Vec<player_learner::LearnerMatchInput>,
+) -> player_learner::PlayerLearningProfileRs {
+    player_learner::build_player_learning_profile_rs(&matches)
+}
+
+#[tauri::command]
+fn analyze_enemy_comp_cmd(
+    enemies: Vec<match_logic::EnemyRosterUnit>,
+    our_damage_type: String,
+) -> match_logic::EnemyCompProfileRs {
+    match_logic::analyze_enemy_comp_rs(&enemies, &our_damage_type)
+}
+
+#[tauri::command]
 fn open_external_url(url: String) -> Result<bool, String> {
     open_allowed_external_url(&url)
 }
@@ -2243,6 +2295,12 @@ fn main() {
             get_champ_select_chat,
             get_friend_preview,
             compute_session_summary_cmd,
+            compute_player_analytics_cmd,
+            normalize_augment_baseline_cmd,
+            evaluate_reroll_decision_cmd,
+            evaluate_pentakill_choice_cmd,
+            build_player_learning_profile_cmd,
+            analyze_enemy_comp_cmd,
             honor_player,
             skip_honor,
             get_riot_account_details,

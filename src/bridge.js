@@ -194,6 +194,27 @@ export const rustBridge = {
     isTauri
       ? invoke('compute_session_summary_cmd', { matches: Array.isArray(matches) ? matches : [], windowSecs })
       : Promise.resolve(null),
+  computePlayerAnalytics: (matches = []) =>
+    isTauri
+      ? invoke('compute_player_analytics_cmd', { matches: Array.isArray(matches) ? matches : [] })
+      : Promise.resolve(null),
+  evaluateRerollDecision: (req) =>
+    isTauri ? invoke('evaluate_reroll_decision_cmd', { req }) : Promise.resolve(null),
+  evaluatePentakillChoice: (skillOrder = [], level = 3, ultDependent = false, empoweredSlots = []) =>
+    isTauri
+      ? invoke('evaluate_pentakill_choice_cmd', { skillOrder, level, ultDependent, empoweredSlots })
+      : Promise.resolve(null),
+  buildPlayerLearningProfileRs: (matches = []) =>
+    isTauri
+      ? invoke('build_player_learning_profile_cmd', { matches: Array.isArray(matches) ? matches : [] })
+      : Promise.resolve(null),
+  analyzeEnemyCompRs: (enemies = [], ourDamageType = 'AD') =>
+    isTauri
+      ? invoke('analyze_enemy_comp_cmd', {
+          enemies: Array.isArray(enemies) ? enemies : [],
+          ourDamageType: String(ourDamageType || 'AD')
+        })
+      : Promise.resolve(null),
   honorPlayer: (gameId, puuid, summonerId, honorType = 'HEART') =>
     isTauri
       ? invoke('honor_player', {

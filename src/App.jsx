@@ -73,6 +73,7 @@ import AugmentCard from './components/AugmentCard';
 import BuildEditorModal from './components/BuildEditorModal';
 import RiskConfirmModal from './components/RiskConfirmModal';
 import OnboardingModal, { WINDOW_SIZE_PRESETS } from './components/OnboardingModal';
+import BootSplash from './components/BootSplash';
 import { rustBridge } from './bridge';
 import { playSoftTap, playSoftNotify, playFavoriteFanfare } from './engine/sfx';
 
@@ -162,6 +163,7 @@ export default function App() {
   const [discordPopoverOpen, setDiscordPopoverOpen] = useState(false);
   const [discordLoggingIn, setDiscordLoggingIn] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [bootSplashDone, setBootSplashDone] = useState(false);
   const [champPassive, setChampPassive] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const seenInviteIdsRef = useRef(new Set());
@@ -2188,7 +2190,10 @@ export default function App() {
 
   return (
     <div className="vodka-shell">
-      {/* NON-INTRUSIVE TOP-RIGHT NOTIFICATION STACK (PORTALED TO BODY -> NEVER CLIPPED!) */}
+      {/* FAST SMOOTH GPU BOOT SPLASH (~900ms, PLAYS STRICTLY ONCE PER PROCESS!) */}
+      <BootSplash onDone={() => setBootSplashDone(true)} />
+
+      {/* NON-INTRUSIVE BOTTOM-CENTER OPAQUE NOTIFICATION STACK (PORTALED TO BODY -> NEVER OVERLAPS ONLINE PANEL!) */}
       {notifications.length > 0 &&
         createPortal(
           <div
@@ -3021,18 +3026,20 @@ export default function App() {
           document.body
         )}
 
-      {/* 10-SECOND FIRST-RUN ONBOARDING MODAL */}
-      {(onboardingOpen || (configLoadedFromDisk && settings.onboardingDone === false)) && (
-        <OnboardingModal
-          settings={settings}
-          onResizeWindow={handleResizeWindow}
-          onApplyAndFinish={(patch) => {
-            updateSettings({ ...settings, ...patch, onboardingDone: true });
-            setOnboardingOpen(false);
-            showToast('Zapisano ustawienia startowe ChaosHub!');
-          }}
-        />
-      )}
+      {/* 3-STEP QUICK SETTINGS & HUD CALIBRATION WIZARD (OPENS AFTER BOOT SPLASH ON FIRST RUN) */}
+      {bootSplashDone &&
+        (onboardingOpen || (configLoadedFromDisk && settings.onboardingDone === false)) && (
+          <OnboardingModal
+            settings={settings}
+            onResizeWindow={handleResizeWindow}
+            onAutoCalibrateSkillHud={handleAutoCalibrateSkillHud}
+            onApplyAndFinish={(patch) => {
+              updateSettings({ ...settings, ...patch, onboardingDone: true });
+              setOnboardingOpen(false);
+              showToast('Zapisano ustawienia startowe ChaosHub!');
+            }}
+          />
+        )}
 
       {/* AUTOMATION RISK CONFIRMATION MODAL ("NA WŁASNĄ ODPOWIEDZIALNOŚĆ") */}
       {riskModal && (

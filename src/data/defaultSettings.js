@@ -58,7 +58,7 @@ export const DEFAULT_SETTINGS = {
   discordShowKda: true,
   discordUser: null, // { id, username, globalName, avatarUrl } | null
   // Window preset (1024x576 | 1280x720 | 1320x840 | 1600x900 | 1920x1080)
-  windowSize: '1320x840',
+  windowSize: '1280x720',
   onboardingDone: false,
   // Personal 1-line champion notes { [championId]: string }
   championNotes: {},

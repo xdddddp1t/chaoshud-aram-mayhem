@@ -8926,23 +8926,24 @@ html[data-ui-skin="obsidian"] .profile-hero-scrim {
 
 .ch-notify-stack {
   position: fixed;
-  top: 52px;
-  right: 12px;
-  z-index: 1200;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9600;
   display: flex;
-  flex-direction: column;
+  flex-direction: column-reverse;
   gap: 8px;
-  width: min(320px, calc(100vw - 24px));
-  max-width: 320px;
-  max-height: calc(100vh - 64px);
+  width: min(390px, calc(100vw - 96px));
+  max-width: 390px;
+  max-height: 240px;
   overflow-x: hidden;
   overflow-y: auto;
   pointer-events: none;
 }
 
 .ch-notify-stack.below-subnav {
-  top: 94px;
-  max-height: calc(100vh - 106px);
+  bottom: 18px;
+  max-height: 240px;
 }
 
 .ch-notify-card {
@@ -8950,11 +8951,11 @@ html[data-ui-skin="obsidian"] .profile-hero-scrim {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 10px 12px;
+  padding: 10px 13px;
   border-radius: 12px;
-  background: var(--bg-1, #101016);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+  background: var(--bg-2, #242937);
+  border: 1px solid var(--border-2, #444f66);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.78);
   animation: chNotifyIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
@@ -9409,8 +9410,9 @@ html[data-ui-skin="obsidian"] .profile-hero-scrim {
   border-color: var(--border-1) !important;
 }
 .ch-notify-card {
-  background: var(--bg-1) !important;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45) !important;
+  background: var(--bg-2) !important;
+  border-color: var(--border-2) !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72) !important;
 }
 .ch-notify-title { color: var(--text-1) !important; }
 .ch-notify-body { color: var(--text-2) !important; }
@@ -11004,6 +11006,133 @@ html:not(.overlay-mode) .updater-md-link:hover { text-decoration: underline; }
   color: #34d399;
   border-color: rgba(52, 211, 153, 0.45);
   background: rgba(16, 185, 129, 0.14);
+}
+
+/* =========================================================
+   v0.30.0 BOOT SPLASH (GPU-ONLY TRANSFORM/OPACITY, ZERO ALT+TAB REPLAY)
+   ========================================================= */
+@keyframes chBootBarFill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes chBootLogoIn {
+  from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.94); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes chWizardStepIn {
+  from { opacity: 0; transform: translate3d(6px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.ch-boot-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: var(--bg-0, #13161d);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 1;
+  transition: opacity 0.2s ease-out;
+  pointer-events: auto;
+}
+
+.ch-boot-splash.is-fading {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ch-boot-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  animation: chBootLogoIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ch-boot-logo-wrap {
+  width: 78px;
+  height: 78px;
+  border-radius: 20px;
+  background: var(--bg-1, #1b1f29);
+  border: 1px solid color-mix(in srgb, var(--cyan) 42%, var(--border-2));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+}
+
+.ch-boot-title {
+  font-size: 16px;
+  font-weight: 850;
+  letter-spacing: 0.16em;
+  color: var(--text-1);
+}
+
+.ch-boot-sub {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-3);
+  margin-top: -4px;
+}
+
+.ch-boot-bar-track {
+  width: 176px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--bg-2, #242937);
+  overflow: hidden;
+  margin-top: 6px;
+}
+
+.ch-boot-bar-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--cyan, #a855f7);
+  transform-origin: left center;
+  transform: scaleX(0);
+  animation: chBootBarFill 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.onboarding-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.onboarding-step-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--border-2);
+  background: var(--bg-2);
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.onboarding-step-dot.active {
+  border-color: var(--cyan);
+  background: color-mix(in srgb, var(--cyan) 20%, var(--bg-2));
+  color: var(--text-1);
+}
+
+.onboarding-step-dot.done {
+  border-color: rgba(52, 211, 153, 0.55);
+  background: rgba(16, 185, 129, 0.18);
+  color: #34d399;
+}
+
+.onboarding-step-pane {
+  animation: chWizardStepIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 .updater-one-line {
   display: flex;

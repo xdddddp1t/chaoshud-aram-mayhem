@@ -1,211 +1,10 @@
 {
   "patch": "16.24.1",
-  "appRelease": "v0.66.0",
   "riotUrl": "https://www.leagueoflegends.com/en-us/news/tags/patch-notes/",
   "sections": [
     {
-      "id": "chaoshub_v066",
-      "title": "ChaosHub v0.66.0 — Fundament nowego UI (Tailwind CSS + Radix UI + Design Tokens)",
-      "icon": "sparkles",
-      "items": [
-        {
-          "name": "Biblioteka komponentów src/components/ui/ i Design Tokens",
-          "kind": "buff",
-          "badge": "Architektura",
-          "diffs": [
-            { "label": "Tailwind v3 (preflight off)", "tone": "buff" },
-            { "label": "Radix UI (Dialog/Popover/Tooltip/Tabs/ScrollArea)", "tone": "buff" },
-            { "label": "100% sync z motywami i 0% GPU w tle", "tone": "buff" }
-          ],
-          "detail": "Wdrożono bezpieczny fundament UI oparty na Tailwind CSS v3 (bez Preflightu — zero regresji w istniejących widokach i nakładce HUD), 5 lekkich prymitywach Radix UI oraz jednym źródle tokenów design-tokens.css zsynchronizowanym z motywami i kolorami akcentu."
-        },
-        {
-          "name": "Migracja ramy: Dzwoneczek, Topbar i Modale",
-          "kind": "buff",
-          "badge": "UX",
-          "diffs": [
-            { "label": "Dzwoneczek na Radix Popover + ScrollArea", "tone": "buff" },
-            { "label": "Tooltipy portalowe w Topbarze", "tone": "buff" },
-            { "label": "Modale na Radix Dialog", "tone": "buff" }
-          ],
-          "detail": "Przeniesiono dzwoneczek powiadomień, tooltipy górnego paska oraz modale (Build postaci, podgląd gracza i postęp aktualizacji) na komponenty Radix UI z płynnymi animacjami i obsługą Escape."
-        }
-      ]
-    },
-    {
-      "id": "chaoshub_v065",
-      "title": "ChaosHub v0.65.0 — Nowy widok Mecz (15 statystyk + 5 kart) i Drużyny (Wariant A)",
-      "icon": "sparkles",
-      "items": [
-        {
-          "name": "Całkowita przebudowa okna Mecz — 15 statystyk na żywo i 5 slotów kart",
-          "kind": "buff",
-          "badge": "Nowość v0.65",
-          "diffs": [
-            { "label": "15 statystyk 1:1 LoL na żywo", "tone": "buff" },
-            { "label": "5. slot Kart (Bonus)", "tone": "buff" },
-            { "label": "0px scrolla w 1280×720 / 1152×648", "tone": "buff" }
-          ],
-          "detail": "Przebudowano widok Mecz: dodano panel 15 statystyk na żywo (w tym Siła leczenia i tarcz z Live Client Data API), osobną sekcję Twoje Karty z 5 slotami (Poz. 3/7/11/15 + Bonus), dyskretny przycisk Edytuj przy buildzie oraz usunięto zbędne przełączanie builda, przycisk Wyślij do party i pasek Patch 26.24 · OK."
-        },
-        {
-          "name": "Nowy widok Drużyny (Wariant A) — 5 szerokich wierszy, Riot ID i Rangi",
-          "kind": "buff",
-          "badge": "UI & LCU",
-          "diffs": [
-            { "label": "Domyślnie Przeciwnicy (5)", "tone": "buff" },
-            { "label": "Riot ID + Rangi (cache LCU)", "tone": "buff" },
-            { "label": "Fix etykiety S+ 99 w modalu", "tone": "buff" }
-          ],
-          "detail": "Zastąpiono kwadratową siatkę 5×2 eleganckimi poziomymi wierszami z wyraźnym Riot ID, kolorową rangą (lokalne LCU z cache'em per mecz), KDA/CS, etykietą builda i 6 przedmiotami oraz naprawiono surową etykietę splus 99 w modalu gracza."
-        }
-      ]
-    },
-    {
-      "id": "chaoshub_v064",
-      "title": "ChaosHub v0.64.0 — Stabilny HUD, Fix Ławki i Kalibracja Silnika Kart",
-      "icon": "sparkles",
-      "items": [
-        {
-          "name": "Zero nachodzenia tekstu, zero skaczących punktów i czysty róg HUD",
-          "kind": "buff",
-          "badge": "Fix v0.64",
-          "diffs": [
-            { "label": "Nigdy #1 BIERZ + REROLL razem", "tone": "buff" },
-            { "label": "Ścisły pHash (<=2) + 1 źródło Rust", "tone": "buff" },
-            { "label": "Usunięty pusty ⚠ w rogu", "tone": "buff" }
-          ],
-          "detail": "Rozdzielono badge'y na pasku karty HUD, wyeliminowano skakanie punktów między pHash/OCR i JS/Rust (pre-warming cache Rust w nakładce) oraz całkowicie wyczyszczono lewy górny róg ekranu LoL-a."
-        },
-        {
-          "name": "Fix Ławki w Champ Select + Kalibracja skali 1–100 + Miecz Kwitnącego Świtu",
-          "kind": "buff",
-          "badge": "Silnik & Baza",
-          "diffs": [
-            { "label": "Ławka bez zajętych bohaterów", "tone": "buff" },
-            { "label": "Skala S+ 85-99 / S 75-84", "tone": "buff" },
-            { "label": "Nowe itemy ARAM: Mayhem", "tone": "buff" }
-          ],
-          "detail": "Odfiltrowano bohaterów trzymanych przez drużynę z Ławki, naprawiono ucięty przycisk Wyślij do party, dodano Miecz Kwitnącego Świtu oraz skalibrowano ocenę kart-konwerterów (Purysta), CC (Okrucieństwo) i ulepszeń itemów (Przepływ Burzy)."
-        }
-      ]
-    },
-    {
-      "id": "chaoshub_v063",
-      "title": "ChaosHub v0.63.0 — Spirit Blossom Lobby, HUD Polish & Dzwoneczek",
-      "icon": "sparkles",
-      "items": [
-        {
-          "name": "Żywe tło Spirit Blossom ARAM + 5 równych slotów w Lobby",
-          "kind": "buff",
-          "badge": "Nowość v0.63",
-          "diffs": [
-            { "label": "Opadające płatki sakury", "tone": "buff" },
-            { "label": "5 idealnie równych slotów", "tone": "buff" },
-            { "label": "0% GPU w tle", "tone": "buff" }
-          ],
-          "detail": "Poczekalnia zyskała animowane tło ARAM Spirit Blossom z opadającymi płatkami sakury i unoszącymi się cząsteczkami (pauzuje się całkowicie w tle) oraz symetryczną siatkę 5 równych slotów bez paska przewijania."
-        },
-        {
-          "name": "Czysty HUD w grze, Dzwoneczek powiadomień i szybszy Auto-Pick",
-          "kind": "buff",
-          "badge": "HUD & UX",
-          "diffs": [
-            { "label": "Zero HUD na ekranie ładowania", "tone": "buff" },
-            { "label": "Dzwoneczek z aktualizacjami", "tone": "buff" },
-            { "label": "Auto-Pick 65 ms + Pingi 1.1 s", "tone": "buff" }
-          ],
-          "detail": "Powiększono typografię kart HUD, usunięto błędny baner 'Przewaga undefinedvundefined', wyśrodkowano strzałkę QWER w kolorze akcentu użytkownika, dodano Dzwoneczek powiadomień w górnym pasku oraz rozbudowano motywy wyglądu i Panel Dewelopera."
-        }
-      ]
-    },
-    {
-      "id": "chaoshub_v062",
-      "title": "ChaosHub v0.62.0 — Hextech Arcane HUD & ChaosHub.exe",
-      "icon": "sparkles",
-      "items": [
-        {
-          "name": "Nowa nakładka HUD Hextech Arcane + pHash (< 50 ms)",
-          "kind": "buff",
-          "badge": "Nowość v0.62",
-          "diffs": [
-            { "label": "Styl Hextech #e6c88a", "tone": "buff" },
-            { "label": "pHash < 1 ms + burst 40 ms", "tone": "buff" },
-            { "label": "Akcent użytkownika na QWER", "tone": "buff" }
-          ],
-          "detail": "Karty na nakładce pokazują wyłącznie 3 konkrety: Tier, punkty 1-100 oraz krótki opis synergii (lub dyskretny REROLL). Usunięto górny lewy pasek, timery heali na minimapie i resztki Headlinerów."
-        },
-        {
-          "name": "ChaosHub.exe + natychmiastowy ekran startowy + fix Kombosów",
-          "kind": "adj",
-          "badge": "Stabilność",
-          "diffs": [
-            { "label": "Fix crasha w Kombosach", "tone": "buff" },
-            { "label": "Wyśrodkowane okno + pre-boot logo", "tone": "buff" },
-            { "label": "Binarka ChaosHub.exe", "tone": "adj" }
-          ],
-          "detail": "Naprawiono crash w BAZA → Karty → Kombosy, przycisk Dopasuj (undefined%), wyśrodkowano okno przy starcie z natychmiastowym ekranem ładowania oraz zmieniono nazwę binarki na ChaosHub.exe (z pełną kompatybilnością aktualizacji)."
-        }
-      ]
-    },
-    {
-      "id": "chaoshub_v061",
-      "title": "ChaosHub v0.61.0 — Szybki start i wydajność w grze",
-      "icon": "sparkles",
-      "items": [
-        {
-          "name": "Natychmiastowy start (< 0.3s) + podział bundla JS",
-          "kind": "buff",
-          "badge": "Nowość v0.61",
-          "diffs": [
-            { "label": "Zero blokującego splasha", "tone": "buff" },
-            { "label": "Asynchroniczna sieć w tle", "tone": "buff" }
-          ],
-          "detail": "Okno główne renderuje się natychmiast w 1. klatce z lokalnego cache'u, a synchronizacja patchy, updater i LCU startują w tle. Ciężkie bazy JSON wydzielono do osobnych chunków / ładowania leniwego."
-        },
-        {
-          "name": "Skaner DXGI + Frame-Diff & Usypianie okna (~0% GPU)",
-          "kind": "buff",
-          "badge": "CPU / GPU",
-          "diffs": [
-            { "label": "DXGI + Frame-Diff OCR", "tone": "buff" },
-            { "label": "Auto-sleep okna w tle", "tone": "buff" }
-          ],
-          "detail": "Skaner kart w Rust wykorzystuje DXGI Desktop Duplication (z bezpiecznym fallbackiem GDI) i frame-diff pikseli — OCR uruchamia się wyłącznie po realnej zmianie kart. Zminimalizowane lub nieaktywne okno pauzuje animacje i blur."
-        }
-      ]
-    },
-    {
-      "id": "chaoshub_v060",
-      "title": "ChaosHub v0.60.0 — Silnik kart w Rust",
-      "icon": "sparkles",
-      "items": [
-        {
-          "name": "Modularny silnik kart w Rust (card_engine)",
-          "kind": "buff",
-          "badge": "Nowość v0.60",
-          "diffs": [
-            { "label": "OnceLock w pamięci", "tone": "buff" },
-            { "label": "Twarde reguły Anti-Trap", "tone": "buff" },
-            { "label": "Uczciwy EV Reroll", "tone": "buff" }
-          ],
-          "detail": "Scoring kart, normalizacja Empirical Bayes per rzadkość, dopasowanie OCR i EV Reroll działają natywnie w Rust. Synergie liczone są wyłącznie z pasywek bohatera lub innych wybranych kart (max 2 krótkie powody)."
-        },
-        {
-          "name": "Czysty interfejs bez scrollbara",
-          "kind": "adj",
-          "badge": "UI / UX",
-          "diffs": [
-            { "label": "Zero scrolla 1280×720 i 1152×648", "tone": "buff" },
-            { "label": "Usunięto Headlinery, Historię i EOG", "tone": "adj" }
-          ],
-          "detail": "Główny ekran Lobby mieści się w 100% w oknie bez paska przewijania. Lekkie Podsumowanie sesji działa niezależnie w zakładce Profil."
-        }
-      ]
-    },
-    {
       "id": "augments",
-      "title": "Karty (Augmenty)",
+      "title": "Karty (Augmenty ARAM: Mayhem)",
       "icon": "sparkles",
       "items": [
         {
@@ -214,7 +13,7 @@
           "badge": "Wycofana",
           "augmentNames": ["Stackosaurus Rex"],
           "diffs": [{ "label": "Usunięta z puli Mayhem", "tone": "nerf" }],
-          "detail": "Tymczasowo wycofana z ARAM: Mayhem."
+          "detail": "Tymczasowo wycofana z aktywnej puli ARAM: Mayhem."
         },
         {
           "name": "Infernal Conduit · Jeweled Gauntlet",
@@ -225,15 +24,15 @@
             { "label": "Tier S+ (DoT / Burst)", "tone": "adj" },
             { "label": "Skalowanie late-game", "tone": "neutral" }
           ],
-          "detail": "Dostrojenie skalowania w późnej fazie meczu na magach."
+          "detail": "Dostrojenie skalowania w późnej fazie meczu na magach zadających obrażenia w czasie (DoT) i burst."
         },
         {
-          "name": "ADAPt · Big Brain · Surge Field · With Haste",
+          "name": "ADAPt · Big Brain · With Haste",
           "kind": "adj",
-          "badge": "Opisy",
+          "badge": "Konwersje",
           "augmentNames": ["ADAPt", "Big Brain", "With Haste"],
           "diffs": [{ "label": "Przeliczniki CDragon", "tone": "neutral" }],
-          "detail": "Zaktualizowane przeliczniki i warunki aktywacji."
+          "detail": "Zaktualizowane przeliczniki statystyk oraz warunki aktywacji efektów konwersji."
         },
         {
           "name": "Dual Wield · Typhoon · Tap Dancer",
@@ -241,13 +40,24 @@
           "badge": "Meta On-Hit",
           "augmentNames": ["Dual Wield", "Typhoon", "Tap Dancer"],
           "diffs": [{ "label": "Top WR On-Hit / AS", "tone": "buff" }],
-          "detail": "Najwyższa skuteczność na strzelcach z wysokim zasięgiem."
+          "detail": "Najwyższa skuteczność na strzelcach z wysokim zasięgiem oraz buildach AS/on-hit."
+        },
+        {
+          "name": "Cruelty · Ulepszenia przedmiotów",
+          "kind": "buff",
+          "badge": "Synergie",
+          "augmentNames": ["Cruelty", "Upgrade Stormsurge"],
+          "diffs": [
+            { "label": "Kometa po CC / Root", "tone": "buff" },
+            { "label": "+500g wartości ulepszenia", "tone": "buff" }
+          ],
+          "detail": "Mocne interakcje z bohaterami kontrolującymi tłum (root/knockup) oraz ulepszeniami głównych przedmiotów AP."
         }
       ]
     },
     {
       "id": "champions",
-      "title": "Bohaterowie (ARAM)",
+      "title": "Bohaterowie (Modyfikatory ARAM)",
       "icon": "swords",
       "items": [
         {
@@ -259,7 +69,7 @@
             { "label": "-8% do -15% dmg", "tone": "nerf" },
             { "label": "Poke / AoE", "tone": "neutral" }
           ],
-          "detail": "Ograniczenie obrażeń z dystansu dla utrzymania tempa walk."
+          "detail": "Ograniczenie obrażeń z dystansu dla utrzymania równego tempa walk na moście."
         },
         {
           "name": "Zabójcy i wojownicy melee",
@@ -270,7 +80,7 @@
             { "label": "-5% do -10% dmg otrzym.", "tone": "buff" },
             { "label": "+Tenacity", "tone": "buff" }
           ],
-          "detail": "Wyższa przeżywalność przy inicjacji na moście."
+          "detail": "Wyższa przeżywalność oraz nieustępliwość przy inicjacji na krótkim moście."
         },
         {
           "name": "Enchanterzy i wsparcie",
@@ -281,7 +91,58 @@
             { "label": "-50% leczenia sojuszników", "tone": "nerf" },
             { "label": "Tarcze / Haste", "tone": "adj" }
           ],
-          "detail": "Globalna redukcja leczenia poza sobą + modyfikatory tarcz."
+          "detail": "Globalna redukcja leczenia poza sobą oraz modyfikatory siły tarcz i przyspieszenia."
+        },
+        {
+          "name": "Strzelcy (Marksmen)",
+          "kind": "adj",
+          "badge": "Balans",
+          "championIds": ["Ashe", "Jinx", "Kaisa", "Jhin"],
+          "diffs": [
+            { "label": "Modyfikatory poke W/R", "tone": "nerf" },
+            { "label": "Skalowanie kryt/on-hit", "tone": "buff" }
+          ],
+          "detail": "Przesunięcie siły z bezpiecznego poke'u w kierunku regularnych walk drużynowych i autoataków."
+        }
+      ]
+    },
+    {
+      "id": "items",
+      "title": "Przedmioty & System ARAM: Mayhem",
+      "icon": "shield",
+      "items": [
+        {
+          "name": "Miecz Kwitnącego Świtu (Sword of Blossoming Dawn)",
+          "kind": "buff",
+          "badge": "Przedmiot Mayhem",
+          "sysIcon": "heart",
+          "diffs": [
+            { "label": "Heal & Shield → AS", "tone": "buff" },
+            { "label": "Leczenie sojusznika on-hit", "tone": "buff" }
+          ],
+          "detail": "Wyjątkowy przedmiot trybu ARAM: Mayhem dla wsparcia i enchanterów: zamienia siłę leczenia i tarcz na prędkość ataku oraz leczy sojusznika przy atakach."
+        },
+        {
+          "name": "Pula kart na poziomach 3 / 7 / 11 / 15 (+ Bonus)",
+          "kind": "adj",
+          "badge": "System",
+          "sysIcon": "layers",
+          "diffs": [
+            { "label": "4 gwarantowane + opcj. 5. karta", "tone": "adj" },
+            { "label": "Srebro / Złoto / Pryzmatyczne", "tone": "neutral" }
+          ],
+          "detail": "Równomierny rytm losowania kart na kluczowych progach poziomów z okazjonalnym 5. slotem bonusowym w ARAM: Mayhem."
+        },
+        {
+          "name": "Modyfikatory uzdrowień na moście (Howling Abyss)",
+          "kind": "adj",
+          "badge": "Mapa",
+          "sysIcon": "shopping",
+          "diffs": [
+            { "label": "Szybsze tempo walk", "tone": "neutral" },
+            { "label": "Relikty zdrowia co 90s", "tone": "adj" }
+          ],
+          "detail": "Relikty uzdrawiające oraz redukcja leczenia sojuszników utrzymują dynamiczne walki i nagradzają przemyślany zakup anty-heal."
         }
       ]
     }

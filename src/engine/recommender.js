@@ -267,13 +267,21 @@ export function subscribeRustRankCache(listener) {
   return () => RUST_RANK_LISTENERS.delete(listener);
 }
 
+function makeRustRankKey(req) {
+  const ls = req?.liveStats || null;
+  const lsKey = ls
+    ? `${ls.healShieldPower || 0}:${Math.round((ls.abilityPower || 0) / 25)}:${Math.round((ls.attackDamage || 0) / 25)}:${Math.round((ls.maxHealth || 0) / 200)}:${Math.round(((ls.armor || 0) + (ls.magicResist || 0)) / 30)}:${Math.round((ls.abilityHaste || 0) / 15)}:${Math.round((ls.critChance || 0) / 10)}`
+    : '';
+  return `${req.championId}|${req.buildId}|${(req.pickedIds || []).join(',')}|${(req.enemyIds || []).join(',')}|${req.stage || 1}|${(req.playerItemIds || []).join(',')}|${(req.enemyItemIds || []).join(',')}|${lsKey}`;
+}
+
 export async function rankAugmentsAsyncRs(req) {
   if (!rustBridge.isDesktop || !req?.championId) return null;
-  const key = `${req.championId}|${req.buildId}|${(req.pickedIds || []).join(',')}|${(req.enemyIds || []).join(',')}|${req.stage || 1}`;
+  const key = makeRustRankKey(req);
   const res = await rustBridge.rankAugmentsRs(req).catch(() => null);
   if (Array.isArray(res) && res.length > 0) {
     RUST_RANK_CACHE.set(key, res);
-    if (RUST_RANK_CACHE.size > 24) RUST_RANK_CACHE.delete(RUST_RANK_CACHE.keys().next().value);
+    if (RUST_RANK_CACHE.size > 32) RUST_RANK_CACHE.delete(RUST_RANK_CACHE.keys().next().value);
     for (const fn of RUST_RANK_LISTENERS) {
       try { fn(key); } catch (_) {}
     }
@@ -291,23 +299,42 @@ const MANALESS_SET = new Set([
 /**
  * Hydrates Rust `RankedAugmentScore` entries (or lightweight synchronous fallback for browser/first-frame)
  * with full augment metadata for React components.
- * Enforces strict synergies (passive or card-to-card only) and max 2 short Polish reasons.
+ * Passes live player items, enemy live builds, and live stats directly to the native Rust v0.70.0 engine.
  */
 export function getRankedAugments(
   champion,
   selectedBuild,
   pickedAugmentIds = [],
-  _playerItemIds = [],
+  playerItemIds = [],
   favoriteIds = [],
   enemyIds = [],
   personalProfile = null,
   liveEnemyProfile = null,
-  _liveMayhemMeta = null
+  _liveMayhemMeta = null,
+  liveMatchExtras = null
 ) {
   const ch = champion || ALL_CHAMPIONS[0];
   const build = selectedBuild || resolveSelectedBuild(ch, '');
   const stage = Math.min(4, Math.max(1, (pickedAugmentIds?.length || 0) + 1));
-  const cacheKey = `${ch.id}|${build.id}|${(pickedAugmentIds || []).join(',')}|${(enemyIds || []).join(',')}|${stage}`;
+  const cleanPlayerItems = (playerItemIds || []).map(Number).filter((n) => n > 0 && n !== 2052);
+  const cleanEnemyItems = (liveMatchExtras?.enemyItemIds || []).map(Number).filter((n) => n > 0 && n !== 2052);
+  const liveStats = liveMatchExtras?.liveStats || null;
+  const allyIds = liveMatchExtras?.allyIds || [];
+
+  const reqPayload = {
+    championId: ch.id,
+    buildId: build.id,
+    pickedIds: pickedAugmentIds || [],
+    favoriteIds: favoriteIds || [],
+    enemyIds: enemyIds || [],
+    enemyContext: liveEnemyProfile || null,
+    stage,
+    playerItemIds: cleanPlayerItems,
+    enemyItemIds: cleanEnemyItems,
+    liveStats,
+    allyIds
+  };
+  const cacheKey = makeRustRankKey(reqPayload);
   const favSet = new Set(favoriteIds || []);
   const pickedSet = new Set(pickedAugmentIds || []);
 
@@ -323,13 +350,7 @@ export function getRankedAugments(
       globPers[aid] = { ratedGames: st.ratedGames || 0, wins: st.wins || 0 };
     }
     rankAugmentsAsyncRs({
-      championId: ch.id,
-      buildId: build.id,
-      pickedIds: pickedAugmentIds || [],
-      favoriteIds: favoriteIds || [],
-      enemyIds: enemyIds || [],
-      enemyContext: liveEnemyProfile || null,
-      stage,
+      ...reqPayload,
       personalChampAugments: champPers,
       personalGlobalAugments: globPers
     });
@@ -533,24 +554,61 @@ export function matchAugmentFromTooltipLines(lines = [], rankedAugments = ALL_AU
 }
 
 const QUEST_ITEM_MAP = {
-  'Quest: Steel Your Heart': [['heartsteel', 'Zadanie wymaga Stalowego Serca!']],
-  "Quest: Wooglet's Witchcap": [['rabadon_s_deathcap', 'Składnik Woogleta!'], ['zhonya_s_hourglass', 'Składnik Woogleta!']],
-  "Quest: Icathia's Fall": [['sunfire_aegis', 'Składnik Upadku Icathii!'], ['hollow_radiance', 'Składnik Upadku Icathii!']],
-  'Upgrade Collector': [['the_collector', 'Karta ulepsza Kolekcjonera!']],
-  'Upgrade Infinity Edge': [['infinity_edge', 'Karta ulepsza Ostrze Nieskończoności!']],
-  "Upgrade Zhonya's": [['zhonya_s_hourglass', 'Karta ulepsza Klepsydrę Zhonyi!']],
-  'Upgrade Stormsurge': [['stormsurge', 'Karta ulepsza Przepływ Burzy!']],
-  'Upgrade Sundered Sky': [['sundered_sky', 'Karta ulepsza Rozdarte Niebo!']]
+  'Quest: Steel Your Heart': [['heartsteel', 'Zadanie wymaga Stalowego Serca!', null]],
+  "Quest: Wooglet's Witchcap": [
+    ['rabadon_s_deathcap', 'Składnik Woogleta!', null],
+    ['zhonya_s_hourglass', 'Składnik Woogleta!', null]
+  ],
+  "Quest: Icathia's Fall": [
+    ['sunfire_aegis', 'Składnik Upadku Icathii!', null],
+    ['hollow_radiance', 'Składnik Upadku Icathii!', null]
+  ],
+  'Upgrade Collector': [['the_collector', 'Karta ulepsza Kolekcjonera!', null]],
+  'Upgrade Infinity Edge': [['infinity_edge', 'Karta ulepsza Ostrze Nieskończoności!', null]],
+  "Upgrade Death's Dance": [['death_s_dance', 'Karta ulepsza Taniec Śmierci!', null]],
+  'Upgrade Ravenous Hydra': [['ravenous_hydra', 'Karta ulepsza Krwiożerczą Hydrę!', null]],
+  'Upgrade Sword of Blossoming Dawn': [
+    ['sword_of_blossoming_dawn', 'Karta zwiększa leczenie Miecza Świtu o +250% i daje +100% AS!', null]
+  ],
+  "Upgrade Zhonya's": [['zhonya_s_hourglass', 'Karta ulepsza Klepsydrę Zhonyi!', null]],
+  'Upgrade Stormsurge': [['stormsurge', 'Karta ulepsza Przepływ Burzy!', null]],
+  'Upgrade Sundered Sky': [['sundered_sky', 'Karta ulepsza Rozdarte Niebo!', null]],
+  'Upgrade Immolate': [
+    ['sunfire_aegis', 'Karta wzmacnia aurę Pożogi na Słonecznej Egidzie!', null],
+    ['hollow_radiance', 'Karta wzmacnia aurę Pożogi na Głuchej Poświacie!', null]
+  ],
+  'Upgrade Sheen': [
+    ['lich_bane', 'Karta wzmacnia Blask na Zmorze Licza!', ['AP', 'Hybrid']],
+    ['iceborn_gauntlet', 'Karta wzmacnia Blask na Lodowej Rękawicy!', ['Tank']],
+    ['trinity_force', 'Karta wzmacnia Blask na Mocy Trójcy!', ['AD', 'Hybrid']]
+  ],
+  'Purist - Caster': [
+    ['sword_of_blossoming_dawn', 'Ożywienie zamienia Siłę Leczenia w AS, a Purysta w Ability Haste!', ['Enchanter']]
+  ],
+  'Apex Inventor': [
+    ['zhonya_s_hourglass', 'Apex Inventor skraca CD Stazy!', ['AP', 'Hybrid']],
+    ['archangel_s_staff', 'Apex Inventor skraca CD tarczy Serafina!', ['AP']],
+    ['banshee_s_veil', 'Apex Inventor błyskawicznie odnawia Całun Banshee!', ['AP']],
+    ['heartsteel', 'Apex Inventor skraca CD Stalowego Serca!', ['Tank']],
+    ['unending_despair', 'Apex Inventor skraca CD Niekończącej się Rozpaczy!', ['Tank']],
+    ['winter_s_approach', 'Apex Inventor skraca CD tarcz Wielkiej Zimy!', ['Tank']],
+    ['sundered_sky', 'Apex Inventor resetuje Rozdarte Niebo!', ['AD', 'Hybrid']],
+    ['eclipse', 'Apex Inventor skraca CD tarcz Zaćmienia!', ['AD', 'Hybrid']],
+    ['redemption', 'Apex Inventor skraca CD Odkupienia!', ['Enchanter']],
+    ['locket_of_the_iron_solari', 'Apex Inventor skraca CD Naszyjnika Solari!', ['Enchanter']]
+  ]
 };
 
 export function getAugmentAdaptedItems(champion, selectedBuild, pickedAugmentIds = []) {
   if (!champion || !selectedBuild || !pickedAugmentIds?.length) return [];
+  const dmgType = selectedBuild.damageType || '';
   const out = [];
   const seen = new Set();
   for (const augId of pickedAugmentIds) {
     const aug = AUGMENT_BY_ID[augId];
     if (!aug) continue;
-    for (const [itemKey, reason] of QUEST_ITEM_MAP[aug.name] || []) {
+    for (const [itemKey, reason, roles] of QUEST_ITEM_MAP[aug.name] || []) {
+      if (roles && dmgType && !roles.some((r) => r.toLowerCase() === dmgType.toLowerCase())) continue;
       const item = getItem(itemKey);
       if (!item || seen.has(item.key)) continue;
       seen.add(item.key);

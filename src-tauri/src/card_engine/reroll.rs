@@ -1,6 +1,8 @@
-//! Honest Expected-Value (EV) Reroll Engine (`v0.60.0`, 3-card and 4-card offers).
-//! Zero Headliners, zero Hacked Reroll — purely evaluates real remaining same-rarity pool EV
-//! for the current champion and build.
+//! Honest Expected-Value (EV) Reroll Engine (`v0.70.0`, 3-card and 4-card offers).
+//! Rules:
+//! - `is_favorite` is strictly a display icon — NEVER overrides reroll decisions or masks traps!
+//! - Hard traps are ALWAYS rerolled, with an HONEST `ev_delta` (never fabricated `>= 10`).
+//! - Non-trap cards are NEVER recommended to reroll when expected value `ev_delta <= 0`.
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -32,9 +34,9 @@ pub struct RerollEvalRequest {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct RerollVerdict {
-    pub code: String,  // "FAV" | "COMBO" | "BEST" | "REROLL" | "SCORE"
+    pub code: String, // "COMBO" | "BEST" | "REROLL" | "SCORE"
     pub label: String,
-    pub tone: String,  // "fav" | "combo" | "best" | "reroll" | "neutral"
+    pub tone: String, // "combo" | "best" | "reroll" | "neutral"
     pub ev_delta: i32,
     #[serde(default)]
     pub tip: Option<String>,
@@ -42,16 +44,6 @@ pub struct RerollVerdict {
 
 /// Evaluates honest EV reroll decision for a single offered slot within a 3- or 4-card offer.
 pub fn evaluate_reroll_decision_rs(req: &RerollEvalRequest) -> RerollVerdict {
-    if req.slot.is_favorite {
-        return RerollVerdict {
-            code: "FAV".into(),
-            label: "★ ULUBIONA".into(),
-            tone: "fav".into(),
-            ev_delta: 0,
-            tip: None,
-        };
-    }
-
     let mut slot_scores: Vec<i32> = req.all_slots.iter().map(|s| s.score).collect();
     slot_scores.sort_unstable_by(|a, b| b.cmp(a));
     let top_score = slot_scores.first().copied().unwrap_or(req.slot.score);
@@ -77,7 +69,7 @@ pub fn evaluate_reroll_decision_rs(req: &RerollEvalRequest) -> RerollVerdict {
     same_pool.sort_unstable_by(|a, b| b.cmp(a));
 
     let expected_same = if same_pool.is_empty() {
-        56.0
+        req.slot.score as f64
     } else {
         same_pool.iter().map(|&s| s as f64).sum::<f64>() / same_pool.len() as f64
     };
@@ -93,30 +85,42 @@ pub fn evaluate_reroll_decision_rs(req: &RerollEvalRequest) -> RerollVerdict {
     // 4-card offers have slightly higher keep bar (+2) since 1 extra card is visible
     let keep_threshold = (top35 + if is_four_card { 2 } else { 0 }).clamp(58, 76);
 
-    // Hard traps are ALWAYS rerolled
+    // Honest EV difference (can be negative when remaining pool is weaker than current slot!)
+    let ev_delta = (expected_same - req.slot.score as f64).round() as i32;
+
+    // 1. Hard traps are ALWAYS rerolled (even if marked as favorite!), with honest `ev_delta`
     if req.slot.is_hard_trap {
-        let ev_delta = (expected_same - req.slot.score as f64).round().max(10.0) as i32;
+        let label = if ev_delta > 0 {
+            format!("↻ REROLL (+{})", ev_delta)
+        } else {
+            "↻ REROLL".to_string()
+        };
+        let tip = if req.slot.is_favorite {
+            "Ulubiona karta, ale na tym bohaterze to pułapka — przerolluj ten slot.".into()
+        } else {
+            "Pułapka pod tego bohatera — przerolluj ten slot.".into()
+        };
         return RerollVerdict {
             code: "REROLL".into(),
-            label: format!("↻ REROLL (+{})", ev_delta),
+            label,
             tone: "reroll".into(),
             ev_delta,
-            tip: Some("Pułapka pod tego bohatera — przerolluj ten slot.".into()),
+            tip: Some(tip),
         };
     }
 
-    // Active card-to-card combo on a strong card -> COMBO
+    // 2. Active card-to-card combo on a strong card -> COMBO
     if req.slot.has_combo && req.slot.score >= keep_threshold {
         return RerollVerdict {
             code: "COMBO".into(),
             label: format!("COMBO · {}", req.slot.score),
             tone: "combo".into(),
-            ev_delta: 0,
+            ev_delta,
             tip: None,
         };
     }
 
-    // Never tell the player to reroll a genuinely strong / top-20% card!
+    // 3. Never tell the player to reroll a genuinely strong / top-20% best card
     if is_best && (req.slot.score >= keep_threshold || req.slot.score >= top20) {
         return RerollVerdict {
             code: "BEST".into(),
@@ -126,15 +130,13 @@ pub fn evaluate_reroll_decision_rs(req: &RerollEvalRequest) -> RerollVerdict {
                 format!("#1 BIERZ · {}", req.slot.score)
             },
             tone: "best".into(),
-            ev_delta: 0,
+            ev_delta,
             tip: None,
         };
     }
 
-    let ev_delta = (expected_same - req.slot.score as f64).round() as i32;
-
-    // Never defend weak offers: if ALL cards are below keep_threshold or EV gain >= +4 -> REROLL
-    if ev_delta >= 4 || top_score < keep_threshold {
+    // 4. Honest EV reroll check: NEVER recommend REROLL when expected value is negative or zero!
+    if ev_delta >= 4 || (top_score < keep_threshold && ev_delta >= 2) {
         return RerollVerdict {
             code: "REROLL".into(),
             label: if ev_delta >= 7 {
@@ -143,6 +145,22 @@ pub fn evaluate_reroll_decision_rs(req: &RerollEvalRequest) -> RerollVerdict {
                 "↻ REROLL".into()
             },
             tone: "reroll".into(),
+            ev_delta,
+            tip: None,
+        };
+    }
+
+    // 5. Otherwise if this is the best card in the offer (and reroll wasn't EV-positive), recommend keeping it!
+    // Prevents discontinuity when pool average is `slot + 1` (ev_delta = +1 -> still BEST, not neutral SCORE).
+    if is_best {
+        return RerollVerdict {
+            code: "BEST".into(),
+            label: if lead >= 8 {
+                format!("#1 BIERZ (+{})", lead)
+            } else {
+                format!("#1 BIERZ · {}", req.slot.score)
+            },
+            tone: "best".into(),
             ev_delta,
             tip: None,
         };

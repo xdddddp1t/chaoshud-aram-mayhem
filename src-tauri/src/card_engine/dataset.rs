@@ -1,5 +1,8 @@
-//! Static in-memory dataset loader (`OnceLock` + `include_str!`) and per-rarity Empirical Bayes normalization.
+//! Static in-memory dataset loader (`OnceLock` + `include_str!`) (`v0.70.0`).
 //! Zero IPC overhead for static JSON catalogs — loaded once per process in native Rust.
+//! Fixes all serde acronym mappings (`scalesAD`, `scalesAP`, `hasHardCC`, etc.),
+//! loads `items.json` for live inventory & enemy-build analysis, and provides a neutral
+//! mechanics-first baseline (no global winrate bias).
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -9,6 +12,8 @@ const AUGMENTS_JSON: &str = include_str!("../../../src/data/augments.json");
 const CHAMPIONS_JSON: &str = include_str!("../../../src/data/champions.json");
 const COMBOS_JSON: &str = include_str!("../../../src/data/combos.json");
 const RULES_JSON: &str = include_str!("../../../src/data/rules_26_24.json");
+const ITEMS_JSON: &str = include_str!("../../../src/data/items.json");
+const MAYHEM_ITEMS_22_JSON: &str = include_str!("../../../src/data/mayhemItems22.json");
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -19,6 +24,7 @@ pub struct AugmentsFile {
 
 #[derive(Debug, Clone, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[allow(dead_code)]
 pub struct AramkitStats {
     #[serde(default)]
     pub win_rate: Option<f64>,
@@ -37,17 +43,21 @@ pub struct AugmentProfile {
     pub cripples_attack_speed: bool,
     #[serde(default)]
     pub empowers_ult: bool,
-    #[serde(default)]
+    #[serde(default, rename = "grantsHaste", alias = "grants_haste")]
+    pub grants_haste: bool,
+    #[serde(default, rename = "grantsMS", alias = "grantsMs")]
     pub grants_ms: bool,
     #[serde(default)]
     pub is_attack_range: bool,
     #[serde(default)]
     pub is_glass_cannon: bool,
+    #[serde(default, rename = "isOnAttackAP", alias = "isOnAttackAp")]
+    pub is_on_attack_ap: bool,
     #[serde(default)]
     pub is_on_hit_payload: bool,
     #[serde(default)]
     pub is_spell_weave: bool,
-    #[serde(default)]
+    #[serde(default, rename = "isSustainedAA", alias = "isSustainedAa")]
     pub is_sustained_aa: bool,
     #[serde(default)]
     pub requires_channel: bool,
@@ -55,17 +65,17 @@ pub struct AugmentProfile {
     pub requires_pets: bool,
     #[serde(default)]
     pub requires_spin: bool,
-    #[serde(default)]
+    #[serde(default, rename = "scalesAD", alias = "scalesAd")]
     pub scales_ad: bool,
-    #[serde(default)]
+    #[serde(default, rename = "scalesAP", alias = "scalesAp")]
     pub scales_ap: bool,
     #[serde(default)]
     pub scales_adaptive: bool,
-    #[serde(default)]
+    #[serde(default, rename = "scalesArmorMR", alias = "scalesArmorMr")]
     pub scales_armor_mr: bool,
     #[serde(default)]
     pub scales_crit: bool,
-    #[serde(default)]
+    #[serde(default, rename = "scalesEnemyHP", alias = "scalesEnemyHp")]
     pub scales_enemy_hp: bool,
     #[serde(default)]
     pub scales_heal_shield: bool,
@@ -73,7 +83,7 @@ pub struct AugmentProfile {
     pub scales_mana: bool,
     #[serde(default)]
     pub scales_pen: bool,
-    #[serde(default)]
+    #[serde(default, rename = "scalesSelfHP", alias = "scalesSelfHp")]
     pub scales_self_hp: bool,
     #[serde(default)]
     pub seals_ultimate: bool,
@@ -85,6 +95,7 @@ pub struct AugmentProfile {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[allow(dead_code)]
 pub struct AugmentDef {
     pub id: String,
     pub name: String,
@@ -127,17 +138,38 @@ pub struct ChampionsFile {
 
 #[derive(Debug, Clone, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[allow(dead_code)]
 pub struct BuildTemplateDef {
     #[serde(default)]
     pub id: String,
     #[serde(default)]
     pub damage_type: String,
-    #[serde(default)]
+    #[serde(default, alias = "augmentTags")]
     pub augment_weights: HashMap<String, i32>,
+    #[serde(default)]
+    pub starter: Vec<String>,
+    #[serde(default)]
+    pub boots: Vec<String>,
+    #[serde(default)]
+    pub core: Vec<String>,
+    #[serde(default)]
+    pub situational: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+pub struct ChampionBuildDef {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub core: Option<Vec<String>>,
+    #[serde(default)]
+    pub situational: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+#[allow(dead_code)]
 pub struct ChampionKit {
     #[serde(default)]
     pub abilities_apply_on_hit: bool,
@@ -147,7 +179,9 @@ pub struct ChampionKit {
     pub has_channel: bool,
     #[serde(default)]
     pub has_dash: bool,
-    #[serde(default)]
+    #[serde(default, rename = "hasDoT", alias = "hasDot")]
+    pub has_dot: bool,
+    #[serde(default, rename = "hasHardCC", alias = "hasHardCc")]
     pub has_hard_cc: bool,
     #[serde(default)]
     pub has_mana: bool,
@@ -158,13 +192,23 @@ pub struct ChampionKit {
     #[serde(default)]
     pub has_pets: bool,
     #[serde(default)]
-    pub has_spin: bool,
+    pub has_self_heal_or_shield: bool,
     #[serde(default)]
+    pub has_spam: bool,
+    #[serde(default)]
+    pub has_spin: bool,
+    #[serde(default, rename = "isAPAutoAttacker", alias = "isApAutoAttacker")]
     pub is_ap_auto_attacker: bool,
     #[serde(default)]
     pub is_armor_tank: bool,
     #[serde(default)]
+    pub is_artillery_poke: bool,
+    #[serde(default)]
     pub is_auto_attacker: bool,
+    #[serde(default)]
+    pub is_drain_healer: bool,
+    #[serde(default)]
+    pub is_spell_weaver: bool,
     #[serde(default)]
     pub loves_back_to_basics: bool,
     #[serde(default)]
@@ -193,6 +237,7 @@ fn default_one() -> f64 {
 
 #[derive(Debug, Clone, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[allow(dead_code)]
 pub struct ChampionDef {
     pub id: String,
     #[serde(default)]
@@ -203,11 +248,38 @@ pub struct ChampionDef {
     #[serde(default)]
     pub builds: Vec<String>,
     #[serde(default)]
+    pub champion_builds: Vec<ChampionBuildDef>,
+    #[serde(default)]
     pub threats: Vec<String>,
     #[serde(default)]
     pub kit: ChampionKit,
     #[serde(default)]
     pub aram_modifiers: AramModifiers,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ItemsFile {
+    #[serde(default)]
+    pub items: HashMap<String, ItemDef>,
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+#[allow(dead_code)]
+pub struct ItemDef {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub key: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub name_pl: String,
+    #[serde(default)]
+    pub gold: u32,
+    #[serde(default)]
+    pub mechanic_tags: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -227,6 +299,7 @@ fn default_combo_bonus() -> i32 {
 
 #[derive(Debug, Clone, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[allow(dead_code)]
 pub struct RulesPriors {
     #[serde(default = "default_ext_prior")]
     pub external_win_rate_prior_games: f64,
@@ -291,12 +364,15 @@ pub struct RarityBucket {
     pub prs: Vec<f64>,
 }
 
+#[allow(dead_code)]
 pub struct StaticDataset {
     pub augments: Vec<AugmentDef>,
     pub augment_by_id: HashMap<String, usize>,
     pub champions: Vec<ChampionDef>,
     pub champion_by_id: HashMap<String, usize>,
     pub build_templates: HashMap<String, BuildTemplateDef>,
+    pub items_by_key: HashMap<String, ItemDef>,
+    pub item_key_by_id: HashMap<u32, String>,
     pub combos: Vec<ComboDef>,
     pub rules: RulesFile,
     pub rarity_buckets: HashMap<String, RarityBucket>,
@@ -331,6 +407,96 @@ pub fn norm_slug(s: &str) -> String {
     out.trim_end_matches('_').to_string()
 }
 
+/// Normalized champion name comparison (handles `"Dr Mundo"` vs `"Dr. Mundo"`, `"Nunu & Willump"` vs `"Nunu and Willump"`, etc.).
+pub fn champ_name_matches(candidate: &str, champ: &ChampionDef) -> bool {
+    if candidate.eq_ignore_ascii_case(&champ.id) || candidate.eq_ignore_ascii_case(&champ.name) {
+        return true;
+    }
+    let cn = norm_slug(candidate).replace("_and_", "_");
+    let cid = norm_slug(&champ.id);
+    let cname = norm_slug(&champ.name).replace("_and_", "_");
+    !cn.is_empty() && (cn == cid || cn == cname)
+}
+
+/// Single source of truth mapping every `upgrade_*` augment to its target item key(s) in `items.json` / `mayhemItems22.json`.
+pub fn upgrade_target_items(aug_id: &str) -> &'static [&'static str] {
+    match aug_id {
+        "upgrade_infinity_edge" => &["infinity_edge"],
+        "upgrade_collector" => &["the_collector"],
+        "upgrade_death_s_dance" => &["death_s_dance"],
+        "upgrade_ravenous_hydra" => &["ravenous_hydra"],
+        "upgrade_stormsurge" => &["stormsurge"],
+        "upgrade_sundered_sky" => &["sundered_sky"],
+        "upgrade_zhonya_s" => &["zhonya_s_hourglass", "seeker_s_armguard", "wooglet_s_witchcap"],
+        "upgrade_immolate" => &[
+            "sunfire_aegis",
+            "hollow_radiance",
+            "bami_s_cinder",
+            "void_immolation",
+        ],
+        "upgrade_sheen" => &["trinity_force", "lich_bane", "iceborn_gauntlet", "sheen"],
+        "upgrade_sword_of_blossoming_dawn" => &["sword_of_blossoming_dawn"],
+        _ => &[],
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BuildItemPlacement {
+    Core,
+    Situational,
+    None,
+}
+
+/// Checks whether a given `item_key` appears in the active build template or matching champion build override.
+pub fn build_item_placement(
+    champ: &ChampionDef,
+    build: &BuildTemplateDef,
+    item_key: &str,
+) -> BuildItemPlacement {
+    // Check champion-specific build override matching this template id first
+    if let Some(cb) = champ
+        .champion_builds
+        .iter()
+        .find(|b| b.id.eq_ignore_ascii_case(&build.id))
+    {
+        if let Some(core) = &cb.core {
+            if core.iter().any(|k| k.eq_ignore_ascii_case(item_key)) {
+                return BuildItemPlacement::Core;
+            }
+        }
+        if let Some(sit) = &cb.situational {
+            if sit.iter().any(|k| k.eq_ignore_ascii_case(item_key)) {
+                return BuildItemPlacement::Situational;
+            }
+        }
+    }
+    if build.core.iter().any(|k| k.eq_ignore_ascii_case(item_key)) {
+        return BuildItemPlacement::Core;
+    }
+    if build
+        .situational
+        .iter()
+        .any(|k| k.eq_ignore_ascii_case(item_key))
+    {
+        return BuildItemPlacement::Situational;
+    }
+    BuildItemPlacement::None
+}
+
+/// Resolves a numeric LoL item ID (including 22xxxx / 44xxxx Arena/Mayhem variants) to its `items.json` key.
+pub fn resolve_item_key_by_id(ds: &StaticDataset, item_id: u32) -> Option<&str> {
+    if let Some(k) = ds.item_key_by_id.get(&item_id) {
+        return Some(k.as_str());
+    }
+    if item_id >= 220_000 {
+        let base_id = item_id % 10_000;
+        if let Some(k) = ds.item_key_by_id.get(&base_id) {
+            return Some(k.as_str());
+        }
+    }
+    None
+}
+
 pub fn empirical_bayes_wr(raw_wr: f64, sample_n: f64, prior_m: f64) -> f64 {
     let n = sample_n.max(0.0);
     let m = prior_m.max(1.0);
@@ -355,12 +521,13 @@ pub fn get_dataset() -> &'static StaticDataset {
                 champions: vec![],
             },
         );
+        let items_file: ItemsFile = serde_json::from_str(ITEMS_JSON).unwrap_or(ItemsFile {
+            items: HashMap::new(),
+        });
         let combos: Vec<ComboDef> = serde_json::from_str(COMBOS_JSON).unwrap_or_default();
         let rules: RulesFile = serde_json::from_str(RULES_JSON).unwrap_or_default();
 
         let mut augment_by_id = HashMap::with_capacity(aug_file.augments.len());
-        let prior_m = rules.priors.external_win_rate_prior_games.max(1.0);
-
         let mut buckets: HashMap<String, RarityBucket> = HashMap::new();
         for tier in ["Silver", "Gold", "Prismatic"] {
             buckets.insert(
@@ -374,7 +541,6 @@ pub fn get_dataset() -> &'static StaticDataset {
 
         for (i, aug) in aug_file.augments.iter().enumerate() {
             augment_by_id.insert(aug.id.clone(), i);
-
             let bucket = buckets
                 .entry(aug.tier.clone())
                 .or_insert_with(|| RarityBucket {
@@ -384,9 +550,7 @@ pub fn get_dataset() -> &'static StaticDataset {
             if let Some(ak) = &aug.aramkit {
                 if let Some(wr) = ak.win_rate {
                     if wr > 20.0 && wr < 85.0 {
-                        let raw_pr = ak.pick_rate.unwrap_or(0.0);
-                        let n_est = ak.sample_size.unwrap_or_else(|| (raw_pr * 85.0).max(40.0));
-                        bucket.wrs.push(empirical_bayes_wr(wr, n_est, prior_m));
+                        bucket.wrs.push(wr);
                     }
                 }
                 if let Some(pr) = ak.pick_rate {
@@ -407,12 +571,45 @@ pub fn get_dataset() -> &'static StaticDataset {
             champion_by_id.insert(ch.id.clone(), i);
         }
 
+        let mut items_by_key = items_file.items;
+        let mut item_key_by_id = HashMap::with_capacity(items_by_key.len() + 128);
+        for (key, item) in &items_by_key {
+            if let Ok(num_id) = item.id.parse::<u32>() {
+                item_key_by_id.insert(num_id, key.clone());
+            }
+        }
+
+        // Also ingest ARAM: Mayhem / Arena 22xxxx & 44xxxx items (e.g. Fimbulwinter, Seraph's Embrace,
+        // Muramana, Guardian Angel, Opportunity, Wooglet's Witchcap, Void Immolation) so both live 22xxxx IDs
+        // and standard 4-digit IDs resolve cleanly to normalized item keys!
+        let mayhem_map: HashMap<String, ItemDef> =
+            serde_json::from_str(MAYHEM_ITEMS_22_JSON).unwrap_or_default();
+        for (raw_id, mut item) in mayhem_map {
+            let slug = norm_slug(&item.name);
+            if slug.is_empty() {
+                continue;
+            }
+            item.key = slug.clone();
+            items_by_key.entry(slug.clone()).or_insert_with(|| item.clone());
+            if let Ok(num_id) = raw_id.parse::<u32>() {
+                item_key_by_id.entry(num_id).or_insert_with(|| slug.clone());
+                if num_id >= 220_000 {
+                    let base_id = num_id % 10_000;
+                    if base_id >= 1000 {
+                        item_key_by_id.entry(base_id).or_insert_with(|| slug.clone());
+                    }
+                }
+            }
+        }
+
         StaticDataset {
             augments: aug_file.augments,
             augment_by_id,
             champions: champ_file.champions,
             champion_by_id,
             build_templates: champ_file.build_templates,
+            items_by_key,
+            item_key_by_id,
             combos,
             rules,
             rarity_buckets: buckets,
@@ -462,120 +659,39 @@ pub struct BaselineOutcome {
     pub sample_est: u32,
 }
 
-/// Computes rarity-normalized baseline (24..62) with Empirical Bayes shrinkage & confidence.
+/// Neutral mechanics-first baseline (`v0.70.0`).
+/// Intentionally does NOT bias scores using global internet winrate or fabricated sample sizes:
+/// every active card starts at a neutral `50` and earns its final 1-100 score purely from
+/// champion kit, build direction, card combos, live stats/items, and enemy team/builds.
+/// `context_richness`: 0 = template-only, 1 = partial match context, 2 = full live match context.
 pub fn compute_normalized_baseline(
     aug: &AugmentDef,
-    ds: &StaticDataset,
+    _ds: &StaticDataset,
     live_meta: &LiveMayhemMeta,
+    context_richness: u8,
 ) -> BaselineOutcome {
-    let bucket = ds.rarity_buckets.get(&aug.tier);
-    let prior_m = ds.rules.priors.external_win_rate_prior_games.max(1.0);
     let slug = norm_slug(&aug.name);
     let am_row = live_meta.augments_by_key.get(&slug);
-
-    let mut signals: Vec<(f64, f64)> = Vec::with_capacity(3);
-    let mut provenance = "mayhem_curated";
-
-    if let Some(bt) = aug.blitz_tier {
-        let norm = match bt {
-            1 => Some(88.0),
-            2 => Some(72.0),
-            3 => Some(54.0),
-            4 => Some(34.0),
-            5 => Some(20.0),
-            _ => None,
-        };
-        if let Some(n) = norm {
-            signals.push((n, 1.0));
-        }
-    }
-
-    let mut sample_est = 0.0_f64;
-    let ak_pr = aug.aramkit.as_ref().and_then(|a| a.pick_rate).unwrap_or(0.0);
-    if let Some(wr) = aug.aramkit.as_ref().and_then(|a| a.win_rate) {
-        if wr > 20.0 && wr < 85.0 {
-            provenance = "mayhem_live";
-            sample_est = aug
-                .aramkit
-                .as_ref()
-                .and_then(|a| a.sample_size)
-                .unwrap_or_else(|| (ak_pr * 85.0).max(40.0));
-            let wr_adj = empirical_bayes_wr(wr, sample_est, prior_m);
-            let pct = bucket
-                .map(|b| percentile_in_sorted(&b.wrs, wr_adj) * 100.0)
-                .unwrap_or(50.0);
-            let reliability = (sample_est / 260.0).min(1.0);
-            signals.push((pct, 0.75 + 0.55 * reliability));
-        }
-    }
-
-    let live_pr = am_row.map(|r| r.pick_rate).unwrap_or(ak_pr);
     let is_retired = am_row.and_then(|r| r.retired_patch.as_ref()).is_some();
-    if let Some(r) = am_row {
-        provenance = "mayhem_live";
-        sample_est = sample_est.max((r.pick_rate * 95.0).round());
-    }
+    let live_pr = am_row
+        .map(|r| r.pick_rate)
+        .filter(|&p| p > 0.0)
+        .map(|p| (p * 100.0).round() / 100.0);
 
-    let prov_mult = match provenance {
-        "mayhem_live" => 1.0,
-        "mayhem_curated" => 0.92,
-        _ => ds.rules.priors.non_mayhem_fallback_weight,
-    };
-
-    let (w_sum, t_w) = signals
-        .iter()
-        .fold((0.0, 0.0), |(s, w), (v, wt)| (s + v * wt, w + wt));
-    let consensus = if t_w > 0.0 { w_sum / t_w } else { 50.0 };
-
-    let disagreement = if signals.len() >= 2 {
-        let min_v = signals.iter().map(|(v, _)| *v).fold(f64::INFINITY, f64::min);
-        let max_v = signals
-            .iter()
-            .map(|(v, _)| *v)
-            .fold(f64::NEG_INFINITY, f64::max);
-        (max_v - min_v).max(0.0)
-    } else {
-        0.0
-    };
-
-    let pr_pct = if live_pr > 0.0 {
-        bucket
-            .map(|b| percentile_in_sorted(&b.prs, live_pr))
-            .unwrap_or(0.5)
-    } else {
-        0.5
-    };
-    let pr_nudge = (pr_pct - 0.5) * 5.0;
-
-    let raw_base = 38.0 + (consensus / 100.0) * 34.0 + pr_nudge;
-    let baseline_score = (raw_base * prov_mult + (1.0 - prov_mult) * 52.0)
-        .round()
-        .clamp(34.0, 72.0) as i32;
-
-    let sample_factor = (sample_est / 280.0).min(1.0);
-    let agree_factor = (1.0 - disagreement / 75.0).max(0.35);
-    let src_factor = if signals.len() >= 2 { 1.0 } else { 0.72 };
-    let conf_score = ((0.25 + 0.75 * sample_factor * agree_factor * src_factor) * 100.0).round() / 100.0;
-    let conf_level = if conf_score >= 0.74 {
-        "HIGH"
-    } else if conf_score >= 0.48 {
-        "MED"
-    } else {
-        "LOW"
+    let (conf_level, conf_score, provenance) = match context_richness {
+        2 => ("HIGH", 0.85, "live_match_context"),
+        1 => ("MED", 0.65, "match_draft_context"),
+        _ => ("LOW", 0.45, "template_only"),
     };
 
     BaselineOutcome {
-        baseline_score,
-        consensus_norm: consensus.round() as i32,
+        baseline_score: 50,
+        consensus_norm: 50,
         provenance: provenance.to_string(),
         is_retired,
-        live_pick_rate: if live_pr > 0.0 {
-            Some((live_pr * 100.0).round() / 100.0)
-        } else {
-            None
-        },
+        live_pick_rate: live_pr,
         confidence_level: conf_level.to_string(),
         confidence_score: conf_score,
-        sample_est: sample_est.round() as u32,
+        sample_est: 0,
     }
 }

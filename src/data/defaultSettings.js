@@ -2,6 +2,7 @@ export const DEFAULT_SETTINGS = {
   // Overlay HUD Layout & Non-Intrusive Customization
   hudScale: 100,
   crestBottomPct: 82.6,
+  crestOffsetXPct: 0,
   crestOpacity: 94,
   crestCompact: false,
   showFavoriteVfx: true,
@@ -15,8 +16,8 @@ export const DEFAULT_SETTINGS = {
   autoCalibrateSkillHud: true,
   skillOverlayMode: 'on_levelup', // 'on_levelup' | 'always' | 'hidden'
   skillOverlayStyle: 'slot_border', // 'slot_border' | 'arrow_glow' | 'bar'
-  skillSlotCenterXPct: 46.3,
-  skillSlotBottomPct: 5.2,
+  skillSlotCenterXPct: 46.25,
+  skillSlotBottomPct: 4.55,
   skillSlotScale: 100,
   skillNudgeXPct: 0,
   skillNudgeYPct: 0,
@@ -36,7 +37,6 @@ export const DEFAULT_SETTINGS = {
   riskAutomationAccepted: false,
   autoAcceptMatch: false,
   autoPickFavorites: false,
-  autoHonorMode: 'off', // 'off' | 'friends_then_mvp' | 'friends_only' | 'mvp_only'
   fastReturnToLobby: false, // Optional: Skip Honor + Play Again once per finished gameId
   autoInviteTrustedFriends: false,
   autoJoinTrustedFriends: false,

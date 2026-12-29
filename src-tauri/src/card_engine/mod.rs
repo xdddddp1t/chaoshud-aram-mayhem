@@ -1,17 +1,20 @@
-//! Modular Native Rust Card Engine (`v0.60.0`) — ARAM: Mayhem.
+//! Modular Native Rust Card Engine (`v0.70.0`) — ARAM: Mayhem.
 //!
 //! Architecture:
-//! - `dataset.rs`: `OnceLock` in-memory static JSON catalogs + per-rarity Empirical Bayes normalization
-//! - `anti_trap.rs`: hard kit validation & trap penalties (manaless, on-hit mages, ally-heal, AD/AP mismatch, converters)
-//! - `synergy.rs`: STRICT synergies ONLY with champion passive or already-picked cards
-//! - `scoring.rs`: full card ranking (champion/build fit, enemy comp, stage 1..4, Howling Abyss mods, max 2 short PL reasons)
-//! - `reroll.rs`: honest EV reroll engine for 3- and 4-card offers (zero Headliners)
-//! - `ocr_match.rs`: native Polish/English OCR name & tooltip matching
+//! - `dataset.rs`: `OnceLock` in-memory static JSON catalogs (augments, champions, items, combos) + neutral mechanics-first baseline
+//! - `anti_trap.rs`: hard kit validation & trap penalties (manaless, on-hit mages, ally-heal, AD/AP mismatch, converters & upgrades)
+//! - `synergy.rs`: STRICT synergies ONLY with champion passive or already-picked cards (incl. symmetric flat <-> % pairs, zero synergyGroups)
+//! - `live_context.rs`: real-time stat chains (e.g. H&S -> Sword of Blossoming Dawn -> AS -> Purist -> AH), owned items & enemy live builds
+//! - `scoring.rs`: full card ranking (champion/build fit, enemy comp+builds, live stats/items, stage 1..4, Howling Abyss mods, max 2 short PL reasons)
+//! - `reroll.rs`: honest EV reroll engine for 3- and 4-card offers (never rerolls on negative EV, favorite is icon-only)
+//! - `item_adapter.rs`: role-aware item adaptation for quests, upgrades, Apex Inventor, and converter bridges
+//! - `ocr_match.rs`: native Polish/English OCR name & tooltip matching with ambiguity rejection
 
 pub mod anti_trap;
 pub mod combos;
 pub mod dataset;
 pub mod item_adapter;
+pub mod live_context;
 pub mod ocr_match;
 pub mod reroll;
 pub mod scoring;
@@ -27,7 +30,9 @@ pub use item_adapter::{
     build_riot_item_set_rs, get_augment_adapted_items_rs, get_counter_recommendations_rs,
     AdaptedItemRecRs, CounterRecRs, RiotItemSetRs,
 };
-pub use ocr_match::{match_augment_from_text_rs, match_augment_from_tooltip_lines_rs, OcrMatchResult};
+pub use ocr_match::{
+    match_augment_from_text_rs, match_augment_from_tooltip_lines_rs, OcrMatchResult,
+};
 pub use reroll::{evaluate_reroll_decision_rs, RerollEvalRequest, RerollVerdict};
 pub use scoring::{rank_augments_rs, RankAugmentsRequest, RankedAugmentScore};
 
@@ -42,7 +47,7 @@ pub struct NormalizedBaselineRs {
     pub confidence_level: String,
 }
 
-/// Empirical Bayes shrunk winrate + per-rarity percentile normalization in native Rust.
+/// Empirical Bayes shrunk winrate + per-rarity percentile helper (kept for IPC backwards compatibility).
 pub fn normalize_augment_baseline_rs(
     raw_wr: f64,
     sample_n: f64,
@@ -72,19 +77,13 @@ mod tests {
     use super::dataset::get_dataset;
     use super::reroll::AugmentPoolEntry;
     use super::*;
-    use std::collections::HashMap;
 
     fn make_req(champ: &str, build: &str) -> RankAugmentsRequest {
         RankAugmentsRequest {
             champion_id: champ.into(),
             build_id: build.into(),
-            picked_ids: vec![],
-            favorite_ids: vec![],
-            enemy_ids: vec![],
-            enemy_context: None,
             stage: 1,
-            personal_champ_augments: HashMap::new(),
-            personal_global_augments: HashMap::new(),
+            ..Default::default()
         }
     }
 
@@ -93,6 +92,7 @@ mod tests {
         let ds = get_dataset();
         assert!(ds.augments.len() > 200, "Expected 200+ augments in OnceLock");
         assert!(ds.champions.len() > 160, "Expected 160+ champions in OnceLock");
+        assert!(ds.items_by_key.len() > 150, "Expected 150+ items in OnceLock");
         assert!(!ds.combos.is_empty(), "Expected combos.json loaded");
     }
 
@@ -107,7 +107,7 @@ mod tests {
         assert!(!mana_cards.is_empty(), "Should find mana augments in catalog");
         for mc in mana_cards {
             assert!(mc.is_hard_trap, "Mana card {} must be hard trap on Yasuo", mc.id);
-            assert!(mc.score <= 42, "Trap score must be capped <= 42, got {}", mc.score);
+            assert!(mc.score <= 37, "Trap score must be capped <= 37, got {}", mc.score);
             assert_eq!(mc.letter_tier, "D");
         }
     }
@@ -117,16 +117,17 @@ mod tests {
         let req = make_req("Lux", "ap_burst");
         let ranked = rank_augments_rs(&req);
         let ds = get_dataset();
-        let onhit_card = ranked.iter().find(|r| {
-            ds.augment_by_id
-                .get(&r.id)
-                .map(|&i| ds.augments[i].profile.is_on_hit_payload)
-                .unwrap_or(false)
-        });
-        if let Some(c) = onhit_card {
-            assert!(c.is_hard_trap, "On-hit card {} must be hard trap on Lux", c.id);
-            assert!(c.score <= 42);
-        }
+        let onhit_card = ranked
+            .iter()
+            .find(|r| {
+                ds.augment_by_id
+                    .get(&r.id)
+                    .map(|&i| ds.augments[i].profile.is_on_hit_payload)
+                    .unwrap_or(false)
+            })
+            .expect("Must find at least one on-hit payload card");
+        assert!(onhit_card.is_hard_trap, "On-hit card {} must be hard trap on Lux", onhit_card.id);
+        assert!(onhit_card.score <= 37);
     }
 
     #[test]
@@ -138,14 +139,13 @@ mod tests {
             .augments
             .iter()
             .find(|a| a.profile.scales_heal_shield && !a.profile.works_on_self_heal_shield)
-            .map(|a| a.id.clone());
-        if let Some(id) = ally_heal_id {
-            let s_card = soraka.iter().find(|x| x.id == id).unwrap();
-            let z_card = zed.iter().find(|x| x.id == id).unwrap();
-            assert!(!s_card.is_hard_trap, "Soraka should love ally heal/shield card");
-            assert!(z_card.is_hard_trap, "Zed must treat ally heal/shield card as hard trap");
-            assert!(s_card.score > z_card.score + 20);
-        }
+            .map(|a| a.id.clone())
+            .expect("Must find ally-only heal/shield card");
+        let s_card = soraka.iter().find(|x| x.id == ally_heal_id).unwrap();
+        let z_card = zed.iter().find(|x| x.id == ally_heal_id).unwrap();
+        assert!(!s_card.is_hard_trap, "Soraka should love ally heal/shield card");
+        assert!(z_card.is_hard_trap, "Zed must treat ally heal/shield card as hard trap");
+        assert!(s_card.score > z_card.score + 20);
     }
 
     #[test]
@@ -183,7 +183,7 @@ mod tests {
             })
             .collect();
 
-        // Scenario A: 3 weak cards -> REROLL
+        // Scenario A: 3 weak cards with higher pool EV -> REROLL
         let weak_slots = vec![
             AugmentPoolEntry { id: "w1".into(), tier: "Gold".into(), score: 42, is_favorite: false, has_combo: false, is_hard_trap: false },
             AugmentPoolEntry { id: "w2".into(), tier: "Gold".into(), score: 46, is_favorite: false, has_combo: false, is_hard_trap: false },

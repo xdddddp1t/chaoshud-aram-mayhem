@@ -35,7 +35,8 @@ import {
   matchAugmentFromTooltipLines,
   getItem,
   getAugmentAdaptedItems,
-  buildAllRiotItemSets
+  buildAllRiotItemSets,
+  subscribeRustRankCache
 } from './engine/recommender';
 import {
   syncLiveMayhemDataset,
@@ -264,7 +265,6 @@ export default function App() {
   const [itemSetStatus, setItemSetStatus] = useState(null);
   const [toastMsg, setToastMsg] = useState(null);
   const [lolHudInfo, setLolHudInfo] = useState(null);
-  const autoHonoredGameIdRef = useRef(null);
   const fastReturnDoneGameIdRef = useRef(null);
   const autoJoinHandledInviteIdsRef = useRef(new Set());
   const autoJoinLastAtRef = useRef(0);
@@ -1267,26 +1267,6 @@ export default function App() {
       }
     }
 
-    // Opt-in Auto-Honor trigger when a fresh post-game Honor Ballot arrives
-    if (
-      rustBridge.isDesktop &&
-      st.honorBallot &&
-      st.honorBallot.gameId &&
-      settingsRef.current?.autoHonorMode &&
-      settingsRef.current.autoHonorMode !== 'off' &&
-      autoHonoredGameIdRef.current !== st.honorBallot.gameId
-    ) {
-      const gid = st.honorBallot.gameId;
-      const mode = settingsRef.current.autoHonorMode;
-      autoHonoredGameIdRef.current = gid;
-      rustBridge
-        .autoHonorBallot(mode)
-        .then((res) => {
-          if (res?.message) showToast(res.message);
-        })
-        .catch(() => {});
-    }
-
     // Optional "Szybki powrót do lobby po meczu" (Skip Honor -> Play Again, strictly ONCE per gameId!)
     const postGameId = st.honorBallot?.gameId || st.lastEogResult?.gameId || 0;
     if (
@@ -1297,11 +1277,6 @@ export default function App() {
       fastReturnDoneGameIdRef.current !== postGameId
     ) {
       fastReturnDoneGameIdRef.current = postGameId;
-      const hadAutoHonor =
-        Boolean(st.honorBallot) &&
-        settingsRef.current?.autoHonorMode &&
-        settingsRef.current.autoHonorMode !== 'off';
-      const initialDelay = hadAutoHonor ? 1800 : 600;
       setTimeout(async () => {
         try {
           if (st.honorBallot) {
@@ -1314,7 +1289,7 @@ export default function App() {
             showToast('Wrócono do poczekalni (bez uruchamiania kolejki)');
           }
         } catch {}
-      }, initialDelay);
+      }, 600);
     }
 
     if (
@@ -1671,9 +1646,21 @@ export default function App() {
     return analyzeLiveMatchState(roster, 0, selectedBuild)?.liveEnemyProfile || null;
   }, [leagueStatus.liveRoster, selectedBuild]);
 
+  const [rustRankTick, setRustRankTick] = useState(0);
+  useEffect(() => subscribeRustRankCache(() => setRustRankTick((t) => t + 1)), []);
+
+  const liveMatchExtras = useMemo(
+    () => ({
+      enemyItemIds: stableEnemyItems,
+      liveStats: leagueStatus.liveStats || null
+    }),
+    [stableEnemyItems, leagueStatus.liveStats]
+  );
+
   const rankedAugments = useMemo(
-    () =>
-      getRankedAugments(
+    () => {
+      void rustRankTick;
+      return getRankedAugments(
         champion,
         selectedBuild,
         pickedAugmentIds,
@@ -1682,9 +1669,12 @@ export default function App() {
         enemyIds,
         activeLearningProfile,
         liveEnemyProfile,
-        liveMayhemMeta
-      ),
+        liveMayhemMeta,
+        liveMatchExtras
+      );
+    },
     [
+      rustRankTick,
       champion,
       selectedBuild,
       pickedAugmentIds,
@@ -1693,7 +1683,8 @@ export default function App() {
       enemyIds,
       activeLearningProfile,
       liveEnemyProfile,
-      liveMayhemMeta
+      liveMayhemMeta,
+      liveMatchExtras
     ]
   );
 

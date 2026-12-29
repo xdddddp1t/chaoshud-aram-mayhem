@@ -716,11 +716,12 @@
       "Deft",
       "Zealot",
       "Flow of Spirit",
-      "Get Excited"
+      "Get Excited",
+      "Upgrade Sword of Blossoming Dawn"
     ],
-    "bonus": 19,
+    "bonus": 24,
     "label": "Attack Speed → Ogromne Ability Haste",
-    "whyPl": "Cała dodatkowa prędkość ataku konwertuje się bezpośrednio w Ability Haste i skrócenie czasów odnowienia!"
+    "whyPl": "Cała dodatkowa prędkość ataku (w tym +100% AS z Ulepszenia Miecza Świtu!) zamienia się bezpośrednio w ogromne Ability Haste z Purysty!"
   },
   {
     "a": [
@@ -878,5 +879,108 @@
     "bonus": 25,
     "label": "Krytyczne DoT-y i Itemki",
     "whyPl": "Podatność pozwala obrażeniom w czasie i przedmiotom (Liandry's, BotRK, Zmora Licza, Runaan's) trafiać krytycznie za 145%+ i leczyć z Pochłaniania Dusz!"
+  },
+  {
+    "a": [
+      "Phenomenal Evil"
+    ],
+    "b": [
+      "ADAPt",
+      "No Mana, No Problem",
+      "Quest: Wooglet's Witchcap",
+      "Hand of Baron",
+      "Mad Scientist",
+      "Goliath"
+    ],
+    "bonus": 22,
+    "label": "Stacki AP × Mnożnik % AP",
+    "whyPl": "Procentowy mnożnik AP (+15%–50%) wzmacnia każde nastackowane płaskie AP (działa w obu kolejnościach!)."
+  },
+  {
+    "a": [
+      "Master of Duality"
+    ],
+    "b": [
+      "Hand of Baron",
+      "Mad Scientist",
+      "Goliath"
+    ],
+    "bonus": 21,
+    "label": "Podwójny Mistrz × Mnożnik Adaptacyjny",
+    "whyPl": "Procentowy mnożnik siły adaptacyjnej wzmacnia wszystkie nastackowane statystyki z Podwójnego Mistrza (działa w obu kolejnościach!)."
+  },
+  {
+    "a": [
+      "Soul Eater",
+      "Mosh Monster"
+    ],
+    "b": [
+      "Goliath",
+      "Mad Scientist",
+      "Heavy Hitter",
+      "Dawnbringer's Resolve"
+    ],
+    "bonus": 22,
+    "label": "Stacki HP × Mnożnik % HP",
+    "whyPl": "Stale rosnące płaskie HP mnoży się z procentowym HP i obrażeniami/leczeniem skalującymi się ze zdrowiem."
+  },
+  {
+    "a": [
+      "Outlaw's Grit",
+      "Lonely Warrior"
+    ],
+    "b": [
+      "Fortified",
+      "Mystic Guard",
+      "Steadfaster Presence",
+      "Protein Shake"
+    ],
+    "bonus": 20,
+    "label": "Płaskie Odporności × Mnożnik %",
+    "whyPl": "Dodatkowy pancerz i MR mnożą się z procentowymi odpornościami oraz siłą leczenia z Shake’a Proteinowego."
+  },
+  {
+    "a": [
+      "Double Time"
+    ],
+    "b": [
+      "Mind to Matter",
+      "Overflow",
+      "No Mana, No Problem",
+      "Blue Barrier"
+    ],
+    "bonus": 22,
+    "label": "Rosnąca Mana × Konwersja Many",
+    "whyPl": "Każde stale zwiększone maksimum many bezpośrednio wzmacnia konwersję many w HP, AP, obrażenia i tarcze."
+  },
+  {
+    "a": [
+      "Slap Around"
+    ],
+    "b": [
+      "ADAPt",
+      "EscAPADe",
+      "Hand of Baron",
+      "Draw Your Sword",
+      "Goliath"
+    ],
+    "bonus": 21,
+    "label": "Stacki Adaptacyjne × Mnożnik %",
+    "whyPl": "Procentowy mnożnik AD/AP wzmacnia każdą nastackowaną siłę adaptacyjną z trafień CC."
+  },
+  {
+    "a": [
+      "First-Aid Kit",
+      "All For You",
+      "Empyrean Promise",
+      "Protein Shake"
+    ],
+    "b": [
+      "Purist - Caster",
+      "Upgrade Sword of Blossoming Dawn"
+    ],
+    "bonus": 22,
+    "label": "Siła Leczenia → Miecz Świtu → Purysta",
+    "whyPl": "Wysoka siła leczenia przez Miecz Kwitnącego Świtu zamienia się w Attack Speed, a Purysta przerabia go na ogromne Ability Haste!"
   }
 ]

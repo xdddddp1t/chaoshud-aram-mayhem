@@ -105,14 +105,11 @@ export async function syncLiveMayhemDataset(force = false) {
 }
 
 /**
- * Synchronous lightweight EV Reroll fallback mirroring `src-tauri/src/card_engine/reroll.rs`
- * for instant React render passes (zero Headliners, zero Hacked Reroll).
+ * Synchronous lightweight EV Reroll mirror of `src-tauri/src/card_engine/reroll.rs` (`v0.70.0`).
+ * Favorite is strictly an icon (never overrides reroll/traps); never rerolls on negative EV.
  */
 export function evaluateRerollDecision(slotAugment, allSlots = [], rankedAugments = [], options = {}) {
   if (!slotAugment) return null;
-  if (slotAugment.isFavorite) {
-    return { code: 'FAV', label: '★ ULUBIONA', tone: 'fav', evDelta: 0 };
-  }
   const pickedSet = new Set(options.pickedAugmentIds || []);
   const shownIds = new Set(allSlots.map((s) => s.augment?.id).filter(Boolean));
   const scores = allSlots.map((s) => s.augment?.score || 0).sort((a, b) => b - a);
@@ -120,38 +117,50 @@ export function evaluateRerollDecision(slotAugment, allSlots = [], rankedAugment
   const secondScore = scores[1] || 0;
   const isBest = allSlots.length >= 2 && slotAugment.score === topScore;
   const lead = Math.max(0, topScore - secondScore);
-  const hasCombo = slotAugment.activeSynergies && slotAugment.activeSynergies.length > 0;
+  const hasCombo = slotAugment.activeSynergies && slotAugment.activeSynergies.some((s) => s.kind === 'card');
 
   const samePool = (rankedAugments || [])
     .filter((a) => a.tier === (slotAugment.tier || 'Gold') && !pickedSet.has(a.id) && !shownIds.has(a.id))
     .map((a) => a.score)
     .sort((a, b) => b - a);
-  const expectedSame = samePool.length > 0 ? samePool.reduce((s, v) => s + v, 0) / samePool.length : 56;
+  const expectedSame = samePool.length > 0 ? samePool.reduce((s, v) => s + v, 0) / samePool.length : slotAugment.score;
   const top20 = samePool[Math.floor(samePool.length * 0.2)] ?? 74;
   const top35 = samePool[Math.floor(samePool.length * 0.35)] ?? 64;
   const keepThreshold = Math.max(58, Math.min(76, Math.round(top35 + (allSlots.length >= 4 ? 2 : 0))));
+  const evDelta = Math.round(expectedSame - slotAugment.score);
 
   if (slotAugment.isHardTrap) {
-    const evDelta = Math.max(10, Math.round(expectedSame - slotAugment.score));
-    return { code: 'REROLL', label: `↻ REROLL (+${evDelta})`, tone: 'reroll', evDelta };
+    return {
+      code: 'REROLL',
+      label: evDelta > 0 ? `↻ REROLL (+${evDelta})` : '↻ REROLL',
+      tone: 'reroll',
+      evDelta
+    };
   }
   if (hasCombo && slotAugment.score >= keepThreshold) {
-    return { code: 'COMBO', label: `COMBO · ${slotAugment.score}`, tone: 'combo', evDelta: 0 };
+    return { code: 'COMBO', label: `COMBO · ${slotAugment.score}`, tone: 'combo', evDelta };
   }
   if (isBest && (slotAugment.score >= keepThreshold || slotAugment.score >= top20)) {
     return {
       code: 'BEST',
       label: lead >= 8 ? `#1 BIERZ (+${lead})` : `#1 BIERZ · ${slotAugment.score}`,
       tone: 'best',
-      evDelta: 0
+      evDelta
     };
   }
-  const evDelta = Math.round(expectedSame - slotAugment.score);
-  if (evDelta >= 4 || topScore < keepThreshold) {
+  if (evDelta >= 4 || (topScore < keepThreshold && evDelta >= 2)) {
     return {
       code: 'REROLL',
       label: evDelta >= 7 ? `↻ REROLL (+${evDelta})` : '↻ REROLL',
       tone: 'reroll',
+      evDelta
+    };
+  }
+  if (isBest) {
+    return {
+      code: 'BEST',
+      label: lead >= 8 ? `#1 BIERZ (+${lead})` : `#1 BIERZ · ${slotAugment.score}`,
+      tone: 'best',
       evDelta
     };
   }

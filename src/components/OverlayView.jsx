@@ -13,7 +13,8 @@ import {
   Skull,
   AlertTriangle,
   Target,
-  Heart
+  Heart,
+  RotateCcw
 } from 'lucide-react';
 import {
   getItem,
@@ -141,7 +142,7 @@ export default function OverlayView({
       const d = dragRef.current;
       if (!d) return;
       const now = performance.now();
-      if (d.target !== 'skill_slots' && now - lastMoveTs < 32) return;
+      if (d.target !== 'skill_slots' && d.target !== 'crests' && now - lastMoveTs < 32) return;
       lastMoveTs = now;
       const rect = canvasRef.current?.getBoundingClientRect();
       const vw = (rect && rect.width > 0 ? rect.width : window.innerWidth) || 1920;
@@ -153,12 +154,26 @@ export default function OverlayView({
         const nextOy = Math.max(-80, Math.min(220, Math.round(d.origOy + dy)));
         d.latestPatch = { capsuleOffsetX: nextOx, capsuleOffsetY: nextOy };
         setLocalPatch((prev) => ({ ...prev, ...d.latestPatch }));
+      } else if (d.target === 'crests') {
+        const nextBottomPct = Number((d.origBottom - (dy / vh) * 100).toFixed(2));
+        const nextOffsetX = Number((d.origOffsetX + (dx / vw) * 100).toFixed(2));
+        d.latestPatch = {
+          crestBottomPct: Math.max(18, Math.min(91, nextBottomPct)),
+          crestOffsetXPct: Math.max(-18, Math.min(18, nextOffsetX))
+        };
+        setLocalPatch((prev) => ({ ...prev, ...d.latestPatch }));
       } else if (d.target === 'skill_slots') {
         const nextNudgeX = Number((d.origNudgeX + (dx / vw) * 100).toFixed(2));
         const nextNudgeY = Number((d.origNudgeY - (dy / vh) * 100).toFixed(2));
         d.latestPatch = {
           skillNudgeXPct: Math.max(-15, Math.min(15, nextNudgeX)),
           skillNudgeYPct: Math.max(-12, Math.min(12, nextNudgeY))
+        };
+        setLocalPatch((prev) => ({ ...prev, ...d.latestPatch }));
+      } else if (d.target === 'skill_bar') {
+        const nextBarBottom = Number((d.origBarBottom - (dy / vh) * 100).toFixed(2));
+        d.latestPatch = {
+          skillHudBottomPct: Math.max(2, Math.min(40, nextBarBottom))
         };
         setLocalPatch((prev) => ({ ...prev, ...d.latestPatch }));
       }
@@ -823,8 +838,10 @@ export default function OverlayView({
   const nudgeY = cfg.skillNudgeYPct ?? 0;
   const effectiveScalePct = Math.max(60, Math.min(165, Math.round(baseSlotScale + nudgeScale)));
   const slotScale = effectiveScalePct / 100;
-  const slotCenterX = Number(((cfg.skillSlotCenterXPct ?? 47.5) + nudgeX).toFixed(2));
-  const slotBottom = Number(((cfg.skillSlotBottomPct ?? 5.2) + nudgeY).toFixed(2));
+  const crestOffsetX = Number(cfg.crestOffsetXPct ?? 0);
+  const crestBottomVal = Number(cfg.crestBottomPct ?? 82.6);
+  const slotCenterX = Number(((cfg.skillSlotCenterXPct ?? 46.25) + nudgeX).toFixed(2));
+  const slotBottom = Number(((cfg.skillSlotBottomPct ?? 4.55) + nudgeY).toFixed(2));
 
   // Show green inline badge inside Hover-Sync HUD pill whenever a card gets detected!
   useEffect(() => {
@@ -896,7 +913,82 @@ export default function OverlayView({
         <div className="hud-calib-bar" data-hit="true">
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#fde68a', fontWeight: 700, fontSize: 11.5 }}>
             <Move size={13} />
-            <span>Tryb Edycji HUD — przeciągnij pasek lub ramkę QWER myszką!</span>
+            <span>Tryb Edycji HUD — przeciągnij pasek kart lub QWER myszką!</span>
+          </div>
+
+          <div className="hud-divider" />
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            <span style={{ fontSize: 10.5, color: '#a1a1aa' }}>Karty:</span>
+            <button
+              type="button"
+              className="hud-btn"
+              style={{ height: 22, padding: '0 5px' }}
+              title="Przesuń karty w lewo (-0.5%)"
+              onClick={() =>
+                commitHudPatch({ crestOffsetXPct: Math.max(-18, Number((crestOffsetX - 0.5).toFixed(2))) })
+              }
+            >
+              ←
+            </button>
+            <button
+              type="button"
+              className="hud-btn"
+              style={{ height: 22, padding: '0 5px' }}
+              title="Przesuń karty w prawo (+0.5%)"
+              onClick={() =>
+                commitHudPatch({ crestOffsetXPct: Math.min(18, Number((crestOffsetX + 0.5).toFixed(2))) })
+              }
+            >
+              →
+            </button>
+            <button
+              type="button"
+              className="hud-btn"
+              style={{ height: 22, padding: '0 5px' }}
+              title="Przesuń karty w górę (+0.5%)"
+              onClick={() =>
+                commitHudPatch({ crestBottomPct: Math.min(91, Number((crestBottomVal + 0.5).toFixed(2))) })
+              }
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              className="hud-btn"
+              style={{ height: 22, padding: '0 5px' }}
+              title="Przesuń karty w dół (-0.5%)"
+              onClick={() =>
+                commitHudPatch({ crestBottomPct: Math.max(18, Number((crestBottomVal - 0.5).toFixed(2))) })
+              }
+            >
+              ↓
+            </button>
+            <button
+              type="button"
+              className="hud-btn"
+              style={{ height: 22, padding: '0 6px' }}
+              title="Zmniejsz pasek kart (-5%)"
+              onClick={() =>
+                commitHudPatch({ hudScale: Math.max(70, Math.round((cfg.hudScale || 100) - 5)) })
+              }
+            >
+              −
+            </button>
+            <span style={{ fontSize: 10.5, color: '#fafafa', minWidth: 34, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
+              {Math.round(cfg.hudScale || 100)}%
+            </span>
+            <button
+              type="button"
+              className="hud-btn"
+              style={{ height: 22, padding: '0 6px' }}
+              title="Powiększ pasek kart (+5%)"
+              onClick={() =>
+                commitHudPatch({ hudScale: Math.min(135, Math.round((cfg.hudScale || 100) + 5)) })
+              }
+            >
+              +
+            </button>
           </div>
 
           <div className="hud-divider" />
@@ -1017,6 +1109,27 @@ export default function OverlayView({
               </button>
             ))}
           </div>
+
+          <button
+            type="button"
+            className="hud-btn"
+            style={{ height: 24, fontSize: 10.5 }}
+            title="Przywróć domyślne pozycje i skalę HUD"
+            onClick={() =>
+              commitHudPatch({
+                crestBottomPct: DEFAULT_SETTINGS.crestBottomPct,
+                crestOffsetXPct: 0,
+                hudScale: 100,
+                skillNudgeXPct: 0,
+                skillNudgeYPct: 0,
+                skillNudgeScale: 0,
+                skillOverlayStyle: 'slot_border',
+                skillHudBottomPct: DEFAULT_SETTINGS.skillHudBottomPct
+              })
+            }
+          >
+            <RotateCcw size={11} /> Resetuj domyślne
+          </button>
 
           <button
             type="button"
@@ -1543,34 +1656,55 @@ export default function OverlayView({
               className={[
                 'card-crest',
                 'hextech-arcane',
+                'v67-crest',
                 'crest-stagger-in',
                 aug.isFavorite ? 'favorite' : isBest ? 'best' : '',
                 !aug.isFavorite && !isBest && aug.score < 58 ? 'reroll-weak' : '',
+                isPreview ? 'draggable-crests' : '',
                 isHovered ? 'expanded' : ''
               ]
                 .filter(Boolean)
                 .join(' ')}
               data-hit="true"
-              onMouseEnter={() => enterCardHover(aug.id)}
-              onMouseLeave={() => scheduleLeaveCardHover(aug.id)}
+              data-tier={String(tierCssKey || 'b').toLowerCase()}
+              onMouseDown={(e) => {
+                if (!isPreview || e.button !== 0 || e.target.closest('button')) return;
+                e.preventDefault();
+                dragRef.current = {
+                  target: 'crests',
+                  startX: e.clientX,
+                  startY: e.clientY,
+                  origBottom: crestBottomVal,
+                  origOffsetX: crestOffsetX,
+                  latestPatch: null
+                };
+              }}
+              onMouseEnter={() => { if (!isPreview) enterCardHover(aug.id); }}
+              onMouseLeave={() => { if (!isPreview) scheduleLeaveCardHover(aug.id); }}
               style={{
                 '--stagger-delay': `${slotIdx * 36}ms`,
                 '--crest-scale': scale,
-                left: `${Math.max(12.5, Math.min(87.5, slot.centerXPct)).toFixed(2)}%`,
-                bottom: `${Math.min(86.5, cfg.crestBottomPct || 82.6)}%`,
+                left: `${Math.max(10.0, Math.min(90.0, slot.centerXPct + crestOffsetX)).toFixed(2)}%`,
+                bottom: `${Math.max(18.0, Math.min(91.0, crestBottomVal)).toFixed(2)}%`,
                 width: crestWidth,
                 zIndex: isHovered ? 65 : aug.isFavorite ? 45 : isBest ? 35 : 30,
                 transform: `translateX(-50%) scale(${scale})`,
                 transformOrigin: 'bottom center'
               }}
             >
-              {/* v0.64.0 Hextech Arcane: Clean non-overlapping header — NEVER shows #1 BIERZ and REROLL together! */}
-              <div className="crest-inner" style={{ padding: '10px 13px' }}>
+              {isPreview && slotIdx === 0 && (
+                <span className="v67-drag-hint">
+                  <Move size={10} /> Przeciągnij karty
+                </span>
+              )}
+              {/* v0.67.0 Refined Obsidian-Gold Glass Crest — zero overlap, crisp S+..D color coding */}
+              <div className="crest-inner" style={{ padding: '10px 12px' }}>
                 {(() => {
                   const verdict = getRerollVerdict(aug, activeSlots, rankedAugments, {
                     pickedAugmentIds
                   });
-                  const tierLabel = aug.dynamicTier === 'MUST HAVE' ? 'S+' : aug.dynamicTier || 'B';
+                  const rawTier = String(aug.dynamicTier || 'B').toUpperCase();
+                  const tierLabel = rawTier === 'MUST HAVE' ? 'S+' : rawTier;
                   const synObj = Array.isArray(aug.activeSynergies) && aug.activeSynergies.length > 0
                     ? aug.activeSynergies[0]
                     : null;
@@ -1587,13 +1721,13 @@ export default function OverlayView({
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'nowrap' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexShrink: 0 }}>
                           <span
-                            className={`hextech-tier-pill ${showBest || aug.isFavorite ? 'is-best' : ''}`}
+                            className={`hextech-tier-pill v67-tier-${String(tierCssKey || 'b').toLowerCase()} ${showBest || aug.isFavorite ? 'is-best' : ''}`}
                             style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
                           >
                             {aug.isFavorite ? `★ ULUB · ${tierLabel}` : showBest ? `★ #1 BIERZ · ${tierLabel}` : tierLabel}
                           </span>
                           <span className="hextech-score-num" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
-                            {aug.score}/100
+                            {aug.score}<span className="v67-score-denom">/100</span>
                           </span>
                         </div>
                         {isReroll && (
@@ -1811,11 +1945,24 @@ export default function OverlayView({
 
       {showSkillHud && skillOverlayStyle === 'bar' && (
         <div
-          className={`skill-hud-strip ${displayUnspent > 0 ? 'levelup-ready' : ''}`}
+          className={`skill-hud-strip ${displayUnspent > 0 ? 'levelup-ready' : ''} ${isPreview ? 'draggable-slots' : ''}`}
+          data-hit={isPreview ? 'true' : undefined}
+          onMouseDown={(e) => {
+            if (!isPreview || e.button !== 0) return;
+            e.preventDefault();
+            dragRef.current = {
+              target: 'skill_bar',
+              startX: e.clientX,
+              startY: e.clientY,
+              origBarBottom: cfg.skillHudBottomPct ?? 12.2,
+              latestPatch: null
+            };
+          }}
           style={{
             bottom: `${cfg.skillHudBottomPct ?? 12.2}%`,
             transform: `translateX(-50%) scale(${scale})`,
-            transformOrigin: 'bottom center'
+            transformOrigin: 'bottom center',
+            cursor: isPreview ? 'grab' : 'default'
           }}
         >
           {displayUnspent > 0 && displayNextSkill ? (

@@ -258,11 +258,6 @@ function SettingsTab({
   const paneRef = useRef(null);
   const importRef = useRef(null);
   const [activeCat, setActiveCat] = useState('appearance');
-  const [lastHonorMode, setLastHonorMode] = useState(
-    settings.autoHonorMode && settings.autoHonorMode !== 'off'
-      ? settings.autoHonorMode
-      : 'friends_then_mvp'
-  );
   const [updateInfo, setUpdateInfo] = useState(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [installingUpdate, setInstallingUpdate] = useState(false);
@@ -486,8 +481,6 @@ function SettingsTab({
   };
 
   const isMatchBusy = ['champ_select', 'loading', 'game_start', 'in_game'].includes(matchPhase);
-  const honorOn = (settings.autoHonorMode || 'off') !== 'off';
-  const curHonorMode = honorOn ? settings.autoHonorMode : lastHonorMode;
   const curAnim = settings.enableUiAnimations === false ? 'eco' : settings.animationLevel || 'full';
   const skillStyle = settings.skillOverlayStyle || 'slot_border';
 
@@ -878,35 +871,9 @@ function SettingsTab({
           </div>
         )}
 
-        {/* 3. AUTOMATYZACJA (v0.50: Auto-Czary usunięte, Zaufani znajomi przeniesieni do Pokój & Owner) */}
+        {/* 3. AUTOMATYZACJA (v0.67: usunięto martwe Auto-Honorka) */}
         {activeCat === 'automation' && (
           <>
-            <div className="v31-setting-row">
-              <div className="v31-row" style={{ gap: 10 }}>
-                <SwitchBtn
-                  on={honorOn}
-                  onToggle={() => setRisk('autoHonorMode', honorOn ? 'off' : curHonorMode)}
-                  label="Auto-Honorka"
-                />
-                <span className="v31-setting-title">Auto-Honorka po meczu</span>
-              </div>
-
-              <div className={!honorOn ? 'v31-dim' : ''}>
-                <SegControl
-                  value={honorOn ? curHonorMode : ''}
-                  options={[
-                    ['friends_then_mvp', 'Znajomi → MVP'],
-                    ['friends_only', 'Tylko Znajomi'],
-                    ['mvp_only', 'Tylko MVP']
-                  ]}
-                  onChange={(v) => {
-                    setLastHonorMode(v);
-                    setRisk('autoHonorMode', v);
-                  }}
-                />
-              </div>
-            </div>
-
             {[
               ['autoRecordCards', 'Auto-zapis kart', settings.autoRecordCards !== false, () => set('autoRecordCards', settings.autoRecordCards === false)],
               ['autoExportItemSet', 'Eksport zestawów przedmiotów do LoL', Boolean(settings.autoExportItemSet), () => set('autoExportItemSet', !settings.autoExportItemSet)],

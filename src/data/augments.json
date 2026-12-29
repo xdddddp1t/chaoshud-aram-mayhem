@@ -1741,7 +1741,7 @@
         "Zac",
         "Maokai",
         "Hecarim",
-        "Nunu and Willump"
+        "Nunu & Willump"
       ],
       "synergyItems": [
         "moonstone_renewer",
@@ -3076,7 +3076,8 @@
       "profile": {
         "scalesAP": true,
         "scalesSelfHP": true,
-        "scalesHealShield": true
+        "scalesHealShield": true,
+        "worksOnSelfHealShield": true
       },
       "aramkit": {
         "tier": "A",
@@ -4804,7 +4805,7 @@
         "hp_stack"
       ],
       "bestUsers": [
-        "Dr Mundo",
+        "Dr. Mundo",
         "Sett",
         "Tahm Kench",
         "Zaahen",
@@ -7255,7 +7256,7 @@
       ],
       "bestUsers": [
         "Mel",
-        "Bltizcrank"
+        "Blitzcrank"
       ],
       "synergyItems": [
         "luden_s_echo",
@@ -12747,7 +12748,7 @@
       ],
       "bestUsers": [
         "Jhin",
-        "Smilder",
+        "Smolder",
         "Miss Fortune",
         "Annie",
         "Teemo"
@@ -13286,7 +13287,8 @@
       "descPl": "Ulepsza Zbieracza: próg egzekucji rośnie o +0,5% za każde zabójstwo (do 12,5% maks. HP), a zabójstwa dają dodatkowe +25 złota (łącznie 50 złota) + bonusowe statystyki.",
       "mechanicTags": [
         "ad_amp",
-        "burst_proc"
+        "burst_proc",
+        "upgrade_item"
       ],
       "bestUsers": [
         "Jinx",
@@ -13347,7 +13349,8 @@
       },
       "descPl": "Ulepsza Taniec Śmierci: zwiększa redukcję obrażeń (40%/15%), wzmacnia leczenie po zabójstwie do 125% bonus AD i leczy natychmiastowo zamiast w czasie.",
       "mechanicTags": [
-        "ad_amp"
+        "ad_amp",
+        "upgrade_item"
       ],
       "synergyItems": [
         "moonstone_renewer",
@@ -13407,7 +13410,8 @@
       "descPl": "Ulepsza Żar Bamiego / Słoneczną Egidę / Promienny Blask: każde tyknięcie aury spalania daje Ci +12 złota za każdego podpalonego wroga. Dodatkowo zyskujesz +250 złota.",
       "mechanicTags": [
         "hp_stack",
-        "tank_burn"
+        "tank_burn",
+        "upgrade_item"
       ],
       "bestUsers": [
         "Taric",
@@ -13432,7 +13436,9 @@
         526,
         98
       ],
-      "profile": {},
+      "profile": {
+        "scalesSelfHP": true
+      },
       "aramkit": {
         "tier": "A",
         "winRate": 52.3,
@@ -13468,7 +13474,8 @@
       },
       "descPl": "Ulepsza Ostrze Nieskończoności o pasywkę Miecza Boskości (losowy bonus do obrażeń krytycznych do +50% Twojej szansy na kryt) oraz daje +500 złota.",
       "mechanicTags": [
-        "crit_spell"
+        "crit_spell",
+        "upgrade_item"
       ],
       "bestUsers": [
         "Jinx",
@@ -13527,7 +13534,9 @@
       "namePl": "Ulepszenie Krwiożerczej Hydry",
       "mechanics": {},
       "descPl": "Ulepsza Krwiożerczą Hydrę: zwiększa kradzież życia do 20%, a efekt Rozpłatania aktywuje się teraz również przy trafieniach umiejętnościami (CD 1 s). Dodatkowo +500 złota.",
-      "mechanicTags": [],
+      "mechanicTags": [
+        "upgrade_item"
+      ],
       "bestUsers": [
         "Ambessa",
         "Riven",
@@ -13577,7 +13586,8 @@
       "mechanics": {},
       "descPl": "Ulepsza wszystkie przedmioty z Blaskiem (Trinity, Zmora Licza, Lodowa Rękawica): pasywka zadaje dodatkowo 4% maks. HP celu i leczy Cię o 3,5% maks. HP celu + 250 złota.",
       "mechanicTags": [
-        "on_hit"
+        "on_hit",
+        "upgrade_item"
       ],
       "bestUsers": [
         "Senna",
@@ -13690,7 +13700,9 @@
       "namePl": "Ulepszenie Rozdartego Nieba",
       "mechanics": {},
       "descPl": "Ulepsza Rozdarte Niebo: leczenie z pierwszego kryta wzrasta do 15% brakującego zdrowia, a czas odnowienia na cel spada do 5 s. Dodatkowo +500 złota.",
-      "mechanicTags": [],
+      "mechanicTags": [
+        "upgrade_item"
+      ],
       "bestUsers": [
         "Ambessa",
         "Briar",
@@ -13740,7 +13752,9 @@
       "notes": "",
       "tags": [
         "onhit",
-        "as"
+        "as",
+        "heal",
+        "ally"
       ],
       "synergyGroups": [],
       "namePl": "Ulepszenie Miecza Kwitnącego Świtu",
@@ -13750,14 +13764,19 @@
       "descPl": "Ulepsza Miecz Kwitnącego Świtu: zwiększa jego leczenie o 250% oraz zapewnia +100% dodatkowej prędkości ataku.",
       "mechanicTags": [
         "on_hit",
-        "attack_speed_convert"
+        "attack_speed_convert",
+        "upgrade_item",
+        "shield_heal_amp"
       ],
       "bestUsers": [
-        "Senna",
-        "Varus",
-        "Vayne",
-        "Kog'Maw",
-        "Yunara"
+        "Soraka",
+        "Milio",
+        "Sona",
+        "Lulu",
+        "Janna",
+        "Nami",
+        "Yuumi",
+        "Senna"
       ],
       "synergyItems": [
         "guinsoo_s_rageblade",
@@ -13775,7 +13794,8 @@
         888
       ],
       "profile": {
-        "isSustainedAA": true
+        "isSustainedAA": true,
+        "scalesHealShield": true
       },
       "aramkit": {
         "tier": "B",
@@ -13812,7 +13832,8 @@
       "descPl": "Ulepsza Klepsydrę Zhonyi: Staza usuwa wszystkie efekty kontroli tłumu (CC), pozwala Ci poruszać się podczas jej trwania (+50% prędkości ruchu) i skraca jej czas odnowienia.",
       "mechanicTags": [
         "ability_haste",
-        "move_speed"
+        "move_speed",
+        "upgrade_item"
       ],
       "bestUsers": [
         "Ryze",

@@ -3445,25 +3445,26 @@ html:not(.overlay-mode) #root {
   max-height: 100vh !important;
   overflow: hidden !important;
 }
-html:not(.overlay-mode) .main-scroll:has(.party-lobby-layout) {
+html:not(.overlay-mode) .main-scroll:has(.keep-pane-active .party-lobby-layout) {
   flex: 1 1 0 !important;
   min-height: 0 !important;
   overflow: hidden !important;
   display: flex !important;
   flex-direction: column !important;
-  padding: 8px 18px 10px !important;
+  padding: 0 !important;
 }
-html:not(.overlay-mode) .main-scroll:has(.party-lobby-layout) > .page-wrap {
+html:not(.overlay-mode) .main-scroll:has(.keep-pane-active .party-lobby-layout) > .page-wrap {
   flex: 1 1 0 !important;
   min-height: 0 !important;
   height: 100% !important;
   max-height: 100% !important;
   width: 100% !important;
+  max-width: none !important;
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
 }
-html:not(.overlay-mode) .main-scroll:has(.party-lobby-layout) .keep-pane-active {
+html:not(.overlay-mode) .main-scroll:has(.keep-pane-active .party-lobby-layout) .keep-pane-active {
   flex: 1 1 0 !important;
   min-height: 0 !important;
   height: 100% !important;
@@ -3472,7 +3473,7 @@ html:not(.overlay-mode) .main-scroll:has(.party-lobby-layout) .keep-pane-active 
   flex-direction: column !important;
   overflow: hidden !important;
 }
-html:not(.overlay-mode) .main-scroll:has(.party-lobby-layout) .gra-queue-wrap {
+html:not(.overlay-mode) .main-scroll:has(.keep-pane-active .party-lobby-layout) .gra-queue-wrap {
   flex: 1 1 0 !important;
   min-height: 0 !important;
   height: 100% !important;
@@ -3489,7 +3490,7 @@ html:not(.overlay-mode) .party-lobby-layout {
   min-height: 0 !important;
   overflow: hidden !important;
   grid-template-columns: minmax(0, 1fr) 212px !important;
-  gap: 12px !important;
+  gap: 0 !important;
   align-items: stretch !important;
   padding: 0 !important;
 }
@@ -3497,14 +3498,20 @@ html:not(.overlay-mode) .party-stage-panel.party-stage-open {
   height: 100% !important;
   max-height: 100% !important;
   min-height: 0 !important;
-  padding: 2px 4px 2px !important;
+  padding: 10px 18px 10px !important;
   gap: 6px !important;
+  border-radius: 0 !important;
+  border: none !important;
   justify-content: space-between !important;
   overflow: hidden !important;
 }
 html:not(.overlay-mode) .party-stage-panel.party-stage-open .party-stage-top {
-  padding-bottom: 6px !important;
+  padding: 0 2px 6px !important;
   flex-shrink: 0 !important;
+}
+html:not(.overlay-mode) .party-stage-panel.party-stage-open .party-stage-top .dot {
+  flex-shrink: 0 !important;
+  margin-right: 2px !important;
 }
 .party-formation-stage {
   gap: 8px !important;
@@ -3529,18 +3536,45 @@ html:not(.overlay-mode) .party-stage-panel.party-stage-open .party-stage-top {
   padding: 2px 0 !important;
 }
 .party-chat-bar {
-  margin-top: 0 !important;
-  padding-top: 2px !important;
+  margin: 0 auto !important;
+  width: min(440px, 72%) !important;
+  padding: 4px 0 2px !important;
+  border-top: none !important;
   flex-shrink: 0 !important;
 }
+.party-chat-bar .party-chat-form {
+  background: rgba(14, 13, 20, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  padding: 3px 3px 3px 8px;
+  backdrop-filter: blur(8px);
+}
+.party-chat-bar .search-input {
+  height: 26px !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 11.5px !important;
+}
+.party-chat-bar .btn {
+  height: 26px !important;
+  border-radius: 999px !important;
+  padding: 0 11px !important;
+}
 
-/* 2. Compact Online Friends panel — shrinks cleanly to content and scrolls only inside list */
+/* 2. Compact Online Friends panel — sits cleanly as right docked sidebar in full-bleed Lobby */
 html:not(.overlay-mode) .party-friends-panel {
-  align-self: start !important;
-  height: auto !important;
+  align-self: stretch !important;
+  height: 100% !important;
   min-height: 0 !important;
   max-height: 100% !important;
-  padding: 9px 9px !important;
+  border-radius: 0 !important;
+  border-top: none !important;
+  border-right: none !important;
+  border-bottom: none !important;
+  border-left: 1px solid var(--border-1) !important;
+  background: var(--bg-1) !important;
+  padding: 12px 10px !important;
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
@@ -3553,12 +3587,12 @@ html:not(.overlay-mode) .party-friends-panel {
 }
 
 @media (max-width: 1220px), (max-height: 690px) {
-  html:not(.overlay-mode) .main-scroll:has(.party-lobby-layout) {
-    padding: 6px 14px 8px !important;
+  html:not(.overlay-mode) .main-scroll:has(.keep-pane-active .party-lobby-layout) {
+    padding: 0 !important;
   }
   html:not(.overlay-mode) .party-lobby-layout {
-    grid-template-columns: minmax(0, 1fr) 196px !important;
-    gap: 10px !important;
+    grid-template-columns: minmax(0, 1fr) 198px !important;
+    gap: 0 !important;
   }
   .party-formation-stage {
     gap: 6px !important;
@@ -3764,14 +3798,14 @@ html.app-window-sleeping:not(.overlay-mode) .ch-ambient-backdrop {
   text-shadow: 0 0 12px rgba(var(--accent-rgb, 230, 200, 138), 0.7) !important;
 }
 
-/* Living Spirit Blossom ARAM Lobby Backdrop (pauses to 0% GPU in background/sleep!) */
+/* Living Spirit Blossom ARAM Lobby Backdrop (brighter, crisp full-bleed, 0% GPU in sleep!) */
 .v63-spirit-bg {
   position: absolute;
-  inset: -4%;
+  inset: -3%;
   background-size: cover;
-  background-position: center 42%;
-  filter: blur(5px) saturate(1.12);
-  opacity: 0.42;
+  background-position: center 40%;
+  filter: blur(2.5px) saturate(1.18) brightness(1.06);
+  opacity: 0.72;
   transform: scale(1.04);
   animation: v63KenBurns 36s ease-in-out infinite alternate;
   will-change: transform;
@@ -3781,8 +3815,8 @@ html.app-window-sleeping:not(.overlay-mode) .ch-ambient-backdrop {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse at 50% 42%, rgba(16, 14, 24, 0.32) 0%, rgba(11, 10, 16, 0.86) 82%),
-    linear-gradient(180deg, rgba(13, 12, 18, 0.55) 0%, rgba(13, 12, 18, 0.25) 45%, rgba(11, 10, 16, 0.82) 100%);
+    radial-gradient(ellipse at 50% 42%, rgba(16, 14, 24, 0.14) 0%, rgba(11, 10, 16, 0.54) 84%),
+    linear-gradient(180deg, rgba(13, 12, 18, 0.36) 0%, rgba(13, 12, 18, 0.10) 45%, rgba(11, 10, 16, 0.50) 100%);
   pointer-events: none;
 }
 @keyframes v63KenBurns {
@@ -3873,8 +3907,13 @@ html:not(.overlay-mode) .party-formation-row > * {
    Strict zero-scroll in 1280×720 AND 1152×648
    ========================================================= */
 
-/* Flex height chain so Mecz & Drużyny fill 100% height with 0px scroll */
-html:not(.overlay-mode) .main-scroll:has(.v65-live-root:not(.is-counters-tab)) {
+/* Flex height chain strictly scoped to ACTIVE pane so hidden GameTab NEVER kills scroll on Patch/Baza/Ustawienia/Profil! */
+html:not(.overlay-mode) .main-scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  min-height: 0;
+}
+html:not(.overlay-mode) .main-scroll:has(.keep-pane-active .v65-live-root:not(.is-counters-tab)) {
   flex: 1 1 0 !important;
   min-height: 0 !important;
   overflow: hidden !important;
@@ -3882,8 +3921,8 @@ html:not(.overlay-mode) .main-scroll:has(.v65-live-root:not(.is-counters-tab)) {
   flex-direction: column !important;
   padding: 8px 16px 10px !important;
 }
-html:not(.overlay-mode) .main-scroll:has(.v65-live-root:not(.is-counters-tab)) > .page-wrap,
-html:not(.overlay-mode) .main-scroll:has(.v65-live-root:not(.is-counters-tab)) .keep-pane-active {
+html:not(.overlay-mode) .main-scroll:has(.keep-pane-active .v65-live-root:not(.is-counters-tab)) > .page-wrap,
+html:not(.overlay-mode) .main-scroll:has(.keep-pane-active .v65-live-root:not(.is-counters-tab)) .keep-pane-active {
   flex: 1 1 0 !important;
   min-height: 0 !important;
   height: 100% !important;
@@ -4979,7 +5018,7 @@ html:not(.overlay-mode) .main-scroll:has(.v65-live-root:not(.is-counters-tab)) .
 
 /* Strict responsive sizing for Klasyczny 1152×648 (0px scroll!) */
 @media (max-width: 1220px), (max-height: 690px) {
-  html:not(.overlay-mode) .main-scroll:has(.v65-live-root:not(.is-counters-tab)) {
+  html:not(.overlay-mode) .main-scroll:has(.keep-pane-active .v65-live-root:not(.is-counters-tab)) {
     padding: 6px 12px 8px !important;
   }
   .v65-live-root:not(.is-counters-tab),
@@ -5088,4 +5127,101 @@ html:not(.overlay-mode) .main-scroll:has(.v65-live-root:not(.is-counters-tab)) .
     width: 29px;
     height: 29px;
   }
+}
+
+/* =========================================================
+   v0.67.0 — REFINED OBSIDIAN-GOLD GLASS HUD OVERLAY & DRAG
+   ========================================================= */
+.card-crest.hextech-arcane.v67-crest {
+  background: linear-gradient(180deg, rgba(16, 18, 25, 0.94), rgba(10, 11, 16, 0.96)) !important;
+  backdrop-filter: blur(12px) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.16) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+}
+.card-crest.hextech-arcane.v67-crest[data-tier='splus'],
+.card-crest.hextech-arcane.v67-crest.best {
+  border-color: rgba(230, 200, 138, 0.9) !important;
+  box-shadow:
+    0 0 24px rgba(230, 200, 138, 0.28),
+    0 14px 36px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 rgba(255, 240, 199, 0.3) !important;
+}
+.card-crest.hextech-arcane.v67-crest[data-tier='s']:not(.best) {
+  border-color: rgba(196, 181, 253, 0.68) !important;
+}
+.card-crest.hextech-arcane.v67-crest[data-tier='a']:not(.best) {
+  border-color: rgba(52, 211, 153, 0.56) !important;
+}
+.card-crest.hextech-arcane.v67-crest.reroll-weak {
+  border-color: rgba(248, 113, 113, 0.56) !important;
+}
+.card-crest.draggable-crests {
+  cursor: grab !important;
+  outline: 1.5px dashed rgba(251, 191, 36, 0.65);
+  outline-offset: 3px;
+}
+.card-crest.draggable-crests:active {
+  cursor: grabbing !important;
+}
+.v67-drag-hint {
+  position: absolute;
+  top: -21px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(14, 15, 20, 0.94);
+  border: 1px solid rgba(251, 191, 36, 0.62);
+  color: #fde68a;
+  font-size: 9.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.v67-score-denom {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: rgba(226, 232, 240, 0.58);
+  margin-left: 1px;
+}
+.hextech-tier-pill.v67-tier-splus:not(.is-best) {
+  background: rgba(252, 211, 77, 0.2);
+  border-color: rgba(252, 211, 77, 0.6);
+  color: #fde68a;
+}
+.hextech-tier-pill.v67-tier-s:not(.is-best) {
+  background: rgba(196, 181, 253, 0.18);
+  border-color: rgba(196, 181, 253, 0.56);
+  color: #ddd6fe;
+}
+.hextech-tier-pill.v67-tier-a:not(.is-best) {
+  background: rgba(52, 211, 153, 0.16);
+  border-color: rgba(52, 211, 153, 0.48);
+  color: #a7f3d0;
+}
+.hextech-tier-pill.v67-tier-b:not(.is-best) {
+  background: rgba(148, 163, 184, 0.18);
+  border-color: rgba(148, 163, 184, 0.45);
+  color: #e2e8f0;
+}
+.hextech-tier-pill.v67-tier-c:not(.is-best),
+.hextech-tier-pill.v67-tier-d:not(.is-best) {
+  background: rgba(248, 113, 113, 0.18);
+  border-color: rgba(248, 113, 113, 0.48);
+  color: #fecaca;
+}
+.hextech-synergy-line {
+  border-top-color: rgba(255, 255, 255, 0.12) !important;
+  color: #f3dfb0 !important;
+}
+.hud-calib-bar {
+  background: rgba(14, 15, 21, 0.96) !important;
+  border: 1.5px solid rgba(230, 200, 138, 0.55) !important;
+  border-radius: 12px !important;
+  padding: 8px 14px !important;
+  backdrop-filter: blur(12px) !important;
 }

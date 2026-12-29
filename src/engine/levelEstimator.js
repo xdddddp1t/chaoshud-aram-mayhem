@@ -95,14 +95,22 @@ export function computeLevelProgress(tracker, snapshot) {
 
 export function computeSkillHudCalibration(lolHudConfig) {
   const gs = Math.max(0, Math.min(1, Number(lolHudConfig?.globalScale ?? 0.5)));
-  const w = Number(lolHudConfig?.width || 1920);
-  const h = Number(lolHudConfig?.height || 1080);
-  const aspectFactor = (16 / 9) / (w / Math.max(1, h));
-  const baseScale = 0.82 + gs * 0.52;
+  const w = Number(lolHudConfig?.width || (typeof window !== 'undefined' ? window.screen?.width : 1920) || 1920);
+  const h = Number(lolHudConfig?.height || (typeof window !== 'undefined' ? window.screen?.height : 1080) || 1080);
+  const dpr = typeof window !== 'undefined' && Number(window.devicePixelRatio) > 0 ? Number(window.devicePixelRatio) : 1;
+  const effW = w >= 640 ? w : w * dpr;
+  const effH = h >= 480 ? h : h * dpr;
+  const aspectFactor = (16 / 9) / (effW / Math.max(1, effH));
+  // Matches Riot's exact HUD scale formula measured on real LoL frames in scanner.rs (`m = 0.65 + 0.35 * gs`)
+  const m = 0.65 + 0.35 * gs;
+  const ref = 0.825; // gs = 0.5 baseline
+  const ratio = m / ref;
+  const centerX = 50 - (50 - 46.25) * aspectFactor * ratio;
+  const bottomPct = 4.55 * ratio;
   return {
-    skillHudCenterXPct: Number((50 - (50 - 47.5) * aspectFactor * (0.94 + gs * 0.14)).toFixed(2)),
-    skillHudBottomPct: Number((4.85 + gs * 3.1).toFixed(2)),
-    skillHudScale: Math.round(baseScale * 100),
-    skillHudGapPct: Number((0.62 + gs * 0.48).toFixed(2))
+    skillHudCenterXPct: Number(Math.max(38, Math.min(52, centerX)).toFixed(2)),
+    skillHudBottomPct: Number(Math.max(2.8, Math.min(9.5, bottomPct)).toFixed(2)),
+    skillHudScale: Math.round(Math.max(70, Math.min(145, 100 * ratio))),
+    skillHudGapPct: Number((0.67 * ratio).toFixed(2))
   };
 }

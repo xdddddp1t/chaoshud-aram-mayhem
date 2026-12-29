@@ -1,5 +1,7 @@
-//! Native Rust OCR Augment Name & Tooltip Matcher (`v0.60.0`).
-//! Handles Polish diacritics, OCR typos (Levenshtein + token overlap), rarity hints, and tooltip lines.
+//! Native Rust OCR Augment Name & Tooltip Matcher (`v0.70.0`).
+//! Handles Polish diacritics, OCR typos (Levenshtein + token overlap), rarity hints,
+//! tooltip lines, and ambiguity rejection (never returns a guess for generic prefixes
+//! like `"Upgrade"`, `"Ulepszenie"`, `"Quest"`, or `"Soul"`).
 
 use super::dataset::{get_dataset, AugmentDef};
 use serde::{Deserialize, Serialize};
@@ -73,7 +75,14 @@ fn similarity(a: &str, b: &str) -> f64 {
         let min_len = a.len().min(b.len()) as f64;
         let max_len = a.len().max(b.len()) as f64;
         if min_len >= 4.0 {
-            return (0.78 + 0.20 * (min_len / max_len)).min(0.98);
+            let ratio = min_len / max_len;
+            // Only give a high substring score when the query covers most of the candidate name.
+            // Short generic prefixes like "upgrade" inside "upgrade sheen" (7/13 = 0.54) stay modest!
+            if ratio >= 0.65 {
+                return (0.78 + 0.20 * ratio).min(0.98);
+            } else {
+                return (0.45 + 0.42 * ratio).min(0.74);
+            }
         }
     }
     let max_len = a.chars().count().max(b.chars().count()).max(1) as f64;
@@ -86,7 +95,10 @@ fn similarity(a: &str, b: &str) -> f64 {
     if ta.len() >= 2 && tb.len() >= 2 {
         let mut hits = 0usize;
         for w in &ta {
-            if tb.iter().any(|bw| bw == w || (w.len() >= 4 && bw.starts_with(w))) {
+            if tb
+                .iter()
+                .any(|bw| bw == w || (w.len() >= 4 && bw.starts_with(w)))
+            {
                 hits += 1;
             }
         }
@@ -112,6 +124,8 @@ fn candidate_names(aug: &AugmentDef) -> Vec<String> {
 }
 
 /// Matches raw OCR text against the in-memory Rust augment catalog.
+/// Rejects ambiguous partial matches where a runner-up card scores within `0.06` of the leader
+/// (unless the leader is an exact `1.0` match, e.g. `"Stats"` vs `"Stats on Stats"`).
 pub fn match_augment_from_text_rs(
     raw_text: &str,
     detected_rarity: Option<&str>,
@@ -122,7 +136,8 @@ pub fn match_augment_from_text_rs(
     }
 
     let ds = get_dataset();
-    let mut best: Option<(f64, &AugmentDef, String)> = None;
+    let mut best: Option<(f64, bool, &AugmentDef)> = None;
+    let mut second_best_sim: f64 = 0.0;
 
     for aug in &ds.augments {
         let rarity_bonus = match detected_rarity {
@@ -130,18 +145,46 @@ pub fn match_augment_from_text_rs(
             Some(r) if !r.is_empty() => -0.04,
             _ => 0.0,
         };
+        let mut aug_best_sim = 0.0_f64;
+        let mut aug_exact = false;
         for cand in candidate_names(aug) {
-            let sim = (similarity(&norm, &cand) + rarity_bonus).clamp(0.0, 1.0);
-            if best.as_ref().map(|b| sim > b.0).unwrap_or(true) {
-                best = Some((sim, aug, cand));
+            if norm == cand {
+                aug_exact = true;
             }
+            let sim = (similarity(&norm, &cand) + rarity_bonus).clamp(0.0, 1.0);
+            if sim > aug_best_sim {
+                aug_best_sim = sim;
+            }
+        }
+
+        let is_better = match best {
+            None => true,
+            Some((b_sim, b_exact, _)) => {
+                (aug_exact && !b_exact) || (aug_exact == b_exact && aug_best_sim > b_sim)
+            }
+        };
+
+        if is_better {
+            if let Some((prev_sim, _, _)) = best {
+                if prev_sim > second_best_sim {
+                    second_best_sim = prev_sim;
+                }
+            }
+            best = Some((aug_best_sim, aug_exact, aug));
+        } else if aug_best_sim > second_best_sim {
+            second_best_sim = aug_best_sim;
         }
     }
 
-    let (conf, aug, _) = best?;
-    if conf < 0.66 {
+    let (conf, is_exact, aug) = best?;
+    if conf < 0.68 {
         return None;
     }
+    // Reject ambiguous matches (e.g. "Upgrade", "Ulepszenie", "Quest", "Soul", "Bread")
+    if !is_exact && (conf - second_best_sim) < 0.06 {
+        return None;
+    }
+
     Some(OcrMatchResult {
         augment_id: aug.id.clone(),
         confidence: (conf * 1000.0).round() / 1000.0,

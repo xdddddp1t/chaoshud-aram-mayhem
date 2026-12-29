@@ -335,10 +335,6 @@ export const rustBridge = {
           user: null,
           message: 'Logowanie przez Discord działa w aplikacji desktopowej.'
         }),
-  autoHonorBallot: (mode = 'friends_then_mvp') =>
-    isTauri
-      ? invoke('auto_honor_ballot', { mode: String(mode || 'friends_then_mvp') })
-      : Promise.resolve({ ok: true, message: 'Podgląd Auto-Honor' }),
   submitCommunityMatchStats: (submission) =>
     isTauri
       ? invoke('submit_community_match_stats', { submission })

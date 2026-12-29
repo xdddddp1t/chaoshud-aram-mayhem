@@ -1,7 +1,10 @@
-//! Native Rust Augment-to-Item Adapter & Riot Item Set Builder (`v0.60.0`).
-//! Maps picked quest/upgrade augments to mandatory core items and generates LoL Shop item sets.
+//! Native Rust Augment-to-Item Adapter & Riot Item Set Builder (`v0.70.0`).
+//! Maps picked quest/upgrade/converter augments to mandatory core items per damage type
+//! (zero dead rules, full coverage of all upgrades + Hollow Radiance + Apex Inventor AP/Enchanter/AD/Tank
+//! + Purist -> Sword of Blossoming Dawn bridge!).
 
 use super::dataset::get_dataset;
+use super::live_context::summarize_enemy_builds;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
@@ -15,27 +18,263 @@ pub struct AdaptedItemRecRs {
     pub priority: u8,
 }
 
-const QUEST_ITEM_RULES: &[(&str, &str, &str, u8)] = &[
-    ("Quest: Steel Your Heart", "heartsteel", "Zadanie wymaga Stalowego Serca — kup jako 1. przedmiot!", 100),
-    ("Quest: Wooglet's Witchcap", "rabadon_s_deathcap", "Składnik zadania na Wiedźmi Kapelusz Woogleta!", 100),
-    ("Quest: Wooglet's Witchcap", "zhonya_s_hourglass", "Składnik zadania na Wiedźmi Kapelusz Woogleta!", 99),
-    ("Quest: Icathia's Fall", "sunfire_aegis", "Składnik zadania Upadek Icathii!", 100),
-    ("Quest: Icathia's Fall", "hollow_radiance", "Składnik zadania Upadek Icathii!", 99),
-    ("Upgrade Collector", "the_collector", "Karta potężnie ulepsza Kolekcjonera!", 100),
-    ("Upgrade Infinity Edge", "infinity_edge", "Karta bezpośrednio ulepsza Ostrze Nieskończoności!", 100),
-    ("Upgrade: Infinity Edge", "infinity_edge", "Karta bezpośrednio ulepsza Ostrze Nieskończoności!", 100),
-    ("Upgrade Zhonya's", "zhonya_s_hourglass", "Karta ulepsza Klepsydrę Zhonyi!", 100),
-    ("Upgrade Stormsurge", "stormsurge", "Karta ulepsza Przepływ Burzy!", 100),
-    ("Upgrade Sundered Sky", "sundered_sky", "Karta ulepsza Rozdarte Niebo!", 100),
-    ("Upgrade Immolate", "sunfire_aegis", "Karta wzmacnia aurę Immolate (Słoneczna Egida / Pustynny Blask)!", 96),
-    ("Upgrade Mikael's", "mikael_s_blessing", "Karta bezpośrednio ulepsza Błogosławieństwo Mikaela!", 96),
-    ("Upgrade Sheen", "trinity_force", "Karta wzmacnia efekty Blasku (Moc Trójcy / Zmora Licza)!", 94),
-    ("Apex Inventor", "heartsteel", "Apex Inventor skraca CD przedmiotów 4-krotnie!", 92),
-    ("Apex Inventor", "unending_despair", "Apex Inventor skraca CD Niekończącej się Rozpaczy!", 90),
-    ("Apex Inventor", "sundered_sky", "Apex Inventor błyskawicznie resetuje Rozdarte Niebo!", 90),
+/// Optional role filter for an item rule (`None` = applies to all damage types).
+#[derive(Debug, Clone, Copy)]
+struct QuestItemRule {
+    augment_name: &'static str,
+    item_key: &'static str,
+    reason_pl: &'static str,
+    priority: u8,
+    allowed_roles: Option<&'static [&'static str]>,
+}
+
+const QUEST_ITEM_RULES: &[QuestItemRule] = &[
+    // Quests
+    QuestItemRule {
+        augment_name: "Quest: Steel Your Heart",
+        item_key: "heartsteel",
+        reason_pl: "Zadanie wymaga Stalowego Serca — kup jako 1. przedmiot!",
+        priority: 100,
+        allowed_roles: None,
+    },
+    QuestItemRule {
+        augment_name: "Quest: Wooglet's Witchcap",
+        item_key: "rabadon_s_deathcap",
+        reason_pl: "Składnik zadania na Wiedźmi Kapelusz Woogleta!",
+        priority: 100,
+        allowed_roles: None,
+    },
+    QuestItemRule {
+        augment_name: "Quest: Wooglet's Witchcap",
+        item_key: "zhonya_s_hourglass",
+        reason_pl: "Składnik zadania na Wiedźmi Kapelusz Woogleta!",
+        priority: 99,
+        allowed_roles: None,
+    },
+    QuestItemRule {
+        augment_name: "Quest: Icathia's Fall",
+        item_key: "sunfire_aegis",
+        reason_pl: "Składnik zadania Upadek Icathii!",
+        priority: 100,
+        allowed_roles: None,
+    },
+    QuestItemRule {
+        augment_name: "Quest: Icathia's Fall",
+        item_key: "hollow_radiance",
+        reason_pl: "Składnik zadania Upadek Icathii!",
+        priority: 99,
+        allowed_roles: None,
+    },
+    // All 10 Upgrade augments (zero dead rules!)
+    QuestItemRule {
+        augment_name: "Upgrade Collector",
+        item_key: "the_collector",
+        reason_pl: "Karta potężnie ulepsza Kolekcjonera!",
+        priority: 100,
+        allowed_roles: None,
+    },
+    QuestItemRule {
+        augment_name: "Upgrade Infinity Edge",
+        item_key: "infinity_edge",
+        reason_pl: "Karta bezpośrednio ulepsza Ostrze Nieskończoności!",
+        priority: 100,
+        allowed_roles: None,
+    },
+    QuestItemRule {
+        augment_name: "Upgrade Death's Dance",
+        item_key: "death_s_dance",
+        reason_pl: "Karta ulepsza Taniec Śmierci (40% redukcji + natychmiastowe leczenie)!",
+        priority: 100,
+        allowed_roles: None,
+    },
+    QuestItemRule {
+        augment_name: "Upgrade Ravenous Hydra",
+        item_key: "ravenous_hydra",
+        reason_pl: "Karta ulepsza Krwiożerczą Hydrę (20% lifesteal + Rozpłatanie ze skilli)!",
+        priority: 100,
+        allowed_roles: None,
+    },
+    QuestItemRule {
+        augment_name: "Upgrade Sword of Blossoming Dawn",
+        item_key: "sword_of_blossoming_dawn",
+        reason_pl: "Karta zwiększa leczenie Miecza Kwitnącego Świtu o +250% i daje +100% AS!",
+        priority: 100,
+        allowed_roles: None,
+    },
+    QuestItemRule {
+        augment_name: "Upgrade Zhonya's",
+        item_key: "zhonya_s_hourglass",
+        reason_pl: "Karta ulepsza Klepsydrę Zhonyi (ruch podczas Stazy + zdjęcie CC)!",
+        priority: 100,
+        allowed_roles: None,
+    },
+    QuestItemRule {
+        augment_name: "Upgrade Stormsurge",
+        item_key: "stormsurge",
+        reason_pl: "Karta ulepsza Przepływ Burzy (obszarowa błyskawica Szkwału)!",
+        priority: 100,
+        allowed_roles: None,
+    },
+    QuestItemRule {
+        augment_name: "Upgrade Sundered Sky",
+        item_key: "sundered_sky",
+        reason_pl: "Karta ulepsza Rozdarte Niebo (większe leczenie i 5 s CD)!",
+        priority: 100,
+        allowed_roles: None,
+    },
+    QuestItemRule {
+        augment_name: "Upgrade Immolate",
+        item_key: "sunfire_aegis",
+        reason_pl: "Karta ulepsza aurę Pożogi na Słonecznej Egidzie (+złoto z tyknięć)!",
+        priority: 97,
+        allowed_roles: None,
+    },
+    QuestItemRule {
+        augment_name: "Upgrade Immolate",
+        item_key: "hollow_radiance",
+        reason_pl: "Karta ulepsza aurę Pożogi na Głuchej Poświacie (+złoto z tyknięć)!",
+        priority: 96,
+        allowed_roles: None,
+    },
+    // Role-aware Upgrade Sheen
+    QuestItemRule {
+        augment_name: "Upgrade Sheen",
+        item_key: "lich_bane",
+        reason_pl: "Karta wzmacnia Blask na Zmorze Licza (+%HP obrażenia i leczenie)!",
+        priority: 95,
+        allowed_roles: Some(&["AP", "Hybrid"]),
+    },
+    QuestItemRule {
+        augment_name: "Upgrade Sheen",
+        item_key: "iceborn_gauntlet",
+        reason_pl: "Karta wzmacnia Blask na Lodowej Rękawicy (+%HP obrażenia i leczenie)!",
+        priority: 95,
+        allowed_roles: Some(&["Tank"]),
+    },
+    QuestItemRule {
+        augment_name: "Upgrade Sheen",
+        item_key: "trinity_force",
+        reason_pl: "Karta wzmacnia Blask na Mocy Trójcy (+%HP obrażenia i leczenie)!",
+        priority: 95,
+        allowed_roles: Some(&["AD", "Hybrid"]),
+    },
+    // Converter bridge item: Purist - Caster on Enchanter -> Sword of Blossoming Dawn!
+    QuestItemRule {
+        augment_name: "Purist - Caster",
+        item_key: "sword_of_blossoming_dawn",
+        reason_pl: "Ożywienie zamienia Twoją Siłę Leczenia w AS, a Purysta ten AS w Ability Haste!",
+        priority: 98,
+        allowed_roles: Some(&["Enchanter"]),
+    },
+    // Role-aware Apex Inventor (Item Haste!)
+    QuestItemRule {
+        augment_name: "Apex Inventor",
+        item_key: "zhonya_s_hourglass",
+        reason_pl: "Apex Inventor radykalnie skraca CD Stazy na Klepsydrze Zhonyi!",
+        priority: 92,
+        allowed_roles: Some(&["AP", "Hybrid"]),
+    },
+    QuestItemRule {
+        augment_name: "Apex Inventor",
+        item_key: "archangel_s_staff",
+        reason_pl: "Apex Inventor skraca CD tarczy Serafina (Linia Życia)!",
+        priority: 90,
+        allowed_roles: Some(&["AP"]),
+    },
+    QuestItemRule {
+        augment_name: "Apex Inventor",
+        item_key: "banshee_s_veil",
+        reason_pl: "Apex Inventor błyskawicznie odnawia tarczę magii Całunu Banshee!",
+        priority: 88,
+        allowed_roles: Some(&["AP"]),
+    },
+    QuestItemRule {
+        augment_name: "Apex Inventor",
+        item_key: "heartsteel",
+        reason_pl: "Apex Inventor skraca CD Stalowego Serca — błyskawiczne stacki HP!",
+        priority: 93,
+        allowed_roles: Some(&["Tank"]),
+    },
+    QuestItemRule {
+        augment_name: "Apex Inventor",
+        item_key: "unending_despair",
+        reason_pl: "Apex Inventor skraca CD Niekończącej się Rozpaczy!",
+        priority: 91,
+        allowed_roles: Some(&["Tank"]),
+    },
+    QuestItemRule {
+        augment_name: "Apex Inventor",
+        item_key: "winter_s_approach",
+        reason_pl: "Apex Inventor daje niemal ciągłe tarcze z Wielkiej Zimy!",
+        priority: 89,
+        allowed_roles: Some(&["Tank"]),
+    },
+    QuestItemRule {
+        augment_name: "Apex Inventor",
+        item_key: "sundered_sky",
+        reason_pl: "Apex Inventor błyskawicznie resetuje kryta i leczenie Rozdartego Nieba!",
+        priority: 92,
+        allowed_roles: Some(&["AD", "Hybrid"]),
+    },
+    QuestItemRule {
+        augment_name: "Apex Inventor",
+        item_key: "eclipse",
+        reason_pl: "Apex Inventor skraca CD tarcz i obrażeń %HP z Zaćmienia!",
+        priority: 90,
+        allowed_roles: Some(&["AD", "Hybrid"]),
+    },
+    QuestItemRule {
+        augment_name: "Apex Inventor",
+        item_key: "sterak_s_gage",
+        reason_pl: "Apex Inventor mocno skraca CD tarczy Linii Życia!",
+        priority: 87,
+        allowed_roles: Some(&["AD"]),
+    },
+    QuestItemRule {
+        augment_name: "Apex Inventor",
+        item_key: "redemption",
+        reason_pl: "Apex Inventor drastycznie skraca CD obszarowego leczenia Odkupienia!",
+        priority: 92,
+        allowed_roles: Some(&["Enchanter"]),
+    },
+    QuestItemRule {
+        augment_name: "Apex Inventor",
+        item_key: "locket_of_the_iron_solari",
+        reason_pl: "Apex Inventor skraca CD drużynowej tarczy Naszyjnika Solari!",
+        priority: 90,
+        allowed_roles: Some(&["Enchanter"]),
+    },
+    QuestItemRule {
+        augment_name: "Apex Inventor",
+        item_key: "mikael_s_blessing",
+        reason_pl: "Apex Inventor skraca CD oczyszczenia i leczenia Błogosławieństwa Mikaela!",
+        priority: 88,
+        allowed_roles: Some(&["Enchanter"]),
+    },
 ];
 
-/// Resolves mandatory or high-priority item adaptations based on picked augments.
+/// Exposes all configured `(augment_name, item_key)` pairs for catalog integrity regression tests.
+#[cfg(test)]
+pub fn quest_item_rule_pairs() -> Vec<(&'static str, &'static str)> {
+    QUEST_ITEM_RULES
+        .iter()
+        .map(|r| (r.augment_name, r.item_key))
+        .collect()
+}
+
+fn role_matches(allowed: Option<&[&str]>, damage_type: &str) -> bool {
+    match allowed {
+        None => true,
+        Some(roles) => {
+            if damage_type.is_empty() {
+                return true;
+            }
+            roles.iter().any(|r| r.eq_ignore_ascii_case(damage_type))
+        }
+    }
+}
+
+/// Resolves mandatory or high-priority item adaptations based on picked augments and damage type.
 pub fn get_augment_adapted_items_rs(
     picked_augment_ids: &[String],
     damage_type: &str,
@@ -58,24 +297,18 @@ pub fn get_augment_adapted_items_rs(
             aug.name.clone()
         };
 
-        for &(rule_name, item_key, reason, prio) in QUEST_ITEM_RULES {
-            if aug.name.eq_ignore_ascii_case(rule_name) {
-                // Skip tank-only Apex Inventor items on pure AP/AD ranged carries
-                if rule_name == "Apex Inventor"
-                    && (item_key == "heartsteel" || item_key == "unending_despair")
-                    && !damage_type.eq_ignore_ascii_case("Tank")
-                {
-                    continue;
-                }
-                if seen_keys.insert(item_key.to_string()) {
-                    out.push(AdaptedItemRecRs {
-                        item_key: item_key.to_string(),
-                        augment_id: aug.id.clone(),
-                        augment_name_pl: aug_disp.clone(),
-                        reason_pl: reason.to_string(),
-                        priority: prio,
-                    });
-                }
+        for rule in QUEST_ITEM_RULES {
+            if aug.name.eq_ignore_ascii_case(rule.augment_name)
+                && role_matches(rule.allowed_roles, damage_type)
+                && seen_keys.insert(rule.item_key.to_string())
+            {
+                out.push(AdaptedItemRecRs {
+                    item_key: rule.item_key.to_string(),
+                    augment_id: aug.id.clone(),
+                    augment_name_pl: aug_disp.clone(),
+                    reason_pl: rule.reason_pl.to_string(),
+                    priority: rule.priority,
+                });
             }
         }
     }
@@ -95,19 +328,16 @@ pub struct CounterRecRs {
     pub matched_enemies: Vec<String>,
 }
 
-const ENEMY_HEAL_ITEMS: &[u32] = &[6610, 3072, 3153, 4633, 3065, 6617, 3074, 6630];
-const ENEMY_TANK_HP_ITEMS: &[u32] = &[3084, 3083, 6665, 2502, 3068, 6664, 3119, 3121];
-const ENEMY_SHIELD_ITEMS: &[u32] = &[3053, 6692, 3040, 6673, 2504, 3121, 3190, 3222];
-
 /// Computes counter-item recommendations against live enemy champions + items in native Rust.
+/// Shares `summarize_enemy_builds` with `live_context.rs` so 22xxxx/44xxxx Mayhem IDs and
+/// duplicate enemy items (e.g. 3x Bloodthirster) are counted accurately!
 pub fn get_counter_recommendations_rs(
     enemy_ids: &[String],
     damage_type: &str,
     enemy_item_ids: &[u32],
 ) -> Vec<CounterRecRs> {
     let ds = get_dataset();
-    let item_set: HashSet<u32> = enemy_item_ids.iter().copied().collect();
-    let count_items = |arr: &[u32]| arr.iter().filter(|id| item_set.contains(id)).count();
+    let enemy_builds = summarize_enemy_builds(enemy_item_ids, ds);
 
     let mut heal_enemies = Vec::new();
     let mut tank_enemies = Vec::new();
@@ -128,9 +358,9 @@ pub fn get_counter_recommendations_rs(
         }
     }
 
-    let live_heal = count_items(ENEMY_HEAL_ITEMS);
-    let live_tank = count_items(ENEMY_TANK_HP_ITEMS);
-    let live_shield = count_items(ENEMY_SHIELD_ITEMS);
+    let live_heal = enemy_builds.heal_items as usize;
+    let live_tank = enemy_builds.hp_tank_items as usize;
+    let live_shield = enemy_builds.shield_items as usize;
 
     let mut out = Vec::new();
 
@@ -158,7 +388,11 @@ pub fn get_counter_recommendations_rs(
         let items = match damage_type {
             "AP" => vec!["liandry_s_torment".into(), "void_staff".into(), "cryptbloom".into()],
             "Tank" => vec!["sunfire_aegis".into(), "abyssal_mask".into()],
-            _ => vec!["lord_dominik_s_regards".into(), "blade_of_the_ruined_king".into(), "black_cleaver".into()],
+            _ => vec![
+                "lord_dominik_s_regards".into(),
+                "blade_of_the_ruined_king".into(),
+                "black_cleaver".into(),
+            ],
         };
         out.push(CounterRecRs {
             id: "anti_tank".into(),

@@ -156,7 +156,15 @@ export default function OverlayRoot() {
 
   useEffect(() => subscribeRustRankCache(() => setRustRankTick((t) => t + 1)), []);
 
-  // Pre-warm native Rust ranking cache immediately on champion/build/picked/enemy changes
+  const liveMatchExtras = useMemo(
+    () => ({
+      enemyItemIds: stableEnemyItems,
+      liveStats: leagueStatus.liveStats || null
+    }),
+    [stableEnemyItems, leagueStatus.liveStats]
+  );
+
+  // Pre-warm native Rust ranking cache immediately on champion/build/picked/enemy/live changes
   // so the Overlay ALWAYS displays the single source of truth from Rust with zero score jumping!
   useEffect(() => {
     if (!rustBridge.isDesktop || !champion?.id || !selectedBuild?.id) return;
@@ -169,10 +177,13 @@ export default function OverlayRoot() {
       enemyIds: enemyIds || [],
       enemyContext: liveEnemyProfile || null,
       stage,
+      playerItemIds: stablePlayerItems || [],
+      enemyItemIds: stableEnemyItems || [],
+      liveStats: leagueStatus.liveStats || null,
       personalChampAugments: {},
       personalGlobalAugments: {}
     });
-  }, [champion?.id, selectedBuild?.id, pickedAugmentIds, currentChampFavIds, enemyIds, liveEnemyProfile]);
+  }, [champion?.id, selectedBuild?.id, pickedAugmentIds, currentChampFavIds, enemyIds, liveEnemyProfile, stablePlayerItems, stableEnemyItems, leagueStatus.liveStats]);
 
   const rankedAugments = useMemo(
     () => {
@@ -187,7 +198,8 @@ export default function OverlayRoot() {
             enemyIds,
             null,
             liveEnemyProfile,
-            liveMayhemMeta
+            liveMayhemMeta,
+            liveMatchExtras
           )
         : [];
     },
@@ -201,7 +213,8 @@ export default function OverlayRoot() {
       currentChampFavIds,
       enemyIds,
       liveEnemyProfile,
-      liveMayhemMeta
+      liveMayhemMeta,
+      liveMatchExtras
     ]
   );
 

@@ -119,7 +119,8 @@ function PatchNotesView({ clientPatch }) {
           {[
             { id: 'all', label: 'Wszystko' },
             { id: 'augments', label: 'Karty' },
-            { id: 'champions', label: 'Bohaterowie' }
+            { id: 'champions', label: 'Bohaterowie' },
+            { id: 'items', label: 'Przedmioty' }
           ].map((f) => (
             <button
               key={f.id}

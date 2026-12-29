@@ -527,9 +527,194 @@ impl IconPhashCache {
     }
 }
 
+/// v0.67.0 Hard Hover-Lock / Slot Stabilizer against mouse hover glow & cursor occlusion.
+/// Once a card is stably locked in a slot, hover noise/drops/1-frameOCR glitches are ignored
+/// until either: (a) a distinct valid card is confirmed on >=2 consecutive frames (real reroll),
+/// (b) the offer window closes for >=3 consecutive empty frames, or (c) `force == true` (Alt+S).
+#[derive(Debug, Clone)]
+pub struct LockedSlot {
+    pub center_x_pct: f64,
+    pub cluster: ScannedTextCluster,
+    pub pending_norm: Option<String>,
+    pub pending_cluster: Option<ScannedTextCluster>,
+    pub pending_streak: u8,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct SlotHoverLock {
+    pub slots: Vec<LockedSlot>,
+    pub empty_streak: u8,
+}
+
+fn norm_cluster_key(s: &str) -> String {
+    s.trim()
+        .to_lowercase()
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .collect()
+}
+
+impl SlotHoverLock {
+    pub fn is_cursor_over_slot(cursor: Option<(f64, f64)>, center_x_pct: f64) -> bool {
+        let Some((nx, ny)) = cursor else {
+            return false;
+        };
+        let cx_pct = nx * 100.0;
+        (0.15..=0.85).contains(&ny) && (cx_pct - center_x_pct).abs() <= 14.0
+    }
+
+    /// Stabilizes raw scanned clusters against hover distortion and transient drops.
+    /// Returns `Some(clusters)` to emit, or `None` when nothing changed from the locked view.
+    pub fn apply(
+        &mut self,
+        incoming: Vec<ScannedTextCluster>,
+        cursor: Option<(f64, f64)>,
+        force: bool,
+    ) -> Option<Vec<ScannedTextCluster>> {
+        if force {
+            self.empty_streak = 0;
+            if incoming.is_empty() {
+                self.slots.clear();
+                return Some(vec![]);
+            }
+            self.slots = incoming
+                .iter()
+                .map(|cl| LockedSlot {
+                    center_x_pct: cl.center_x_pct,
+                    cluster: cl.clone(),
+                    pending_norm: None,
+                    pending_cluster: None,
+                    pending_streak: 0,
+                })
+                .collect();
+            return Some(incoming);
+        }
+
+        // Handle empty / too-sparse scan while an offer is currently locked
+        if incoming.is_empty() {
+            if self.slots.is_empty() {
+                return Some(vec![]);
+            }
+            self.empty_streak = self.empty_streak.saturating_add(1);
+            if self.empty_streak >= 3 {
+                self.slots.clear();
+                self.empty_streak = 0;
+                return Some(vec![]);
+            }
+            // Hold locked cards steady through transient flicker
+            return None;
+        }
+
+        self.empty_streak = 0;
+
+        // First stable offer detection -> lock all valid slots
+        if self.slots.is_empty() {
+            let valid: Vec<ScannedTextCluster> = incoming
+                .into_iter()
+                .filter(|c| norm_cluster_key(&c.text).len() >= 3)
+                .collect();
+            if valid.len() >= 2 {
+                self.slots = valid
+                    .iter()
+                    .map(|cl| LockedSlot {
+                        center_x_pct: cl.center_x_pct,
+                        cluster: cl.clone(),
+                        pending_norm: None,
+                        pending_cluster: None,
+                        pending_streak: 0,
+                    })
+                    .collect();
+                return Some(valid);
+            }
+            return None;
+        }
+
+        // Locked offer active: protect every locked slot individually against hover glow & cursor noise
+        let mut changed = false;
+        let mut matched_incoming = vec![false; incoming.len()];
+
+        for slot in &mut self.slots {
+            // Find closest incoming cluster inside this slot's horizontal band
+            let best_idx = incoming
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| !matched_incoming[*i])
+                .filter(|(_, cl)| (cl.center_x_pct - slot.center_x_pct).abs() <= 13.0)
+                .min_by(|(_, a), (_, b)| {
+                    (a.center_x_pct - slot.center_x_pct)
+                        .abs()
+                        .partial_cmp(&(b.center_x_pct - slot.center_x_pct).abs())
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                })
+                .map(|(i, _)| i);
+
+            let hovered = Self::is_cursor_over_slot(cursor, slot.center_x_pct);
+
+            let Some(idx) = best_idx else {
+                // Incoming dropped this slot (e.g. cursor blocking card title) -> keep locked card!
+                slot.pending_norm = None;
+                slot.pending_cluster = None;
+                slot.pending_streak = 0;
+                continue;
+            };
+
+            matched_incoming[idx] = true;
+            let cand = &incoming[idx];
+            let cand_key = norm_cluster_key(&cand.text);
+            let cur_key = norm_cluster_key(&slot.cluster.text);
+
+            // Ignore garbage / too-short text on a locked slot
+            if cand_key.len() < 3 {
+                continue;
+            }
+
+            // Same card -> clear any pending swap candidate
+            if cand_key == cur_key {
+                slot.pending_norm = None;
+                slot.pending_cluster = None;
+                slot.pending_streak = 0;
+                continue;
+            }
+
+            // Hard hover lock: NEVER swap out a locked card while player's cursor is directly over it
+            if hovered {
+                slot.pending_norm = None;
+                slot.pending_cluster = None;
+                slot.pending_streak = 0;
+                continue;
+            }
+
+            // Distinct card seen outside hover: require >=2 consecutive confirming frames (genuine reroll)
+            if slot.pending_norm.as_deref() == Some(cand_key.as_str()) {
+                slot.pending_streak = slot.pending_streak.saturating_add(1);
+                slot.pending_cluster = Some(cand.clone());
+                if slot.pending_streak >= 2 {
+                    slot.cluster = cand.clone();
+                    slot.center_x_pct = cand.center_x_pct;
+                    slot.pending_norm = None;
+                    slot.pending_cluster = None;
+                    slot.pending_streak = 0;
+                    changed = true;
+                }
+            } else {
+                slot.pending_norm = Some(cand_key);
+                slot.pending_cluster = Some(cand.clone());
+                slot.pending_streak = 1;
+            }
+        }
+
+        if changed {
+            Some(self.slots.iter().map(|s| s.cluster.clone()).collect())
+        } else {
+            None
+        }
+    }
+}
+
 thread_local! {
     static FRAME_DIFF: RefCell<FrameDiffState> = RefCell::new(FrameDiffState::default());
     static PHASH_CACHE: RefCell<IconPhashCache> = RefCell::new(IconPhashCache::default());
+    static SLOT_HOVER_LOCK: RefCell<SlotHoverLock> = RefCell::new(SlotHoverLock::default());
     static DXGI_CAP: RefCell<Option<DxgiStripCapturer>> = const { RefCell::new(None) };
     static DXGI_INIT_ATTEMPTED: RefCell<bool> = const { RefCell::new(false) };
 }
@@ -932,11 +1117,29 @@ pub fn scan_cards_fast(
         }
     };
 
+    let cursor = get_cursor_normalized(target);
+
     if !force {
         if !likely_has_augment_cards(reusable_buf, strip_w, strip_h) {
             *prev_sig = 0;
             FRAME_DIFF.with(|fd| fd.borrow_mut().reset());
-            return Some(ScanResult::empty(target.width, target.height, false, None));
+            let locked_out = SLOT_HOVER_LOCK.with(|lk| lk.borrow_mut().apply(vec![], cursor, false));
+            return locked_out.map(|clusters| {
+                if clusters.is_empty() {
+                    ScanResult::empty(target.width, target.height, false, None)
+                } else {
+                    let card_layout = detect_card_layout(&clusters);
+                    ScanResult {
+                        ok: true,
+                        error: None,
+                        screen_width: target.width,
+                        screen_height: target.height,
+                        clusters,
+                        forced: false,
+                        card_layout,
+                    }
+                }
+            });
         }
 
         let sig = quick_strip_signature(reusable_buf);
@@ -979,13 +1182,14 @@ pub fn scan_cards_fast(
             }
         });
         if phash_hits.len() == 3 {
-            let card_layout = detect_card_layout(&phash_hits);
+            let out = SLOT_HOVER_LOCK.with(|lk| lk.borrow_mut().apply(phash_hits, cursor, false))?;
+            let card_layout = detect_card_layout(&out);
             return Some(ScanResult {
                 ok: true,
                 error: None,
                 screen_width: target.width,
                 screen_height: target.height,
-                clusters: phash_hits,
+                clusters: out,
                 forced: false,
                 card_layout,
             });
@@ -1016,8 +1220,9 @@ pub fn scan_cards_fast(
         scale_x,
     ) {
         Ok(clusters) => {
-            // Teach visual pHash cache from successful WinRT OCR clusters for <1ms future matches
-            if clusters.len() == 3 && strip_w >= 240 {
+            // Only learn visual pHash when cursor is NOT hovering inside the card title band
+            let cursor_in_band = cursor.map(|(_, ny)| (0.28..=0.52).contains(&ny)).unwrap_or(false);
+            if !cursor_in_band && clusters.len() == 3 && strip_w >= 240 {
                 let zones = [
                     (strip_w * 4 / 100, strip_w * 32 / 100),
                     (strip_w * 36 / 100, strip_w * 64 / 100),
@@ -1037,13 +1242,14 @@ pub fn scan_cards_fast(
                     }
                 });
             }
-            let card_layout = detect_card_layout(&clusters);
+            let stabilized = SLOT_HOVER_LOCK.with(|lk| lk.borrow_mut().apply(clusters, cursor, force))?;
+            let card_layout = detect_card_layout(&stabilized);
             Some(ScanResult {
                 ok: true,
                 error: None,
                 screen_width: target.width,
                 screen_height: target.height,
-                clusters,
+                clusters: stabilized,
                 forced: force,
                 card_layout,
             })
@@ -1812,5 +2018,77 @@ mod tests {
             px[2] = 200;
         }
         assert!(fd.diff_ratio(&rerolled) > 0.20, "Card swap must trigger OCR immediately");
+    }
+
+    #[test]
+    fn test_v67_hover_lock_holds_slot_when_cursor_hovers_and_noise_arrives() {
+        let mk = |t: &str, cx: f64| ScannedTextCluster {
+            text: t.to_string(),
+            center_x_pct: cx,
+            min_x_pct: cx - 5.0,
+            max_x_pct: cx + 5.0,
+            detected_rarity: Some("Gold".to_string()),
+            slot_sig: 0,
+        };
+        let mut lock = SlotHoverLock::default();
+        let initial = vec![mk("Eureka", 26.0), mk("Erozja", 50.0), mk("Pośpiech", 74.0)];
+        let locked = lock.apply(initial, None, false).expect("Initial offer locks");
+        assert_eq!(locked.len(), 3);
+
+        // Cursor hovering directly over middle card (50%, 40%) causes 5 frames of distorted OCR text
+        let noisy = vec![mk("Eureka", 26.0), mk("ErozX Noise", 50.5), mk("Pośpiech", 74.0)];
+        for _ in 0..5 {
+            assert!(
+                lock.apply(noisy.clone(), Some((0.50, 0.40)), false).is_none(),
+                "Hovering card must stay hard-locked despite OCR noise"
+            );
+        }
+        assert_eq!(lock.slots[1].cluster.text, "Erozja");
+    }
+
+    #[test]
+    fn test_v67_hover_lock_swaps_only_after_two_confirmed_reroll_frames() {
+        let mk = |t: &str, cx: f64| ScannedTextCluster {
+            text: t.to_string(),
+            center_x_pct: cx,
+            min_x_pct: cx - 5.0,
+            max_x_pct: cx + 5.0,
+            detected_rarity: Some("Gold".to_string()),
+            slot_sig: 0,
+        };
+        let mut lock = SlotHoverLock::default();
+        let initial = vec![mk("Eureka", 26.0), mk("Erozja", 50.0), mk("Pośpiech", 74.0)];
+        lock.apply(initial, None, false).unwrap();
+
+        // Single-frame glitch outside hover -> must NOT swap yet
+        let reroll = vec![mk("Eureka", 26.0), mk("Okrucieństwo", 50.0), mk("Pośpiech", 74.0)];
+        assert!(lock.apply(reroll.clone(), Some((0.05, 0.05)), false).is_none());
+        assert_eq!(lock.slots[1].cluster.text, "Erozja");
+
+        // Second consecutive confirming frame -> genuine reroll commits cleanly!
+        let updated = lock
+            .apply(reroll, Some((0.05, 0.05)), false)
+            .expect("2nd confirming frame commits reroll");
+        assert_eq!(updated[1].text, "Okrucieństwo");
+    }
+
+    #[test]
+    fn test_v67_hover_lock_clears_only_after_three_empty_frames() {
+        let mk = |t: &str, cx: f64| ScannedTextCluster {
+            text: t.to_string(),
+            center_x_pct: cx,
+            min_x_pct: cx - 5.0,
+            max_x_pct: cx + 5.0,
+            detected_rarity: Some("Prismatic".to_string()),
+            slot_sig: 0,
+        };
+        let mut lock = SlotHoverLock::default();
+        lock.apply(vec![mk("Eureka", 26.0), mk("Erozja", 50.0), mk("Pośpiech", 74.0)], None, false)
+            .unwrap();
+
+        assert!(lock.apply(vec![], None, false).is_none());
+        assert!(lock.apply(vec![], None, false).is_none());
+        let cleared = lock.apply(vec![], None, false).expect("3rd empty frame unlocks offer");
+        assert!(cleared.is_empty());
     }
 }

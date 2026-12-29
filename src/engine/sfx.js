@@ -1,4 +1,4 @@
-// Subtle, soft modern UI micro-sounds with configurable volume (low-pass filtered glass taps)
+// v0.63.0 Calm, warm, non-intrusive low-pass chime sounds with configurable volume
 let audioCtx = null;
 
 function getCtx() {
@@ -13,74 +13,77 @@ function getCtx() {
   return audioCtx;
 }
 
-function volScale(volumePct = 60) {
+function volScale(volumePct = 55) {
   const v = Number(volumePct);
-  if (!Number.isFinite(v)) return 0.6;
-  return Math.max(0.05, Math.min(1.2, v / 100));
+  if (!Number.isFinite(v)) return 0.55;
+  return Math.max(0.04, Math.min(1.0, v / 100));
 }
 
-// Ordinary button clicks stay silent — sounds play ONLY for rare, exciting moments
-// (Match Found, Favorite Champion in lobby, MUST HAVE / Favorite card on screen).
 export function playSoftTap() {
   return;
 }
 
-export function playSoftNotify(enabled = true, special = false, volumePct = 60) {
+/**
+ * Calm, soft warm chime (gentle lowpass 920 Hz, slow attack/decay — never harsh or jarring).
+ */
+export function playSoftNotify(enabled = true, special = false, volumePct = 55) {
   if (!enabled) return;
   const ctx = getCtx();
   if (!ctx) return;
   try {
     const now = ctx.currentTime;
-    const notes = special ? [440, 587.33, 783.99] : [493.88, 659.25];
-    const peak = 0.034 * volScale(volumePct);
+    const notes = special ? [392.0, 493.88, 587.33] : [392.0, 523.25];
+    const peak = 0.022 * volScale(volumePct);
     notes.forEach((freq, i) => {
       const osc = ctx.createOscillator();
       const filter = ctx.createBiquadFilter();
       const gain = ctx.createGain();
+      const t0 = now + i * 0.085;
 
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, now + i * 0.068);
+      osc.frequency.setValueAtTime(freq, t0);
 
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(1400, now);
+      filter.frequency.setValueAtTime(920, t0);
 
-      gain.gain.setValueAtTime(0.0001, now + i * 0.068);
-      gain.gain.linearRampToValueAtTime(peak, now + i * 0.068 + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.068 + 0.19);
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.linearRampToValueAtTime(peak, t0 + 0.024);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
 
       osc.connect(filter);
       filter.connect(gain);
       gain.connect(ctx.destination);
-      osc.start(now + i * 0.068);
-      osc.stop(now + i * 0.068 + 0.21);
+      osc.start(t0);
+      osc.stop(t0 + 0.30);
     });
   } catch (_) {}
 }
 
-export function playFavoriteFanfare(enabled = true, volumePct = 65) {
+export function playFavoriteFanfare(enabled = true, volumePct = 55) {
   if (!enabled) return;
   const ctx = getCtx();
   if (!ctx) return;
   try {
     const now = ctx.currentTime;
-    const notes = [523.25, 659.25, 783.99, 1046.5];
-    const peak = 0.042 * volScale(volumePct);
+    const notes = [440.0, 554.37, 659.25];
+    const peak = 0.026 * volScale(volumePct);
     notes.forEach((freq, i) => {
       const osc = ctx.createOscillator();
       const filter = ctx.createBiquadFilter();
       const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now + i * 0.055);
+      const t0 = now + i * 0.075;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t0);
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(2200, now);
-      gain.gain.setValueAtTime(0.0001, now + i * 0.055);
-      gain.gain.linearRampToValueAtTime(peak, now + i * 0.055 + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.055 + 0.32);
+      filter.frequency.setValueAtTime(1100, t0);
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.linearRampToValueAtTime(peak, t0 + 0.022);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.34);
       osc.connect(filter);
       filter.connect(gain);
       gain.connect(ctx.destination);
-      osc.start(now + i * 0.055);
-      osc.stop(now + i * 0.055 + 0.35);
+      osc.start(t0);
+      osc.stop(t0 + 0.36);
     });
   } catch (_) {}
 }

@@ -100,7 +100,7 @@ export function computeSkillHudCalibration(lolHudConfig) {
   const aspectFactor = (16 / 9) / (w / Math.max(1, h));
   const baseScale = 0.82 + gs * 0.52;
   return {
-    skillHudCenterXPct: Number((50 - (50 - 46.3) * aspectFactor * (0.94 + gs * 0.14)).toFixed(2)),
+    skillHudCenterXPct: Number((50 - (50 - 47.5) * aspectFactor * (0.94 + gs * 0.14)).toFixed(2)),
     skillHudBottomPct: Number((4.85 + gs * 3.1).toFixed(2)),
     skillHudScale: Math.round(baseScale * 100),
     skillHudGapPct: Number((0.62 + gs * 0.48).toFixed(2))

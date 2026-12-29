@@ -1,8 +1,37 @@
 {
   "patch": "16.24.1",
-  "appRelease": "v0.62.0",
+  "appRelease": "v0.63.0",
   "riotUrl": "https://www.leagueoflegends.com/en-us/news/tags/patch-notes/",
   "sections": [
+    {
+      "id": "chaoshub_v063",
+      "title": "ChaosHub v0.63.0 — Spirit Blossom Lobby, HUD Polish & Dzwoneczek",
+      "icon": "sparkles",
+      "items": [
+        {
+          "name": "Żywe tło Spirit Blossom ARAM + 5 równych slotów w Lobby",
+          "kind": "buff",
+          "badge": "Nowość v0.63",
+          "diffs": [
+            { "label": "Opadające płatki sakury", "tone": "buff" },
+            { "label": "5 idealnie równych slotów", "tone": "buff" },
+            { "label": "0% GPU w tle", "tone": "buff" }
+          ],
+          "detail": "Poczekalnia zyskała animowane tło ARAM Spirit Blossom z opadającymi płatkami sakury i unoszącymi się cząsteczkami (pauzuje się całkowicie w tle) oraz symetryczną siatkę 5 równych slotów bez paska przewijania."
+        },
+        {
+          "name": "Czysty HUD w grze, Dzwoneczek powiadomień i szybszy Auto-Pick",
+          "kind": "buff",
+          "badge": "HUD & UX",
+          "diffs": [
+            { "label": "Zero HUD na ekranie ładowania", "tone": "buff" },
+            { "label": "Dzwoneczek z aktualizacjami", "tone": "buff" },
+            { "label": "Auto-Pick 65 ms + Pingi 1.1 s", "tone": "buff" }
+          ],
+          "detail": "Powiększono typografię kart HUD, usunięto błędny baner 'Przewaga undefinedvundefined', wyśrodkowano strzałkę QWER w kolorze akcentu użytkownika, dodano Dzwoneczek powiadomień w górnym pasku oraz rozbudowano motywy wyglądu i Panel Dewelopera."
+        }
+      ]
+    },
     {
       "id": "chaoshub_v062",
       "title": "ChaosHub v0.62.0 — Hextech Arcane HUD & ChaosHub.exe",

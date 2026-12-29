@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { rustBridge } from '../bridge';
 import { getChampionById, getChampionByKey } from '../engine/recommender';
+import spiritBlossomBg from '../assets/spirit-blossom-lobby.jpg';
 import { getProfileIconUrl } from '../utils/ddragon';
 import BrandLogo from './BrandLogo';
 
@@ -54,9 +55,9 @@ function buildPlayAramUrl(riotId, region = 'eune') {
 }
 
 /**
- * v0.43 Real, visibly moving HTML5 Canvas background for Lobby:
- * Silky flowing Hextech wave ribbons + drifting glowing particles + soft filaments.
- * Strictly pauses rAF (0% CPU) when hidden/tray/unfocused, reduced-motion, or animationLevel === 'eco'!
+ * v0.63.0 Living Spirit Blossom ARAM Canvas:
+ * Gently drifting pink sakura petals + floating spirit-blue motes over blurred Spirit Blossom bridge.
+ * Strictly pauses rAF (0% CPU/GPU) when hidden, sleeping in background, or eco mode!
  */
 function LobbyAmbientCanvas({ enabled = true, subtle = false }) {
   const canvasRef = useRef(null);
@@ -74,14 +75,26 @@ function LobbyAmbientCanvas({ enabled = true, subtle = false }) {
     let width = 0;
     let height = 0;
 
-    const particles = Array.from({ length: subtle ? 10 : 16 }, (_, i) => ({
-      x: (i * 97) % 1000 / 1000,
-      y: (i * 173) % 1000 / 1000,
-      vx: ((i % 7) - 3) * 0.00007 + 0.00003,
-      vy: -0.00009 - (i % 5) * 0.00004,
-      r: 1.2 + (i % 3) * 0.65,
-      hue: i % 3 === 0 ? '#60a5fa' : i % 3 === 1 ? '#a78bfa' : '#38bdf8',
-      phase: i * 0.7
+    const petals = Array.from({ length: subtle ? 10 : 18 }, (_, i) => ({
+      x: ((i * 83) % 1000) / 1000,
+      y: ((i * 157) % 1000) / 1000,
+      vx: 0.00018 + (i % 4) * 0.00006,
+      vy: 0.00024 + (i % 5) * 0.00007,
+      size: 3.2 + (i % 4) * 1.1,
+      rot: i * 0.9,
+      vrot: (i % 2 === 0 ? 1 : -1) * (0.012 + (i % 3) * 0.006),
+      hue: i % 3 === 0 ? '#fbcfe8' : i % 3 === 1 ? '#f472b6' : '#f9a8d4',
+      phase: i * 0.65
+    }));
+
+    const motes = Array.from({ length: subtle ? 8 : 14 }, (_, i) => ({
+      x: ((i * 131) % 1000) / 1000,
+      y: ((i * 211) % 1000) / 1000,
+      vx: ((i % 5) - 2) * 0.00005,
+      vy: -0.00012 - (i % 4) * 0.00004,
+      r: 1.4 + (i % 3) * 0.7,
+      hue: i % 2 === 0 ? '#93c5fd' : '#c4b5fd',
+      phase: i * 0.85
     }));
 
     const resize = () => {
@@ -99,87 +112,51 @@ function LobbyAmbientCanvas({ enabled = true, subtle = false }) {
 
     const isPaused = () =>
       document.hidden ||
-      document.documentElement.classList.contains('ch-window-idle') ||
+      document.documentElement.classList.contains('app-window-sleeping') ||
+      document.documentElement.classList.contains('win-idle') ||
       document.documentElement.classList.contains('no-ui-motion');
 
     const draw = (now) => {
       rafId = requestAnimationFrame(draw);
       if (isPaused()) return;
-      if (now - lastFrame < 36) return; // gentle ~28fps low-CPU motion
+      if (now - lastFrame < 36) return;
       lastFrame = now;
-      t += 0.0075;
+      t += 0.012;
 
       ctx.clearRect(0, 0, width, height);
-      const alphaMul = subtle ? 0.42 : 0.62;
+      const alphaMul = subtle ? 0.55 : 0.85;
 
-      // 1. Two calm, subtle silk aurora wave ribbons
-      for (let w = 0; w < 2; w++) {
+      // 1. Drifting pink sakura petals
+      for (const p of petals) {
+        p.x += p.vx + Math.sin(t + p.phase) * 0.00014;
+        p.y += p.vy;
+        p.rot += p.vrot;
+        if (p.y > 1.05) { p.y = -0.05; p.x = (p.x + 0.27) % 1; }
+        if (p.x > 1.05) p.x = -0.05;
+        ctx.save();
+        ctx.translate(p.x * width, p.y * height);
+        ctx.rotate(p.rot);
+        ctx.globalAlpha = (0.38 + 0.22 * Math.sin(t * 1.4 + p.phase)) * alphaMul;
+        ctx.fillStyle = p.hue;
         ctx.beginPath();
-        const baseY = height * (w === 0 ? 0.36 : 0.68);
-        const amp = (w === 0 ? 22 : 18) * alphaMul;
-        const speed = w === 0 ? 0.8 : -0.6;
-        ctx.moveTo(0, height);
-        for (let x = 0; x <= width; x += 32) {
-          const nx = x / width;
-          const y =
-            baseY +
-            Math.sin(nx * 3.6 + t * speed) * amp +
-            Math.cos(nx * 6.0 - t * speed * 0.65) * (amp * 0.4);
-          ctx.lineTo(x, y);
-        }
-        ctx.lineTo(width, height);
-        ctx.closePath();
-        const grad = ctx.createLinearGradient(0, baseY - 50, width, baseY + 110);
-        if (w === 0) {
-          grad.addColorStop(0, `rgba(99, 102, 241, ${0.055 * alphaMul})`);
-          grad.addColorStop(0.5, `rgba(56, 189, 248, ${0.075 * alphaMul})`);
-          grad.addColorStop(1, `rgba(168, 85, 247, ${0.045 * alphaMul})`);
-        } else {
-          grad.addColorStop(0, `rgba(14, 165, 233, ${0.035 * alphaMul})`);
-          grad.addColorStop(0.5, `rgba(139, 92, 246, ${0.065 * alphaMul})`);
-          grad.addColorStop(1, `rgba(56, 189, 248, ${0.03 * alphaMul})`);
-        }
-        ctx.fillStyle = grad;
+        ctx.ellipse(0, 0, p.size, p.size * 0.52, 0, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
       }
 
-      // 2. Soft drifting particles + delicate constellation lines
-      for (let i = 0; i < particles.length; i++) {
-        const p = particles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        if (p.y < -0.04) {
-          p.y = 1.04;
-          p.x = (p.x + 0.31) % 1;
-        }
-        if (p.x < -0.04) p.x = 1.04;
-        if (p.x > 1.04) p.x = -0.04;
-
-        const px = p.x * width;
-        const py = p.y * height;
-        const pulse = 0.45 + 0.4 * Math.sin(t * 1.6 + p.phase);
-
+      // 2. Rising spirit-blue glowing motes
+      for (const m of motes) {
+        m.x += m.vx + Math.cos(t * 0.8 + m.phase) * 0.00006;
+        m.y += m.vy;
+        if (m.y < -0.04) { m.y = 1.04; m.x = (m.x + 0.37) % 1; }
+        if (m.x < -0.04) m.x = 1.04;
+        if (m.x > 1.04) m.x = -0.04;
+        const pulse = 0.35 + 0.45 * Math.sin(t * 1.8 + m.phase);
         ctx.beginPath();
-        ctx.arc(px, py, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = p.hue;
-        ctx.globalAlpha = pulse * 0.42 * alphaMul;
+        ctx.arc(m.x * width, m.y * height, m.r, 0, Math.PI * 2);
+        ctx.fillStyle = m.hue;
+        ctx.globalAlpha = pulse * 0.55 * alphaMul;
         ctx.fill();
-
-        for (let j = i + 1; j < particles.length; j++) {
-          const q = particles[j];
-          const dx = px - q.x * width;
-          const dy = py - q.y * height;
-          const d2 = dx * dx + dy * dy;
-          if (d2 < 9500) {
-            ctx.beginPath();
-            ctx.moveTo(px, py);
-            ctx.lineTo(q.x * width, q.y * height);
-            ctx.strokeStyle = '#93c5fd';
-            ctx.globalAlpha = (1 - d2 / 9500) * 0.08 * alphaMul;
-            ctx.lineWidth = 0.8;
-            ctx.stroke();
-          }
-        }
       }
       ctx.globalAlpha = 1;
     };
@@ -192,13 +169,7 @@ function LobbyAmbientCanvas({ enabled = true, subtle = false }) {
   }, [enabled, subtle]);
 
   if (!enabled) return null;
-  return (
-    <canvas
-      ref={canvasRef}
-      className="v43-lobby-canvas"
-      aria-hidden="true"
-    />
-  );
+  return <canvas ref={canvasRef} className="v43-lobby-canvas" aria-hidden="true" />;
 }
 
 export default function PartyLobbyStage({
@@ -216,7 +187,8 @@ export default function PartyLobbyStage({
   onPreviewMatchLayout,
   onPreviewChampSelect,
   onToast,
-  sharedRoomCtrl = null
+  sharedRoomCtrl = null,
+  simPartySize = 0
 }) {
   const [onlineFriends, setOnlineFriends] = useState([]);
   const [loadingFriends, setLoadingFriends] = useState(false);
@@ -440,7 +412,18 @@ export default function PartyLobbyStage({
 
   // v0.43 Hard deduplication of lobby teammates by normalized PUUID -> summonerId -> riotId/gameName
   // Also excludes host's own PUUID/riotId in case LCU briefly omits `isMe` after reconnect/update!
+  // v0.63 Dev Lobby Simulator: when simPartySize > 1, fill realistic full player cards to verify 1/2/5 symmetry!
   const otherPartyMembers = useMemo(() => {
+    if (simPartySize >= 1) {
+      const simCount = Math.max(0, Math.min(4, Number(simPartySize) - 1));
+      const mockRoster = [
+        { summonerId: -101, puuid: 'sim-1', gameName: 'Kamil', riotId: 'Kamil#EUNE', profileIconId: 5367, ready: true, isLeader: false, _simPreview: { loaded: true, winrate: 61, avgKda: '4.2', games: 18, summonerLevel: 412, champs: ['Ahri', 'Lux', 'Ezreal'] } },
+        { summonerId: -102, puuid: 'sim-2', gameName: 'Burzyn', riotId: 'Burzyn#xdd', profileIconId: 4901, ready: true, isLeader: false, _simPreview: { loaded: true, winrate: 57, avgKda: '3.6', games: 20, summonerLevel: 328, champs: ['Morgana', 'Jhin', 'Thresh'] } },
+        { summonerId: -103, puuid: 'sim-3', gameName: 'Urmog', riotId: 'Urmog#EUNE', profileIconId: 4568, ready: true, isLeader: false, _simPreview: { loaded: true, winrate: 54, avgKda: '3.1', games: 15, summonerLevel: 279, champs: ['Mordekaiser', 'Darius', 'Sett'] } },
+        { summonerId: -104, puuid: 'sim-4', gameName: 'Szymon', riotId: 'Szymon#PL', profileIconId: 5801, ready: false, isLeader: false, _simPreview: { loaded: true, winrate: 63, avgKda: '4.8', games: 20, summonerLevel: 504, champs: ['Jinx', 'Caitlyn', 'Kaisa'] } }
+      ];
+      return mockRoster.slice(0, simCount);
+    }
     const members = party?.members || [];
     const myPuuid = String(profile?.puuid || '').trim().toLowerCase();
     const mySummId = Number(profile?.summonerId || 0);
@@ -467,7 +450,7 @@ export default function PartyLobbyStage({
       if (out.length >= 4) break;
     }
     return out;
-  }, [party, profile?.puuid, profile?.summonerId, myRiotId]);
+  }, [party, profile?.puuid, profile?.summonerId, myRiotId, simPartySize]);
 
   // Always place filled teammates closest to the center host card, expanding symmetrically outward:
   // 1st -> Inner Left, 2nd -> Inner Right, 3rd -> Outer Left, 4th -> Outer Right!
@@ -662,7 +645,14 @@ export default function PartyLobbyStage({
         </button>
       );
     }
-    const preview = friendPreviews[member.summonerId];
+    const preview = member._simPreview
+      ? {
+          ...member._simPreview,
+          champs: (member._simPreview.champs || [])
+            .map((cid) => ({ champ: getChampionById(cid), points: 120000 }))
+            .filter((x) => x.champ)
+        }
+      : friendPreviews[member.summonerId];
     const matchedFriend = onlineFriends.find(
       (f) =>
         (member.summonerId && Number(f.summonerId) === Number(member.summonerId)) ||
@@ -852,24 +842,18 @@ export default function PartyLobbyStage({
 
   return (
     <div className="party-lobby-layout">
-      {/* LEFT / CENTER: OPEN CINEMATIC 5-SLOT PARTY FORMATION (ZERO NESTED GREY FRAME) */}
+      {/* LEFT / CENTER: OPEN CINEMATIC 5-SLOT PARTY FORMATION WITH LIVING SPIRIT BLOSSOM ARAM BACKDROP */}
       <div className="party-stage-panel party-stage-open">
-        {/* v0.43 Real Animated Canvas + Skin-Tinted Aurora (0% CPU when hidden/tray/eco!) */}
         <div className="v31-lobby-ambient" aria-hidden="true">
-          {myBgSplashUrl && (
-            <div
-              className="v41-skin-backdrop"
-              style={{ backgroundImage: `url(${myBgSplashUrl})` }}
-            />
-          )}
+          <div
+            className="v63-spirit-bg"
+            style={{ backgroundImage: `url(${spiritBlossomBg})` }}
+          />
+          <div className="v63-spirit-vignette" />
           <LobbyAmbientCanvas
             enabled={settings?.enableUiAnimations !== false && settings?.animationLevel !== 'eco'}
             subtle={settings?.animationLevel === 'subtle'}
           />
-          <span className="v41-aurora a" />
-          <span className="v41-aurora b" />
-          <span className="v41-beam" />
-          <span className="v41-grid" />
         </div>
         {/* Top Lobby Meta Strip + Ghost Pill for Pokój · Kod + 1-click Ping */}
         <div className="party-stage-top" style={{ position: 'relative' }}>

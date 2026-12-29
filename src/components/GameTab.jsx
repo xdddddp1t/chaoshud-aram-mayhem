@@ -190,7 +190,8 @@ const GameTab = React.memo(function GameTab({
   lobbyResetSeq = 0,
   sharedRoomCtrl = null,
   onShareBuild = null,
-  canShareToParty = false
+  canShareToParty = false,
+  simPartySize = 0
 }) {
   const [previewMatchLayout, setPreviewMatchLayout] = useState(false);
   const [previewChampSelect, setPreviewChampSelect] = useState(false);
@@ -558,6 +559,7 @@ const GameTab = React.memo(function GameTab({
           onPreviewChampSelect={() => setPreviewChampSelect(true)}
           onToast={onToast}
           sharedRoomCtrl={sharedRoomCtrl}
+          simPartySize={simPartySize}
         />
       </div>
     );

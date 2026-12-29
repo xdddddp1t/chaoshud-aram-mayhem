@@ -179,6 +179,11 @@ export default function App() {
   const [bootSplashDone, setBootSplashDone] = useState(true);
   const [champPassive, setChampPassive] = useState(null);
   const [notifications, setNotifications] = useState([]);
+  const [notificationLog, setNotificationLog] = useState([]);
+  const [bellOpen, setBellOpen] = useState(false);
+  const [unreadBellCount, setUnreadBellCount] = useState(0);
+  const [simPartySize, setSimPartySize] = useState(0);
+  const bellOpenRef = useRef(false);
   const seenInviteIdsRef = useRef(new Set());
   const devClickRef = useRef({ count: 0, lastAt: 0 });
   const activeTabRef = useRef('gra');
@@ -399,6 +404,15 @@ export default function App() {
       onSecondaryAction: note.onSecondaryAction || null
     };
     setNotifications((prev) => [item, ...prev].slice(0, 3));
+    if (note.tone === 'accent' || note.actionLabel || /ping|zaprosz|build|wersj|mecz/i.test(`${title} ${body}`)) {
+      setNotificationLog((prev) => [
+        { ...item, ts: Date.now() },
+        ...prev.filter((x) => !(x.title === title && x.body === body))
+      ].slice(0, 15));
+      if (!bellOpenRef.current) {
+        setUnreadBellCount((c) => Math.min(99, c + 1));
+      }
+    }
     const ttl = note.ttlMs || (note.actionLabel ? 7500 : 3600);
     setTimeout(() => {
       setNotifications((prev) => prev.filter((n) => n.id !== id));
@@ -2462,10 +2476,10 @@ export default function App() {
         phase === 'game_start' ||
         phase === 'reconnect' ||
         phase === 'end_of_game';
-      timerId = setTimeout(tick, inMatch ? 15000 : phase === 'champ_select' ? 2500 : 2000);
+      timerId = setTimeout(tick, inMatch ? 15000 : phase === 'champ_select' ? 1600 : 1100);
     };
 
-    timerId = setTimeout(tick, 1800);
+    timerId = setTimeout(tick, 1100);
     return () => {
       alive = false;
       if (timerId) clearTimeout(timerId);
@@ -3164,7 +3178,7 @@ export default function App() {
           <div className="ch-title-cluster">
             <h1 className="ch-page-title">
               {activeTab === 'gra'
-                ? 'GRA · ARAM: Mayhem'
+                ? 'ChaosHub'
                 : activeTab === 'baza'
                 ? 'BAZA'
                 : activeTab === 'profile'
@@ -3188,13 +3202,19 @@ export default function App() {
               }
             >
               <span className="ch-status-dot" />
-              <span className="ch-status-label">{statusHeadline}</span>
+              <span className="ch-status-label">
+                {leagueStatus.phase === 'lobby' && leagueStatus.partyLobby
+                  ? `${sidebarRegion} · ${leagueStatus.partyLobby.members?.length || 1}/5`
+                  : leagueStatus.phase === 'lobby'
+                  ? `${sidebarRegion} · Lobby`
+                  : statusHeadline}
+              </span>
             </span>
           </div>
 
           <div className="ch-drag-spacer" data-tauri-drag-region />
 
-          <div className="ch-title-actions">
+          <div className="ch-title-actions" style={{ position: 'relative' }}>
             <button
               type="button"
               className={`rail-champ-btn ${isLiveChampSync ? 'is-live' : ''}`}
@@ -3219,6 +3239,157 @@ export default function App() {
                 </>
               )}
             </button>
+
+            <button
+              type="button"
+              className={`v63-bell-btn ${bellOpen ? 'active' : ''}`}
+              onClick={() => {
+                setBellOpen((prev) => {
+                  const next = !prev;
+                  bellOpenRef.current = next;
+                  if (next) setUnreadBellCount(0);
+                  return next;
+                });
+              }}
+              title={
+                availableUpdateVersion
+                  ? `Powiadomienia · Dostępna aktualizacja v${availableUpdateVersion}`
+                  : 'Powiadomienia (pingi, zaproszenia, aktualizacje)'
+              }
+              aria-label="Powiadomienia"
+            >
+              <Bell size={13} />
+              {(unreadBellCount + (availableUpdateVersion ? 1 : 0)) > 0 && (
+                <span className="v63-bell-badge">
+                  {unreadBellCount + (availableUpdateVersion ? 1 : 0)}
+                </span>
+              )}
+            </button>
+
+            {bellOpen && (
+              <>
+                <div
+                  style={{ position: 'fixed', inset: 0, zIndex: 9690 }}
+                  onClick={() => {
+                    bellOpenRef.current = false;
+                    setBellOpen(false);
+                  }}
+                />
+                <div className="v63-bell-popover" style={{ zIndex: 9700 }} onClick={(e) => e.stopPropagation()}>
+                  <div className="v31-row-between" style={{ paddingBottom: 8, borderBottom: '1px solid var(--border-1)' }}>
+                    <span style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text-1)' }}>
+                      Powiadomienia
+                    </span>
+                    <div className="v31-row" style={{ gap: 6 }}>
+                      {notificationLog.length > 0 && (
+                        <button
+                          type="button"
+                          className="v31-btn"
+                          style={{ height: 22, padding: '0 7px', fontSize: 10.5 }}
+                          onClick={() => setNotificationLog([])}
+                        >
+                          Wyczyść
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="ch-notify-close"
+                        onClick={() => {
+                          bellOpenRef.current = false;
+                          setBellOpen(false);
+                        }}
+                        aria-label="Zamknij"
+                      >
+                        <X size={12} />
+                      </button>
+                    </div>
+                  </div>
+
+                  {availableUpdateVersion && (
+                    <div
+                      className="v31-card"
+                      style={{
+                        padding: '9px 10px',
+                        borderColor: 'rgba(var(--accent-rgb, 230, 200, 138), 0.45)',
+                        background: 'rgba(var(--accent-rgb, 230, 200, 138), 0.1)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent, #e6c88a)' }}>
+                          Nowa wersja ChaosHub v{availableUpdateVersion}
+                        </div>
+                        <div className="v31-muted" style={{ fontSize: 11 }}>
+                          Kliknij, aby pobrać i zainstalować
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="v31-btn primary"
+                        style={{ height: 26, padding: '0 9px', fontSize: 11, flexShrink: 0 }}
+                        onClick={() => {
+                          bellOpenRef.current = false;
+                          setBellOpen(false);
+                          setActiveTab('settings');
+                          setSettingsSubView('general');
+                          setSettingsNavReq({ cat: 'updates', ts: Date.now() });
+                        }}
+                      >
+                        Aktualizuj
+                      </button>
+                    </div>
+                  )}
+
+                  {notificationLog.length > 0 ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 260, overflowY: 'auto' }}>
+                      {notificationLog.map((n) => (
+                        <div
+                          key={n.id}
+                          style={{
+                            padding: '7px 9px',
+                            borderRadius: 8,
+                            background: 'rgba(255,255,255,0.03)',
+                            border: '1px solid var(--border-1)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 8
+                          }}
+                        >
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-1)' }}>{n.title}</div>
+                            {n.body && <div className="v31-muted" style={{ fontSize: 11 }}>{n.body}</div>}
+                          </div>
+                          {n.actionLabel && n.onAction && (
+                            <button
+                              type="button"
+                              className="v31-btn"
+                              style={{ height: 24, padding: '0 8px', fontSize: 10.5, flexShrink: 0 }}
+                              onClick={() => {
+                                n.onAction();
+                                bellOpenRef.current = false;
+                                setBellOpen(false);
+                              }}
+                            >
+                              {n.actionLabel}
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    !availableUpdateVersion && (
+                      <div className="v31-muted" style={{ fontSize: 11.5, textAlign: 'center', padding: '14px 6px' }}>
+                        Brak nowych powiadomień.
+                      </div>
+                    )
+                  )}
+                </div>
+              </>
+            )}
 
             {rustBridge.isDesktop && (settings.developerMode || overlayStatus.previewMode) && (
               <button
@@ -3430,6 +3601,7 @@ export default function App() {
                 onOpenTab={handleOpenTabFromGame}
                 onInspectChampion={handleInspectScoutChampion}
                 lobbyResetSeq={lobbyResetSeq}
+                simPartySize={simPartySize}
               />
             </div>
 
@@ -3635,6 +3807,8 @@ export default function App() {
                     onTogglePreview={() => rustBridge.setPreviewMode(!overlayStatus.previewMode)}
                     previewActive={overlayStatus.previewMode}
                     requestedCategory={settingsNavReq}
+                    simPartySize={simPartySize}
+                    onSetSimPartySize={setSimPartySize}
                   />
                 )}
 

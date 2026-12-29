@@ -2158,7 +2158,7 @@ fn main() {
                                 let (picked, newly_failed) =
                                     execute_auto_pick_plan(&client_clone, plan).await;
                                 if !newly_failed.is_empty() {
-                                    let until = Instant::now() + Duration::from_millis(2200);
+                                    let until = Instant::now() + Duration::from_millis(750);
                                     let mut guard = failed_clone.lock().unwrap();
                                     for fk in newly_failed {
                                         guard.insert(fk, until);
@@ -2220,8 +2220,8 @@ fn main() {
                     }
 
                     let poll_ms = match next.phase.as_str() {
-                        "champ_select" => 150,
-                        "ready_check" | "matchmaking" | "game_start" | "loading" | "end_of_game" => 650,
+                        "champ_select" => 65,
+                        "ready_check" | "matchmaking" | "game_start" | "loading" | "end_of_game" => 550,
                         "in_game" => 950,
                         "offline" => 8000,
                         "lobby" => 2500,

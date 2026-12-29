@@ -2,14 +2,25 @@
   "surfacePresets": [
     {
       "id": "cinematic",
-      "name": "Cinematic",
-      "desc": "Głęboki antracyt #111214 / #1e1f22 — styl Discord × Cinematic Art.",
+      "name": "Obsidian Gold",
+      "desc": "Głęboki antracyt #111214 / #1e1f22 z subtelnym złotem Hextech.",
       "canvas": "#111214",
       "card": "#1e1f22",
       "elevated": "#2b2d31",
       "subtle": "#35373c",
       "border": "#2c2e33",
       "borderStrong": "#3f424a"
+    },
+    {
+      "id": "spirit_blossom",
+      "name": "Spirit Blossom",
+      "desc": "Głęboki duchowy indygo #13101c z miękkim blaskiem sakury.",
+      "canvas": "#13101c",
+      "card": "#1d182b",
+      "elevated": "#29223b",
+      "subtle": "#342c4a",
+      "border": "#332a47",
+      "borderStrong": "#4a3d66"
     },
     {
       "id": "oled_black",
@@ -25,24 +36,13 @@
     {
       "id": "elevated_slate",
       "name": "Slate",
-      "desc": "Chłodniejszy matowy grafit o wyższym kontraście kart.",
+      "desc": "Matowy grafit o wysokim kontraście kart.",
       "canvas": "#14171f",
       "card": "#1d212b",
       "elevated": "#272c39",
       "subtle": "#313848",
       "border": "#2f3646",
       "borderStrong": "#434d63"
-    },
-    {
-      "id": "outbound",
-      "name": "Outbound",
-      "desc": "Ciepły, miękki grafit o spokojnym kontraście na długie sesje.",
-      "canvas": "#161619",
-      "card": "#212126",
-      "elevated": "#2c2c33",
-      "subtle": "#373740",
-      "border": "#32323b",
-      "borderStrong": "#474754"
     },
     {
       "id": "custom",
@@ -75,6 +75,31 @@
   ],
   "accentPresets": [
     {
+      "id": "hextech",
+      "label": "Obsidian Gold",
+      "hex": "#e6c88a"
+    },
+    {
+      "id": "spirit_blossom",
+      "label": "Spirit Blossom",
+      "hex": "#f472b6"
+    },
+    {
+      "id": "crimson",
+      "label": "Crimson",
+      "hex": "#f43f5e"
+    },
+    {
+      "id": "emerald",
+      "label": "Emerald",
+      "hex": "#10b981"
+    },
+    {
+      "id": "amethyst",
+      "label": "Fiolet",
+      "hex": "#a855f7"
+    },
+    {
       "id": "white",
       "label": "Biały",
       "hex": "#f2f3f5"
@@ -83,31 +108,6 @@
       "id": "champion",
       "label": "Auto (Postać)",
       "hex": null
-    },
-    {
-      "id": "amethyst",
-      "label": "Fiolet",
-      "hex": "#a855f7"
-    },
-    {
-      "id": "emerald",
-      "label": "Szmaragd",
-      "hex": "#10b981"
-    },
-    {
-      "id": "sky",
-      "label": "Błękit",
-      "hex": "#38bdf8"
-    },
-    {
-      "id": "hextech",
-      "label": "Złoto",
-      "hex": "#f59e0b"
-    },
-    {
-      "id": "crimson",
-      "label": "Karmazyn",
-      "hex": "#f43f5e"
     },
     {
       "id": "custom",

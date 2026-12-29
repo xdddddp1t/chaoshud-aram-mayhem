@@ -421,11 +421,13 @@ export default function OverlayView({
   const skillOverlayMode = cfg.skillOverlayMode || 'on_levelup';
   const skillOverlayStyle = cfg.skillOverlayStyle || 'slot_border';
   const isPreview = Boolean(overlayStatus?.previewMode);
+  const matchLiveStarted = Boolean(inGame && Number(gameTime || 0) > 0);
   const showSkillHud =
     skillOverlayMode !== 'hidden' &&
     (isPreview ||
-      (skillOverlayMode === 'always' && (skillRec.level > 0 || overlayStatus?.lolActive)) ||
-      (skillOverlayMode === 'on_levelup' && skillRec.unspentPoints > 0));
+      (matchLiveStarted &&
+        ((skillOverlayMode === 'always' && skillRec.level > 0) ||
+          (skillOverlayMode === 'on_levelup' && skillRec.unspentPoints > 0))));
   const displayNextSkill = isPreview ? skillRec.basicPriority[0] : skillRec.nextSkill;
   const displayUnspent = isPreview ? 1 : skillRec.unspentPoints;
 
@@ -821,7 +823,7 @@ export default function OverlayView({
   const nudgeY = cfg.skillNudgeYPct ?? 0;
   const effectiveScalePct = Math.max(60, Math.min(165, Math.round(baseSlotScale + nudgeScale)));
   const slotScale = effectiveScalePct / 100;
-  const slotCenterX = Number(((cfg.skillSlotCenterXPct ?? 46.3) + nudgeX).toFixed(2));
+  const slotCenterX = Number(((cfg.skillSlotCenterXPct ?? 47.5) + nudgeX).toFixed(2));
   const slotBottom = Number(((cfg.skillSlotBottomPct ?? 5.2) + nudgeY).toFixed(2));
 
   // Show green inline badge inside Hover-Sync HUD pill whenever a card gets detected!
@@ -1328,26 +1330,12 @@ export default function OverlayView({
         </div>
       )}
 
-      {/* 1a. CLICK-THROUGH LIVE POWER-SPIKE ALERT & ENEMY WIPE ADVANTAGE PILLS (NEVER COVER CARDS!) */}
-      {activeSlots.length < 2 && !tacticalOpen && (activeSpikeAlert || wipeAdvantage) && (
+      {/* 1a. CLICK-THROUGH LIVE POWER-SPIKE ALERT ONLY AFTER MATCH STARTS (gameTime > 0, NO broken wipe banner!) */}
+      {matchLiveStarted && activeSlots.length < 2 && !tacticalOpen && activeSpikeAlert && (
         <div
           className="hud-live-alerts-stack"
           style={popoverPositionStyle}
         >
-          {wipeAdvantage && (
-            <div className={`hud-wipe-pill ${wipeAdvantage.isAce ? 'ace' : ''}`}>
-              <Swords size={12} />
-              <span>
-                {wipeAdvantage.isAce
-                  ? `ACE! (${wipeAdvantage.aliveAllies}v0)`
-                  : `Przewaga ${wipeAdvantage.aliveAllies}v${wipeAdvantage.aliveEnemies}`}
-                {wipeAdvantage.minRespawnSec > 0
-                  ? ` · Wróg wraca za ${wipeAdvantage.minRespawnSec}s`
-                  : ' · Pushuj wieżę!'}
-              </span>
-            </div>
-          )}
-
           {activeSpikeAlert && (
             <div className="hud-spike-pill">
               {activeSpikeAlert.champIcon ? (
@@ -1606,8 +1594,8 @@ export default function OverlayView({
                 transformOrigin: 'bottom center'
               }}
             >
-              {/* v0.62.0 Hextech Arcane: ONLY 3 concrete items (Tier, Score 1-100, Synergy/Why or discreet REROLL) */}
-              <div className="crest-inner" style={{ padding: '8px 10px' }}>
+              {/* v0.63.0 Hextech Arcane: Large, crisp 14-16px typography + distinct #1 Hextech Gold highlight + discreet REROLL */}
+              <div className="crest-inner" style={{ padding: '10px 13px' }}>
                 {(() => {
                   const verdict = getRerollVerdict(aug, activeSlots, rankedAugments, {
                     pickedAugmentIds
@@ -1625,10 +1613,10 @@ export default function OverlayView({
 
                   return (
                     <>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
                           <span className={`hextech-tier-pill ${isBest || aug.isFavorite ? 'is-best' : ''}`}>
-                            {aug.isFavorite || isBest ? `★ ${tierLabel}` : tierLabel}
+                            {aug.isFavorite ? `★ ULUB · ${tierLabel}` : isBest ? `★ #1 BIERZ · ${tierLabel}` : tierLabel}
                           </span>
                           <span className="hextech-score-num">{aug.score}/100</span>
                         </div>

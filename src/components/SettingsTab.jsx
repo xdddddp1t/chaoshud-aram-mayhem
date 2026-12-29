@@ -31,6 +31,9 @@ import { getDdragonVersion } from '../utils/ddragon';
 import { APP_VERSION } from '../utils/appVersion';
 import { WINDOW_SIZE_PRESETS } from './OnboardingModal';
 import BrandLogo from './BrandLogo';
+import { playSoftNotify } from '../engine/sfx';
+
+const DEV_DISCORD_ID = '852669917454139482';
 
 export { DEFAULT_SETTINGS };
 
@@ -246,7 +249,10 @@ function SettingsTab({
   onResetSettings,
   onTogglePreview,
   previewActive,
-  requestedCategory = null
+  requestedCategory = null,
+  onTestNotification = null,
+  simPartySize = 0,
+  onSetSimPartySize = null
 }) {
   const paneRef = useRef(null);
   const importRef = useRef(null);
@@ -484,6 +490,10 @@ function SettingsTab({
   const curAnim = settings.enableUiAnimations === false ? 'eco' : settings.animationLevel || 'full';
   const skillStyle = settings.skillOverlayStyle || 'slot_border';
 
+  const isDevAuthorized =
+    Boolean(settings.developerMode) ||
+    String(settings?.discordUser?.id || '').trim() === DEV_DISCORD_ID;
+
   const navItems = [
     ['appearance', 'Wygląd', Palette],
     ['hud', 'Nakładka HUD', Monitor],
@@ -491,7 +501,7 @@ function SettingsTab({
     ['owner', 'Pokój & Owner', Crown],
     ['advanced', 'Zaawansowane', Sliders],
     ['updates', 'Aktualizacje', RefreshCw],
-    ...(settings.developerMode ? [['developer', 'Deweloper', Terminal]] : [])
+    ...(isDevAuthorized ? [['developer', 'Deweloper', Terminal]] : [])
   ];
 
   const ver = getDdragonVersion();
@@ -531,9 +541,92 @@ function SettingsTab({
 
       {/* INDEPENDENTLY SCROLLABLE RIGHT PANE (RESETS SCROLLTOP ON TAB SWITCH) */}
       <div ref={paneRef} className="v31-settings-pane">
-        {/* 1. WYGLĄD (v0.50: ONLY the 4 clean layout options; theme/accent customization deferred to v1.0) */}
+        {/* 1. WYGLĄD (v0.63: Rozbudowana personalizacja motywów + akcentów + układ 16:9) */}
         {activeCat === 'appearance' && (
           <>
+            <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="v31-row-between">
+                <span className="v31-title" style={{ fontSize: 13.5 }}>Motyw tła</span>
+                <span className="v31-muted" style={{ fontSize: 11.5 }}>Zmienia atmosferę aplikacji</span>
+              </div>
+              <div className="v31-row" style={{ gap: 7, flexWrap: 'wrap' }}>
+                {SURFACE_PRESETS.map((p) => {
+                  const active = (settings.surfacePreset || 'cinematic') === p.id;
+                  const lbl = p.name || p.label || p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      title={lbl}
+                      aria-label={lbl}
+                      className={`v31-chip ${active ? 'active' : ''}`}
+                      style={{ height: 30, gap: 7, padding: '0 10px' }}
+                      onClick={() => set('surfacePreset', p.id)}
+                    >
+                      <span
+                        style={{
+                          width: 12,
+                          height: 12,
+                          borderRadius: 4,
+                          background: p.canvas || '#0f1014',
+                          border: '1px solid rgba(255,255,255,0.32)',
+                          display: 'inline-block',
+                          flexShrink: 0
+                        }}
+                      />
+                      <span>{lbl}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="v31-row-between" style={{ paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
+                <span className="v31-title" style={{ fontSize: 13.5 }}>Kolor akcentu (aplikacja + QWER)</span>
+                <span className="v31-muted" style={{ fontSize: 11.5 }}>Wspólny dla UI i nakładki HUD</span>
+              </div>
+              <div className="v31-row" style={{ gap: 7, flexWrap: 'wrap' }}>
+                {ACCENT_PRESETS.map((a) => {
+                  const active = (settings.accentTheme || 'gold') === a.id;
+                  const lbl = a.label || a.name || a.id;
+                  return (
+                    <button
+                      key={a.id}
+                      type="button"
+                      title={lbl}
+                      aria-label={lbl}
+                      className={`v31-chip ${active ? 'active' : ''}`}
+                      style={{ height: 30, gap: 7, padding: '0 10px' }}
+                      onClick={() => set('accentTheme', a.id)}
+                    >
+                      <span
+                        style={{
+                          width: 11,
+                          height: 11,
+                          borderRadius: 99,
+                          background: a.hex || (a.id === 'custom' ? (settings.customAccentHex || '#e6c88a') : 'linear-gradient(135deg, #e6c88a, #f472b6)'),
+                          border: active ? '1.5px solid rgba(0,0,0,0.45)' : '1px solid rgba(255,255,255,0.28)',
+                          display: 'inline-block',
+                          flexShrink: 0
+                        }}
+                      />
+                      <span>{lbl}</span>
+                    </button>
+                  );
+                })}
+                {(settings.accentTheme || 'gold') === 'custom' && (
+                  <label className="v31-row" style={{ gap: 6, fontSize: 11.5, color: 'var(--text-2)', cursor: 'pointer' }}>
+                    <input
+                      type="color"
+                      value={settings.customAccentHex || '#e6c88a'}
+                      onChange={(e) => set('customAccentHex', e.target.value)}
+                      style={{ width: 28, height: 24, border: 'none', background: 'transparent', cursor: 'pointer' }}
+                    />
+                    <span>{settings.customAccentHex || '#e6c88a'}</span>
+                  </label>
+                )}
+              </div>
+            </div>
+
             <div className="v31-setting-row">
               <span className="v31-setting-title">Rozmiar okna (16:9)</span>
               <div className="v31-row">
@@ -816,8 +909,7 @@ function SettingsTab({
             {[
               ['autoRecordCards', 'Auto-zapis kart', settings.autoRecordCards !== false, () => set('autoRecordCards', settings.autoRecordCards === false)],
               ['autoExportItemSet', 'Eksport zestawów przedmiotów do LoL', Boolean(settings.autoExportItemSet), () => set('autoExportItemSet', !settings.autoExportItemSet)],
-              ['enableNotifications', 'Powiadomienia faz meczu', settings.enableNotifications !== false, () => set('enableNotifications', settings.enableNotifications === false)],
-              ['showHealthRelicTimer', 'Timery reliktów leczenia (minimapa)', settings.showHealthRelicTimer !== false, () => set('showHealthRelicTimer', settings.showHealthRelicTimer === false)]
+              ['enableNotifications', 'Powiadomienia faz meczu', settings.enableNotifications !== false, () => set('enableNotifications', settings.enableNotifications === false)]
             ].map(([k, title, on, toggle]) => (
               <div key={k} className="v31-setting-row">
                 <span className="v31-setting-title">{title}</span>
@@ -1151,28 +1243,73 @@ function SettingsTab({
           </>
         )}
 
-        {/* 6. DEWELOPER (HIDDEN UNLESS 5× CLICK UNLOCKED) */}
-        {settings.developerMode && activeCat === 'developer' && (
+        {/* 6. DEWELOPER (ONLY FOR DEV 852669917454139482 OR 5x CLICK UNLOCKED) */}
+        {isDevAuthorized && activeCat === 'developer' && (
           <>
             <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div className="v31-row-between">
                 <span className="v31-title" style={{ color: '#fcd34d', fontSize: 14.5 }}>
-                  <Terminal size={15} /> Tryb Dewelopera
+                  <Terminal size={15} /> Panel Dewelopera (DEV)
                 </span>
+                {settings.developerMode && (
+                  <button
+                    type="button"
+                    className="v31-btn danger"
+                    onClick={() => {
+                      set('developerMode', false);
+                      selectCategory('appearance');
+                    }}
+                  >
+                    Ukryj Tryb Dewelopera
+                  </button>
+                )}
+              </div>
+
+              {/* Live Monitor Strip */}
+              <div className="v31-row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                <span className="v31-chip" style={{ height: 24, fontSize: 11 }}>Faza LCU: {matchPhase}</span>
+                <span className="v31-chip" style={{ height: 24, fontSize: 11 }}>Patch: {clientPatch || '—'}</span>
+                <span className="v31-chip" style={{ height: 24, fontSize: 11 }}>DDragon: {ver}</span>
+                <span className="v31-chip" style={{ height: 24, fontSize: 11 }}>Wersja: v{APP_VERSION}</span>
+              </div>
+
+              {/* Quick Simulators & Testers */}
+              <div className="v31-setting-row" style={{ margin: 0 }}>
+                <span className="v31-setting-title">Symulator Lobby (sloty graczy)</span>
+                <SegControl
+                  value={Number(simPartySize || 0)}
+                  options={[
+                    [0, 'Real'],
+                    [1, '1'],
+                    [2, '2'],
+                    [5, '5']
+                  ]}
+                  onChange={(n) => onSetSimPartySize && onSetSimPartySize(n)}
+                />
+              </div>
+
+              <div className="v31-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                {onTogglePreview && (
+                  <button
+                    type="button"
+                    className={`v31-btn ${previewActive ? 'primary' : ''}`}
+                    onClick={onTogglePreview}
+                  >
+                    <Monitor size={12} /> {previewActive ? 'Zamknij Symulator HUD' : 'Symulator HUD'}
+                  </button>
+                )}
                 <button
                   type="button"
-                  className="v31-btn danger"
+                  className="v31-btn"
                   onClick={() => {
-                    set('developerMode', false);
-                    selectCategory('appearance');
+                    playSoftNotify(true, false, settings.soundVolume);
+                    if (onTestNotification) onTestNotification();
                   }}
                 >
-                  Ukryj Tryb Dewelopera
+                  <Sparkles size={12} /> Test powiadomienia + dźwięku
                 </button>
-              </div>
-              <div className="v31-row">
                 <button type="button" className="v31-btn" disabled={ocrTesting} onClick={handleTestOcr}>
-                  <ScanLine size={12} /> {ocrTesting ? 'Skanowanie...' : 'Testuj OCR kart'}
+                  <ScanLine size={12} /> {ocrTesting ? 'Skanowanie...' : 'Testuj pHash / OCR'}
                 </button>
                 {ocrDiag && (
                   <span className="v31-muted">
@@ -1188,7 +1325,7 @@ function SettingsTab({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
                   <span className="v31-setting-title">Kanał Beta (pre-release)</span>
                   <span className="v31-muted" style={{ fontSize: 12 }}>
-                    Pozwala sprawdzać i pobierać testowe wydania pre-release z GitHuba (zwykli użytkownicy widzą tylko stabilne).
+                    Testowe wydania pre-release z GitHuba.
                   </span>
                 </div>
                 <SwitchBtn
@@ -1293,23 +1430,11 @@ function SettingsTab({
             </div>
           </>
         )}
-        {/* 3b. POKÓJ & OWNER (v0.42 UNIFORM CONTROLS) */}
+        {/* 3b. POKÓJ & OWNER (v0.63 CONDENSED COMPACT TOGGLES) */}
         {activeCat === 'owner' && (
           <>
-            <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div>
-                <div className="v31-title" style={{ fontSize: 14.5 }}>Ustawienia Ownera pokoju</div>
-                <div className="v31-muted" style={{ fontSize: 12, marginTop: 2 }}>
-                  Domyślne zasady dla automatycznie tworzonego pokoju ChaosHub po założeniu lobby w LoLu.
-                </div>
-              </div>
-            </div>
-
             <div className="v31-setting-row">
-              <div>
-                <span className="v31-setting-title">Domyślny limit miejsc w pokoju</span>
-                <div className="v31-muted" style={{ fontSize: 11.5 }}>Maksymalna liczba graczy w zsynchronizowanym pokoju</div>
-              </div>
+              <span className="v31-setting-title">Limit miejsc w pokoju</span>
               <SegControl
                 value={Number(settings.ownerDefaultMaxSlots || 5)}
                 options={[
@@ -1323,104 +1448,51 @@ function SettingsTab({
             </div>
 
             {[
-              [
-                'ownerDefaultEveryoneCanStart',
-                'Wszyscy w pokoju mogą odpalać kolejkę',
-                'Domyślnie włącza uprawnienie „Wspólny Lider” dla znajomych w Twoim lobby',
-                true
-              ],
-              [
-                'ownerAutoLockRoom',
-                'Blokuj pokój po zapełnieniu slotów',
-                'Automatycznie zamyka dołączanie po osiągnięciu limitu graczy',
-                false
-              ],
-              [
-                'ownerAllowMemberPings',
-                'Odbieraj pingi gotowości z pokoju',
-                'Wyświetla baner i powiadomienie, gdy znajomy kliknie Ping w lobby',
-                true
-              ],
-              [
-                'ownerPingSound',
-                'Dźwięk przy odbiorze Pingu',
-                'Krótki sygnał dźwiękowy po otrzymaniu pingu w pokoju',
-                true
-              ],
-              [
-                'ownerAllowBuildShare',
-                'Przyjmuj udostępnione buildy z party',
-                'Pokazuje powiadomienie z przyciskiem 1-kliknięcia „Zastosuj build” od znajomych',
-                true
-              ]
-            ].map(([key, title, desc, defVal]) => {
+              ['ownerDefaultEveryoneCanStart', 'Wspólny Lider (każdy uruchamia kolejkę)', true],
+              ['ownerAutoLockRoom', 'Auto-blokada po zapełnieniu slotów', false],
+              ['ownerAllowMemberPings', 'Odbieraj pingi gotowości z pokoju', true],
+              ['ownerPingSound', 'Dźwięk przy odbiorze Pingu', true],
+              ['ownerAllowBuildShare', 'Przyjmuj udostępnione buildy z party', true]
+            ].map(([key, title, defVal]) => {
               const isOn = settings[key] !== undefined ? Boolean(settings[key]) : defVal;
               return (
                 <div key={key} className="v31-setting-row">
-                  <div style={{ minWidth: 0, flex: '1 1 200px' }}>
-                    <span className="v31-setting-title">{title}</span>
-                    <div className="v31-muted" style={{ fontSize: 11.5 }}>{desc}</div>
-                  </div>
-                  <SegControl
-                    value={isOn ? 'on' : 'off'}
-                    options={[
-                      ['on', 'Włączone'],
-                      ['off', 'Wyłączone']
-                    ]}
-                    onChange={(v) => set(key, v === 'on')}
-                  />
+                  <span className="v31-setting-title">{title}</span>
+                  <SwitchBtn on={isOn} onToggle={() => set(key, !isOn)} label={title} />
                 </div>
               );
             })}
 
-            {/* TRUSTED FRIENDS: AUTO-INVITE & AUTO-JOIN (MOVED HERE IN v0.50) */}
-            <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {/* TRUSTED FRIENDS: AUTO-INVITE & AUTO-JOIN */}
+            <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div className="v31-row-between">
-                <div>
-                  <div className="v31-setting-title">Zaufani znajomi — Auto-Zaproszenie i Auto-Dołączenie</div>
-                  <div className="v31-setting-sub">
-                    Działa wyłącznie poza kolejką, wyborem postaci i grą (maks. 1 zaproszenie na sesję pokoju).
-                  </div>
-                </div>
+                <span className="v31-setting-title">Zaufani znajomi (Auto-Zaproszenie / Dołączenie)</span>
                 <button
                   type="button"
                   className="v31-btn"
                   disabled={loadingFriendsList || !rustBridge.isDesktop}
                   onClick={loadFriendsForTrusted}
-                  title="Odśwież listę znajomych online z klienta LoL"
                 >
                   <RefreshCw size={12} className={loadingFriendsList ? 'spin-ico' : ''} />
-                  Znajomi
+                  Odśwież
                 </button>
               </div>
 
               <div className="v31-setting-row" style={{ margin: 0 }}>
-                <div style={{ minWidth: 0, flex: '1 1 200px' }}>
-                  <div className="v31-setting-title" style={{ fontSize: 12.5 }}>Auto-Zaproszenie do otwartego lobby</div>
-                  <div className="v31-setting-sub">Gdy zaufany znajomy pojawi się online w LoL i masz otwarte lobby ARAM: Mayhem.</div>
-                </div>
-                <SegControl
-                  value={settings.autoInviteTrustedFriends ? 'on' : 'off'}
-                  options={[
-                    ['on', 'Włączone'],
-                    ['off', 'Wyłączone']
-                  ]}
-                  onChange={(v) => set('autoInviteTrustedFriends', v === 'on')}
+                <span className="v31-setting-title" style={{ fontSize: 12.5 }}>Auto-Zaproszenie do otwartego lobby</span>
+                <SwitchBtn
+                  on={Boolean(settings.autoInviteTrustedFriends)}
+                  onToggle={() => set('autoInviteTrustedFriends', !settings.autoInviteTrustedFriends)}
+                  label="Auto-Zaproszenie"
                 />
               </div>
 
               <div className="v31-setting-row" style={{ margin: 0 }}>
-                <div style={{ minWidth: 0, flex: '1 1 200px' }}>
-                  <div className="v31-setting-title" style={{ fontSize: 12.5 }}>Auto-Dołączenie do zaproszeń</div>
-                  <div className="v31-setting-sub">Automatycznie akceptuje zaproszenie do pokoju od wybranego zaufanego znajomego.</div>
-                </div>
-                <SegControl
-                  value={settings.autoJoinTrustedFriends ? 'on' : 'off'}
-                  options={[
-                    ['on', 'Włączone'],
-                    ['off', 'Wyłączone']
-                  ]}
-                  onChange={(v) => set('autoJoinTrustedFriends', v === 'on')}
+                <span className="v31-setting-title" style={{ fontSize: 12.5 }}>Auto-Dołączenie do zaproszeń</span>
+                <SwitchBtn
+                  on={Boolean(settings.autoJoinTrustedFriends)}
+                  onToggle={() => set('autoJoinTrustedFriends', !settings.autoJoinTrustedFriends)}
+                  label="Auto-Dołączenie"
                 />
               </div>
 

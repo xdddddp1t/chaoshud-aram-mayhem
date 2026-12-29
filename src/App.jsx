@@ -77,6 +77,21 @@ import BuildEditorModal from './components/BuildEditorModal';
 import RiskConfirmModal from './components/RiskConfirmModal';
 import OnboardingModal, { WINDOW_SIZE_PRESETS } from './components/OnboardingModal';
 import BootSplash from './components/BootSplash';
+import {
+  Button,
+  Badge,
+  TooltipProvider,
+  Tooltip,
+  TooltipTrigger,
+  TooltipContent,
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+  ScrollArea,
+  Dialog,
+  DialogContent,
+  DialogTitle
+} from './components/ui';
 import { rustBridge } from './bridge';
 import { playSoftTap, playSoftNotify, playFavoriteFanfare } from './engine/sfx';
 
@@ -2985,6 +3000,7 @@ export default function App() {
   const showSubnavRibbon = activeTab !== 'patch' && activeTab !== 'gra';
 
   return (
+    <TooltipProvider delayDuration={150} skipDelayDuration={300}>
     <div className="vodka-shell">
       {/* FAST SMOOTH GPU BOOT SPLASH (~900ms, PLAYS STRICTLY ONCE PER PROCESS!) */}
       <BootSplash onDone={() => setBootSplashDone(true)} />
@@ -3215,159 +3231,160 @@ export default function App() {
           <div className="ch-drag-spacer" data-tauri-drag-region />
 
           <div className="ch-title-actions" style={{ position: 'relative' }}>
-            <button
-              type="button"
-              className={`rail-champ-btn ${isLiveChampSync ? 'is-live' : ''}`}
-              onClick={() => {
-                setChampSearch('');
-                setQuickChampPickerOpen(!showActiveChampChip);
-                setQuickBuildOpen(true);
-              }}
-              title="Szybki podgląd builda i wybór bohatera"
-            >
-              {showActiveChampChip ? (
-                <>
-                  <img src={champion.icon} alt={champion.name} />
-                  <span>{champion.name}</span>
-                  {isLiveChampSync && <span className="rail-champ-live">LIVE</span>}
-                  <ChevronDown size={12} />
-                </>
-              ) : (
-                <>
-                  <Search size={12} />
-                  <span>Build postaci</span>
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              className={`v63-bell-btn ${bellOpen ? 'active' : ''}`}
-              onClick={() => {
-                setBellOpen((prev) => {
-                  const next = !prev;
-                  bellOpenRef.current = next;
-                  if (next) setUnreadBellCount(0);
-                  return next;
-                });
-              }}
-              title={
-                availableUpdateVersion
-                  ? `Powiadomienia · Dostępna aktualizacja v${availableUpdateVersion}`
-                  : 'Powiadomienia (pingi, zaproszenia, aktualizacje)'
-              }
-              aria-label="Powiadomienia"
-            >
-              <Bell size={13} />
-              {(unreadBellCount + (availableUpdateVersion ? 1 : 0)) > 0 && (
-                <span className="v63-bell-badge">
-                  {unreadBellCount + (availableUpdateVersion ? 1 : 0)}
-                </span>
-              )}
-            </button>
-
-            {bellOpen && (
-              <>
-                <div
-                  style={{ position: 'fixed', inset: 0, zIndex: 9690 }}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  className={`rail-champ-btn ${isLiveChampSync ? 'is-live' : ''}`}
                   onClick={() => {
-                    bellOpenRef.current = false;
-                    setBellOpen(false);
+                    setChampSearch('');
+                    setQuickChampPickerOpen(!showActiveChampChip);
+                    setQuickBuildOpen(true);
                   }}
-                />
-                <div className="v63-bell-popover" style={{ zIndex: 9700 }} onClick={(e) => e.stopPropagation()}>
-                  <div className="v31-row-between" style={{ paddingBottom: 8, borderBottom: '1px solid var(--border-1)' }}>
-                    <span style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text-1)' }}>
+                  aria-label="Szybki podgląd builda i wybór bohatera"
+                >
+                  {showActiveChampChip ? (
+                    <>
+                      <img src={champion.icon} alt={champion.name} />
+                      <span>{champion.name}</span>
+                      {isLiveChampSync && <span className="rail-champ-live">LIVE</span>}
+                      <ChevronDown size={12} />
+                    </>
+                  ) : (
+                    <>
+                      <Search size={12} />
+                      <span>Build postaci</span>
+                    </>
+                  )}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">
+                Szybki podgląd builda i wybór bohatera
+              </TooltipContent>
+            </Tooltip>
+
+            <Popover
+              open={bellOpen}
+              onOpenChange={(next) => {
+                bellOpenRef.current = next;
+                setBellOpen(next);
+                if (next) setUnreadBellCount(0);
+              }}
+            >
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      className={`v63-bell-btn ${bellOpen ? 'active' : ''}`}
+                      aria-label="Powiadomienia"
+                    >
+                      <Bell size={13} />
+                      {(unreadBellCount + (availableUpdateVersion ? 1 : 0)) > 0 && (
+                        <span className="v63-bell-badge">
+                          {unreadBellCount + (availableUpdateVersion ? 1 : 0)}
+                        </span>
+                      )}
+                    </button>
+                  </PopoverTrigger>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  {availableUpdateVersion
+                    ? `Powiadomienia · Aktualizacja v${availableUpdateVersion}`
+                    : 'Powiadomienia (pingi, zaproszenia, aktualizacje)'}
+                </TooltipContent>
+              </Tooltip>
+
+              <PopoverContent
+                align="end"
+                sideOffset={8}
+                className="w-[324px] p-3 flex flex-col gap-2.5"
+              >
+                <div className="flex items-center justify-between gap-2 pb-2 border-0 border-b border-solid border-[var(--ch-border)]">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[12.5px] font-extrabold text-[var(--ch-fg)]">
                       Powiadomienia
                     </span>
-                    <div className="v31-row" style={{ gap: 6 }}>
-                      {notificationLog.length > 0 && (
-                        <button
-                          type="button"
-                          className="v31-btn"
-                          style={{ height: 22, padding: '0 7px', fontSize: 10.5 }}
-                          onClick={() => setNotificationLog([])}
-                        >
-                          Wyczyść
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="ch-notify-close"
-                        onClick={() => {
-                          bellOpenRef.current = false;
-                          setBellOpen(false);
-                        }}
-                        aria-label="Zamknij"
-                      >
-                        <X size={12} />
-                      </button>
-                    </div>
+                    {(notificationLog.length + (availableUpdateVersion ? 1 : 0)) > 0 && (
+                      <Badge variant="accent" className="px-1.5 py-[1px] text-[10px]">
+                        {notificationLog.length + (availableUpdateVersion ? 1 : 0)}
+                      </Badge>
+                    )}
                   </div>
+                  <div className="flex items-center gap-1">
+                    {notificationLog.length > 0 && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-[22px] px-2 text-[10.5px]"
+                        onClick={() => setNotificationLog([])}
+                      >
+                        Wyczyść
+                      </Button>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-[22px] w-[22px]"
+                      onClick={() => {
+                        bellOpenRef.current = false;
+                        setBellOpen(false);
+                      }}
+                      aria-label="Zamknij powiadomienia"
+                    >
+                      <X size={12} />
+                    </Button>
+                  </div>
+                </div>
 
-                  {availableUpdateVersion && (
-                    <div
-                      className="v31-card"
-                      style={{
-                        padding: '9px 10px',
-                        borderColor: 'rgba(var(--accent-rgb, 230, 200, 138), 0.45)',
-                        background: 'rgba(var(--accent-rgb, 230, 200, 138), 0.1)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 8
+                {availableUpdateVersion && (
+                  <div className="flex items-center justify-between gap-2 rounded-[10px] border border-solid border-[var(--ch-accent-border)] bg-[var(--ch-accent-soft)] p-2.5">
+                    <div className="min-w-0">
+                      <div className="text-[12px] font-extrabold text-[var(--ch-accent)] truncate">
+                        Nowa wersja ChaosHub v{availableUpdateVersion}
+                      </div>
+                      <div className="text-[11px] text-[var(--ch-muted)]">
+                        Kliknij, aby pobrać i zainstalować
+                      </div>
+                    </div>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => {
+                        bellOpenRef.current = false;
+                        setBellOpen(false);
+                        setActiveTab('settings');
+                        setSettingsSubView('general');
+                        setSettingsNavReq({ cat: 'updates', ts: Date.now() });
                       }}
                     >
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent, #e6c88a)' }}>
-                          Nowa wersja ChaosHub v{availableUpdateVersion}
-                        </div>
-                        <div className="v31-muted" style={{ fontSize: 11 }}>
-                          Kliknij, aby pobrać i zainstalować
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        className="v31-btn primary"
-                        style={{ height: 26, padding: '0 9px', fontSize: 11, flexShrink: 0 }}
-                        onClick={() => {
-                          bellOpenRef.current = false;
-                          setBellOpen(false);
-                          setActiveTab('settings');
-                          setSettingsSubView('general');
-                          setSettingsNavReq({ cat: 'updates', ts: Date.now() });
-                        }}
-                      >
-                        Aktualizuj
-                      </button>
-                    </div>
-                  )}
+                      Aktualizuj
+                    </Button>
+                  </div>
+                )}
 
-                  {notificationLog.length > 0 ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 260, overflowY: 'auto' }}>
+                {notificationLog.length > 0 ? (
+                  <ScrollArea className="max-h-[252px]">
+                    <div className="flex flex-col gap-1.5 pr-1">
                       {notificationLog.map((n) => (
                         <div
                           key={n.id}
-                          style={{
-                            padding: '7px 9px',
-                            borderRadius: 8,
-                            background: 'rgba(255,255,255,0.03)',
-                            border: '1px solid var(--border-1)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: 8
-                          }}
+                          className="flex items-center justify-between gap-2 rounded-[9px] border border-solid border-[var(--ch-border)] bg-white/[0.03] px-2.5 py-2"
                         >
-                          <div style={{ minWidth: 0 }}>
-                            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-1)' }}>{n.title}</div>
-                            {n.body && <div className="v31-muted" style={{ fontSize: 11 }}>{n.body}</div>}
+                          <div className="min-w-0">
+                            <div className="text-[12px] font-bold text-[var(--ch-fg)] truncate">
+                              {n.title}
+                            </div>
+                            {n.body && (
+                              <div className="text-[11px] text-[var(--ch-muted)] leading-snug">
+                                {n.body}
+                              </div>
+                            )}
                           </div>
                           {n.actionLabel && n.onAction && (
-                            <button
-                              type="button"
-                              className="v31-btn"
-                              style={{ height: 24, padding: '0 8px', fontSize: 10.5, flexShrink: 0 }}
+                            <Button
+                              variant="secondary"
+                              size="sm"
                               onClick={() => {
                                 n.onAction();
                                 bellOpenRef.current = false;
@@ -3375,21 +3392,21 @@ export default function App() {
                               }}
                             >
                               {n.actionLabel}
-                            </button>
+                            </Button>
                           )}
                         </div>
                       ))}
                     </div>
-                  ) : (
-                    !availableUpdateVersion && (
-                      <div className="v31-muted" style={{ fontSize: 11.5, textAlign: 'center', padding: '14px 6px' }}>
-                        Brak nowych powiadomień.
-                      </div>
-                    )
-                  )}
-                </div>
-              </>
-            )}
+                  </ScrollArea>
+                ) : (
+                  !availableUpdateVersion && (
+                    <div className="py-4 text-center text-[11.5px] text-[var(--ch-muted)]">
+                      Brak nowych powiadomień.
+                    </div>
+                  )
+                )}
+              </PopoverContent>
+            </Popover>
 
             {rustBridge.isDesktop && (settings.developerMode || overlayStatus.previewMode) && (
               <button
@@ -3405,35 +3422,52 @@ export default function App() {
             <span className="ch-vsep" aria-hidden="true" />
 
             <div className="win-ctrl-strip">
-              <button
-                type="button"
-                className="win-ctrl-btn"
-                onClick={() => rustBridge.windowMinimize()}
-                title="Minimalizuj"
-              >
-                <Minus size={13} />
-              </button>
-              <button
-                type="button"
-                className="win-ctrl-btn"
-                onClick={() => {
-                  const nextSize = settings.windowSize === '1152x648' ? '1280x720' : '1152x648';
-                  const [w, h] = nextSize === '1152x648' ? [1152, 648] : [1280, 720];
-                  updateSettings({ windowSize: nextSize });
-                  rustBridge.windowSetSize(w, h);
-                }}
-                title="Przełącz rozmiar okna: HD (1280×720) ⇄ Klasyczny (1152×648)"
-              >
-                <Square size={11} />
-              </button>
-              <button
-                type="button"
-                className="win-ctrl-btn close"
-                onClick={() => rustBridge.windowClose()}
-                title="Zamknij ChaosHub"
-              >
-                <X size={13} />
-              </button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    className="win-ctrl-btn"
+                    onClick={() => rustBridge.windowMinimize()}
+                    aria-label="Minimalizuj"
+                  >
+                    <Minus size={13} />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">Minimalizuj</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    className="win-ctrl-btn"
+                    onClick={() => {
+                      const nextSize = settings.windowSize === '1152x648' ? '1280x720' : '1152x648';
+                      const [w, h] = nextSize === '1152x648' ? [1152, 648] : [1280, 720];
+                      updateSettings({ windowSize: nextSize });
+                      rustBridge.windowSetSize(w, h);
+                    }}
+                    aria-label="Przełącz rozmiar okna"
+                  >
+                    <Square size={11} />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  Rozmiar: 1280×720 ⇄ 1152×648
+                </TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    className="win-ctrl-btn close"
+                    onClick={() => rustBridge.windowClose()}
+                    aria-label="Zamknij ChaosHub"
+                  >
+                    <X size={13} />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">Zamknij ChaosHub</TooltipContent>
+              </Tooltip>
             </div>
           </div>
         </header>
@@ -3978,63 +4012,65 @@ export default function App() {
         />
       )}
 
-      {/* QUICK BUILD & CHAMPION SELECTOR MODAL (VARIANT B — CTRL+K) */}
-      {quickBuildOpen &&
-        createPortal(
-          <div
-            className="v31-modal-backdrop"
-            onMouseDown={(e) => {
-              if (e.target === e.currentTarget) {
-                setQuickBuildOpen(false);
-                setQuickChampPickerOpen(false);
-              }
-            }}
-          >
-            <div className="v31-modal">
-              <div className="v31-modal-head">
-                <div className="v31-row" style={{ gap: 10, minWidth: 0 }}>
-                  <img
-                    src={champion.icon}
-                    alt={champion.name}
-                    style={{ width: 32, height: 32, borderRadius: 8, border: '1px solid var(--border-2)' }}
-                  />
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 15, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span>{champion.name}</span>
-                      <span className="v31-muted" style={{ fontSize: 12.5, fontWeight: 600 }}>
-                        · {selectedBuild.name}
-                      </span>
-                      {isLiveChampSync && <span className="rail-champ-live">LIVE</span>}
-                    </div>
-                  </div>
-                </div>
-                <div className="v31-row" style={{ gap: 6 }}>
-                  <button
-                    type="button"
-                    className={`v31-btn ${quickChampPickerOpen ? 'primary' : ''}`}
-                    style={{ height: 30 }}
-                    onClick={() => {
-                      setChampSearch('');
-                      setQuickChampPickerOpen((v) => !v);
-                    }}
-                  >
-                    <Search size={12} /> {quickChampPickerOpen ? 'Pokaż build' : 'Zmień postać'}
-                  </button>
-                  <button
-                    type="button"
-                    className="v31-btn"
-                    style={{ height: 30 }}
-                    onClick={() => {
-                      setQuickBuildOpen(false);
-                      setQuickChampPickerOpen(false);
-                    }}
-                  >
-                    <X size={13} /> Zamknij
-                  </button>
-                </div>
+      {/* QUICK BUILD & CHAMPION SELECTOR MODAL (RADIX DIALOG + TAILWIND) */}
+      <Dialog
+        open={quickBuildOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setQuickBuildOpen(false);
+            setQuickChampPickerOpen(false);
+          }
+        }}
+      >
+        <DialogContent
+          size="lg"
+          className="w-[min(820px,94vw)] max-h-[88vh]"
+          aria-describedby={undefined}
+        >
+          <div className="v31-modal-head">
+            <div className="v31-row" style={{ gap: 10, minWidth: 0 }}>
+              <img
+                src={champion.icon}
+                alt={champion.name}
+                style={{ width: 32, height: 32, borderRadius: 8, border: '1px solid var(--border-2)' }}
+              />
+              <div style={{ minWidth: 0 }}>
+                <DialogTitle className="flex items-center gap-2 text-[15px] font-extrabold">
+                  <span>{champion.name}</span>
+                  <span className="text-[12.5px] font-semibold text-[var(--ch-muted)]">
+                    · {selectedBuild.name}
+                  </span>
+                  {isLiveChampSync && <span className="rail-champ-live">LIVE</span>}
+                </DialogTitle>
               </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Button
+                variant={quickChampPickerOpen ? 'primary' : 'secondary'}
+                size="sm"
+                className="h-[30px]"
+                onClick={() => {
+                  setChampSearch('');
+                  setQuickChampPickerOpen((v) => !v);
+                }}
+              >
+                <Search size={12} /> {quickChampPickerOpen ? 'Pokaż build' : 'Zmień postać'}
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-[30px]"
+                onClick={() => {
+                  setQuickBuildOpen(false);
+                  setQuickChampPickerOpen(false);
+                }}
+              >
+                <X size={13} /> Zamknij
+              </Button>
+            </div>
+          </div>
 
-              <div className="v31-modal-body">
+          <div className="v31-modal-body">
               {quickChampPickerOpen ? (
                 <>
                   <div className="v31-search">
@@ -4250,10 +4286,9 @@ export default function App() {
                 </div>
               )}
               </div>
-            </div>
-          </div>,
-          document.body
-        )}
+        </DialogContent>
+      </Dialog>
     </div>
+    </TooltipProvider>
   );
 }

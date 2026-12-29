@@ -1,0 +1,121 @@
+/* =========================================================
+   ChaosHub Design Tokens (v0.66.0)
+   Single source of truth synced 1:1 with themeAccents.js &
+   themePresets.json so theme/accent/radius/density switches
+   automatically update EVERY Tailwind & Radix UI component.
+   ========================================================= */
+
+:root {
+  /* Surfaces (live-aliased to themeAccents.js variables) */
+  --ch-canvas: var(--bg-0, #111214);
+  --ch-surface: var(--bg-1, #1e1f22);
+  --ch-card: var(--bg-1, #1e1f22);
+  --ch-elevated: var(--bg-2, #2b2d31);
+  --ch-subtle: var(--bg-3, #35373c);
+  --ch-hover: var(--bg-hover, #3f424a);
+
+  /* Borders */
+  --ch-border: var(--border-1, rgba(255, 255, 255, 0.08));
+  --ch-border-mid: var(--border-2, rgba(255, 255, 255, 0.14));
+  --ch-border-strong: var(--border-3, rgba(255, 255, 255, 0.22));
+
+  /* Typography */
+  --ch-fg: var(--text-1, #f2f3f5);
+  --ch-secondary: var(--text-2, #b5bac1);
+  --ch-muted: var(--text-3, #949ba4);
+  --ch-font-sans: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', -apple-system, sans-serif;
+
+  /* Live Accent */
+  --ch-accent: var(--accent, #e6c88a);
+  --ch-accent-fg: var(--accent-ink, #111214);
+  --ch-accent-rgb: var(--accent-rgb, 230, 200, 138);
+  --ch-accent-soft: rgba(var(--accent-rgb, 230, 200, 138), 0.14);
+  --ch-accent-border: rgba(var(--accent-rgb, 230, 200, 138), 0.42);
+
+  /* Semantic States */
+  --ch-success: #34d399;
+  --ch-warning: #fbbf24;
+  --ch-danger: #f87171;
+
+  /* Card Tier Palette (S+ .. D) */
+  --ch-tier-splus: #fde68a;
+  --ch-tier-s: #ddd6fe;
+  --ch-tier-a: #a7f3d0;
+  --ch-tier-b: #e2e8f0;
+  --ch-tier-c: #fecaca;
+  --ch-tier-d: #fca5a5;
+}
+
+/* Crisp Radix Animations (automatically paused in background sleep!) */
+@keyframes chFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes chFadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes chPopIn {
+  from { opacity: 0; transform: translateY(4px) scale(0.975); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes chDialogIn {
+  from { opacity: 0; transform: translate(-50%, -48%) scale(0.97); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+.ch-anim-fade[data-state='open'] {
+  animation: chFadeIn 140ms ease-out;
+}
+.ch-anim-fade[data-state='closed'] {
+  animation: chFadeOut 110ms ease-in;
+}
+.ch-anim-pop[data-state='open'] {
+  animation: chPopIn 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ch-anim-dialog[data-state='open'] {
+  animation: chDialogIn 170ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Safe 0% GPU sleep support for new Radix/Tailwind UI */
+html.app-window-sleeping:not(.overlay-mode) .ch-anim-fade,
+html.app-window-sleeping:not(.overlay-mode) .ch-anim-pop,
+html.app-window-sleeping:not(.overlay-mode) .ch-anim-dialog,
+html.app-window-sleeping:not(.overlay-mode) [data-radix-popper-content-wrapper] * {
+  animation: none !important;
+  transition: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Keep Radix Dialog Content strictly centered & safe at 1152x648 and 1280x720 */
+.ch-dialog-surface {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  max-height: calc(100vh - 34px);
+  max-width: calc(100vw - 32px);
+  display: flex;
+  flex-direction: column;
+  z-index: 9810;
+  outline: none;
+  font-family: var(--ch-font-sans);
+}
+
+/* Sleek Radix ScrollArea scrollbar */
+.ch-scroll-thumb {
+  position: relative;
+  flex: 1;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.16);
+  transition: background-color 140ms ease;
+}
+.ch-scroll-thumb:hover {
+  background: rgba(255, 255, 255, 0.32);
+}
+
+/* Protect in-game overlay transparency even if portals exist */
+html.overlay-mode .ch-ui-portal {
+  background: transparent;
+}

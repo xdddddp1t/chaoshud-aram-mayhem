@@ -1,27 +1,27 @@
 import React, { useState } from 'react';
-import { createPortal } from 'react-dom';
 import { ShieldAlert, X, Check } from 'lucide-react';
+import { Dialog, DialogContent, DialogTitle } from './ui';
 
 export default function RiskConfirmModal({ featureLabel, onConfirm, onCancel }) {
   const [checked, setChecked] = useState(false);
 
-  return createPortal(
-    <div
-      className="v31-modal-backdrop"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onCancel();
-      }}
-    >
-      <div className="v31-modal sm">
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) onCancel(); }}>
+      <DialogContent
+        size="sm"
+        className="w-[min(460px,94vw)] z-[9880]"
+        overlayClassName="z-[9870]"
+        aria-describedby={undefined}
+      >
         <div className="v31-modal-head">
           <div className="v31-row" style={{ gap: 10 }}>
             <div className="risk-icon-circle">
               <ShieldAlert size={18} color="#fbbf24" />
             </div>
             <div>
-              <div style={{ fontSize: 14.5, fontWeight: 800 }}>
+              <DialogTitle style={{ fontSize: 14.5, fontWeight: 800 }}>
                 Funkcja na własną odpowiedzialność
-              </div>
+              </DialogTitle>
               <div className="v31-muted">{featureLabel}</div>
             </div>
           </div>
@@ -70,8 +70,7 @@ export default function RiskConfirmModal({ featureLabel, onConfirm, onCancel }) 
             <Check size={13} /> Potwierdź i Włącz
           </button>
         </div>
-      </div>
-    </div>,
-    document.body
+      </DialogContent>
+    </Dialog>
   );
 }

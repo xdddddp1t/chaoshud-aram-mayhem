@@ -1,8 +1,37 @@
 {
   "patch": "16.24.1",
-  "appRelease": "v0.65.0",
+  "appRelease": "v0.66.0",
   "riotUrl": "https://www.leagueoflegends.com/en-us/news/tags/patch-notes/",
   "sections": [
+    {
+      "id": "chaoshub_v066",
+      "title": "ChaosHub v0.66.0 — Fundament nowego UI (Tailwind CSS + Radix UI + Design Tokens)",
+      "icon": "sparkles",
+      "items": [
+        {
+          "name": "Biblioteka komponentów src/components/ui/ i Design Tokens",
+          "kind": "buff",
+          "badge": "Architektura",
+          "diffs": [
+            { "label": "Tailwind v3 (preflight off)", "tone": "buff" },
+            { "label": "Radix UI (Dialog/Popover/Tooltip/Tabs/ScrollArea)", "tone": "buff" },
+            { "label": "100% sync z motywami i 0% GPU w tle", "tone": "buff" }
+          ],
+          "detail": "Wdrożono bezpieczny fundament UI oparty na Tailwind CSS v3 (bez Preflightu — zero regresji w istniejących widokach i nakładce HUD), 5 lekkich prymitywach Radix UI oraz jednym źródle tokenów design-tokens.css zsynchronizowanym z motywami i kolorami akcentu."
+        },
+        {
+          "name": "Migracja ramy: Dzwoneczek, Topbar i Modale",
+          "kind": "buff",
+          "badge": "UX",
+          "diffs": [
+            { "label": "Dzwoneczek na Radix Popover + ScrollArea", "tone": "buff" },
+            { "label": "Tooltipy portalowe w Topbarze", "tone": "buff" },
+            { "label": "Modale na Radix Dialog", "tone": "buff" }
+          ],
+          "detail": "Przeniesiono dzwoneczek powiadomień, tooltipy górnego paska oraz modale (Build postaci, podgląd gracza i postęp aktualizacji) na komponenty Radix UI z płynnymi animacjami i obsługą Escape."
+        }
+      ]
+    },
     {
       "id": "chaoshub_v065",
       "title": "ChaosHub v0.65.0 — Nowy widok Mecz (15 statystyk + 5 kart) i Drużyny (Wariant A)",

@@ -31,6 +31,7 @@ import { getDdragonVersion } from '../utils/ddragon';
 import { APP_VERSION } from '../utils/appVersion';
 import { WINDOW_SIZE_PRESETS } from './OnboardingModal';
 import BrandLogo from './BrandLogo';
+import { Dialog, DialogContent, DialogTitle } from './ui';
 import { playSoftNotify } from '../engine/sfx';
 
 const DEV_DISCORD_ID = '852669917454139482';
@@ -1556,29 +1557,35 @@ function SettingsTab({
 
       </div>
 
-      {/* UPDATE PROGRESS MODAL (VARIANT B — ZERO CYAN BORDER) */}
-      {installingUpdate && updateProgress && (
-        <div className="v31-modal-backdrop" style={{ zIndex: 9999 }}>
-          <div className="v31-modal sm" style={{ padding: 20, gap: 14 }} onClick={(e) => e.stopPropagation()}>
-            <div className="v31-row" style={{ gap: 11 }}>
-              <BrandLogo size={32} />
-              <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-1)' }}>
-                Aktualizacja ChaosHub {updateInfo?.latestVersion ? `v${updateInfo.latestVersion}` : ''}
-              </div>
-            </div>
-            <div className="v31-update-track">
-              <div
-                className="v31-update-fill"
-                style={{ width: `${Math.max(4, Math.min(100, Number(updateProgress.pct || 0)))}%` }}
-              />
-            </div>
-            <div className="v31-row-between" style={{ fontSize: 12 }}>
-              <span className="v31-muted">{updateProgress.message}</span>
-              <strong style={{ color: 'var(--accent, #f2f3f5)' }}>{updateProgress.pct || 0}%</strong>
-            </div>
+      {/* UPDATE PROGRESS MODAL (RADIX DIALOG) */}
+      <Dialog open={Boolean(installingUpdate && updateProgress)}>
+        <DialogContent
+          size="sm"
+          className="p-5 flex flex-col gap-3.5"
+          overlayClassName="z-[9980]"
+          style={{ zIndex: 9990 }}
+          aria-describedby={undefined}
+          onInteractOutside={(e) => e.preventDefault()}
+          onEscapeKeyDown={(e) => e.preventDefault()}
+        >
+          <div className="flex items-center gap-3">
+            <BrandLogo size={32} />
+            <DialogTitle className="text-[15px] font-extrabold text-[var(--ch-fg)]">
+              Aktualizacja ChaosHub {updateInfo?.latestVersion ? `v${updateInfo.latestVersion}` : ''}
+            </DialogTitle>
           </div>
-        </div>
-      )}
+          <div className="v31-update-track">
+            <div
+              className="v31-update-fill"
+              style={{ width: `${Math.max(4, Math.min(100, Number(updateProgress?.pct || 0)))}%` }}
+            />
+          </div>
+          <div className="flex items-center justify-between gap-2 text-[12px]">
+            <span className="text-[var(--ch-muted)]">{updateProgress?.message}</span>
+            <strong className="text-[var(--ch-accent)] tabular-nums">{updateProgress?.pct || 0}%</strong>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

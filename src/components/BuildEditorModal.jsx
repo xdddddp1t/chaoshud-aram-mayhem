@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { createPortal } from 'react-dom';
 import { X, Plus, Trash2, ArrowUp, ArrowDown, Search, Save, RotateCcw, Share2 } from 'lucide-react';
+import { Dialog, DialogContent, DialogTitle } from './ui';
 import { ALL_ITEMS, getItem } from '../engine/recommender';
 import { getItemCategories } from '../engine/itemCatalog';
 
@@ -116,14 +116,14 @@ export default function BuildEditorModal({
     });
   };
 
-  return createPortal(
-    <div
-      className="v31-modal-backdrop"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="v31-modal lg build-editor-modal">
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent
+        size="lg"
+        className="build-editor-modal w-[min(920px,94vw)] max-h-[88vh] z-[9860]"
+        overlayClassName="z-[9850]"
+        aria-describedby={undefined}
+      >
         <div className="v31-modal-head">
           <div className="v31-row" style={{ gap: 10 }}>
             <img
@@ -132,9 +132,9 @@ export default function BuildEditorModal({
               style={{ width: 32, height: 32, borderRadius: 8 }}
             />
             <div>
-              <div style={{ fontSize: 15, fontWeight: 750 }}>
+              <DialogTitle style={{ fontSize: 15, fontWeight: 750 }}>
                 Edytor Builda — {champion.name}
-              </div>
+              </DialogTitle>
               <div className="v31-muted">
                 Zapisuje się w ustawieniach i automatycznie eksportuje do ZESTAWÓW w sklepie LoL.
               </div>
@@ -359,8 +359,7 @@ export default function BuildEditorModal({
             </button>
           </div>
         </div>
-      </div>
-    </div>,
-    document.body
+      </DialogContent>
+    </Dialog>
   );
 }

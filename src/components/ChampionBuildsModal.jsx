@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import { X, Check, Sparkles, BookOpen, ExternalLink, Layers } from 'lucide-react';
+import { Dialog, DialogContent, DialogTitle, Badge } from './ui';
 import {
   getBuildsForChampion,
   getRankedAugments,
@@ -153,14 +153,16 @@ export default function ChampionBuildsModal({
     );
   };
 
-  return createPortal(
-    <div
-      className="v31-modal-backdrop"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose && onClose();
-      }}
-    >
-      <div className="v31-modal lg cbm-modal" style={{ padding: 18, overflowY: 'auto', gap: 12 }}>
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) onClose && onClose(); }}>
+      <DialogContent
+        size="lg"
+        className="cbm-modal w-[min(920px,94vw)] max-h-[88vh] overflow-y-auto p-[14px_18px_16px] flex flex-col gap-2.5"
+        aria-describedby={undefined}
+      >
+        <DialogTitle style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0,0,0,0)' }}>
+          {champion.name} — Buildy i top karty
+        </DialogTitle>
         {/* TOP ROSTER QUICK SWITCHER STRIP (HOP BETWEEN ALL 10 PLAYERS IN 1 CLICK!) */}
         {allPlayers.length > 1 && onSelectPlayer && (
           <div className="cbm-roster-bar">
@@ -328,7 +330,11 @@ export default function ChampionBuildsModal({
                 const rawTier = String(aug.dynamicTier || '').toUpperCase();
                 const isSPlus = rawTier === 'S+' || rawTier === 'MUST HAVE';
                 const tierLabel = isSPlus ? 'S+' : rawTier || 'B';
-                const tierCss = isSPlus ? 'splus' : rawTier || 'B';
+                const tierVariant = isSPlus
+                  ? 'splus'
+                  : ['S', 'A', 'B', 'C', 'D'].includes(rawTier)
+                  ? rawTier.toLowerCase()
+                  : 'b';
                 return (
                   <div
                     key={aug.id}
@@ -342,17 +348,16 @@ export default function ChampionBuildsModal({
                       </div>
                       <div style={{ fontSize: 10, color: 'var(--text-3)' }}>{aug.tier}</div>
                     </div>
-                    <span className={`tier-badge tier-${tierCss}`} style={{ fontSize: 10 }}>
+                    <Badge variant={tierVariant} className="text-[10px] px-[7px] py-[3px] shrink-0">
                       {tierLabel} {aug.score}
-                    </span>
+                    </Badge>
                   </div>
                 );
               })}
             </div>
           </div>
         )}
-      </div>
-    </div>,
-    document.body
+      </DialogContent>
+    </Dialog>
   );
 }

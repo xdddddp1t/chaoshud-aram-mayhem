@@ -1,0 +1,4 @@
+/* Unlayered Tailwind v3 utilities (preflight disabled in tailwind.config.js)
+   Imported after styles.css + v31-rewrite.css so utility classes always win
+   where explicitly applied without altering any legacy views or OverlayView.jsx. */
+@tailwind utilities;

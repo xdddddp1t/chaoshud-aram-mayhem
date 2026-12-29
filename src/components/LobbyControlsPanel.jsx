@@ -128,11 +128,22 @@ export default function LobbyControlsPanel({
   const curChampKey = Number(leagueStatus?.championKey || champion?.key || 0);
   const isCurrentFav = curChampKey > 0 && favSet.has(curChampKey);
 
-  // Build unified bench pool (offered cards + bench champions, deduplicated, excluding self)
+  // Build unified bench pool (offered cards + bench champions, deduplicated, excluding self AND all teammates!)
   // Support BOTH real Rust LeagueStatus keys (`offeredChampionKeys`/`benchChampionKeys`) AND preview aliases!
   const benchItems = useMemo(() => {
     const out = [];
     const seen = new Set();
+    const takenByTeam = new Set();
+    if (curChampKey > 0) takenByTeam.add(curChampKey);
+    for (const rawKey of Array.isArray(leagueStatus?.allyChampionKeys) ? leagueStatus.allyChampionKeys : []) {
+      const k = Number(rawKey);
+      if (k > 0) takenByTeam.add(k);
+    }
+    for (const tm of Array.isArray(leagueStatus?.teammates) ? leagueStatus.teammates : []) {
+      const k = Number(tm?.championKey || 0);
+      if (k > 0) takenByTeam.add(k);
+    }
+
     const offered = Array.isArray(leagueStatus?.offeredChampionKeys)
       ? leagueStatus.offeredChampionKeys
       : Array.isArray(leagueStatus?.offeredChampions)
@@ -146,14 +157,14 @@ export default function LobbyControlsPanel({
 
     for (const rawKey of offered) {
       const k = Number(rawKey);
-      if (k <= 0 || k === curChampKey || seen.has(k)) continue;
+      if (k <= 0 || takenByTeam.has(k) || seen.has(k)) continue;
       seen.add(k);
       out.push({ key: k, source: 'offered', champ: getChampionByKey(k) });
     }
     if (leagueStatus?.benchEnabled !== false) {
       for (const rawKey of bench) {
         const k = Number(rawKey);
-        if (k <= 0 || k === curChampKey || seen.has(k)) continue;
+        if (k <= 0 || takenByTeam.has(k) || seen.has(k)) continue;
         seen.add(k);
         out.push({ key: k, source: 'bench', champ: getChampionByKey(k) });
       }
@@ -165,6 +176,8 @@ export default function LobbyControlsPanel({
     leagueStatus?.benchChampionKeys,
     leagueStatus?.benchChampions,
     leagueStatus?.benchEnabled,
+    leagueStatus?.allyChampionKeys,
+    leagueStatus?.teammates,
     curChampKey
   ]);
 
@@ -588,13 +601,13 @@ export default function LobbyControlsPanel({
           <img src={heroSplashUrl} alt={champion.name} className="v31-cs-hero-sp" />
           <div className="v31-cs-hero-scrim" aria-hidden="true" />
 
-          <div className="v31-cs-hero-top">
-            <div>
+          <div className="v31-cs-hero-top" style={{ flexWrap: 'wrap', gap: 8, alignItems: 'flex-start' }}>
+            <div style={{ minWidth: 0, flex: '1 1 180px' }}>
               <div className="v31-cs-hero-name">{champion.name}</div>
               <div className="v31-cs-hero-sub">Wybierz styl builda na ten mecz:</div>
             </div>
 
-            <div className="v31-row" style={{ gap: 6 }}>
+            <div className="v31-row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end', flexShrink: 1, maxWidth: '100%' }}>
               {isCurrentFav && (
                 <span
                   className="v31-chip"

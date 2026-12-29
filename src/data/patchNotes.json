@@ -1,8 +1,37 @@
 {
   "patch": "16.24.1",
-  "appRelease": "v0.63.0",
+  "appRelease": "v0.64.0",
   "riotUrl": "https://www.leagueoflegends.com/en-us/news/tags/patch-notes/",
   "sections": [
+    {
+      "id": "chaoshub_v064",
+      "title": "ChaosHub v0.64.0 — Stabilny HUD, Fix Ławki i Kalibracja Silnika Kart",
+      "icon": "sparkles",
+      "items": [
+        {
+          "name": "Zero nachodzenia tekstu, zero skaczących punktów i czysty róg HUD",
+          "kind": "buff",
+          "badge": "Fix v0.64",
+          "diffs": [
+            { "label": "Nigdy #1 BIERZ + REROLL razem", "tone": "buff" },
+            { "label": "Ścisły pHash (<=2) + 1 źródło Rust", "tone": "buff" },
+            { "label": "Usunięty pusty ⚠ w rogu", "tone": "buff" }
+          ],
+          "detail": "Rozdzielono badge'y na pasku karty HUD, wyeliminowano skakanie punktów między pHash/OCR i JS/Rust (pre-warming cache Rust w nakładce) oraz całkowicie wyczyszczono lewy górny róg ekranu LoL-a."
+        },
+        {
+          "name": "Fix Ławki w Champ Select + Kalibracja skali 1–100 + Miecz Kwitnącego Świtu",
+          "kind": "buff",
+          "badge": "Silnik & Baza",
+          "diffs": [
+            { "label": "Ławka bez zajętych bohaterów", "tone": "buff" },
+            { "label": "Skala S+ 85-99 / S 75-84", "tone": "buff" },
+            { "label": "Nowe itemy ARAM: Mayhem", "tone": "buff" }
+          ],
+          "detail": "Odfiltrowano bohaterów trzymanych przez drużynę z Ławki, naprawiono ucięty przycisk Wyślij do party, dodano Miecz Kwitnącego Świtu oraz skalibrowano ocenę kart-konwerterów (Purysta), CC (Okrucieństwo) i ulepszeń itemów (Przepływ Burzy)."
+        }
+      ]
+    },
     {
       "id": "chaoshub_v063",
       "title": "ChaosHub v0.63.0 — Spirit Blossom Lobby, HUD Polish & Dzwoneczek",

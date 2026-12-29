@@ -2990,6 +2990,22 @@
         "pickRate": 1.2
       },
       "plainDesc": "65 pkt. mocy umiejętności · 400 pkt. zdrowia · 15 jedn. przyspieszenia umiejętności · Biernie — Niecny Rozkład · Zadawanie bohaterom obrażeń magicznych za pomocą umiejętności do użycia oraz umiejętności biernych zmniejsza ich odporność na magię o 7.5% na 6 sek. (Kumuluje się 4 razy)."
+    },
+    "perplexity": {
+      "id": "224646",
+      "key": "perplexity",
+      "name": "Perplexity",
+      "namePl": "Zaskoczenie",
+      "gold": 2800,
+      "mechanicTags": [
+        "ap_amp",
+        "magic_pen",
+        "anti_tank",
+        "move_speed"
+      ],
+      "isMayhemExclusive": true,
+      "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/224646.png",
+      "plainDesc": "60 pkt. mocy umiejętności · 30% przebicia odporności na magię · 5% prędkości ruchu · Biernie — Zabójca Olbrzymów: Zadaje do 15% dodatkowych obrażeń celom z większym maksymalnym zdrowiem."
     }
   },
   "counterRules": [

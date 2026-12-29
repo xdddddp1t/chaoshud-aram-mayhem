@@ -954,7 +954,7 @@ pub fn scan_cards_fast(
         FRAME_DIFF.with(|fd| fd.borrow_mut().update(reusable_buf));
     }
 
-    // v0.62.0 Ultra-fast <1ms visual pHash fast-path for 3 standard card columns before invoking WinRT OCR!
+    // v0.64.0 Strict visual pHash fast-path (Hamming <= 2 + rarity agreement) so different cards NEVER flap!
     if !force && strip_w >= 240 && strip_h >= 16 {
         let zones = [
             (strip_w * 4 / 100, strip_w * 32 / 100),
@@ -966,8 +966,15 @@ pub fn scan_cards_fast(
             let c = cache.borrow();
             for (x0, x1) in zones {
                 let h = compute_zone_phash_64(reusable_buf, strip_w, strip_h, x0, x1);
-                if let Some(hit) = c.lookup(h, 5) {
-                    phash_hits.push(hit);
+                if let Some(hit) = c.lookup(h, 2) {
+                    let zone_rarity = classify_cluster_rarity(reusable_buf, strip_w, strip_h, x0, x1);
+                    let rarity_ok = match (&hit.detected_rarity, &zone_rarity) {
+                        (Some(a), Some(b)) => a == b,
+                        _ => true,
+                    };
+                    if rarity_ok && !hit.text.trim().is_empty() {
+                        phash_hits.push(hit);
+                    }
                 }
             }
         });

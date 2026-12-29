@@ -6564,8 +6564,22 @@ pub async fn poll_league_once_ex(
                     }
                 }
 
-                let offered_keys =
+                let mut offered_keys =
                     fetch_offered_cards(client, &base_url, &auth_header, &session).await;
+
+                // v0.64.0: Never show champions already held by you or any teammate on the Bench or Offered bar!
+                let mut taken_team_champs: HashSet<i64> = teammates
+                    .iter()
+                    .map(|t| t.champion_key)
+                    .filter(|&k| k > 0)
+                    .collect();
+                if let Some(my_ck) = champ_id {
+                    if my_ck > 0 {
+                        taken_team_champs.insert(my_ck);
+                    }
+                }
+                bench_keys.retain(|k| !taken_team_champs.contains(k));
+                offered_keys.retain(|k| !taken_team_champs.contains(k));
 
                 let rerolls = session
                     .get("rerollsRemaining")

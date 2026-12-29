@@ -217,6 +217,8 @@ pub struct ComboDef {
     pub b: Vec<String>,
     #[serde(default = "default_combo_bonus")]
     pub bonus: i32,
+    #[serde(default)]
+    pub why_pl: Option<String>,
 }
 
 fn default_combo_bonus() -> i32 {
@@ -545,10 +547,10 @@ pub fn compute_normalized_baseline(
     };
     let pr_nudge = (pr_pct - 0.5) * 5.0;
 
-    let raw_base = 28.0 + (consensus / 100.0) * 32.0 + pr_nudge;
-    let baseline_score = (raw_base * prov_mult + (1.0 - prov_mult) * 44.0)
+    let raw_base = 38.0 + (consensus / 100.0) * 34.0 + pr_nudge;
+    let baseline_score = (raw_base * prov_mult + (1.0 - prov_mult) * 52.0)
         .round()
-        .clamp(24.0, 62.0) as i32;
+        .clamp(34.0, 72.0) as i32;
 
     let sample_factor = (sample_est / 280.0).min(1.0);
     let agree_factor = (1.0 - disagreement / 75.0).max(0.35);

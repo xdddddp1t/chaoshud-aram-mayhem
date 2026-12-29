@@ -2044,7 +2044,8 @@
       "description": "Immobilizing or grounding an enemy champion summons a comet above them that lands at their current location after 1 second, dealing 50 – 150 (based on level) (+ 40% AP) (+ 4% of your maximum health) magic damage to enemies within a 300 radius (6 second cooldown per cast instance).\n\nFor displacement effects, the comet will be summoned at the displacement's end location.",
       "notes": "",
       "tags": [
-        "ap"
+        "ap",
+        "cc_utility"
       ],
       "synergyGroups": [],
       "namePl": "Okrucieństwo",
@@ -2053,14 +2054,23 @@
       },
       "descPl": "Unieruchomienie lub uziemienie wrogiego bohatera przywołuje kometę, która spada z opóźnieniem, zadając wysokie obrażenia magiczne na obszarze.",
       "mechanicTags": [
-        "ap_amp"
+        "ap_amp",
+        "cc_proc",
+        "cc_utility"
       ],
       "bestUsers": [
         "Rell",
         "Leona",
         "Poppy",
         "Nautilus",
-        "Maokai"
+        "Maokai",
+        "Zyra",
+        "Lux",
+        "Morgana",
+        "Neeko",
+        "Lissandra",
+        "Swain",
+        "Seraphine"
       ],
       "synergyItems": [
         "liandry_s_torment",
@@ -8776,7 +8786,8 @@
       "description": "Convert all of your bonus attack speed into ability haste at a rate of 0.65 ability haste per 1% bonus attack speed. Additionally, your abilities' total cooldowns are reduced by 10%.",
       "notes": "+10% całkowitego CDR dodaje się PONAD limit 500 Ability Haste (83% → 93% CDR = równowartość +900 Haste!). Znakomite w buildach pod wysoki Haste oraz ze Zmorą Licza — ale niszczy postacie pod prędkość ataku.",
       "tags": [
-        "haste"
+        "haste",
+        "converter"
       ],
       "synergyGroups": [],
       "namePl": "Purysta — mag",
@@ -8785,7 +8796,8 @@
       },
       "descPl": "Zamienia całą Twoją dodatkową prędkość ataku w przyspieszenie umiejętności (0,65 Haste za 1% AS) oraz skraca całkowity czas odnowienia umiejętności o 10%.",
       "mechanicTags": [
-        "ability_haste"
+        "ability_haste",
+        "attack_speed_convert"
       ],
       "bestUsers": [
         "Jayce",
@@ -13616,7 +13628,9 @@
       "description": "Upgrades Stormsurge, empowering Squall to strike the area around the primary target with lightning (350 radius) after its delay, dealing magic damage equal to 10% (+ 2% per 100 AP) of the target's maximum health to enemies hit. Enemy champions hit by the blast are also inflicted with Squall, causing lightning to strike the area around them after the same delay, dealing the same damage. Subsequent blasts from these secondary targets do not inflict Squall to champions hit. Additionally, gain 500.\n\nSquall's electric field from the target dying before the lightning strike does not apply this augment's effects.",
       "notes": "• The item upgrade is permanent and is not lost if this augment is removed or replaced.",
       "tags": [
-        "ap"
+        "ap",
+        "burst_proc",
+        "gold"
       ],
       "synergyGroups": [],
       "namePl": "Ulepsz Przepływ Burzy",
@@ -13626,7 +13640,8 @@
       "descPl": "Ulepsza Przepływ Burzy: błyskawica Szkwału uderza obszarowo (promień 350), zadając obrażenia magiczne równe 10% (+2% za 100 AP) maksymalnego zdrowia celów.",
       "mechanicTags": [
         "ap_amp",
-        "burst_proc"
+        "burst_proc",
+        "upgrade_item"
       ],
       "bestUsers": [],
       "synergyItems": [

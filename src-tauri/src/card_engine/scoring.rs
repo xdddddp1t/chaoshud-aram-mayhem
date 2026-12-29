@@ -179,9 +179,55 @@ fn compute_build_and_champ_fit(aug: &AugmentDef, champ: &ChampionDef, build: &Bu
     // Kit alignment bonuses
     let kit = &champ.kit;
     let prof = &aug.profile;
-    if kit.has_hard_cc && has_tag(aug, "cc_utility") {
-        delta += 5;
+    let name_l = aug.name.to_ascii_lowercase();
+    let is_enchanter = build.damage_type.eq_ignore_ascii_case("Enchanter")
+        || build.id.contains("enchanter");
+    let is_ap_build = build.damage_type.eq_ignore_ascii_case("AP")
+        || build.id.starts_with("ap_")
+        || build.id.contains("mage");
+    let is_ad_build = build.damage_type.eq_ignore_ascii_case("AD")
+        || build.id.starts_with("ad_")
+        || build.id.starts_with("adc_");
+    let is_tank_build = build.damage_type.eq_ignore_ascii_case("Tank")
+        || build.id.starts_with("tank");
+
+    // Hard CC procs (especially Cruelty / Okrucieństwo — comet on immobilize/ground)
+    if kit.has_hard_cc && (has_tag(aug, "cc_utility") || has_tag(aug, "cc_proc") || aug.id == "cruelty") {
+        delta += if aug.id == "cruelty" { 22 } else { 10 };
+        if reason.is_none() {
+            reason = Some("Stałe aktywacje po Twoim CC".to_string());
+        }
     }
+
+    // Item-upgrade augments ("Upgrade Stormsurge", "Upgrade Collector", etc.) grant a massive item upgrade + 500g spike!
+    let is_upgrade_aug = aug.id.starts_with("upgrade_") || name_l.starts_with("upgrade ");
+    if is_upgrade_aug {
+        let matches_role = (is_ap_build && (prof.scales_ap || has_tag(aug, "ap")))
+            || (is_ad_build && (prof.scales_ad || has_tag(aug, "ad")))
+            || (is_tank_build && (prof.scales_self_hp || prof.scales_armor_mr || has_tag(aug, "defense")))
+            || (is_enchanter && (prof.scales_heal_shield || prof.scales_ap || has_tag(aug, "heal")));
+        if matches_role {
+            delta += 17;
+            reason = Some("Ulepszenie przedmiotu + 500g".to_string());
+        }
+    }
+
+    // Purist - Caster (AS -> Ability Haste converter): huge value on Enchanters (Sword of Blossoming Dawn / Ardent) & Haste casters
+    if aug.id == "purist_caster" && (is_enchanter || kit.has_ally_support) {
+        delta += 24;
+        reason = Some("Konwersja AS → Haste (Miecz Kwitnącego Świtu)".to_string());
+    } else if aug.id == "purist_caster" && is_ap_build && !kit.is_auto_attacker {
+        delta += 9;
+        if reason.is_none() {
+            reason = Some("Konwersja AS → Haste dla maga".to_string());
+        }
+    }
+
+    // Snowball augments are fun engage/utility, NOT top-priority over real CC/AP/DoT carries on squishy ranged mages
+    if aug.id == "biggest_snowball_ever" && is_ap_build && champ.range_type.eq_ignore_ascii_case("ranged") {
+        delta -= 12;
+    }
+
     if kit.has_dash && has_tag(aug, "dash") {
         delta += 5;
     }
@@ -202,7 +248,7 @@ fn compute_build_and_champ_fit(aug: &AugmentDef, champ: &ChampionDef, build: &Bu
         delta += 6;
     }
 
-    (delta.clamp(-10, 28), reason)
+    (delta.clamp(-14, 44), reason)
 }
 
 fn compute_enemy_comp_delta(aug: &AugmentDef, enemy: &EnemyContextInput) -> (i32, Option<String>) {
@@ -338,32 +384,24 @@ fn compute_personal_delta(
 }
 
 fn assign_letter_tiers(items: &mut [RankedAugmentScore]) {
-    // Assign letter tiers per rarity bucket so Silver, Gold and Prismatic each have calibrated S+/S/A/B/C/D!
-    let mut by_tier: HashMap<String, Vec<usize>> = HashMap::new();
-    for (idx, item) in items.iter().enumerate() {
-        by_tier.entry(item.tier.clone()).or_default().push(idx);
-    }
-    for indices in by_tier.values_mut() {
-        indices.sort_by(|&a, &b| items[b].score.cmp(&items[a].score));
-        let n = indices.len().max(1);
-        for (rank, &idx) in indices.iter().enumerate() {
-            let sc = items[idx].score;
-            let pct = rank as f64 / n as f64;
-            let letter = if items[idx].is_hard_trap || sc < 36 {
-                "D"
-            } else if sc >= 84 || (pct <= 0.08 && sc >= 76) {
-                "S+"
-            } else if sc >= 72 || (pct <= 0.22 && sc >= 66) {
-                "S"
-            } else if sc >= 60 || (pct <= 0.48 && sc >= 56) {
-                "A"
-            } else if sc >= 48 {
-                "B"
-            } else {
-                "C"
-            };
-            items[idx].letter_tier = letter.to_string();
-        }
+    // v0.64.0 Calibrated 1-100 scale:
+    // S+ = 85-99, S = 75-84, A = 65-74, B = 52-64, C = 38-51, D = 10-37 (hard traps always D)
+    for item in items.iter_mut() {
+        let sc = item.score;
+        let letter = if item.is_hard_trap || sc < 38 {
+            "D"
+        } else if sc >= 85 {
+            "S+"
+        } else if sc >= 75 {
+            "S"
+        } else if sc >= 65 {
+            "A"
+        } else if sc >= 52 {
+            "B"
+        } else {
+            "C"
+        };
+        item.letter_tier = letter.to_string();
     }
 }
 
@@ -423,9 +461,9 @@ pub fn rank_augments_rs(req: &RankAugmentsRequest) -> Vec<RankedAugmentScore> {
             + if is_fav { 6 } else { 0 };
 
         let final_score = if trap.is_hard_trap {
-            raw_score.clamp(12, 42)
+            raw_score.clamp(10, 37)
         } else {
-            raw_score.clamp(18, 99)
+            raw_score.clamp(20, 99)
         };
 
         // Strictly MAX 2 short, concrete Polish reasons per card

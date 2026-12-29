@@ -2,7 +2,9 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   getChampionById,
   resolveSelectedBuild,
-  getRankedAugments
+  getRankedAugments,
+  rankAugmentsAsyncRs,
+  subscribeRustRankCache
 } from './engine/recommender';
 import { analyzeLiveMatchState } from './engine/matchHelpers';
 import OverlayView from './components/OverlayView';
@@ -150,9 +152,32 @@ export default function OverlayRoot() {
     return analyzeLiveMatchState(roster, 0, selectedBuild)?.liveEnemyProfile || null;
   }, [overlayShouldMount, leagueStatus.liveRoster, selectedBuild]);
 
+  const [rustRankTick, setRustRankTick] = useState(0);
+
+  useEffect(() => subscribeRustRankCache(() => setRustRankTick((t) => t + 1)), []);
+
+  // Pre-warm native Rust ranking cache immediately on champion/build/picked/enemy changes
+  // so the Overlay ALWAYS displays the single source of truth from Rust with zero score jumping!
+  useEffect(() => {
+    if (!rustBridge.isDesktop || !champion?.id || !selectedBuild?.id) return;
+    const stage = Math.min(4, Math.max(1, (pickedAugmentIds?.length || 0) + 1));
+    rankAugmentsAsyncRs({
+      championId: champion.id,
+      buildId: selectedBuild.id,
+      pickedIds: pickedAugmentIds || [],
+      favoriteIds: currentChampFavIds || [],
+      enemyIds: enemyIds || [],
+      enemyContext: liveEnemyProfile || null,
+      stage,
+      personalChampAugments: {},
+      personalGlobalAugments: {}
+    });
+  }, [champion?.id, selectedBuild?.id, pickedAugmentIds, currentChampFavIds, enemyIds, liveEnemyProfile]);
+
   const rankedAugments = useMemo(
-    () =>
-      overlayShouldMount
+    () => {
+      void rustRankTick;
+      return overlayShouldMount
         ? getRankedAugments(
             champion,
             selectedBuild,
@@ -164,8 +189,10 @@ export default function OverlayRoot() {
             liveEnemyProfile,
             liveMayhemMeta
           )
-        : [],
+        : [];
+    },
     [
+      rustRankTick,
       overlayShouldMount,
       champion,
       selectedBuild,

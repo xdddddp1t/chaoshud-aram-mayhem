@@ -259,6 +259,13 @@ export function assignLetterTiers(list) {
 // Rust ranking cache: when running inside Tauri, `rankAugmentsAsyncRs` populates this cache
 // from `src-tauri/src/card_engine/scoring.rs` so UI gets native Rust scores with zero duplication.
 const RUST_RANK_CACHE = new Map();
+const RUST_RANK_LISTENERS = new Set();
+
+export function subscribeRustRankCache(listener) {
+  if (typeof listener !== 'function') return () => {};
+  RUST_RANK_LISTENERS.add(listener);
+  return () => RUST_RANK_LISTENERS.delete(listener);
+}
 
 export async function rankAugmentsAsyncRs(req) {
   if (!rustBridge.isDesktop || !req?.championId) return null;
@@ -267,6 +274,9 @@ export async function rankAugmentsAsyncRs(req) {
   if (Array.isArray(res) && res.length > 0) {
     RUST_RANK_CACHE.set(key, res);
     if (RUST_RANK_CACHE.size > 24) RUST_RANK_CACHE.delete(RUST_RANK_CACHE.keys().next().value);
+    for (const fn of RUST_RANK_LISTENERS) {
+      try { fn(key); } catch (_) {}
+    }
     return res;
   }
   return null;

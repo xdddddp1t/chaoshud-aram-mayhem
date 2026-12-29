@@ -144,8 +144,17 @@ pub fn evaluate_anti_trap(
     if prof.seals_ultimate && kit.ult_dependent && !kit.loves_back_to_basics {
         apply(-32, true, "Pułapka: blokuje kluczowego ulta");
     }
-    if prof.cripples_attack_speed && (kit.is_auto_attacker || build.id.contains("onhit") || build.id.contains("adc")) {
-        apply(-26, true, "Pułapka: blokuje prędkość ataku (AS)");
+    // Stat-converter cards (Purist AS->AH, ADAPt, EscAPADe, Mind to Matter) are never blindly trapped on enchanters/casters
+    let is_as_to_ah_converter = id == "purist_caster"
+        || name_l.contains("purist")
+        || has_tag(aug, "attack_speed_convert");
+
+    if prof.cripples_attack_speed
+        && !enchanter
+        && (kit.is_auto_attacker || build.id.contains("onhit") || build.id.contains("adc"))
+    {
+        let pen = if is_as_to_ah_converter { -18 } else { -26 };
+        apply(pen, !is_as_to_ah_converter, "Pułapka: blokuje prędkość ataku (AS)");
     }
 
     // 8. Conflicting / duplicate effects with already-picked cards

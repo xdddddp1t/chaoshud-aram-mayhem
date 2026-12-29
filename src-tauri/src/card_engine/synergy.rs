@@ -189,9 +189,13 @@ pub fn evaluate_synergies(
                 {
                     let b = combo.bonus.clamp(10, 26);
                     total_bonus += b;
+                    let label = match combo.why_pl.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                        Some(why) => format!("Combo z {} — {}", p_disp, why),
+                        None => format!("Combo z {}", p_disp),
+                    };
                     active.push(ActiveSynergy {
                         kind: "card".to_string(),
-                        label: format!("Combo z {}", p_disp),
+                        label,
                         partner_name: Some(p_disp.clone()),
                         bonus: b,
                     });

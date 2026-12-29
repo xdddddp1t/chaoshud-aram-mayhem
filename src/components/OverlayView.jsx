@@ -1330,37 +1330,7 @@ export default function OverlayView({
         </div>
       )}
 
-      {/* 1a. CLICK-THROUGH LIVE POWER-SPIKE ALERT ONLY AFTER MATCH STARTS (gameTime > 0, NO broken wipe banner!) */}
-      {matchLiveStarted && activeSlots.length < 2 && !tacticalOpen && activeSpikeAlert && (
-        <div
-          className="hud-live-alerts-stack"
-          style={popoverPositionStyle}
-        >
-          {activeSpikeAlert && (
-            <div className="hud-spike-pill">
-              {activeSpikeAlert.champIcon ? (
-                <img src={activeSpikeAlert.champIcon} alt="" className="hud-spike-ico" />
-              ) : (
-                <AlertTriangle size={14} color="#fbbf24" />
-              )}
-              <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                <span style={{ fontSize: 11.5, fontWeight: 700, color: '#fef08a' }}>
-                  ⚠ {activeSpikeAlert.message}
-                </span>
-                <span style={{ fontSize: 10.5, color: '#e4e4e7' }}>{activeSpikeAlert.sub}</span>
-              </div>
-              {activeSpikeAlert.counterItem && (
-                <img
-                  src={activeSpikeAlert.counterItem.icon}
-                  alt=""
-                  className="hud-spike-ico"
-                  style={{ borderColor: 'rgba(52, 211, 153, 0.6)' }}
-                />
-              )}
-            </div>
-          )}
-        </div>
-      )}
+      {/* v0.64.0: Top-left corner kept 100% clean — removed empty yellow ⚠ power-spike / wipe alert pills */}
 
       {/* 1b. QUICK TACTICAL ENEMY WEAKNESS OVERLAY (ALT+T — NEVER BLOCKS AUGMENT CARDS!) */}
       {tacticalOpen && activeSlots.length < 2 && (
@@ -1594,7 +1564,7 @@ export default function OverlayView({
                 transformOrigin: 'bottom center'
               }}
             >
-              {/* v0.63.0 Hextech Arcane: Large, crisp 14-16px typography + distinct #1 Hextech Gold highlight + discreet REROLL */}
+              {/* v0.64.0 Hextech Arcane: Clean non-overlapping header — NEVER shows #1 BIERZ and REROLL together! */}
               <div className="crest-inner" style={{ padding: '10px 13px' }}>
                 {(() => {
                   const verdict = getRerollVerdict(aug, activeSlots, rankedAugments, {
@@ -1609,18 +1579,28 @@ export default function OverlayView({
                       ? synObj
                       : synObj.label || ''
                     : '';
-                  const isReroll = verdict?.code === 'REROLL';
+                  const isReroll = !aug.isFavorite && verdict?.code === 'REROLL';
+                  const showBest = !isReroll && isBest;
 
                   return (
                     <>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
-                          <span className={`hextech-tier-pill ${isBest || aug.isFavorite ? 'is-best' : ''}`}>
-                            {aug.isFavorite ? `★ ULUB · ${tierLabel}` : isBest ? `★ #1 BIERZ · ${tierLabel}` : tierLabel}
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'nowrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexShrink: 0 }}>
+                          <span
+                            className={`hextech-tier-pill ${showBest || aug.isFavorite ? 'is-best' : ''}`}
+                            style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+                          >
+                            {aug.isFavorite ? `★ ULUB · ${tierLabel}` : showBest ? `★ #1 BIERZ · ${tierLabel}` : tierLabel}
                           </span>
-                          <span className="hextech-score-num">{aug.score}/100</span>
+                          <span className="hextech-score-num" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
+                            {aug.score}/100
+                          </span>
                         </div>
-                        {isReroll && <span className="hextech-reroll-tag">↻ REROLL</span>}
+                        {isReroll && (
+                          <span className="hextech-reroll-tag" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
+                            ↻ REROLL
+                          </span>
+                        )}
                       </div>
 
                       {synText && (

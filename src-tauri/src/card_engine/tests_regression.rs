@@ -209,3 +209,85 @@ fn regression_augment_adapted_items_for_quests() {
         assert!(recs.iter().any(|r| r.item_key == "heartsteel"));
     }
 }
+
+#[test]
+fn regression_soraka_enchanter_purist_caster_is_viable() {
+    let req = base_req("Soraka", "enchanter");
+    let ranked = rank_augments_rs(&req);
+    let purist = ranked
+        .iter()
+        .find(|c| c.id == "purist_caster")
+        .expect("purist_caster must exist in dataset");
+    assert!(
+        !purist.is_hard_trap,
+        "Purysta — mag must NEVER be a hard trap on Soraka Enchanter (Sword of Blossoming Dawn / Ardent AS->AH)"
+    );
+    assert!(
+        purist.score >= 68,
+        "Soraka + Purysta must score >= 68 (got {}, tier {})",
+        purist.score,
+        purist.letter_tier
+    );
+}
+
+#[test]
+fn regression_zyra_cruelty_beats_biggest_snowball() {
+    let req = base_req("Zyra", "ap_burn");
+    let ranked = rank_augments_rs(&req);
+    let cruelty = ranked
+        .iter()
+        .find(|c| c.id == "cruelty")
+        .expect("cruelty must exist");
+    let snowball = ranked
+        .iter()
+        .find(|c| c.id == "biggest_snowball_ever")
+        .expect("biggest_snowball_ever must exist");
+    assert!(
+        cruelty.score >= snowball.score + 12,
+        "Zyra + Okrucieństwo ({}) must decisively beat Największa Śnieżka na Świecie ({})",
+        cruelty.score,
+        snowball.score
+    );
+}
+
+#[test]
+fn regression_zyra_upgrade_stormsurge_is_s_tier() {
+    let req = base_req("Zyra", "ap_burn");
+    let ranked = rank_augments_rs(&req);
+    let storm = ranked
+        .iter()
+        .find(|c| c.id == "upgrade_stormsurge")
+        .expect("upgrade_stormsurge must exist");
+    assert!(
+        storm.score >= 75,
+        "Zyra + Ulepsz Przepływ Burzy must score >= 75 (got {}, tier {})",
+        storm.score,
+        storm.letter_tier
+    );
+    assert!(
+        storm.letter_tier == "S" || storm.letter_tier == "S+",
+        "Zyra + Ulepsz Przepływ Burzy must be S or S+ (got {})",
+        storm.letter_tier
+    );
+}
+
+#[test]
+fn regression_infernal_conduit_and_erosion_combo_has_polish_why() {
+    let mut req = base_req("Brand", "ap_burn");
+    req.picked_ids = vec!["infernal_conduit".into()];
+    let ranked = rank_augments_rs(&req);
+    let erosion = ranked
+        .iter()
+        .find(|c| c.id == "erosion")
+        .expect("erosion must exist");
+    let card_syn = erosion
+        .active_synergies
+        .iter()
+        .find(|s| s.kind == "card")
+        .expect("Piekielny Przewodnik + Erozja must trigger active card-to-card synergy");
+    assert!(
+        card_syn.label.contains("—") && card_syn.label.len() > 25,
+        "Combo synergy label must include 1-sentence Polish why (got: {})",
+        card_syn.label
+    );
+}

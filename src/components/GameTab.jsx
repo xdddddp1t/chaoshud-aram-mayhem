@@ -1362,7 +1362,7 @@ const GameTab = React.memo(function GameTab({
                             ) : (
                               <Plus size={16} />
                             )}
-                            <span className="live-aug-lv">{isBonus ? '+5' : reqLv}</span>
+                            <span className="live-aug-lv">{reqLv}</span>
                           </button>
                         );
                       });

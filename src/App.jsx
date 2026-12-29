@@ -866,7 +866,7 @@ export default function App() {
       rustBridge.loadFavorites().then((p) => p && setFavoritesByChamp(p.favorites || {}));
       rustBridge.loadMatchHistory().then((arr) => {
         if (!Array.isArray(arr)) return;
-        const cleaned = normalizeAndDedupeHistory(arr, 80);
+        const cleaned = dedupeSessionMatches(arr, 60);
         setMatchHistory(cleaned);
         if (cleaned.length !== arr.length) {
           rustBridge.saveMatchHistory(cleaned);

@@ -142,14 +142,19 @@ export function getNextBuyRecommendation(selectedBuild, playerItemIds = [], curr
   for (const k of selectedBuild.situational || []) pushItem(getItem(k), 'Sytuacyjny', 'Domknięcie buildu');
 
   const next = queue[0] || null;
+  const missingGold = next ? Math.max(0, next.cost - gold) : 0;
+  const canAfford = Boolean(next?.canAfford);
   return {
     nextItem: next?.item || null,
     slotLabel: next?.slotLabel || 'Pełny build',
     reason: next?.reason || '',
     urgent: Boolean(next?.urgent),
+    gold,
     currentGold: gold,
-    missingGold: next ? Math.max(0, next.cost - gold) : 0,
-    canAfford: Boolean(next?.canAfford),
+    goldMissing: missingGold,
+    missingGold,
+    canAffordNow: canAfford,
+    canAfford,
     hasTier2Boots,
     upcoming: queue.slice(0, 4)
   };

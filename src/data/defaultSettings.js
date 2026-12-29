@@ -26,6 +26,7 @@ export const DEFAULT_SETTINGS = {
   qwerCalV681: true,
   qwerCalV69: true,
   qwerCalV691: true,
+  skillBarCache: {},
   skillHudBottomPct: 12.2,
   showLevelProgressHud: true,
   showHealthRelicTimer: true,

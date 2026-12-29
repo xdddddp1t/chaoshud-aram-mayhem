@@ -67,8 +67,8 @@ use rso::open_allowed_external_url;
 use scanner::{
     create_cached_ocr_engine, find_lol_game_window, get_cursor_normalized, get_primary_screen_rect,
     is_left_alt_down, is_left_mouse_down, is_lol_or_overlay_foreground, is_right_mouse_down,
-    poll_left_alt_hotkeys_mask, scan_cards_fast, scan_tooltip_near_cursor,
-    scan_xp_arc_pct, ScanResult, ScannedTextCluster,
+    poll_left_alt_hotkeys_mask, scan_cards_fast, scan_skill_bar, scan_tooltip_near_cursor,
+    scan_xp_arc_pct, DetectedSkillBar, ScanResult, ScannedTextCluster,
     WindowRect,
 };
 use serde::{Deserialize, Serialize};
@@ -192,6 +192,8 @@ struct SharedState {
     card_hover_hold_until: Mutex<Option<Instant>>,
     hover_sync_until: Mutex<Option<Instant>>,
     force_rescan: AtomicBool,
+    skill_bar_vision_lock: Mutex<Option<DetectedSkillBar>>,
+    skill_bar_lock_reset: AtomicBool,
     auto_accept_match: Mutex<bool>,
     auto_pick_favorites: Mutex<bool>,
     auto_pick_done_in_lobby: Mutex<bool>,
@@ -728,6 +730,16 @@ fn notify_overlay_ready(app: AppHandle, state: State<SharedState>) {
     let _ = app.emit_to("overlay", "league:update", lg);
     let ov = state.overlay.lock().unwrap().clone();
     let _ = app.emit_to("overlay", "overlay:status", ov);
+    if let Some(lock) = state.skill_bar_vision_lock.lock().unwrap().clone() {
+        let _ = app.emit_to("overlay", "hud:skill_bar_lock", lock);
+    }
+}
+
+#[tauri::command]
+fn reset_skill_bar_lock(app: AppHandle, state: State<SharedState>) {
+    *state.skill_bar_vision_lock.lock().unwrap() = None;
+    state.skill_bar_lock_reset.store(true, Ordering::SeqCst);
+    let _ = app.emit("hud:skill_bar_lock", Option::<DetectedSkillBar>::None);
 }
 
 #[tauri::command]
@@ -1565,6 +1577,8 @@ fn main() {
             card_hover_hold_until: Mutex::new(None),
             hover_sync_until: Mutex::new(None),
             force_rescan: AtomicBool::new(false),
+            skill_bar_vision_lock: Mutex::new(None),
+            skill_bar_lock_reset: AtomicBool::new(false),
             auto_accept_match: Mutex::new(boot_auto_accept),
             auto_pick_favorites: Mutex::new(boot_auto_pick),
             auto_pick_done_in_lobby: Mutex::new(false),
@@ -1855,6 +1869,11 @@ fn main() {
                 let mut xp_buf: Vec<u8> = Vec::new();
                 let mut last_xp_scan_at = Instant::now() - Duration::from_secs(5);
                 let mut last_xp_emitted: Option<u8> = None;
+                let mut skill_buf: Vec<u8> = Vec::new();
+                let mut last_skill_scan_at = Instant::now() - Duration::from_secs(5);
+                let mut skill_lock_rect: Option<WindowRect> = None;
+                let mut skill_lock_pending: Option<DetectedSkillBar> = None;
+                let mut skill_lock_locked: Option<DetectedSkillBar> = None;
                 let mut cached_hud_cfg = read_lol_hud_config();
                 let mut last_scale_refresh_at = Instant::now();
 
@@ -1967,6 +1986,70 @@ fn main() {
                             last_xp_emitted = None;
                             xp_buf = Vec::new();
                             let _ = app_scanner.emit("hud:xp_pct", Option::<u8>::None);
+                        }
+                    }
+
+                    // Auto Vision-Lock QWER: runs at most every 450ms ONLY while in-game, unspent > 0, and unlocked!
+                    // Requires 2 consecutive matching frames (<= 2px tolerance), then locks for the whole match (0.00% CPU!).
+                    if state.skill_bar_lock_reset.swap(false, Ordering::SeqCst) {
+                        skill_lock_rect = None;
+                        skill_lock_pending = None;
+                        skill_lock_locked = None;
+                    }
+                    if skill_lock_rect.is_some() && skill_lock_rect != Some(rect) {
+                        skill_lock_rect = Some(rect);
+                        skill_lock_pending = None;
+                        skill_lock_locked = None;
+                        *state.skill_bar_vision_lock.lock().unwrap() = None;
+                        let _ = app_scanner.emit("hud:skill_bar_lock", Option::<DetectedSkillBar>::None);
+                    }
+                    if last_skill_scan_at.elapsed() >= Duration::from_millis(450) {
+                        last_skill_scan_at = Instant::now();
+                        let (in_game_now, unspent_pts) = {
+                            let lg = state.league.lock().unwrap();
+                            let spent = lg.live_abilities.q
+                                + lg.live_abilities.w
+                                + lg.live_abilities.e
+                                + lg.live_abilities.r;
+                            (
+                                lg.phase == "in_game",
+                                lg.live_abilities.level.saturating_sub(spent),
+                            )
+                        };
+                        if !in_game_now {
+                            if skill_lock_locked.is_some() || skill_lock_pending.is_some() {
+                                skill_lock_rect = None;
+                                skill_lock_pending = None;
+                                skill_lock_locked = None;
+                                skill_buf = Vec::new();
+                                *state.skill_bar_vision_lock.lock().unwrap() = None;
+                                let _ = app_scanner
+                                    .emit("hud:skill_bar_lock", Option::<DetectedSkillBar>::None);
+                            }
+                        } else if is_vis && unspent_pts > 0 && skill_lock_locked.is_none() {
+                            skill_lock_rect = Some(rect);
+                            if let Some(mut det) = scan_skill_bar(&rect, &mut skill_buf) {
+                                let gs_pct = (cached_hud_cfg.global_scale * 100.0)
+                                    .round()
+                                    .clamp(0.0, 100.0) as u8;
+                                det.global_scale_pct = Some(gs_pct);
+                                if let Some(ref prev) = skill_lock_pending {
+                                    if prev.matches_close(&det, 2.0) {
+                                        skill_lock_locked = Some(det.clone());
+                                        skill_lock_pending = None;
+                                        skill_buf = Vec::new();
+                                        *state.skill_bar_vision_lock.lock().unwrap() =
+                                            Some(det.clone());
+                                        let _ = app_scanner.emit("hud:skill_bar_lock", det);
+                                    } else {
+                                        skill_lock_pending = Some(det);
+                                    }
+                                } else {
+                                    skill_lock_pending = Some(det);
+                                }
+                            } else {
+                                skill_lock_pending = None;
+                            }
                         }
                     }
 
@@ -2400,6 +2483,7 @@ fn main() {
             import_favorites,
             overlay_update_settings,
             notify_overlay_ready,
+            reset_skill_bar_lock,
             focus_main_window,
             get_online_friends,
             create_mayhem_lobby,

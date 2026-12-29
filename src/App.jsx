@@ -1046,6 +1046,26 @@ export default function App() {
         setLiveXpPct(typeof pct === 'number' ? pct : null);
       });
 
+      const offSkillBarLock = rustBridge.onSkillBarLock((lock) => {
+        if (!lock || !lock.fullW || !lock.fullH || !Number.isFinite(lock.centerXPct)) return;
+        const gsPct = Number.isFinite(lock.globalScalePct) ? Math.round(lock.globalScalePct) : 50;
+        const cacheKey = `${Math.round(lock.fullW)}x${Math.round(lock.fullH)}_gs${gsPct}`;
+        const cur = settingsRef.current || DEFAULT_SETTINGS;
+        const prevCache = cur.skillBarCache && typeof cur.skillBarCache === 'object' ? cur.skillBarCache : {};
+        updateSettings({
+          ...cur,
+          skillBarCache: {
+            ...prevCache,
+            [cacheKey]: {
+              centerXPct: lock.centerXPct,
+              bottomPct: lock.bottomPct,
+              slotVh: lock.slotVh,
+              gapVh: lock.gapVh
+            }
+          }
+        });
+      });
+
       return () => {
         offOverlay && offOverlay();
         offLeague && offLeague();
@@ -1058,6 +1078,7 @@ export default function App() {
         offHoverStatus && offHoverStatus();
         offHoverLines && offHoverLines();
         offLiveXp && offLiveXp();
+        offSkillBarLock && offSkillBarLock();
       };
     } else {
       try {

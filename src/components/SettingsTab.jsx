@@ -748,6 +748,7 @@ function SettingsTab({
                         };
                       }
                     } catch (_) {}
+                    rustBridge.resetSkillBarLock();
                     onUpdateSettings({
                       ...settings,
                       hudScale: 100,
@@ -755,6 +756,7 @@ function SettingsTab({
                       autoCalibrateSkillHud: true,
                       skillOverlayStyle: 'slot_border',
                       ...calPatch,
+                      skillBarCache: {},
                       skillNudgeXPct: 0,
                       skillNudgeYPct: 0,
                       skillNudgeScale: 0

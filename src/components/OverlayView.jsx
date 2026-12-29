@@ -89,6 +89,7 @@ export default function OverlayView({
   onTogglePick,
   onToggleFavorite,
   overlayStatus,
+  visionLock = null,
   settings = DEFAULT_SETTINGS
 }) {
   const [scannedSlots, setScannedSlots] = useState([]);
@@ -846,12 +847,43 @@ export default function OverlayView({
   const nudgeY = cfg.skillNudgeYPct ?? 0;
   const effectiveScalePct = Number(Math.max(60, Math.min(165, baseSlotScale + nudgeScale)).toFixed(1));
   const slotScale = effectiveScalePct / 100;
-  const slotSizeVh = Number((QWER_BASE_SLOT_VH * slotScale).toFixed(3));
-  const slotGapVh = Number((QWER_BASE_GAP_VH * slotScale).toFixed(3));
+  const cachedSkillBar = useMemo(() => {
+    const cache = cfg.skillBarCache;
+    if (!cache || typeof cache !== 'object') return null;
+    const vw = typeof window !== 'undefined' ? Math.round(window.innerWidth || 0) : 0;
+    const vh = typeof window !== 'undefined' ? Math.round(window.innerHeight || 0) : 0;
+    const gsPct = Math.round(((Math.max(70, Math.min(145, baseSlotScale)) / 100) * 0.825 - 0.65) / 0.35 * 100);
+    if (vw >= 640 && vh >= 480) {
+      const exact = cache[`${vw}x${vh}_gs${gsPct}`];
+      if (exact && Number.isFinite(exact.centerXPct) && Number.isFinite(exact.slotVh)) return exact;
+      const near = Object.entries(cache).find(([k, v]) => {
+        if (!v || !Number.isFinite(v.centerXPct) || !Number.isFinite(v.slotVh)) return false;
+        const m = /^(\d+)x(\d+)_gs(\d+)$/.exec(k);
+        return m && Number(m[1]) === vw && Number(m[2]) === vh && Math.abs(Number(m[3]) - gsPct) <= 2;
+      });
+      if (near) return near[1];
+    }
+    return null;
+  }, [cfg.skillBarCache, baseSlotScale]);
+
+  const activeLock =
+    visionLock &&
+    Number.isFinite(visionLock.centerXPct) &&
+    Number.isFinite(visionLock.bottomPct) &&
+    Number.isFinite(visionLock.slotVh) &&
+    Number.isFinite(visionLock.gapVh)
+      ? visionLock
+      : cachedSkillBar;
+
+  const baseSlotSizeVh = activeLock ? Number(activeLock.slotVh) : QWER_BASE_SLOT_VH * slotScale;
+  const baseSlotGapVh = activeLock ? Number(activeLock.gapVh) : QWER_BASE_GAP_VH * slotScale;
+  const nudgeFactor = activeLock && baseSlotScale > 0 ? effectiveScalePct / baseSlotScale : 1;
+  const slotSizeVh = Number((baseSlotSizeVh * nudgeFactor).toFixed(3));
+  const slotGapVh = Number((baseSlotGapVh * nudgeFactor).toFixed(3));
   const crestOffsetX = Number(cfg.crestOffsetXPct ?? 0);
   const crestBottomVal = Number(cfg.crestBottomPct ?? 82.6);
-  const slotCenterX = Number(((cfg.skillSlotCenterXPct ?? 45.48) + nudgeX).toFixed(2));
-  const slotBottom = Number(((cfg.skillSlotBottomPct ?? 5.58) + nudgeY).toFixed(2));
+  const slotCenterX = Number((((activeLock ? activeLock.centerXPct : cfg.skillSlotCenterXPct) ?? 45.48) + nudgeX).toFixed(2));
+  const slotBottom = Number((((activeLock ? activeLock.bottomPct : cfg.skillSlotBottomPct) ?? 5.58) + nudgeY).toFixed(2));
 
   // Allow exiting Tryb Edycji HUD immediately via Escape key
   useEffect(() => {
@@ -1155,12 +1187,14 @@ export default function OverlayView({
                   };
                 }
               } catch (_) {}
+              rustBridge.resetSkillBarLock();
               commitHudPatch({
                 crestBottomPct: DEFAULT_SETTINGS.crestBottomPct,
                 crestOffsetXPct: 0,
                 hudScale: 100,
                 autoCalibrateSkillHud: true,
                 ...calPatch,
+                skillBarCache: {},
                 skillNudgeXPct: 0,
                 skillNudgeYPct: 0,
                 skillNudgeScale: 0,

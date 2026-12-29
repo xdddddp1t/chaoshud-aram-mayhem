@@ -1784,6 +1784,594 @@ pub fn read_xp_pct_from_patch(
     Some(pct)
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DetectedSkillBar {
+    pub center_x_pct: f64,
+    pub bottom_pct: f64,
+    pub slot_vh: f64,
+    pub gap_vh: f64,
+    pub full_w: u32,
+    pub full_h: u32,
+    pub button_count: u8,
+    pub global_scale_pct: Option<u8>,
+}
+
+impl DetectedSkillBar {
+    pub fn matches_close(&self, other: &Self, tol_px: f64) -> bool {
+        if self.full_w != other.full_w || self.full_h != other.full_h || self.full_w == 0 || self.full_h == 0 {
+            return false;
+        }
+        let fw = self.full_w as f64;
+        let fh = self.full_h as f64;
+        let dcx = (self.center_x_pct - other.center_x_pct).abs() / 100.0 * fw;
+        let dbot = (self.bottom_pct - other.bottom_pct).abs() / 100.0 * fh;
+        let dslot = (self.slot_vh - other.slot_vh).abs() / 100.0 * fh;
+        let dgap = (self.gap_vh - other.gap_vh).abs() / 100.0 * fh;
+        dcx <= tol_px && dbot <= tol_px && dslot <= tol_px && dgap <= tol_px
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct SkillBtnCluster {
+    x0: u32,
+    x1: u32,
+    y0: u32,
+    y1: u32,
+    gold_px: u32,
+    teal_px: u32,
+}
+
+impl SkillBtnCluster {
+    fn center_x(&self) -> f64 {
+        (self.x0 as f64 + self.x1 as f64) * 0.5
+    }
+    fn width(&self) -> u32 {
+        self.x1.saturating_sub(self.x0) + 1
+    }
+    fn height(&self) -> u32 {
+        self.y1.saturating_sub(self.y0) + 1
+    }
+}
+
+#[inline]
+fn is_hp_bar_pixel(r: u8, g: u8, b: u8) -> bool {
+    let green = g > 110 && (g as i32) > (r as i32) + 35 && (g as i32) > (b as i32) + 45;
+    let colorblind_yellow = r > 150 && g > 140 && b < 60;
+    green || colorblind_yellow
+}
+
+#[inline]
+fn is_levelup_gold_pixel(r: u8, g: u8, b: u8) -> bool {
+    r > 170 && g > 135 && b < 105 && (r as i32) - (b as i32) > 75 && (g as i32) - (b as i32) > 55
+}
+
+#[inline]
+fn is_levelup_teal_pixel(r: u8, g: u8, b: u8) -> bool {
+    g > 70 && b > 70 && r < 70 && (g as i32) - (r as i32) > 20
+}
+
+fn find_hp_bar_anchor(
+    rgba: &[u8],
+    w: u32,
+    h: u32,
+    full_w: u32,
+    full_h: u32,
+    roi_x: u32,
+    roi_y: u32,
+) -> Option<(f64, f64, f64)> {
+    let min_global_y = (full_h as f64 * 0.935).floor() as u32;
+    let max_global_y = (full_h as f64 * 0.992).ceil() as u32;
+    let eq_w = (full_h as f64 * (16.0 / 9.0)).min(full_w as f64);
+    let min_bar_w = (eq_w * 0.09).round().max(32.0) as u32;
+    let max_bar_w = (eq_w * 0.28).round().max(min_bar_w as f64 + 16.0) as u32;
+    let bridge_gap = ((eq_w / 70.0).round() as u32).max(6);
+
+    #[derive(Clone, Copy)]
+    struct RowSeg {
+        y: u32,
+        x0: u32,
+        x1: u32,
+        hp_px: u32,
+    }
+
+    let mut row_segs: Vec<RowSeg> = Vec::new();
+    for ly in 0..h {
+        let gy = roi_y + ly;
+        if gy < min_global_y || gy > max_global_y {
+            continue;
+        }
+        let row_off = (ly as usize) * (w as usize) * 4;
+        let mut best: Option<RowSeg> = None;
+        let mut cur_start: Option<u32> = None;
+        let mut cur_last: u32 = 0;
+        let mut cur_px: u32 = 0;
+
+        for lx in 0..w {
+            let idx = row_off + (lx as usize) * 4;
+            let hit = is_hp_bar_pixel(rgba[idx], rgba[idx + 1], rgba[idx + 2]);
+            if hit {
+                if let Some(s) = cur_start {
+                    if lx - cur_last <= bridge_gap {
+                        cur_last = lx;
+                        cur_px += 1;
+                    } else {
+                        let seg_w = cur_last - s + 1;
+                        if seg_w >= min_bar_w
+                            && seg_w <= max_bar_w
+                            && (cur_px as f64) / (seg_w as f64) >= 0.42
+                            && best.map(|b| cur_px > b.hp_px).unwrap_or(true)
+                        {
+                            best = Some(RowSeg { y: ly, x0: s, x1: cur_last, hp_px: cur_px });
+                        }
+                        cur_start = Some(lx);
+                        cur_last = lx;
+                        cur_px = 1;
+                    }
+                } else {
+                    cur_start = Some(lx);
+                    cur_last = lx;
+                    cur_px = 1;
+                }
+            }
+        }
+        if let Some(s) = cur_start {
+            let seg_w = cur_last - s + 1;
+            if seg_w >= min_bar_w
+                && seg_w <= max_bar_w
+                && (cur_px as f64) / (seg_w as f64) >= 0.42
+                && best.map(|b| cur_px > b.hp_px).unwrap_or(true)
+            {
+                best = Some(RowSeg { y: ly, x0: s, x1: cur_last, hp_px: cur_px });
+            }
+        }
+        if let Some(seg) = best {
+            row_segs.push(seg);
+        }
+    }
+
+    if row_segs.len() < 3 {
+        return None;
+    }
+
+    let mut best_band: Vec<RowSeg> = Vec::new();
+    let mut cur_band: Vec<RowSeg> = Vec::new();
+    for seg in row_segs {
+        if let Some(prev) = cur_band.last() {
+            let overlap = seg.x1 >= prev.x0 && prev.x1 >= seg.x0;
+            if seg.y <= prev.y + 1 && overlap {
+                cur_band.push(seg);
+            } else {
+                if cur_band.len() >= 3
+                    && cur_band.iter().map(|s| s.hp_px).sum::<u32>()
+                        > best_band.iter().map(|s| s.hp_px).sum::<u32>()
+                {
+                    best_band = cur_band.clone();
+                }
+                cur_band.clear();
+                cur_band.push(seg);
+            }
+        } else {
+            cur_band.push(seg);
+        }
+    }
+    if cur_band.len() >= 3
+        && cur_band.iter().map(|s| s.hp_px).sum::<u32>()
+            > best_band.iter().map(|s| s.hp_px).sum::<u32>()
+    {
+        best_band = cur_band;
+    }
+    if best_band.len() < 3 {
+        return None;
+    }
+
+    let hp_left = roi_x as f64 + best_band.iter().map(|s| s.x0).min().unwrap_or(0) as f64;
+    let hp_right = roi_x as f64 + best_band.iter().map(|s| s.x1).max().unwrap_or(0) as f64 + 1.0;
+    let hp_top_y = roi_y as f64 + best_band.first().unwrap().y as f64;
+    Some((hp_left, hp_right, hp_top_y))
+}
+
+#[derive(Debug, Clone, Copy)]
+struct HudFrameGeom {
+    w: u32,
+    full_w: u32,
+    full_h: u32,
+    roi_x: u32,
+    roi_y: u32,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct SearchBand {
+    x_start: u32,
+    x_end: u32,
+    y_start: u32,
+    y_end: u32,
+}
+
+fn build_btn_clusters(
+    rgba: &[u8],
+    geom: HudFrameGeom,
+    band: SearchBand,
+    require_teal: bool,
+) -> Vec<SkillBtnCluster> {
+    let w = geom.w;
+    let (x_start, x_end, y_start, y_end) = (band.x_start, band.x_end, band.y_start, band.y_end);
+    let span_x = (x_end.saturating_sub(x_start) + 1) as usize;
+    let mut col_gold = vec![0u32; span_x];
+    let mut col_teal = vec![0u32; span_x];
+
+    for ly in y_start..=y_end {
+        let row_off = (ly as usize) * (w as usize) * 4;
+        for lx in x_start..=x_end {
+            let idx = row_off + (lx as usize) * 4;
+            let (r, g, b) = (rgba[idx], rgba[idx + 1], rgba[idx + 2]);
+            let ci = (lx - x_start) as usize;
+            if is_levelup_gold_pixel(r, g, b) {
+                col_gold[ci] += 1;
+            }
+            if is_levelup_teal_pixel(r, g, b) {
+                col_teal[ci] += 1;
+            }
+        }
+    }
+
+    let active: Vec<bool> = (0..span_x)
+        .map(|i| {
+            if require_teal {
+                col_teal[i] >= 2 || col_gold[i] >= 2
+            } else {
+                col_gold[i] >= 1
+            }
+        })
+        .collect();
+
+    let eq_w = (geom.full_h as f64 * (16.0 / 9.0)).min(geom.full_w as f64);
+    let min_btn_w = (eq_w * 0.008).floor().max(5.0) as u32;
+    let max_btn_w = (eq_w * 0.045).ceil().max(18.0) as u32;
+    let mut out = Vec::new();
+    let mut i = 0usize;
+    while i < span_x {
+        if !active[i] {
+            i += 1;
+            continue;
+        }
+        let s = i;
+        let mut last = i;
+        let mut gap = 0usize;
+        i += 1;
+        while i < span_x {
+            if active[i] {
+                last = i;
+                gap = 0;
+            } else {
+                gap += 1;
+                if gap > 2 {
+                    break;
+                }
+            }
+            i += 1;
+        }
+        let x0 = x_start + s as u32;
+        let x1 = x_start + last as u32;
+        let bw = x1 - x0 + 1;
+        if bw < min_btn_w || bw > max_btn_w {
+            continue;
+        }
+        // Anchor vertical span around the densest gold chevron row so a teal spell icon below
+        // (separated by >= 2 dark gap rows) never bleeds into the level-up button bounds!
+        let span_y = (y_end - y_start + 1) as usize;
+        let mut row_gs = vec![0u32; span_y];
+        let mut row_ts = vec![0u32; span_y];
+        for (ri, ly) in (y_start..=y_end).enumerate() {
+            let row_off = (ly as usize) * (w as usize) * 4;
+            for lx in x0..=x1 {
+                let idx = row_off + (lx as usize) * 4;
+                let (r, g, b) = (rgba[idx], rgba[idx + 1], rgba[idx + 2]);
+                if is_levelup_gold_pixel(r, g, b) {
+                    row_gs[ri] += 1;
+                }
+                if is_levelup_teal_pixel(r, g, b) {
+                    row_ts[ri] += 1;
+                }
+            }
+        }
+        let (peak_ri, &peak_g) = match row_gs.iter().enumerate().max_by_key(|(_, &v)| v) {
+            Some(p) if *p.1 > 0 => p,
+            _ => continue,
+        };
+        let _ = peak_g;
+        let is_row_hit = |ri: usize| -> bool {
+            if require_teal { row_ts[ri] >= 2 || row_gs[ri] >= 2 } else { row_gs[ri] >= 1 }
+        };
+        let mut r0 = peak_ri;
+        let mut gap_up = 0usize;
+        let mut ri = peak_ri;
+        while ri > 0 {
+            ri -= 1;
+            if is_row_hit(ri) {
+                r0 = ri;
+                gap_up = 0;
+            } else {
+                gap_up += 1;
+                if gap_up >= 2 {
+                    break;
+                }
+            }
+        }
+        let mut r1 = peak_ri;
+        let mut gap_dn = 0usize;
+        let mut ri = peak_ri + 1;
+        while ri < span_y {
+            if is_row_hit(ri) {
+                r1 = ri;
+                gap_dn = 0;
+            } else {
+                gap_dn += 1;
+                if gap_dn >= 2 {
+                    break;
+                }
+            }
+            ri += 1;
+        }
+        let y0 = y_start + r0 as u32;
+        let y1 = y_start + r1 as u32;
+        let gold_px: u32 = row_gs[r0..=r1].iter().sum();
+        let teal_px: u32 = row_ts[r0..=r1].iter().sum();
+        let ok = if require_teal {
+            gold_px >= 4 && teal_px >= 8
+        } else {
+            gold_px >= 6
+        };
+        if ok {
+            out.push(SkillBtnCluster { x0, x1, y0, y1, gold_px, teal_px });
+        }
+    }
+    out
+}
+
+fn solve_geometry_from_clusters(
+    btns: &[SkillBtnCluster],
+    hp_right: f64,
+    hp_top_y: f64,
+    geom: HudFrameGeom,
+    allow_two_teal: bool,
+) -> Option<DetectedSkillBar> {
+    let (full_w, full_h, roi_x, roi_y) = (geom.full_w, geom.full_h, geom.roi_x, geom.roi_y);
+    let fw = full_w as f64;
+    let fh = full_h as f64;
+    let eq_w = (fh * (16.0 / 9.0)).min(fw);
+    let min_pitch = eq_w * 0.015;
+    let max_pitch = eq_w * 0.055;
+
+    // Helper checks uniform horizontal pitch + vertical alignment
+    let try_group = |group: &[SkillBtnCluster]| -> Option<(f64, f64, f64, f64, u8)> {
+        let n = group.len();
+        let centers: Vec<f64> = group.iter().map(|b| roi_x as f64 + b.center_x()).collect();
+        let min_y1 = group.iter().map(|b| b.y1).min()?;
+        let max_y1 = group.iter().map(|b| b.y1).max()?;
+        if max_y1 - min_y1 > 4 {
+            return None;
+        }
+        let avg_bot = group.iter().map(|b| b.y1 as f64).sum::<f64>() / n as f64;
+        let avg_h = group.iter().map(|b| b.height() as f64).sum::<f64>() / n as f64;
+        let btn_bottom_global = roi_y as f64 + avg_bot;
+
+        if n == 4 {
+            let pitch = (centers[3] - centers[0]) / 3.0;
+            if pitch < min_pitch || pitch > max_pitch {
+                return None;
+            }
+            let tol = (0.08 * pitch).max(3.0);
+            for i in 0..3 {
+                if ((centers[i + 1] - centers[i]) - pitch).abs() > tol {
+                    return None;
+                }
+            }
+            let center_x = (centers[0] + centers[3]) * 0.5;
+            return Some((center_x, pitch, btn_bottom_global, avg_h, 4));
+        }
+        if n == 3 {
+            let pitch = (centers[2] - centers[0]) * 0.5;
+            if pitch < min_pitch || pitch > max_pitch {
+                return None;
+            }
+            let tol = (0.08 * pitch).max(3.0);
+            if ((centers[1] - centers[0]) - (centers[2] - centers[1])).abs() > tol {
+                return None;
+            }
+            let center_x = centers[0] + 1.5 * pitch;
+            return Some((center_x, pitch, btn_bottom_global, avg_h, 3));
+        }
+        if n == 2 && allow_two_teal {
+            if !group.iter().all(|b| b.gold_px >= 8 && b.teal_px >= 25) {
+                return None;
+            }
+            if (group[0].width() as i32 - group[1].width() as i32).abs() > 2
+                || (group[0].height() as i32 - group[1].height() as i32).abs() > 2
+            {
+                return None;
+            }
+            let pitch = centers[1] - centers[0];
+            if pitch < min_pitch || pitch > max_pitch {
+                return None;
+            }
+            let right_dist = (hp_right - centers[1]) / pitch;
+            let center_x = if right_dist >= 3.6 {
+                centers[0] + 1.5 * pitch // (Q, W)
+            } else if right_dist >= 2.5 {
+                centers[0] + 0.5 * pitch // (W, E)
+            } else if right_dist >= 1.5 {
+                centers[0] - 0.5 * pitch // (E, R)
+            } else {
+                return None;
+            };
+            return Some((center_x, pitch, btn_bottom_global, avg_h, 2));
+        }
+        None
+    };
+
+    let solved = if btns.len() >= 4 {
+        btns.windows(4).find_map(try_group)
+    } else {
+        None
+    }
+    .or_else(|| {
+        if btns.len() >= 3 {
+            btns.windows(3).find_map(try_group)
+        } else {
+            None
+        }
+    })
+    .or_else(|| {
+        if allow_two_teal {
+            let strong: Vec<SkillBtnCluster> = btns
+                .iter()
+                .copied()
+                .filter(|b| {
+                    b.gold_px >= 8
+                        && b.teal_px >= 25
+                        && (b.height() as f64) <= (b.width() as f64) * 1.8
+                })
+                .collect();
+            if strong.len() >= 2 {
+                strong.windows(2).find_map(try_group)
+            } else {
+                None
+            }
+        } else {
+            None
+        }
+    })?;
+
+    let (center_x, pitch, btn_bottom_global, avg_btn_h, button_count) = solved;
+    let slot_px = pitch * 0.917;
+    let gap_px = pitch - slot_px;
+
+    let mut icon_top_y = if avg_btn_h >= 0.45 * pitch {
+        btn_bottom_global + 0.125 * pitch
+    } else {
+        hp_top_y - 0.333 * pitch - slot_px
+    };
+    let max_bottom_y = hp_top_y - 0.29 * pitch;
+    let mut icon_bottom_y = icon_top_y + slot_px;
+    if icon_bottom_y > max_bottom_y {
+        icon_bottom_y = max_bottom_y;
+        icon_top_y = icon_bottom_y - slot_px;
+    }
+
+    if icon_top_y < fh * 0.80 || icon_bottom_y >= hp_top_y - 1.5 {
+        return None;
+    }
+
+    let center_x_pct = ((center_x / fw) * 100.0 * 100.0).round() / 100.0;
+    let bottom_pct = (((fh - icon_bottom_y) / fh) * 100.0 * 100.0).round() / 100.0;
+    let slot_vh = ((slot_px / fh) * 100.0 * 1000.0).round() / 1000.0;
+    let gap_vh = ((gap_px / fh) * 100.0 * 1000.0).round() / 1000.0;
+
+    if !(36.0..=54.0).contains(&center_x_pct)
+        || !(2.0..=12.0).contains(&bottom_pct)
+        || !(2.2..=8.5).contains(&slot_vh)
+    {
+        return None;
+    }
+
+    Some(DetectedSkillBar {
+        center_x_pct,
+        bottom_pct,
+        slot_vh,
+        gap_vh,
+        full_w,
+        full_h,
+        button_count,
+        global_scale_pct: None,
+    })
+}
+
+/// Pure Auto Vision-Lock detector for LoL's Q/W/E/R skill bar using an RGBA crop of the bottom-center HUD.
+/// Anchors to the player's green (or colorblind yellow) HP bar and the glowing `^` level-up buttons above Q/W/E(/R).
+pub fn detect_skill_bar_from_rgba(
+    rgba: &[u8],
+    w: u32,
+    h: u32,
+    full_w: u32,
+    full_h: u32,
+    roi_x: u32,
+    roi_y: u32,
+) -> Option<DetectedSkillBar> {
+    if w < 64 || h < 48 || full_w < 640 || full_h < 480 {
+        return None;
+    }
+    let expected = (w as usize).checked_mul(h as usize)?.checked_mul(4)?;
+    if rgba.len() < expected {
+        return None;
+    }
+
+    let (hp_left, hp_right, hp_top_y) =
+        find_hp_bar_anchor(rgba, w, h, full_w, full_h, roi_x, roi_y)?;
+
+    let band_y0_global = (hp_top_y - full_h as f64 * 0.16).max(roi_y as f64);
+    let band_y1_global = (hp_top_y - full_h as f64 * 0.03).max(band_y0_global + 4.0);
+    let band_x0_global = (hp_left - full_w as f64 * 0.04).max(roi_x as f64);
+    let band_x1_global = hp_right.min((roi_x + w - 1) as f64);
+
+    let y_start = (band_y0_global - roi_y as f64).floor().max(0.0) as u32;
+    let y_end = ((band_y1_global - roi_y as f64).ceil() as u32).min(h - 1);
+    let x_start = (band_x0_global - roi_x as f64).floor().max(0.0) as u32;
+    let x_end = ((band_x1_global - roi_x as f64).ceil() as u32).min(w - 1);
+    if y_end <= y_start + 4 || x_end <= x_start + 16 {
+        return None;
+    }
+
+    let geom = HudFrameGeom { w, full_w, full_h, roi_x, roi_y };
+    let band = SearchBand { x_start, x_end, y_start, y_end };
+
+    let teal_gold_btns = build_btn_clusters(rgba, geom, band, true);
+    if let Some(found) = solve_geometry_from_clusters(
+        &teal_gold_btns,
+        hp_right,
+        hp_top_y,
+        geom,
+        true,
+    ) {
+        return Some(found);
+    }
+
+    let gold_only_btns = build_btn_clusters(rgba, geom, band, false);
+    solve_geometry_from_clusters(&gold_only_btns, hp_right, hp_top_y, geom, false)
+}
+
+/// Captures only the bottom-center HUD strip (`x: 34%..62%`, `y: 80%..100%`) and runs Auto Vision-Lock.
+/// Invoked sparingly (~450ms) ONLY while `in_game`, `unspent > 0`, and unlocked (`0.00% CPU` after lock!).
+pub fn scan_skill_bar(target: &WindowRect, buf: &mut Vec<u8>) -> Option<DetectedSkillBar> {
+    if target.width < 640 || target.height < 480 {
+        return None;
+    }
+    let rx_rel = (target.width as f64 * 0.34).floor() as i32;
+    let ry_rel = (target.height as f64 * 0.80).floor() as i32;
+    let rw = (target.width as f64 * 0.28).ceil() as i32;
+    let rh = target.height - ry_rel;
+    if rw < 64 || rh < 48 {
+        return None;
+    }
+    let abs_x = target.left + rx_rel;
+    let abs_y = target.top + ry_rel;
+    if capture_region_into(abs_x, abs_y, rw, rh, buf).is_err() {
+        return None;
+    }
+    for px in buf.as_chunks_mut::<4>().0 {
+        px.swap(0, 2); // BGRA -> RGBA
+    }
+    detect_skill_bar_from_rgba(
+        buf,
+        rw as u32,
+        rh as u32,
+        target.width as u32,
+        target.height as u32,
+        rx_rel as u32,
+        ry_rel as u32,
+    )
+}
+
 /// Ultra-fast (~0.04ms) capture of the tiny portrait XP arc patch directly from the LoL window.
 /// Scales automatically to any resolution (1080p/1440p/4K/21:9) and any LoL `GlobalScale` (0.0..1.0)!
 pub fn scan_xp_arc_pct(
@@ -2090,5 +2678,170 @@ mod tests {
         assert!(lock.apply(vec![], None, false).is_none());
         let cleared = lock.apply(vec![], None, false).expect("3rd empty frame unlocks offer");
         assert!(cleared.is_empty());
+    }
+
+    struct SynthHudSpec<'a> {
+        full_w: u32,
+        full_h: u32,
+        btn_centers: &'a [f64],
+        pitch: f64,
+        hp_top_y: f64,
+        hp_left: f64,
+        hp_right: f64,
+        colorblind: bool,
+        with_teal: bool,
+    }
+
+    fn make_synthetic_hud(spec: SynthHudSpec<'_>) -> (Vec<u8>, u32, u32, u32, u32) {
+        let SynthHudSpec {
+            full_w,
+            full_h,
+            btn_centers,
+            pitch,
+            hp_top_y,
+            hp_left,
+            hp_right,
+            colorblind,
+            with_teal,
+        } = spec;
+        let rx = (full_w as f64 * 0.34).floor() as u32;
+        let ry = (full_h as f64 * 0.80).floor() as u32;
+        let rw = (full_w as f64 * 0.28).ceil() as u32;
+        let rh = full_h - ry;
+        let mut rgba = vec![14u8; (rw * rh * 4) as usize];
+        for px in rgba.as_chunks_mut::<4>().0 {
+            px[0] = 12;
+            px[1] = 16;
+            px[2] = 22;
+            px[3] = 255;
+        }
+        let mut put = |gx: i32, gy: i32, r: u8, g: u8, b: u8| {
+            let lx = gx - rx as i32;
+            let ly = gy - ry as i32;
+            if lx >= 0 && ly >= 0 && (lx as u32) < rw && (ly as u32) < rh {
+                let i = ((ly as u32 * rw + lx as u32) * 4) as usize;
+                rgba[i] = r;
+                rgba[i + 1] = g;
+                rgba[i + 2] = b;
+                rgba[i + 3] = 255;
+            }
+        };
+        // Draw HP bar (6px tall, with a small white text gap inside)
+        let hp_h = ((full_h as f64 * 0.011).round() as i32).max(5);
+        for gy in (hp_top_y as i32)..(hp_top_y as i32 + hp_h) {
+            for gx in (hp_left as i32)..(hp_right as i32) {
+                if (gx as f64 - (hp_left + hp_right) * 0.5).abs() < 4.0 {
+                    put(gx, gy, 240, 240, 240);
+                } else if colorblind {
+                    put(gx, gy, 225, 200, 28);
+                } else {
+                    put(gx, gy, 26, 175, 48);
+                }
+            }
+        }
+        // Place ^ level-up buttons directly above icons using real HUD ratios
+        let slot_px = pitch * 0.917;
+        let btn_bot = hp_top_y - 0.333 * pitch - slot_px - 0.125 * pitch;
+        let btn_h = (pitch * 0.625).round().max(8.0) as i32;
+        let btn_w = (pitch * 0.625).round().max(8.0) as i32;
+        for &cx in btn_centers {
+            let bx0 = (cx - btn_w as f64 * 0.5).round() as i32;
+            let by0 = btn_bot.round() as i32 - btn_h + 1;
+            for gy in by0..=(btn_bot.round() as i32) {
+                for gx in bx0..(bx0 + btn_w) {
+                    if with_teal {
+                        put(gx, gy, 30, 102, 104);
+                    }
+                    let mid = (cx - gx as f64).abs();
+                    let rel_y = gy - by0;
+                    if rel_y >= btn_h / 4
+                        && rel_y <= (btn_h * 3) / 4
+                        && (mid - (rel_y - btn_h / 4) as f64).abs() <= 1.2
+                    {
+                        put(gx, gy, 245, 212, 78);
+                    }
+                }
+            }
+        }
+        (rgba, rw, rh, rx, ry)
+    }
+
+    #[test]
+    fn test_vision_lock_aram_3_buttons_and_4_buttons_and_colorblind() {
+        // 1920x1080 gs=0.10: pitch = 46.1px, centerX = 46.25%, hp_top = 1045px
+        let pitch = 46.1;
+        let center_x = 1920.0 * 0.4625;
+        let q = center_x - 1.5 * pitch;
+        let (buf3, rw, rh, rx, ry) = make_synthetic_hud(SynthHudSpec {
+            full_w: 1920,
+            full_h: 1080,
+            btn_centers: &[q, q + pitch, q + 2.0 * pitch],
+            pitch,
+            hp_top_y: 1045.0,
+            hp_left: 780.0,
+            hp_right: 1052.0,
+            colorblind: false,
+            with_teal: true,
+        });
+        let det3 = detect_skill_bar_from_rgba(&buf3, rw, rh, 1920, 1080, rx, ry)
+            .expect("3-button ARAM HUD should lock");
+        assert_eq!(det3.button_count, 3);
+        assert!((det3.center_x_pct - 46.25).abs() < 0.2, "cx={}", det3.center_x_pct);
+        assert!((det3.slot_vh - 3.91).abs() < 0.15, "slot={}", det3.slot_vh);
+
+        // 4 buttons + colorblind yellow HP bar + gold-only fallback
+        let (buf4, rw4, rh4, rx4, ry4) = make_synthetic_hud(SynthHudSpec {
+            full_w: 1920,
+            full_h: 1080,
+            btn_centers: &[q, q + pitch, q + 2.0 * pitch, q + 3.0 * pitch],
+            pitch,
+            hp_top_y: 1045.0,
+            hp_left: 780.0,
+            hp_right: 1052.0,
+            colorblind: true,
+            with_teal: false,
+        });
+        let det4 = detect_skill_bar_from_rgba(&buf4, rw4, rh4, 1920, 1080, rx4, ry4)
+            .expect("4-button colorblind gold-only HUD should lock");
+        assert_eq!(det4.button_count, 4);
+        assert!((det4.center_x_pct - 46.25).abs() < 0.2);
+    }
+
+    #[test]
+    fn test_vision_lock_scales_and_21_9_and_rejects_empty() {
+        for (fw, fh, gs) in [
+            (1920u32, 1080u32, 0.0f64),
+            (1920, 1080, 0.5),
+            (1920, 1080, 1.0),
+            (2560, 1080, 0.1),
+        ] {
+            let ratio = (0.65 + 0.35 * gs) / 0.825;
+            let pitch = 5.13 * ratio / 100.0 * fh as f64;
+            let aspect_factor = (16.0 / 9.0) / (fw as f64 / fh as f64);
+            let cx_pct = 50.0 - 4.516 * aspect_factor * ratio;
+            let cx = fw as f64 * cx_pct / 100.0;
+            let q = cx - 1.5 * pitch;
+            let hp_top = fh as f64 * (1.0 - 0.032 * ratio.max(0.85));
+            let hp_l = cx - 2.3 * pitch;
+            let hp_r = cx + 3.2 * pitch;
+            let (buf, rw, rh, rx, ry) = make_synthetic_hud(SynthHudSpec {
+                full_w: fw,
+                full_h: fh,
+                btn_centers: &[q, q + pitch, q + 2.0 * pitch],
+                pitch,
+                hp_top_y: hp_top,
+                hp_left: hp_l,
+                hp_right: hp_r,
+                colorblind: false,
+                with_teal: true,
+            });
+            let det = detect_skill_bar_from_rgba(&buf, rw, rh, fw, fh, rx, ry)
+                .unwrap_or_else(|| panic!("should lock on {}x{} gs={}", fw, fh, gs));
+            assert!((det.center_x_pct - cx_pct).abs() < 0.25, "fw={} gs={} got={} exp={}", fw, gs, det.center_x_pct, cx_pct);
+        }
+
+        // Blank dark buffer -> None (zero false positives)
+        let dark = vec![10u8; 538 * 216 * 4];
+        assert!(detect_skill_bar_from_rgba(&dark, 538, 216, 1920, 1080, 652, 864).is_none());
     }
 }

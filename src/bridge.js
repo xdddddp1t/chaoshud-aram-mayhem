@@ -144,6 +144,9 @@ export const rustBridge = {
   notifyOverlayReady: () => {
     if (isTauri) invoke('notify_overlay_ready').catch(() => {});
   },
+  resetSkillBarLock: () => {
+    if (isTauri) invoke('reset_skill_bar_lock').catch(() => {});
+  },
   getOverlayState: () => (isTauri ? invoke('get_overlay_state') : Promise.resolve(null)),
   getLeagueStatus: () => (isTauri ? invoke('get_league_status') : Promise.resolve(null)),
   getSyncedAppState: () => (isTauri ? invoke('get_synced_app_state') : Promise.resolve(null)),
@@ -567,5 +570,6 @@ export const rustBridge = {
   onHoverSyncStatus: (cb) => safeListen('hover_sync:status', cb),
   onHoverSyncLines: (cb) => safeListen('hover_sync:lines', cb),
   onLiveXpPct: (cb) => safeListen('hud:xp_pct', cb),
+  onSkillBarLock: (cb) => safeListen('hud:skill_bar_lock', cb),
   onUpdaterProgress: (cb) => safeListen('updater:progress', cb)
 };

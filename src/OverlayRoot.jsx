@@ -27,6 +27,7 @@ export default function OverlayRoot() {
   const [liveMayhemMeta, setLiveMayhemMeta] = useState(null);
   const [favoritesByChamp, setFavoritesByChamp] = useState({});
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [visionLock, setVisionLock] = useState(null);
   const [overlayStatus, setOverlayStatus] = useState({
     enabled: true,
     previewMode: false,
@@ -81,12 +82,14 @@ export default function OverlayRoot() {
         setLeagueStatus(st);
       });
       const offFavs = rustBridge.onFavoritesUpdated((p) => p && setFavoritesByChamp(p.favorites || {}));
+      const offSkillLock = rustBridge.onSkillBarLock((lock) => setVisionLock(lock || null));
 
       return () => {
         offSync && offSync();
         offOverlay && offOverlay();
         offLeague && offLeague();
         offFavs && offFavs();
+        offSkillLock && offSkillLock();
       };
     }
   }, []);
@@ -268,6 +271,7 @@ export default function OverlayRoot() {
       onTogglePick={handleTogglePick}
       onToggleFavorite={handleToggleFavorite}
       overlayStatus={overlayStatus}
+      visionLock={visionLock}
       settings={settings}
     />
   );

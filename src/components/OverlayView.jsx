@@ -38,7 +38,8 @@ import {
 import {
   createInitialLevelTracker,
   updateLevelTracker,
-  computeLevelProgress
+  computeLevelProgress,
+  computeSkillHudCalibration
 } from '../engine/levelEstimator';
 import { getNextSkillRecommendation } from '../data/skillOrders';
 import { rustBridge } from '../bridge';
@@ -737,6 +738,7 @@ export default function OverlayView({
     pickedAugObjects.length,
     cfg.hudScale,
     cfg.crestBottomPct,
+    cfg.crestOffsetXPct,
     cfg.crestCompact,
     cfg.capsulePos,
     cfg.capsuleOffsetX,
@@ -745,6 +747,10 @@ export default function OverlayView({
     cfg.skillSlotCenterXPct,
     cfg.skillSlotBottomPct,
     cfg.skillSlotScale,
+    cfg.skillNudgeXPct,
+    cfg.skillNudgeYPct,
+    cfg.skillNudgeScale,
+    cfg.skillHudBottomPct,
     cfg.skillOverlayStyle,
     isPreview,
     itemSynergyMode
@@ -836,12 +842,25 @@ export default function OverlayView({
   const nudgeScale = cfg.skillNudgeScale ?? 0;
   const nudgeX = cfg.skillNudgeXPct ?? 0;
   const nudgeY = cfg.skillNudgeYPct ?? 0;
-  const effectiveScalePct = Math.max(60, Math.min(165, Math.round(baseSlotScale + nudgeScale)));
+  const effectiveScalePct = Number(Math.max(60, Math.min(165, baseSlotScale + nudgeScale)).toFixed(1));
   const slotScale = effectiveScalePct / 100;
   const crestOffsetX = Number(cfg.crestOffsetXPct ?? 0);
   const crestBottomVal = Number(cfg.crestBottomPct ?? 82.6);
-  const slotCenterX = Number(((cfg.skillSlotCenterXPct ?? 46.35) + nudgeX).toFixed(2));
-  const slotBottom = Number(((cfg.skillSlotBottomPct ?? 4.40) + nudgeY).toFixed(2));
+  const slotCenterX = Number(((cfg.skillSlotCenterXPct ?? 45.60) + nudgeX).toFixed(2));
+  const slotBottom = Number(((cfg.skillSlotBottomPct ?? 5.30) + nudgeY).toFixed(2));
+
+  // Allow exiting Tryb Edycji HUD immediately via Escape key
+  useEffect(() => {
+    if (!isPreview) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        rustBridge.setPreviewMode(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isPreview]);
 
   // Show green inline badge inside Hover-Sync HUD pill whenever a card gets detected!
   useEffect(() => {
@@ -1070,7 +1089,7 @@ export default function OverlayView({
                   −
                 </button>
                 <span style={{ fontSize: 10.5, color: '#fafafa', minWidth: 34, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
-                  {effectiveScalePct}%
+                  {Math.round(effectiveScalePct)}%
                 </span>
                 <button
                   type="button"
@@ -1115,18 +1134,36 @@ export default function OverlayView({
             className="hud-btn"
             style={{ height: 24, fontSize: 10.5 }}
             title="Przywróć domyślne pozycje i skalę HUD"
-            onClick={() =>
+            onClick={async () => {
+              let calPatch = {
+                skillSlotCenterXPct: DEFAULT_SETTINGS.skillSlotCenterXPct,
+                skillSlotBottomPct: DEFAULT_SETTINGS.skillSlotBottomPct,
+                skillSlotScale: DEFAULT_SETTINGS.skillSlotScale
+              };
+              try {
+                const hudCfg = await rustBridge.getLolHudConfig();
+                if (hudCfg) {
+                  const cal = computeSkillHudCalibration(hudCfg);
+                  calPatch = {
+                    skillSlotCenterXPct: cal.skillSlotCenterXPct,
+                    skillSlotBottomPct: cal.skillSlotBottomPct,
+                    skillSlotScale: cal.skillSlotScale
+                  };
+                }
+              } catch (_) {}
               commitHudPatch({
                 crestBottomPct: DEFAULT_SETTINGS.crestBottomPct,
                 crestOffsetXPct: 0,
                 hudScale: 100,
+                autoCalibrateSkillHud: true,
+                ...calPatch,
                 skillNudgeXPct: 0,
                 skillNudgeYPct: 0,
                 skillNudgeScale: 0,
                 skillOverlayStyle: 'slot_border',
                 skillHudBottomPct: DEFAULT_SETTINGS.skillHudBottomPct
-              })
-            }
+              });
+            }}
           >
             <RotateCcw size={11} /> Resetuj domyślne
           </button>

@@ -791,6 +791,7 @@ body.overlay-mode #root {
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
+  pointer-events: auto !important;
 }
 .hud-btn:hover {
   background: rgba(255, 255, 255, 0.1);
@@ -1864,20 +1865,21 @@ body.overlay-mode #root {
   }
 }
 
-/* Pure vh square dimensions scaled by --qwer-k -> pixel-perfect on 1920x1080 ARAM: Mayhem HUD (46.35%, 4.40% bottom) */
+/* Universal vh square dimensions anchored at gs = 0.50 (--qwer-k = 1.0 -> 4.34vh slot, 0.75vh gap).
+   At gs = 0.10 (--qwer-k = 0.8303) -> 3.60vh slot (38.9px @ 1080p), 0.62vh gap (6.7px @ 1080p). */
 .skill-slot-overlay-row {
   position: absolute;
   display: flex;
   align-items: center;
-  gap: calc(0.62vh * var(--qwer-k, 1));
+  gap: calc(0.75vh * var(--qwer-k, 1));
   pointer-events: none;
   z-index: 42;
 }
 
 .skill-slot-box {
   position: relative;
-  width: calc(3.60vh * var(--qwer-k, 1));
-  height: calc(3.60vh * var(--qwer-k, 1));
+  width: calc(4.34vh * var(--qwer-k, 1));
+  height: calc(4.34vh * var(--qwer-k, 1));
   border-radius: 3px;
   display: flex;
   align-items: center;
@@ -2054,7 +2056,7 @@ body.overlay-mode #root {
    ========================================================= */
 .hud-calib-bar {
   position: absolute;
-  top: 56px;
+  top: 14px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -2069,15 +2071,21 @@ body.overlay-mode #root {
   box-shadow: 0 12px 34px rgba(0, 0, 0, 0.82);
   z-index: 90;
   max-width: 94vw;
+  pointer-events: auto !important;
+}
+.hud-calib-bar button {
+  pointer-events: auto !important;
 }
 
 .hud-capsule.draggable-hud {
   border-color: rgba(251, 191, 36, 0.65) !important;
   cursor: grab;
+  pointer-events: auto !important;
 }
 
 .hud-capsule.draggable-hud:active,
-.skill-slot-overlay-row.draggable-slots:active {
+.skill-slot-overlay-row.draggable-slots:active,
+.skill-hud-strip.draggable-slots:active {
   cursor: grabbing;
 }
 
@@ -2086,6 +2094,11 @@ body.overlay-mode #root {
   border-radius: 5px;
   outline: 1.5px dashed rgba(230, 200, 138, 0.65);
   outline-offset: 4px;
+  pointer-events: auto !important;
+}
+
+.skill-hud-strip.draggable-slots {
+  pointer-events: auto !important;
 }
 
 /* Prismatic Crystal Favorite VFX Preset (static shadow + compositor opacity pulse!) */

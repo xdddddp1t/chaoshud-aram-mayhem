@@ -288,6 +288,16 @@ fn set_preview_mode(state: State<SharedState>, app: AppHandle, preview: bool) ->
     ov.preview_mode = preview;
     let snapshot = ov.clone();
     drop(ov);
+    if let Some(overlay) = app.get_webview_window("overlay") {
+        if preview {
+            let _ = overlay.show();
+            let _ = overlay.set_always_on_top(true);
+            let _ = overlay.set_ignore_cursor_events(false);
+            let _ = overlay.set_focus();
+        } else {
+            let _ = overlay.set_ignore_cursor_events(true);
+        }
+    }
     broadcast_overlay_status(&app, &snapshot);
     snapshot
 }
@@ -1759,8 +1769,9 @@ fn main() {
                                 preview_dragging = false;
                             }
 
-                            // If the user is right-clicking (moving/attacking in LoL!), force click-through so overlay NEVER eats right-click!
-                            let want_ignore = if preview_dragging {
+                            // In Preview/Edit Mode, ALWAYS disable click-through so every toolbar button, drag handle, and Escape works reliably!
+                            // In normal gameplay, force click-through during right-click so overlay NEVER eats LoL move/attack commands.
+                            let want_ignore = if preview_mode || preview_dragging {
                                 false
                             } else if block_rc && rmb_down {
                                 true

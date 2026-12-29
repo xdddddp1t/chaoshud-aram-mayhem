@@ -16,13 +16,14 @@ export const DEFAULT_SETTINGS = {
   autoCalibrateSkillHud: true,
   skillOverlayMode: 'on_levelup', // 'on_levelup' | 'always' | 'hidden'
   skillOverlayStyle: 'slot_border', // 'slot_border' | 'arrow_glow' | 'bar'
-  skillSlotCenterXPct: 46.35,
-  skillSlotBottomPct: 4.40,
+  skillSlotCenterXPct: 45.60,
+  skillSlotBottomPct: 5.30,
   skillSlotScale: 100,
   skillNudgeXPct: 0,
   skillNudgeYPct: 0,
   skillNudgeScale: 0,
   qwerCalV68: true,
+  qwerCalV681: true,
   skillHudBottomPct: 12.2,
   showLevelProgressHud: true,
   showHealthRelicTimer: true,

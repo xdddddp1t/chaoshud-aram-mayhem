@@ -101,13 +101,15 @@ export function computeSkillHudCalibration(lolHudConfig) {
   const effW = w >= 640 ? w : w * dpr;
   const effH = h >= 480 ? h : h * dpr;
   const aspectFactor = (16 / 9) / (effW / Math.max(1, effH));
-  // Matches Riot's exact HUD scale formula measured on real ARAM: Mayhem 1920x1080 frames (`m = 0.65 + 0.35 * gs`)
+  // Universal Riot HUD formula anchored to CSS baseline gs = 0.50 (m_ref = 0.825, slot = 4.34vh, gap = 0.75vh).
+  // Verified pixel-exact against real 1920x1080 ARAM: Mayhem screenshot at GlobalScale = 0.10 (m = 0.685, ratio = 0.8303):
+  // centerX = 46.35%, bottomPct = 4.40%, slot = 3.60vh (38.9px), gap = 0.62vh (6.7px).
   const m = 0.65 + 0.35 * gs;
-  const ref = 0.825; // gs = 0.5 baseline
+  const ref = 0.825; // gs = 0.50 CSS baseline
   const ratio = m / ref;
-  const centerX = Number(Math.max(38, Math.min(52, 50 - (50 - 46.35) * aspectFactor * ratio)).toFixed(2));
-  const bottomPct = Number(Math.max(2.6, Math.min(9.5, 4.40 * ratio)).toFixed(2));
-  const scalePct = Math.round(Math.max(70, Math.min(145, 100 * ratio)));
+  const centerX = Number(Math.max(38, Math.min(52, 50 - 4.396 * aspectFactor * ratio)).toFixed(2));
+  const bottomPct = Number(Math.max(2.6, Math.min(9.5, 5.30 * ratio)).toFixed(2));
+  const scalePct = Number(Math.max(70, Math.min(145, 100 * ratio)).toFixed(1));
   return {
     // Primary keys consumed by App.jsx / OverlayView.jsx / defaultSettings.js
     skillSlotCenterXPct: centerX,
@@ -117,7 +119,7 @@ export function computeSkillHudCalibration(lolHudConfig) {
     skillHudCenterXPct: centerX,
     skillHudBottomPct: bottomPct,
     skillHudScale: scalePct,
-    skillHudGapPct: Number((0.62 * ratio).toFixed(2)),
+    skillHudGapPct: Number((0.75 * ratio).toFixed(2)),
     globalScalePct: Math.round(gs * 100),
     width: Math.round(effW),
     height: Math.round(effH)

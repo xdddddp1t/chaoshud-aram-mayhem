@@ -863,14 +863,15 @@ export default function App() {
           }
         }
 
-        // v0.68.0 one-time QWER calibration migration (clears old drifted nudges & applies pixel-measured 1920x1080 baseline)
-        if (!payload?.config?.qwerCalV68) {
+        // v0.68.1 one-time QWER universal calibration migration (anchors CSS baseline to gs = 0.50 & clears drifted nudges)
+        if (!payload?.config?.qwerCalV681) {
           merged = {
             ...merged,
             qwerCalV68: true,
+            qwerCalV681: true,
             autoCalibrateSkillHud: true,
-            skillSlotCenterXPct: 46.35,
-            skillSlotBottomPct: 4.40,
+            skillSlotCenterXPct: 45.60,
+            skillSlotBottomPct: 5.30,
             skillSlotScale: 100,
             skillNudgeXPct: 0,
             skillNudgeYPct: 0,
@@ -1865,6 +1866,41 @@ export default function App() {
       showToast('Nie udało się odczytać pliku konfiguracji LoL');
     }
   }, [updateSettings, showToast]);
+
+  // Silent auto-recalibration whenever entering a match OR opening HUD Preview/Edit mode
+  // so changing LoL GlobalScale (0..100) or resolution in-game updates QWER immediately.
+  const prevRecalTriggerRef = useRef({ inGame: false, preview: false });
+  useEffect(() => {
+    if (!rustBridge.isDesktop || !configLoadedFromDisk) return;
+    const inGame = leagueStatus.phase === 'in_game';
+    const preview = Boolean(overlayStatus?.previewMode);
+    const prev = prevRecalTriggerRef.current;
+    prevRecalTriggerRef.current = { inGame, preview };
+    if (settingsRef.current?.autoCalibrateSkillHud === false) return;
+    if ((inGame && !prev.inGame) || (preview && !prev.preview)) {
+      rustBridge
+        .getLolHudConfig()
+        .then((hudCfg) => {
+          if (!hudCfg?.found) return;
+          const cal = computeSkillHudCalibration(hudCfg);
+          setLolHudInfo({ ...hudCfg, ...cal });
+          const cur = settingsRef.current || DEFAULT_SETTINGS;
+          if (
+            cur.skillSlotScale !== cal.skillSlotScale ||
+            cur.skillSlotBottomPct !== cal.skillSlotBottomPct ||
+            cur.skillSlotCenterXPct !== cal.skillSlotCenterXPct
+          ) {
+            updateSettings({
+              ...cur,
+              skillSlotScale: cal.skillSlotScale,
+              skillSlotBottomPct: cal.skillSlotBottomPct,
+              skillSlotCenterXPct: cal.skillSlotCenterXPct
+            });
+          }
+        })
+        .catch(() => {});
+    }
+  }, [leagueStatus.phase, overlayStatus?.previewMode, configLoadedFromDisk, updateSettings]);
 
   const handleHuntCombo = useCallback(
     async (combo, alreadyHunting) => {

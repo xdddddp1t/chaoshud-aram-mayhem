@@ -6,7 +6,29 @@ export default defineConfig({
   base: './',
   build: {
     outDir: 'dist',
-    emptyOutDir: true
+    emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) {
+            return 'vendor-react';
+          }
+          if (id.includes('node_modules/lucide-react')) {
+            return 'vendor-icons';
+          }
+          if (id.includes('src/data/augments.json')) {
+            return 'data-augments';
+          }
+          if (id.includes('src/data/champions.json')) {
+            return 'data-champions';
+          }
+          if (id.includes('src/data/items.json') || id.includes('src/data/mayhemItems22.json')) {
+            return 'data-items';
+          }
+          return undefined;
+        }
+      }
+    }
   },
   server: {
     port: 5173,

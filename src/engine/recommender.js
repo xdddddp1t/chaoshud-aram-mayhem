@@ -7,10 +7,19 @@
 import augmentsData from '../data/augments.json';
 import championsData from '../data/champions.json';
 import itemsData from '../data/items.json';
-import mayhemItems22 from '../data/mayhemItems22.json';
 import combosData from '../data/combos.json';
 import { getChampionIconUrl } from '../utils/ddragon';
 import { rustBridge } from '../bridge';
+
+// v0.61.0: Lazy-load mayhemItems22.json after first paint so startup JS bundle & parse stay fast
+let mayhemItems22 = {};
+if (typeof window !== 'undefined') {
+  setTimeout(() => {
+    import('../data/mayhemItems22.json')
+      .then((m) => { mayhemItems22 = m?.default || m || {}; })
+      .catch(() => {});
+  }, 600);
+}
 
 const DEFAULT_ARAM_MODIFIERS = {
   dmg_dealt: 1,

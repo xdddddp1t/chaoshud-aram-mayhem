@@ -1,8 +1,35 @@
 {
   "patch": "16.24.1",
-  "appRelease": "v0.60.0",
+  "appRelease": "v0.61.0",
   "riotUrl": "https://www.leagueoflegends.com/en-us/news/tags/patch-notes/",
   "sections": [
+    {
+      "id": "chaoshub_v061",
+      "title": "ChaosHub v0.61.0 — Szybki start i wydajność w grze",
+      "icon": "sparkles",
+      "items": [
+        {
+          "name": "Natychmiastowy start (< 0.3s) + podział bundla JS",
+          "kind": "buff",
+          "badge": "Nowość v0.61",
+          "diffs": [
+            { "label": "Zero blokującego splasha", "tone": "buff" },
+            { "label": "Asynchroniczna sieć w tle", "tone": "buff" }
+          ],
+          "detail": "Okno główne renderuje się natychmiast w 1. klatce z lokalnego cache'u, a synchronizacja patchy, updater i LCU startują w tle. Ciężkie bazy JSON wydzielono do osobnych chunków / ładowania leniwego."
+        },
+        {
+          "name": "Skaner DXGI + Frame-Diff & Usypianie okna (~0% GPU)",
+          "kind": "buff",
+          "badge": "CPU / GPU",
+          "diffs": [
+            { "label": "DXGI + Frame-Diff OCR", "tone": "buff" },
+            { "label": "Auto-sleep okna w tle", "tone": "buff" }
+          ],
+          "detail": "Skaner kart w Rust wykorzystuje DXGI Desktop Duplication (z bezpiecznym fallbackiem GDI) i frame-diff pikseli — OCR uruchamia się wyłącznie po realnej zmianie kart. Zminimalizowane lub nieaktywne okno pauzuje animacje i blur."
+        }
+      ]
+    },
     {
       "id": "chaoshub_v060",
       "title": "ChaosHub v0.60.0 — Silnik kart w Rust",

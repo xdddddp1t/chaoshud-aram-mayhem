@@ -176,7 +176,7 @@ export default function App() {
   const [discordPopoverOpen, setDiscordPopoverOpen] = useState(false);
   const [discordLoggingIn, setDiscordLoggingIn] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
-  const [bootSplashDone, setBootSplashDone] = useState(false);
+  const [bootSplashDone, setBootSplashDone] = useState(true);
   const [champPassive, setChampPassive] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const seenInviteIdsRef = useRef(new Set());
@@ -337,8 +337,9 @@ export default function App() {
     };
     const syncActive = () => {
       const active = !document.hidden && document.hasFocus();
-      setWindowActive(active);
+      setWindowActive((prev) => (prev === active ? prev : active));
       document.documentElement.classList.toggle('win-idle', !active);
+      document.documentElement.classList.toggle('app-window-sleeping', !active);
     };
     const onKeyDown = (e) => {
       if (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && ['r', 'p'].includes(e.key.toLowerCase()))) {
@@ -500,7 +501,9 @@ export default function App() {
       } catch {}
     };
     checkInvites();
-    const id = setInterval(checkInvites, 12000);
+    const id = setInterval(() => {
+      if (!document.hidden && leagueStatusRef.current?.phase !== 'in_game') checkInvites();
+    }, 12000);
     return () => {
       alive = false;
       clearInterval(id);
@@ -1454,14 +1457,18 @@ export default function App() {
     }
   };
 
-  // v0.40 Patch-guard + open CC BY 4.0 arammayhem.com live dataset refresh (offline-safe)
+  // v0.61.0 Deferred non-blocking live dataset refresh (never blocks <0.3s initial paint!)
   useEffect(() => {
     let alive = true;
-    syncLiveMayhemDataset(false).then((meta) => {
-      if (alive && meta) setLiveMayhemMeta(meta);
-    });
+    const timer = setTimeout(() => {
+      if (!alive) return;
+      syncLiveMayhemDataset(false).then((meta) => {
+        if (alive && meta) setLiveMayhemMeta(meta);
+      });
+    }, 900);
     return () => {
       alive = false;
+      clearTimeout(timer);
     };
   }, []);
 

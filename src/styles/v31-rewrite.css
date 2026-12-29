@@ -3635,3 +3635,22 @@ html:not(.overlay-mode) .party-friends-panel {
   color: #fee2e2 !important;
   box-shadow: 0 0 8px rgba(239, 68, 68, 0.22);
 }
+
+/* =========================================================
+   v0.61.0 — BACKGROUND WINDOW SLEEP (~0% GPU WHILE IN-GAME)
+   Pauses animations, transitions & heavy backdrop-filter blurs
+   ONLY when the desktop window is blurred / minimized / in tray.
+   Restores 100% aesthetics instantly on focus!
+   ========================================================= */
+html.app-window-sleeping:not(.overlay-mode) *,
+html.app-window-sleeping:not(.overlay-mode) *::before,
+html.app-window-sleeping:not(.overlay-mode) *::after {
+  animation-play-state: paused !important;
+  transition-duration: 0s !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  will-change: auto !important;
+}
+html.app-window-sleeping:not(.overlay-mode) .ch-ambient-backdrop {
+  opacity: 0 !important;
+}

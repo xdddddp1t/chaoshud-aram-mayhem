@@ -9,7 +9,6 @@ import {
   RotateCcw,
   Check,
   Sparkles,
-  ArrowLeftRight,
   Crosshair,
   EyeOff,
   ArrowDownToLine,
@@ -36,8 +35,9 @@ import { getDdragonVersion } from '../utils/ddragon';
 import { APP_VERSION } from '../utils/appVersion';
 import { WINDOW_SIZE_PRESETS } from './OnboardingModal';
 import BrandLogo from './BrandLogo';
-import { Dialog, DialogContent, DialogTitle } from './ui';
+import { Card, Badge, Button, Dialog, DialogContent, DialogTitle } from './ui';
 import { playSoftNotify } from '../engine/sfx';
+import { cn } from '../lib/utils';
 
 const DEV_DISCORD_ID = '852669917454139482';
 
@@ -75,7 +75,10 @@ function renderInlineMarkdown(text, keyPrefix = 'md') {
           body = body.slice(1, -1);
         }
         parts.push(
-          <code key={nextKey()} className="updater-md-code">
+          <code
+            key={nextKey()}
+            className="rounded-[4px] bg-white/[0.08] px-1 py-[1px] font-mono text-[11px] text-[var(--ch-fg)]"
+          >
             {body}
           </code>
         );
@@ -88,7 +91,7 @@ function renderInlineMarkdown(text, keyPrefix = 'md') {
       if (end !== -1) {
         const kid = nextKey();
         parts.push(
-          <strong key={kid} className="updater-md-strong">
+          <strong key={kid} className="font-bold text-[var(--ch-fg)]">
             {renderInlineMarkdown(src.slice(i + 2, end), kid)}
           </strong>
         );
@@ -100,7 +103,13 @@ function renderInlineMarkdown(text, keyPrefix = 'md') {
     if (link && MD_SAFE_HREF.test(link[2])) {
       const kid = nextKey();
       parts.push(
-        <a key={kid} className="updater-md-link" href={link[2]} target="_blank" rel="noreferrer">
+        <a
+          key={kid}
+          href={link[2]}
+          target="_blank"
+          rel="noreferrer"
+          className="text-[var(--ch-accent)] hover:underline"
+        >
           {renderInlineMarkdown(link[1], kid)}
         </a>
       );
@@ -140,8 +149,15 @@ function ReleaseNotesView({ markdown }) {
     }
     const h = t.match(/^(#{1,5})\s+(.+)$/);
     if (h) {
+      const level = h[1].length;
       nodes.push(
-        <div key={`h-${i}`} className={`updater-md-h${h[1].length}`}>
+        <div
+          key={`h-${i}`}
+          className={cn(
+            'font-extrabold text-[var(--ch-fg)] mt-2 mb-1',
+            level <= 2 ? 'text-[13px]' : 'text-[12px]'
+          )}
+        >
           {renderInlineMarkdown(h[2], `h-${i}`)}
         </div>
       );
@@ -158,12 +174,17 @@ function ReleaseNotesView({ markdown }) {
       if (rows.length > 0) {
         const [head, ...body] = rows;
         nodes.push(
-          <div key={`t-${start}`} className="updater-md-table-wrap">
-            <table className="updater-md-table">
+          <div key={`t-${start}`} className="overflow-x-auto my-1.5 rounded-[8px] border border-solid border-[var(--ch-border)]">
+            <table className="w-full border-collapse text-[11.5px]">
               <thead>
-                <tr>
+                <tr className="bg-white/[0.04]">
                   {head.map((c, ci) => (
-                    <th key={ci}>{renderInlineMarkdown(c, `th-${start}-${ci}`)}</th>
+                    <th
+                      key={ci}
+                      className="text-left px-2.5 py-1.5 font-bold text-[var(--ch-fg)] border-0 border-b border-solid border-[var(--ch-border)]"
+                    >
+                      {renderInlineMarkdown(c, `th-${start}-${ci}`)}
+                    </th>
                   ))}
                 </tr>
               </thead>
@@ -172,7 +193,12 @@ function ReleaseNotesView({ markdown }) {
                   {body.map((r, ri) => (
                     <tr key={ri}>
                       {r.map((c, ci) => (
-                        <td key={ci}>{renderInlineMarkdown(c, `td-${start}-${ri}-${ci}`)}</td>
+                        <td
+                          key={ci}
+                          className="px-2.5 py-1.5 text-[var(--ch-secondary)] border-0 border-b border-solid border-[var(--ch-border)] last:border-b-0"
+                        >
+                          {renderInlineMarkdown(c, `td-${start}-${ri}-${ci}`)}
+                        </td>
                       ))}
                     </tr>
                   ))}
@@ -186,8 +212,8 @@ function ReleaseNotesView({ markdown }) {
     }
     if (/^[-*•]\s+/.test(t)) {
       nodes.push(
-        <div key={`b-${i}`} className="updater-md-item bullet">
-          <span className="updater-md-dot">•</span>
+        <div key={`b-${i}`} className="flex items-start gap-2 text-[12px] text-[var(--ch-secondary)] leading-relaxed my-0.5">
+          <span className="text-[var(--ch-accent)] font-bold shrink-0">•</span>
           <span>{renderInlineMarkdown(t.replace(/^[-*•]\s+/, ''), `b-${i}`)}</span>
         </div>
       );
@@ -195,24 +221,29 @@ function ReleaseNotesView({ markdown }) {
       continue;
     }
     nodes.push(
-      <p key={`p-${i}`} className="updater-md-p">
+      <p key={`p-${i}`} className="m-0 my-1 text-[12px] text-[var(--ch-secondary)] leading-relaxed">
         {renderInlineMarkdown(t, `p-${i}`)}
       </p>
     );
     i++;
   }
-  return <div className="updater-notes-md">{nodes}</div>;
+  return <div className="flex flex-col gap-0.5">{nodes}</div>;
 }
 
 function SegControl({ value, options, onChange }) {
   return (
-    <div className="v31-seg">
+    <div className="inline-flex items-center gap-0.5 rounded-[9px] border border-solid border-[var(--ch-border)] bg-[var(--ch-canvas)] p-[3px] box-border flex-wrap">
       {options.map(([id, label]) => (
         <button
           key={String(id)}
           type="button"
-          className={`v31-seg-btn ${value === id ? 'active' : ''}`}
           onClick={() => onChange(id)}
+          className={cn(
+            'h-[26px] px-2.5 rounded-[6px] border-0 text-[11.5px] font-bold cursor-pointer transition-colors whitespace-nowrap',
+            value === id
+              ? 'bg-[var(--ch-accent)] text-[var(--ch-accent-fg)]'
+              : 'bg-transparent text-[var(--ch-secondary)] hover:text-[var(--ch-fg)]'
+          )}
         >
           {label}
         </button>
@@ -225,13 +256,39 @@ function SwitchBtn({ on, onToggle, label }) {
   return (
     <button
       type="button"
-      className={`v31-switch ${on ? 'on' : ''}`}
-      onClick={onToggle}
-      aria-pressed={Boolean(on)}
+      role="switch"
+      aria-checked={Boolean(on)}
       aria-label={label}
+      onClick={onToggle}
+      className={cn(
+        'relative w-[40px] h-[22px] rounded-full border border-solid p-0 cursor-pointer transition-colors shrink-0',
+        on
+          ? 'border-[var(--ch-accent)] bg-[var(--ch-accent)]'
+          : 'border-[var(--ch-border-strong)] bg-white/[0.1]'
+      )}
     >
-      <span />
+      <span
+        className={cn(
+          'block w-[16px] h-[16px] rounded-full transition-transform',
+          on
+            ? 'translate-x-[20px] bg-[var(--ch-accent-fg)]'
+            : 'translate-x-[2px] bg-white/85'
+        )}
+      />
     </button>
+  );
+}
+
+function SettingRow({ children, className }) {
+  return (
+    <div
+      className={cn(
+        'flex items-center justify-between gap-3 flex-wrap rounded-ch-card border border-solid border-[var(--ch-border)] bg-[var(--ch-card)] px-4 py-3 box-border',
+        className
+      )}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -486,7 +543,6 @@ function SettingsTab({
   };
 
   const isMatchBusy = ['champ_select', 'loading', 'game_start', 'in_game'].includes(matchPhase);
-  const curAnim = settings.enableUiAnimations === false ? 'eco' : settings.animationLevel || 'full';
   const skillStyle = settings.skillOverlayStyle || 'slot_border';
 
   const isDevAuthorized =
@@ -504,62 +560,74 @@ function SettingsTab({
   ];
 
   const ver = getDdragonVersion();
-  const flashOnF = (settings.flashSlot || 'F') === 'F';
-  const secMode = settings.secondarySpellMode || 'snowball_clarity';
-  const flashImg = `https://ddragon.leagueoflegends.com/cdn/${ver}/img/spell/SummonerFlash.png`;
-  const secImg =
-    secMode === 'clarity_only'
-      ? `https://ddragon.leagueoflegends.com/cdn/${ver}/img/spell/SummonerMana.png`
-      : `https://ddragon.leagueoflegends.com/cdn/${ver}/img/spell/SummonerSnowball.png`;
+
+  const chipClass = (active) =>
+    cn(
+      'inline-flex items-center justify-center gap-1.5 h-[28px] px-2.5 rounded-[8px] border border-solid text-[11.5px] font-bold cursor-pointer transition-colors whitespace-nowrap',
+      active
+        ? 'border-[var(--ch-accent)] bg-[var(--ch-accent)] text-[var(--ch-accent-fg)]'
+        : 'border-[var(--ch-border-mid)] bg-[var(--ch-elevated)] text-[var(--ch-secondary)] hover:text-[var(--ch-fg)] hover:border-[var(--ch-border-strong)]'
+    );
 
   return (
-    <div className="v31-settings tab-view-enter">
-      {/* FIXED TOP-ANCHORED LEFT MENU (180PX, ZERO SCROLL JUMP) */}
-      <aside className="v31-settings-nav" role="tablist" aria-label="Kategorie ustawień">
+    <div className="tab-view-enter grid grid-cols-1 md:grid-cols-[184px_minmax(0,1fr)] gap-3.5 items-start h-[calc(100vh-110px)] min-h-0 overflow-hidden box-border">
+      {/* FIXED TOP-ANCHORED LEFT MENU */}
+      <aside
+        role="tablist"
+        aria-label="Kategorie ustawień"
+        className="rounded-ch-card border border-solid border-[var(--ch-border)] bg-[var(--ch-card)] p-2 flex flex-col gap-1 self-start box-border"
+      >
         {navItems.map(([id, label, IconComp]) => (
           <button
             key={id}
             type="button"
             role="tab"
             aria-selected={activeCat === id}
-            className={`v31-nav-item ${activeCat === id ? 'active' : ''}`}
             onClick={() => selectCategory(id)}
+            className={cn(
+              'w-full h-[36px] px-2.5 rounded-[9px] border-0 text-[12.5px] flex items-center gap-2.5 cursor-pointer text-left transition-colors',
+              activeCat === id
+                ? 'bg-[var(--ch-accent)] text-[var(--ch-accent-fg)] font-extrabold'
+                : 'bg-transparent text-[var(--ch-secondary)] font-semibold hover:bg-[var(--ch-elevated)] hover:text-[var(--ch-fg)]'
+            )}
           >
-            <IconComp size={15} />
-            <span>{label}</span>
+            <IconComp size={15} className="shrink-0" />
+            <span className="truncate">{label}</span>
           </button>
         ))}
+
         <div
-          className={`v41-settings-saved-pill ${savedFlash ? 'flash' : ''}`}
           title="Wszystkie ustawienia zapisują się automatycznie na dysku i przed zamknięciem aplikacji"
+          className={cn(
+            'mt-1.5 flex items-center gap-1.5 rounded-[8px] border border-solid px-2.5 py-1.5 text-[11px] font-bold transition-colors',
+            savedFlash
+              ? 'border-[#34d399]/60 bg-[#10b981]/18 text-[#6ee7b7]'
+              : 'border-[var(--ch-border)] bg-[var(--ch-canvas)] text-[var(--ch-muted)]'
+          )}
         >
-          <CheckCircle2 size={12} />
+          <CheckCircle2 size={12} className="shrink-0" />
           <span>{savedFlash ? 'Zapisano!' : 'Auto-zapis OK'}</span>
         </div>
       </aside>
 
-      {/* INDEPENDENTLY SCROLLABLE RIGHT PANE (RESETS SCROLLTOP ON TAB SWITCH) */}
-      <div ref={paneRef} className="v31-settings-pane">
-        {/* 1. WYGLĄD (v0.69.3: 1-klikowe Motywy, Tło Lobby / własna tapeta, Kolory tła i akcentu) */}
+      {/* INDEPENDENTLY SCROLLABLE RIGHT PANE */}
+      <div
+        ref={paneRef}
+        className="flex flex-col gap-2.5 min-w-0 min-h-0 h-full overflow-y-auto pr-1 pb-4 box-border"
+      >
+        {/* 1. WYGLĄD (1:1 z v0.69.3) */}
         {activeCat === 'appearance' && (
           <>
-            {/* 1. GOTOWE MOTYWY (8 kompletnych presetów 1-klik!) */}
-            <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div className="v31-row-between">
-                <span className="v31-title" style={{ fontSize: 14 }}>
-                  <Palette size={14} /> Gotowe motywy
+            <Card className="p-3.5 flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 text-[13.5px] font-extrabold text-[var(--ch-fg)]">
+                  <Palette size={14} className="text-[var(--ch-accent)]" /> Gotowe motywy
                 </span>
-                <span className="v31-muted" style={{ fontSize: 11.5 }}>
+                <span className="text-[11px] text-[var(--ch-muted)]">
                   1 klik ustawia tło, karty, akcent i klimat Lobby
                 </span>
               </div>
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-                  gap: 9
-                }}
-              >
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
                 {THEME_BUNDLES.map((b) => {
                   const isActive =
                     (settings.surfacePreset || 'cinematic') === b.surfacePreset &&
@@ -568,6 +636,7 @@ function SettingsTab({
                     <button
                       key={b.id}
                       type="button"
+                      aria-label={`Motyw ${b.name}`}
                       onClick={() =>
                         onUpdateSettings({
                           ...settings,
@@ -578,69 +647,59 @@ function SettingsTab({
                           customCardHex: b.card
                         })
                       }
-                      aria-label={`Motyw ${b.name}`}
+                      className="flex flex-col gap-1.5 p-1.5 rounded-[10px] border border-solid cursor-pointer text-left transition-all box-border"
                       style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 7,
-                        padding: 8,
-                        borderRadius: 10,
-                        border: isActive
-                          ? `1.5px solid ${b.accent}`
-                          : '1px solid var(--border-2)',
+                        borderWidth: isActive ? '1.5px' : '1px',
+                        borderColor: isActive ? b.accent : 'var(--ch-border-mid)',
                         background: isActive
                           ? `linear-gradient(180deg, ${b.card}, ${b.canvas})`
                           : 'rgba(255,255,255,0.025)',
-                        boxShadow: isActive ? `0 0 0 1px ${b.accent}44, 0 6px 18px rgba(0,0,0,0.36)` : 'none',
-                        cursor: 'pointer',
-                        textAlign: 'left',
-                        transition: 'border-color 0.14s ease, transform 0.14s ease'
+                        boxShadow: isActive
+                          ? `0 0 0 1px ${b.accent}44, 0 6px 18px rgba(0,0,0,0.36)`
+                          : 'none'
                       }}
                     >
-                      {/* Miniature app window swatch */}
                       <div
+                        className="relative h-[38px] rounded-[7px] overflow-hidden p-1.5 flex flex-col justify-between box-border"
                         style={{
-                          position: 'relative',
-                          height: 44,
-                          borderRadius: 7,
                           background: `radial-gradient(circle at 80% 10%, ${b.accent}38, transparent 58%), ${b.canvas}`,
-                          border: '1px solid rgba(255,255,255,0.08)',
-                          overflow: 'hidden',
-                          padding: 6,
-                          display: 'flex',
-                          flexDirection: 'column',
-                          justifyContent: 'space-between'
+                          border: '1px solid rgba(255,255,255,0.08)'
                         }}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <span style={{ width: 22, height: 4, borderRadius: 99, background: 'rgba(255,255,255,0.28)' }} />
-                          <span style={{ width: 8, height: 8, borderRadius: 99, background: b.accent }} />
+                        <div className="flex items-center justify-between">
+                          <span className="w-[22px] h-[4px] rounded-full bg-white/30" />
+                          <span
+                            className="w-[8px] h-[8px] rounded-full"
+                            style={{ background: b.accent }}
+                          />
                         </div>
-                        <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                          <span style={{ flex: 1, height: 14, borderRadius: 4, background: b.card, border: '1px solid rgba(255,255,255,0.08)' }} />
-                          <span style={{ width: 22, height: 14, borderRadius: 4, background: b.accent }} />
+                        <div className="flex gap-1 items-center">
+                          <span
+                            className="flex-1 h-[14px] rounded-[4px]"
+                            style={{
+                              background: b.card,
+                              border: '1px solid rgba(255,255,255,0.08)'
+                            }}
+                          />
+                          <span
+                            className="w-[22px] h-[14px] rounded-[4px]"
+                            style={{ background: b.accent }}
+                          />
                         </div>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <div className="flex items-center justify-between gap-1 min-w-0">
+                        <div className="min-w-0">
+                          <div className="text-[12px] font-extrabold text-[var(--ch-fg)] truncate">
                             {b.name}
                           </div>
-                          <div style={{ fontSize: 10, color: 'var(--text-3)' }}>{b.tag}</div>
+                          <div className="text-[10px] text-[var(--ch-muted)] truncate">
+                            {b.tag}
+                          </div>
                         </div>
                         {isActive && (
                           <span
-                            style={{
-                              width: 17,
-                              height: 17,
-                              borderRadius: 99,
-                              background: b.accent,
-                              color: '#0b0e14',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              flexShrink: 0
-                            }}
+                            className="w-[17px] h-[17px] rounded-full inline-flex items-center justify-center shrink-0"
+                            style={{ background: b.accent, color: '#0b0e14' }}
                           >
                             <Check size={11} strokeWidth={3} />
                           </span>
@@ -650,15 +709,20 @@ function SettingsTab({
                   );
                 })}
               </div>
-            </div>
+            </Card>
 
             {/* 2. TŁO ZAKŁADKI GRA / LOBBY + POWIERZCHNIA */}
-            <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div className="v31-row-between">
-                <span className="v31-title" style={{ fontSize: 13.5 }}>Tło zakładki Gra / Lobby</span>
-                <span className="v31-muted" style={{ fontSize: 11.5 }}>Pełne tło edge-to-edge</span>
+            <Card className="p-3.5 flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-[13.5px] font-extrabold text-[var(--ch-fg)]">
+                  Tło zakładki Gra / Lobby
+                </span>
+                <span className="text-[11.5px] text-[var(--ch-muted)]">
+                  Pełne tło edge-to-edge
+                </span>
               </div>
-              <div className="v31-row" style={{ gap: 7, flexWrap: 'wrap' }}>
+
+              <div className="flex items-center gap-2 flex-wrap">
                 {[
                   ['spirit_blossom', 'Spirit Blossom'],
                   ['theme_gradient', 'Gradient z motywu'],
@@ -667,19 +731,21 @@ function SettingsTab({
                   <button
                     key={mode}
                     type="button"
-                    className={`v31-chip ${(settings.lobbyBgMode || 'spirit_blossom') === mode ? 'active' : ''}`}
-                    style={{ height: 30, padding: '0 11px' }}
                     onClick={() => set('lobbyBgMode', mode)}
+                    className={cn(
+                      chipClass((settings.lobbyBgMode || 'spirit_blossom') === mode),
+                      'h-[30px] px-3'
+                    )}
                   >
                     {lbl}
                   </button>
                 ))}
-                <label className="v31-btn" style={{ cursor: 'pointer', height: 30 }}>
+                <label className="inline-flex items-center justify-center gap-1.5 h-[30px] px-3 rounded-ch-ctrl border border-solid border-[var(--ch-border-mid)] bg-[var(--ch-elevated)] text-[12px] font-semibold text-[var(--ch-fg)] hover:bg-[var(--ch-subtle)] cursor-pointer transition-colors">
                   <Upload size={12} /> Wybierz obrazek
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
-                    style={{ display: 'none' }}
+                    className="hidden"
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       e.target.value = '';
@@ -721,10 +787,10 @@ function SettingsTab({
                   />
                 </label>
                 {settings.customLobbyBgDataUrl && (
-                  <button
-                    type="button"
-                    className="v31-btn"
-                    style={{ height: 30 }}
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="h-[30px]"
                     onClick={() =>
                       onUpdateSettings({
                         ...settings,
@@ -734,15 +800,15 @@ function SettingsTab({
                     }
                   >
                     <X size={12} /> Usuń tapetę
-                  </button>
+                  </Button>
                 )}
               </div>
 
-              <div className="v31-row-between" style={{ gap: 14, paddingTop: 6, borderTop: '1px solid var(--border-1)' }}>
-                <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-1)', whiteSpace: 'nowrap' }}>
+              <div className="flex items-center justify-between gap-4 pt-2 border-0 border-t border-solid border-[var(--ch-border)]">
+                <span className="text-[12.5px] font-bold text-[var(--ch-fg)] whitespace-nowrap">
                   Widoczność tła Lobby
                 </span>
-                <div className="v31-row" style={{ flex: 1, maxWidth: 320, gap: 10 }}>
+                <div className="flex items-center gap-2.5 flex-1 max-w-[320px]">
                   <input
                     type="range"
                     min={40}
@@ -750,16 +816,16 @@ function SettingsTab({
                     step={2}
                     value={Number(settings.lobbyBgOpacity ?? 78)}
                     onChange={(e) => set('lobbyBgOpacity', Number(e.target.value))}
-                    style={{ flex: 1, accentColor: 'var(--accent, #e6c88a)', cursor: 'pointer' }}
+                    className="ch-range flex-1"
                   />
-                  <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-1)', minWidth: 36, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                  <span className="text-[12px] font-extrabold text-[var(--ch-fg)] min-w-[36px] text-right tabular-nums">
                     {Number(settings.lobbyBgOpacity ?? 78)}%
                   </span>
                 </div>
               </div>
 
-              <div className="v31-row-between" style={{ gap: 10, paddingTop: 6, borderTop: '1px solid var(--border-1)' }}>
-                <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-1)' }}>
+              <div className="flex items-center justify-between gap-3 pt-2 border-0 border-t border-solid border-[var(--ch-border)] flex-wrap">
+                <span className="text-[12.5px] font-bold text-[var(--ch-fg)]">
                   Styl powierzchni aplikacji
                 </span>
                 <SegControl
@@ -773,26 +839,16 @@ function SettingsTab({
                 />
               </div>
 
-              {/* Własne kolory tła i kart */}
-              <div className="v31-row-between" style={{ gap: 10, paddingTop: 6, borderTop: '1px solid var(--border-1)', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-1)' }}>
+              <div className="flex items-center justify-between gap-3 pt-2 border-0 border-t border-solid border-[var(--ch-border)] flex-wrap">
+                <span className="text-[12.5px] font-bold text-[var(--ch-fg)]">
                   Własne kolory tła i kart
                 </span>
-                <div className="v31-row" style={{ gap: 12, flexWrap: 'wrap' }}>
-                  <label className="v31-row" style={{ gap: 6, fontSize: 11.5, color: 'var(--text-2)', cursor: 'pointer' }}>
+                <div className="flex items-center gap-3 flex-wrap">
+                  <label className="inline-flex items-center gap-1.5 text-[11.5px] text-[var(--ch-secondary)] cursor-pointer">
                     <span>Tło</span>
                     <span
-                      style={{
-                        position: 'relative',
-                        width: 22,
-                        height: 22,
-                        borderRadius: 6,
-                        background: settings.customCanvasHex || '#111214',
-                        border: '1px solid rgba(255,255,255,0.28)',
-                        overflow: 'hidden',
-                        display: 'inline-block',
-                        flexShrink: 0
-                      }}
+                      className="relative w-[22px] h-[22px] rounded-[6px] border border-solid border-white/30 overflow-hidden inline-block shrink-0"
+                      style={{ background: settings.customCanvasHex || '#111214' }}
                     >
                       <input
                         type="color"
@@ -804,25 +860,16 @@ function SettingsTab({
                             customCanvasHex: e.target.value
                           })
                         }
-                        style={{ position: 'absolute', inset: -4, width: 32, height: 32, opacity: 0, cursor: 'pointer' }}
+                        className="absolute -inset-1 w-8 h-8 opacity-0 cursor-pointer"
                       />
                     </span>
-                    <span style={{ fontVariantNumeric: 'tabular-nums' }}>{settings.customCanvasHex || '#111214'}</span>
+                    <span className="tabular-nums">{settings.customCanvasHex || '#111214'}</span>
                   </label>
-                  <label className="v31-row" style={{ gap: 6, fontSize: 11.5, color: 'var(--text-2)', cursor: 'pointer' }}>
+                  <label className="inline-flex items-center gap-1.5 text-[11.5px] text-[var(--ch-secondary)] cursor-pointer">
                     <span>Karty</span>
                     <span
-                      style={{
-                        position: 'relative',
-                        width: 22,
-                        height: 22,
-                        borderRadius: 6,
-                        background: settings.customCardHex || '#1e1f22',
-                        border: '1px solid rgba(255,255,255,0.28)',
-                        overflow: 'hidden',
-                        display: 'inline-block',
-                        flexShrink: 0
-                      }}
+                      className="relative w-[22px] h-[22px] rounded-[6px] border border-solid border-white/30 overflow-hidden inline-block shrink-0"
+                      style={{ background: settings.customCardHex || '#1e1f22' }}
                     >
                       <input
                         type="color"
@@ -834,16 +881,16 @@ function SettingsTab({
                             customCardHex: e.target.value
                           })
                         }
-                        style={{ position: 'absolute', inset: -4, width: 32, height: 32, opacity: 0, cursor: 'pointer' }}
+                        className="absolute -inset-1 w-8 h-8 opacity-0 cursor-pointer"
                       />
                     </span>
-                    <span style={{ fontVariantNumeric: 'tabular-nums' }}>{settings.customCardHex || '#1e1f22'}</span>
+                    <span className="tabular-nums">{settings.customCardHex || '#1e1f22'}</span>
                   </label>
                   {(settings.surfacePreset || 'cinematic') === 'custom' && (
-                    <button
-                      type="button"
-                      className="v31-btn"
-                      style={{ height: 26, fontSize: 11 }}
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="h-[26px] text-[11px]"
                       onClick={() =>
                         onUpdateSettings({
                           ...settings,
@@ -854,19 +901,23 @@ function SettingsTab({
                       }
                     >
                       Resetuj do motywu
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>
-            </div>
+            </Card>
 
             {/* 3. KOLOR AKCENTU (APLIKACJA + RAMKA QWER) */}
-            <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div className="v31-row-between">
-                <span className="v31-title" style={{ fontSize: 13.5 }}>Kolor akcentu (aplikacja + QWER)</span>
-                <span className="v31-muted" style={{ fontSize: 11.5 }}>Natychmiastowy efekt w UI i nakładce</span>
+            <Card className="p-3.5 flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-[13px] font-extrabold text-[var(--ch-fg)]">
+                  Kolor akcentu (aplikacja + QWER)
+                </span>
+                <span className="text-[11px] text-[var(--ch-muted)]">
+                  Natychmiastowy efekt w UI i nakładce
+                </span>
               </div>
-              <div className="v31-row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              <div className="flex items-center gap-1 flex-wrap">
                 {ACCENT_PRESETS.map((a) => {
                   const active = (settings.accentTheme || 'white') === a.id;
                   const lbl = a.label || a.name || a.id;
@@ -876,19 +927,20 @@ function SettingsTab({
                       type="button"
                       title={lbl}
                       aria-label={lbl}
-                      className={`v31-chip ${active ? 'active' : ''}`}
-                      style={{ height: 28, gap: 6, padding: '0 8.5px', fontSize: 11.5 }}
                       onClick={() => set('accentTheme', a.id)}
+                      className={cn(chipClass(active), 'h-[26px] gap-1 px-2 text-[11px]')}
                     >
                       <span
+                        className="w-[11px] h-[11px] rounded-full inline-block shrink-0"
                         style={{
-                          width: 11,
-                          height: 11,
-                          borderRadius: 99,
-                          background: a.hex || (a.id === 'custom' ? (settings.customAccentHex || '#e6c88a') : 'linear-gradient(135deg, #e6c88a, #f472b6)'),
-                          border: active ? '1.5px solid rgba(0,0,0,0.45)' : '1px solid rgba(255,255,255,0.28)',
-                          display: 'inline-block',
-                          flexShrink: 0
+                          background:
+                            a.hex ||
+                            (a.id === 'custom'
+                              ? settings.customAccentHex || '#e6c88a'
+                              : 'linear-gradient(135deg, #e6c88a, #f472b6)'),
+                          border: active
+                            ? '1.5px solid rgba(0,0,0,0.45)'
+                            : '1px solid rgba(255,255,255,0.28)'
                         }}
                       />
                       <span>{lbl}</span>
@@ -896,29 +948,29 @@ function SettingsTab({
                   );
                 })}
                 {(settings.accentTheme || 'white') === 'custom' && (
-                  <label className="v31-row" style={{ gap: 6, fontSize: 11.5, color: 'var(--text-2)', cursor: 'pointer' }}>
+                  <label className="inline-flex items-center gap-1.5 text-[11.5px] text-[var(--ch-secondary)] cursor-pointer ml-1">
                     <input
                       type="color"
                       value={settings.customAccentHex || '#e6c88a'}
                       onChange={(e) => set('customAccentHex', e.target.value)}
-                      style={{ width: 28, height: 24, border: 'none', background: 'transparent', cursor: 'pointer' }}
+                      className="w-7 h-6 border-0 bg-transparent cursor-pointer p-0"
                     />
-                    <span style={{ fontVariantNumeric: 'tabular-nums' }}>{settings.customAccentHex || '#e6c88a'}</span>
+                    <span className="tabular-nums">{settings.customAccentHex || '#e6c88a'}</span>
                   </label>
                 )}
               </div>
-            </div>
+            </Card>
           </>
         )}
 
         {/* 2. NAKŁADKA HUD */}
         {activeCat === 'hud' && (
-          <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div className="v31-row-between">
-              <span className="v31-title" style={{ fontSize: 14.5 }}>
-                <Monitor size={15} /> Nakładka HUD w grze
+          <Card className="p-4 flex flex-col gap-3.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1.5 text-[14.5px] font-extrabold text-[var(--ch-fg)]">
+                <Monitor size={15} className="text-[var(--ch-accent)]" /> Nakładka HUD w grze
               </span>
-              <div className="v31-row">
+              <div className="flex items-center gap-1.5 flex-wrap">
                 {onAutoCalibrateSkillHud && (() => {
                   const scalePct = Number.isFinite(lolHudInfo?.globalScalePct)
                     ? Math.round(lolHudInfo.globalScalePct)
@@ -926,25 +978,26 @@ function SettingsTab({
                     ? Math.round(lolHudInfo.globalScale * 100)
                     : null;
                   return (
-                    <button type="button" className="v31-btn" onClick={onAutoCalibrateSkillHud}>
+                    <Button variant="secondary" size="sm" onClick={onAutoCalibrateSkillHud}>
                       <Crosshair size={12} />
                       {lolHudInfo?.found && scalePct != null ? `Dopasuj (${scalePct}%)` : 'Dopasuj do LoL'}
-                    </button>
+                    </Button>
                   );
                 })()}
                 {(settings.developerMode || previewActive) && (
-                  <button
-                    type="button"
-                    className={`v31-btn ${previewActive ? 'primary' : ''}`}
+                  <Button
+                    variant={previewActive ? 'primary' : 'secondary'}
+                    size="sm"
                     onClick={onTogglePreview}
                   >
                     <Monitor size={12} />
                     {previewActive ? 'Zamknij podgląd' : 'Podgląd na pulpicie'}
-                  </button>
+                  </Button>
                 )}
-                <button
-                  type="button"
-                  className="v31-btn"
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  className="w-[28px] h-[26px]"
                   title="Resetuj układ HUD"
                   onClick={async () => {
                     let calPatch = {
@@ -979,47 +1032,59 @@ function SettingsTab({
                   }}
                 >
                   <RotateCcw size={12} />
-                </button>
+                </Button>
               </div>
             </div>
 
-            <div className="v31-hud-grid">
-              <div className="hud-sim-monitor">
-                <div className="hud-sim-lane-glow" aria-hidden="true" />
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.9fr)] gap-4 items-center">
+              {/* LIVE HUD MONITOR PREVIEW */}
+              <div
+                className="relative h-[228px] rounded-[12px] border border-solid border-[var(--ch-border-strong)] overflow-hidden"
+                style={{
+                  background:
+                    'radial-gradient(ellipse 70% 55% at 50% 42%, rgba(var(--ch-accent-rgb), 0.14), transparent 70%), linear-gradient(180deg, #0b111c 0%, #090b10 100%)'
+                }}
+              >
                 <div
-                  className="hud-sim-cards-row"
-                  style={{ transform: `translate(-50%, -50%) scale(${(settings.hudScale || 100) / 100})` }}
+                  className="absolute left-1/2 top-[34%] flex items-stretch gap-2 origin-center transition-transform"
+                  style={{
+                    transform: `translate(-50%, -50%) scale(${(settings.hudScale || 100) / 100})`
+                  }}
                 >
                   {[
-                    { name: 'Piekielny Przewodnik', tier: 'S+', score: '94/100', sub: 'Pasywka + Erozja', rarity: 'prismatic', best: true },
-                    { name: 'Erozja', tier: 'S', score: '86/100', sub: 'Combo: Podpalenie', rarity: 'gold', best: false },
-                    { name: 'Brylant', tier: 'C', score: '51/100', sub: '↻ REROLL', rarity: 'gold', reroll: true }
+                    { name: 'Piekielny Przewodnik', tier: 'S+', score: '94/100', sub: 'Pasywka + Erozja', best: true },
+                    { name: 'Erozja', tier: 'S', score: '86/100', sub: 'Combo: Podpalenie' },
+                    { name: 'Brylant', tier: 'C', score: '51/100', sub: '↻ REROLL', reroll: true }
                   ].map((c) => (
                     <div
                       key={c.name}
-                      className={`hud-sim-aug-card rarity-${c.rarity} ${c.best ? 'best' : ''}`}
+                      className="w-[104px] rounded-[9px] border border-solid p-2 flex flex-col gap-1 items-center text-center shadow-[0_8px_22px_rgba(0,0,0,0.65)]"
                       style={{
-                        borderColor: c.best ? 'rgba(230, 200, 138, 0.78)' : c.reroll ? 'rgba(244, 63, 94, 0.45)' : 'rgba(200, 170, 110, 0.35)',
-                        background: c.best ? 'linear-gradient(180deg, rgba(32, 26, 17, 0.96), rgba(16, 14, 11, 0.96))' : 'rgba(18, 16, 14, 0.92)'
+                        borderColor: c.best
+                          ? 'var(--ch-accent)'
+                          : c.reroll
+                          ? 'rgba(244,63,94,0.45)'
+                          : 'rgba(200,170,110,0.32)',
+                        background: c.best
+                          ? 'linear-gradient(180deg, rgba(32,26,17,0.96), rgba(16,14,11,0.96))'
+                          : 'rgba(18,16,14,0.92)'
                       }}
                     >
                       <span
-                        className={`hud-sim-tier ${c.best ? 'must' : ''}`}
+                        className="rounded-[5px] px-1.5 py-[2px] text-[8.5px] font-black leading-none"
                         style={{
-                          color: c.best ? '#16120c' : c.reroll ? '#fda4af' : '#e6c88a',
-                          background: c.best ? '#e6c88a' : 'rgba(230, 200, 138, 0.14)'
+                          color: c.best ? 'var(--ch-accent-fg)' : c.reroll ? '#fda4af' : 'var(--ch-accent)',
+                          background: c.best ? 'var(--ch-accent)' : 'rgba(230,200,138,0.14)'
                         }}
                       >
                         {c.tier} · {c.score}
                       </span>
-                      <span className="hud-sim-aug-name" style={{ color: '#f0e6d2' }}>{c.name}</span>
+                      <span className="text-[10px] font-bold text-[#f0e6d2] leading-tight">
+                        {c.name}
+                      </span>
                       <span
-                        style={{
-                          fontSize: 8.5,
-                          fontWeight: 700,
-                          marginTop: 2,
-                          color: c.reroll ? '#fda4af' : '#e6c88a'
-                        }}
+                        className="text-[8.5px] font-bold mt-auto"
+                        style={{ color: c.reroll ? '#fda4af' : 'var(--ch-accent)' }}
                       >
                         {c.sub}
                       </span>
@@ -1027,28 +1092,47 @@ function SettingsTab({
                   ))}
                 </div>
 
-                <div className="hud-sim-qwer-dock">
-                  <div className="hud-sim-qwer-slots">
-                    {['Q', 'W', 'E', 'R'].map((k) => (
-                      <div key={k} className={`hud-sim-slot ${k === 'W' ? 'is-target' : ''}`}>
-                        {k === 'W' && skillStyle === 'slot_border' && (
-                          <div className="hud-sim-lime-frame">
-                            <span className="hud-sim-lime-pip">▲ W</span>
+                {/* QWER DOCK PREVIEW */}
+                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-[10px] border border-solid border-white/10 bg-black/75 px-3 py-2 flex items-center gap-1.5">
+                  {['Q', 'W', 'E', 'R'].map((k) => {
+                    const isTarget = k === 'W';
+                    return (
+                      <div
+                        key={k}
+                        className={cn(
+                          'relative w-[34px] h-[34px] rounded-[7px] border border-solid flex items-center justify-center text-[12px] font-black',
+                          isTarget
+                            ? 'border-[var(--ch-accent)] bg-white/[0.08] text-[var(--ch-accent)]'
+                            : 'border-white/15 bg-white/[0.04] text-white/60'
+                        )}
+                      >
+                        {isTarget && skillStyle === 'slot_border' && (
+                          <div className="absolute -inset-[2px] rounded-[8px] border-2 border-solid border-[var(--ch-accent)] shadow-[0_0_12px_rgba(var(--ch-accent-rgb),0.5)] pointer-events-none">
+                            <span className="absolute -top-[18px] left-1/2 -translate-x-1/2 rounded-[4px] bg-[var(--ch-accent)] px-1 py-[1px] text-[8.5px] font-black text-[var(--ch-accent-fg)] whitespace-nowrap leading-none">
+                              ▲ W
+                            </span>
                           </div>
                         )}
-                        {k === 'W' && skillStyle === 'arrow_glow' && (
-                          <span className="hud-sim-lime-pip arrow-only">▲ W</span>
+                        {isTarget && skillStyle === 'arrow_glow' && (
+                          <span className="absolute -top-[20px] left-1/2 -translate-x-1/2 rounded-[4px] border border-solid border-[var(--ch-accent)] bg-[#0a0b10] px-1 py-[1px] text-[8.5px] font-black text-[var(--ch-accent)] whitespace-nowrap leading-none">
+                            ▲ W
+                          </span>
+                        )}
+                        {isTarget && skillStyle === 'bar' && (
+                          <span className="absolute -bottom-[5px] inset-x-0 h-[3px] rounded-full bg-[var(--ch-accent)] shadow-[0_0_8px_rgba(var(--ch-accent-rgb),0.7)]" />
                         )}
                         <span>{k}</span>
                       </div>
-                    ))}
-                  </div>
+                    );
+                  })}
                 </div>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
+              <div className="flex flex-col gap-3 min-w-0">
                 <div>
-                  <div className="v31-label" style={{ marginBottom: 6 }}>Podświetlenie Q / W / E / R</div>
+                  <div className="text-[11.5px] font-extrabold uppercase tracking-[0.05em] text-[var(--ch-muted)] mb-1.5">
+                    Podświetlenie Q / W / E / R
+                  </div>
                   <SegControl
                     value={skillStyle}
                     options={[
@@ -1061,9 +1145,13 @@ function SettingsTab({
                 </div>
 
                 <div>
-                  <div className="v31-row-between" style={{ marginBottom: 6 }}>
-                    <span className="v31-label">Skala kart</span>
-                    <strong style={{ fontSize: 12, color: 'var(--text-1)' }}>{settings.hudScale || 100}%</strong>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-[11.5px] font-extrabold uppercase tracking-[0.05em] text-[var(--ch-muted)]">
+                      Skala kart
+                    </span>
+                    <strong className="text-[12px] text-[var(--ch-fg)] tabular-nums">
+                      {settings.hudScale || 100}%
+                    </strong>
                   </div>
                   <input
                     type="range"
@@ -1072,15 +1160,17 @@ function SettingsTab({
                     step={5}
                     value={settings.hudScale || 100}
                     onChange={(e) => set('hudScale', Number(e.target.value))}
-                    className="clean-slider"
+                    className="ch-range"
                   />
                 </div>
 
-                <div className="v31-row-between">
-                  <span className="v31-label">Pasek informacji</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11.5px] font-extrabold uppercase tracking-[0.05em] text-[var(--ch-muted)]">
+                    Pasek informacji
+                  </span>
                   <button
                     type="button"
-                    className={`v31-chip ${settings.capsulePos === 'hidden' ? 'active' : ''}`}
+                    className={chipClass(settings.capsulePos === 'hidden')}
                     onClick={() => set('capsulePos', settings.capsulePos === 'hidden' ? 'top-left' : 'hidden')}
                   >
                     <EyeOff size={12} />
@@ -1088,8 +1178,10 @@ function SettingsTab({
                   </button>
                 </div>
 
-                <div className="v31-row-between">
-                  <span className="v31-label">Język nazw</span>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[11.5px] font-extrabold uppercase tracking-[0.05em] text-[var(--ch-muted)]">
+                    Język nazw
+                  </span>
                   <SegControl
                     value={settings.languageMode || 'pl_dual'}
                     options={[
@@ -1102,10 +1194,10 @@ function SettingsTab({
                 </div>
               </div>
             </div>
-          </div>
+          </Card>
         )}
 
-        {/* 3. AUTOMATYZACJA (v0.67: usunięto martwe Auto-Honorka) */}
+        {/* 3. AUTOMATYZACJA */}
         {activeCat === 'automation' && (
           <>
             {[
@@ -1113,31 +1205,32 @@ function SettingsTab({
               ['autoExportItemSet', 'Eksport zestawów przedmiotów do LoL', Boolean(settings.autoExportItemSet), () => set('autoExportItemSet', !settings.autoExportItemSet)],
               ['enableNotifications', 'Powiadomienia faz meczu', settings.enableNotifications !== false, () => set('enableNotifications', settings.enableNotifications === false)]
             ].map(([k, title, on, toggle]) => (
-              <div key={k} className="v31-setting-row">
-                <span className="v31-setting-title">{title}</span>
+              <SettingRow key={k}>
+                <span className="text-[13px] font-bold text-[var(--ch-fg)]">{title}</span>
                 <SwitchBtn on={on} onToggle={toggle} label={title} />
-              </div>
+              </SettingRow>
             ))}
 
-            {/* DISCORD RPC CARD */}
-            <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div className="v31-row-between">
+            <Card className="p-4 flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div>
-                  <div className="v31-setting-title">Discord Rich Presence</div>
-                  <div className="v31-setting-sub">
+                  <div className="text-[13px] font-bold text-[var(--ch-fg)]">
+                    Discord Rich Presence
+                  </div>
+                  <div className="text-[11.5px] text-[var(--ch-muted)] mt-0.5">
                     {discordStatus?.connected ? 'Połączono z Discord' : 'Status aktywności ARAM: Mayhem'}
                   </div>
                 </div>
-                <div className="v31-row">
+                <div className="flex items-center gap-2">
                   {settings.discordUser ? (
-                    <button type="button" className="v31-btn" onClick={onDiscordLogout}>
+                    <Button variant="secondary" size="sm" onClick={onDiscordLogout}>
                       <LogOut size={12} /> {settings.discordUser.globalName || settings.discordUser.username}
-                    </button>
+                    </Button>
                   ) : (
                     onDiscordLogin && (
-                      <button type="button" className="v31-btn" disabled={discordLoggingIn} onClick={onDiscordLogin}>
+                      <Button variant="secondary" size="sm" disabled={discordLoggingIn} onClick={onDiscordLogin}>
                         <LogIn size={12} /> {discordLoggingIn ? 'Logowanie...' : 'Zaloguj Discord'}
-                      </button>
+                      </Button>
                     )
                   )}
                   <SwitchBtn
@@ -1148,65 +1241,198 @@ function SettingsTab({
                 </div>
               </div>
               {settings.discordRpcEnabled && (
-                <div className="v31-row" style={{ paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
+                <div className="flex items-center gap-2 pt-2.5 border-0 border-t border-solid border-[var(--ch-border)] flex-wrap">
                   <button
                     type="button"
-                    className={`v31-chip ${settings.discordShowChampion !== false ? 'active' : ''}`}
+                    className={chipClass(settings.discordShowChampion !== false)}
                     onClick={() => applyDiscordRpc({ discordShowChampion: settings.discordShowChampion === false })}
                   >
                     Pokazuj bohatera
                   </button>
                   <button
                     type="button"
-                    className={`v31-chip ${settings.discordShowKda !== false ? 'active' : ''}`}
+                    className={chipClass(settings.discordShowKda !== false)}
                     onClick={() => applyDiscordRpc({ discordShowKda: settings.discordShowKda === false })}
                   >
                     Pokazuj KDA i czas
                   </button>
                 </div>
               )}
-            </div>
+            </Card>
           </>
         )}
 
-        {/* 4. ZAAWANSOWANE (OPTIONAL AUTO-PICK/ACCEPT + 3 SEPARATE ROWS: FPS HUD / ITEMY HUD / TRYB OCR) */}
+        {/* 4. POKÓJ & OWNER */}
+        {activeCat === 'owner' && (
+          <>
+            <SettingRow>
+              <span className="text-[13px] font-bold text-[var(--ch-fg)]">
+                Limit miejsc w pokoju
+              </span>
+              <SegControl
+                value={Number(settings.ownerDefaultMaxSlots || 5)}
+                options={[
+                  [2, '2'],
+                  [3, '3'],
+                  [4, '4'],
+                  [5, '5']
+                ]}
+                onChange={(n) => set('ownerDefaultMaxSlots', n)}
+              />
+            </SettingRow>
+
+            {[
+              ['ownerDefaultEveryoneCanStart', 'Wspólny Lider (każdy uruchamia kolejkę)', true],
+              ['ownerAutoLockRoom', 'Auto-blokada po zapełnieniu slotów', false],
+              ['ownerAllowMemberPings', 'Odbieraj pingi gotowości z pokoju', true],
+              ['ownerPingSound', 'Dźwięk przy odbiorze Pingu', true],
+              ['ownerAllowBuildShare', 'Przyjmuj udostępnione buildy z party', true]
+            ].map(([key, title, defVal]) => {
+              const isOn = settings[key] !== undefined ? Boolean(settings[key]) : defVal;
+              return (
+                <SettingRow key={key}>
+                  <span className="text-[13px] font-bold text-[var(--ch-fg)]">{title}</span>
+                  <SwitchBtn on={isOn} onToggle={() => set(key, !isOn)} label={title} />
+                </SettingRow>
+              );
+            })}
+
+            <Card className="p-4 flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-[13px] font-bold text-[var(--ch-fg)]">
+                  Zaufani znajomi (Auto-Zaproszenie / Dołączenie)
+                </span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={loadingFriendsList || !rustBridge.isDesktop}
+                  onClick={loadFriendsForTrusted}
+                >
+                  <RefreshCw size={12} className={loadingFriendsList ? 'ch-spin' : ''} />
+                  Odśwież
+                </Button>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 rounded-[10px] border border-solid border-[var(--ch-border)] bg-[var(--ch-canvas)] px-3.5 py-2.5">
+                <span className="text-[12.5px] font-semibold text-[var(--ch-fg)]">
+                  Auto-Zaproszenie do otwartego lobby
+                </span>
+                <SwitchBtn
+                  on={Boolean(settings.autoInviteTrustedFriends)}
+                  onToggle={() => set('autoInviteTrustedFriends', !settings.autoInviteTrustedFriends)}
+                  label="Auto-Zaproszenie"
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-3 rounded-[10px] border border-solid border-[var(--ch-border)] bg-[var(--ch-canvas)] px-3.5 py-2.5">
+                <span className="text-[12.5px] font-semibold text-[var(--ch-fg)]">
+                  Auto-Dołączenie do zaproszeń
+                </span>
+                <SwitchBtn
+                  on={Boolean(settings.autoJoinTrustedFriends)}
+                  onToggle={() => set('autoJoinTrustedFriends', !settings.autoJoinTrustedFriends)}
+                  label="Auto-Dołączenie"
+                />
+              </div>
+
+              {(() => {
+                const trustedList = Array.isArray(settings.trustedFriendPuuids) ? settings.trustedFriendPuuids : [];
+                const labelsMap = settings.trustedFriendLabels || {};
+                const friendMap = new Map(lolFriendsList.filter((f) => f.puuid).map((f) => [f.puuid, f]));
+                return (
+                  <div className="flex flex-col gap-2 pt-2.5 border-0 border-t border-solid border-[var(--ch-border)]">
+                    <span className="text-[11px] font-extrabold uppercase tracking-[0.05em] text-[var(--ch-muted)]">
+                      Wybrani zaufani znajomi ({trustedList.length})
+                    </span>
+                    {trustedList.length > 0 ? (
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {trustedList.map((puuid) => {
+                          const liveF = friendMap.get(puuid);
+                          const lbl = liveF?.gameName || labelsMap[puuid] || `Znajomy (${puuid.slice(0, 6)})`;
+                          return (
+                            <button
+                              key={puuid}
+                              type="button"
+                              className={cn(chipClass(true), 'h-[26px]')}
+                              title="Kliknij, aby usunąć z listy zaufanych"
+                              onClick={() => toggleTrustedPuuid(puuid, lbl)}
+                            >
+                              ★ {lbl} <X size={11} />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <span className="text-[11.5px] text-[var(--ch-muted)]">
+                        Brak wybranych znajomych — kliknij znajomego poniżej lub tarczę w Lobby.
+                      </span>
+                    )}
+
+                    {lolFriendsList.length > 0 && (
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {lolFriendsList
+                          .filter((f) => f.puuid && !trustedList.includes(f.puuid))
+                          .slice(0, 12)
+                          .map((f) => (
+                            <button
+                              key={f.puuid}
+                              type="button"
+                              className={cn(chipClass(false), 'h-[25px]')}
+                              title={`Dodaj ${f.gameName} do zaufanych`}
+                              onClick={() => toggleTrustedPuuid(f.puuid, f.gameName)}
+                            >
+                              + {f.gameName}
+                            </button>
+                          ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+            </Card>
+          </>
+        )}
+
+        {/* 5. ZAAWANSOWANE */}
         {activeCat === 'advanced' && (
           <>
-            <div className="v31-setting-row">
+            <SettingRow>
               <div>
-                <div className="v31-setting-title">Auto-Akceptuj mecz</div>
-                <div className="v31-setting-sub">Opcjonalne (na własną odpowiedzialność)</div>
+                <div className="text-[13px] font-bold text-[var(--ch-fg)]">Auto-Akceptuj mecz</div>
+                <div className="text-[11.5px] text-[var(--ch-muted)] mt-0.5">Opcjonalne (na własną odpowiedzialność)</div>
               </div>
               <SwitchBtn
                 on={Boolean(settings.autoAcceptMatch)}
                 onToggle={() => setRisk('autoAcceptMatch', !settings.autoAcceptMatch)}
                 label="Auto-Akceptuj"
               />
-            </div>
+            </SettingRow>
 
-            <div className="v31-setting-row">
+            <SettingRow>
               <div>
-                <div className="v31-setting-title">Auto-Pick ulubionych</div>
-                <div className="v31-setting-sub">Opcjonalne (wyłącznie ARAM: Mayhem)</div>
+                <div className="text-[13px] font-bold text-[var(--ch-fg)]">Auto-Pick ulubionych</div>
+                <div className="text-[11.5px] text-[var(--ch-muted)] mt-0.5">Opcjonalne (wyłącznie ARAM: Mayhem)</div>
               </div>
               <SwitchBtn
                 on={Boolean(settings.autoPickFavorites)}
                 onToggle={() => setRisk('autoPickFavorites', !settings.autoPickFavorites)}
                 label="Auto-Pick"
               />
-            </div>
+            </SettingRow>
 
-            <div className="v31-setting-row">
-              <span className="v31-setting-title">Szybki powrót do lobby po meczu</span>
+            <SettingRow>
+              <span className="text-[13px] font-bold text-[var(--ch-fg)]">
+                Szybki powrót do lobby po meczu
+              </span>
               <SwitchBtn
                 on={Boolean(settings.fastReturnToLobby)}
                 onToggle={() => setRisk('fastReturnToLobby', !settings.fastReturnToLobby)}
                 label="Szybki powrót do lobby"
               />
-            </div>
+            </SettingRow>
 
-            <div className="v31-setting-row">
-              <span className="v31-setting-title">FPS HUD</span>
+            <SettingRow>
+              <span className="text-[13px] font-bold text-[var(--ch-fg)]">FPS HUD</span>
               <SegControl
                 value={settings.perfMode || 'eco_30'}
                 options={[
@@ -1216,10 +1442,10 @@ function SettingsTab({
                 ]}
                 onChange={(v) => set('perfMode', v)}
               />
-            </div>
+            </SettingRow>
 
-            <div className="v31-setting-row">
-              <span className="v31-setting-title">Itemy HUD</span>
+            <SettingRow>
+              <span className="text-[13px] font-bold text-[var(--ch-fg)]">Itemy HUD</span>
               <SegControl
                 value={settings.itemSynergyMode || 'hover'}
                 options={[
@@ -1229,10 +1455,10 @@ function SettingsTab({
                 ]}
                 onChange={(v) => set('itemSynergyMode', v)}
               />
-            </div>
+            </SettingRow>
 
-            <div className="v31-setting-row">
-              <span className="v31-setting-title">Tryb OCR</span>
+            <SettingRow>
+              <span className="text-[13px] font-bold text-[var(--ch-fg)]">Tryb OCR</span>
               <SegControl
                 value={settings.scanSpeed || 'balanced'}
                 options={[
@@ -1242,10 +1468,12 @@ function SettingsTab({
                 ]}
                 onChange={(v) => set('scanSpeed', v)}
               />
-            </div>
+            </SettingRow>
 
-            <div className="v31-setting-row">
-              <span className="v31-setting-title">Widoczność podświetlenia Q / W / E / R</span>
+            <SettingRow>
+              <span className="text-[13px] font-bold text-[var(--ch-fg)]">
+                Widoczność podświetlenia Q / W / E / R
+              </span>
               <SegControl
                 value={settings.skillOverlayMode || 'on_levelup'}
                 options={[
@@ -1255,35 +1483,38 @@ function SettingsTab({
                 ]}
                 onChange={(v) => set('skillOverlayMode', v)}
               />
-            </div>
+            </SettingRow>
 
-            <div className="v31-setting-row">
-              <span className="v31-setting-title">Dźwięki i Uczenie stylu</span>
-              <div className="v31-row">
+            <SettingRow>
+              <span className="text-[13px] font-bold text-[var(--ch-fg)]">
+                Dźwięki i Uczenie stylu
+              </span>
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <button
                   type="button"
-                  className={`v31-chip ${settings.soundEffects !== false ? 'active' : ''}`}
+                  className={chipClass(settings.soundEffects !== false)}
                   onClick={() => set('soundEffects', settings.soundEffects === false)}
                 >
                   Dźwięki
                 </button>
                 <button
                   type="button"
-                  className={`v31-chip ${settings.enablePersonalLearning !== false ? 'active' : ''}`}
+                  className={chipClass(settings.enablePersonalLearning !== false)}
                   onClick={() => set('enablePersonalLearning', settings.enablePersonalLearning === false)}
                 >
                   Uczenie stylu
                 </button>
                 <button
                   type="button"
-                  className={`v31-chip ${Boolean(settings.communityStatsConsent) ? 'active' : ''}`}
+                  className={chipClass(Boolean(settings.communityStatsConsent))}
                   onClick={() => set('communityStatsConsent', !settings.communityStatsConsent)}
                 >
                   Meta społeczności
                 </button>
-                <button
-                  type="button"
-                  className="v31-btn"
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="h-[28px]"
                   disabled={metaSyncing || !rustBridge.isDesktop}
                   onClick={async () => {
                     setMetaSyncing(true);
@@ -1295,14 +1526,16 @@ function SettingsTab({
                     }
                   }}
                 >
-                  <RefreshCw size={12} className={metaSyncing ? 'spin-ico' : ''} /> Meta
-                </button>
+                  <RefreshCw size={12} className={metaSyncing ? 'ch-spin' : ''} /> Meta
+                </Button>
               </div>
-            </div>
+            </SettingRow>
 
-            <div className="v31-setting-row">
-              <span className="v31-setting-title">Rozmiar okna (16:9)</span>
-              <div className="v31-row">
+            <SettingRow>
+              <span className="text-[13px] font-bold text-[var(--ch-fg)]">
+                Rozmiar okna (16:9)
+              </span>
+              <div className="flex items-center gap-2 flex-wrap">
                 <SegControl
                   value={settings.windowSize === '1152x648' ? '1152x648' : '1280x720'}
                   options={[
@@ -1316,71 +1549,77 @@ function SettingsTab({
                   }}
                 />
                 {onOpenOnboarding && (
-                  <button type="button" className="v31-btn" onClick={onOpenOnboarding}>
+                  <Button variant="secondary" size="sm" className="h-[32px]" onClick={onOpenOnboarding}>
                     <Sparkles size={12} /> Kreator
-                  </button>
+                  </Button>
                 )}
               </div>
-            </div>
+            </SettingRow>
 
-            <div className="v31-setting-row">
-              <span className="v31-setting-title">Kopia zapasowa i Reset</span>
-              <div className="v31-row">
-                <button type="button" className="v31-btn" onClick={handleExportBackup}>
+            <SettingRow>
+              <span className="text-[13px] font-bold text-[var(--ch-fg)]">
+                Kopia zapasowa i Reset
+              </span>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <Button variant="secondary" size="sm" className="h-[30px]" onClick={handleExportBackup}>
                   <Download size={12} /> Eksport
-                </button>
-                <button type="button" className="v31-btn" onClick={() => importRef.current?.click()}>
+                </Button>
+                <Button variant="secondary" size="sm" className="h-[30px]" onClick={() => importRef.current?.click()}>
                   <Upload size={12} /> Import
-                </button>
+                </Button>
                 <input
                   ref={importRef}
                   type="file"
                   accept="application/json"
-                  style={{ display: 'none' }}
+                  className="hidden"
                   onChange={handleImportFile}
                 />
                 {onResetSettings && (
-                  <button type="button" className="v31-btn danger" onClick={onResetSettings}>
+                  <Button variant="danger" size="sm" className="h-[30px]" onClick={onResetSettings}>
                     <RotateCcw size={12} /> Resetuj
-                  </button>
+                  </Button>
                 )}
               </div>
-            </div>
+            </SettingRow>
           </>
         )}
 
-        {/* 5. AKTUALIZACJE (1-LINE UPDATER + MARKDOWN CHANGELOG + LEGAL) */}
+        {/* 6. AKTUALIZACJE */}
         {activeCat === 'updates' && (
           <>
-            <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div className="v31-row-between">
-                <div className="v31-row">
+            <Card className="p-4 flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap">
                   <BrandLogo size={24} />
-                  <span className="v31-setting-title">ChaosHub</span>
-                  <span className="v31-chip" style={{ height: 24, fontSize: 11.5 }}>
+                  <span className="text-[13.5px] font-bold text-[var(--ch-fg)]">ChaosHub</span>
+                  <Badge variant="default" className="h-[22px] text-[11px]">
                     v{updateInfo?.currentVersion || APP_VERSION}
-                  </span>
+                  </Badge>
                   {updateInfo?.updateAvailable ? (
-                    <span className="updater-new-pill">Nowa: v{updateInfo.latestVersion}</span>
+                    <Badge variant="warning" className="h-[22px] text-[11px]">
+                      Nowa: v{updateInfo.latestVersion}
+                    </Badge>
                   ) : updateInfo?.message ? (
-                    <span className="v31-muted">{updateInfo.message}</span>
+                    <span className="text-[12px] text-[var(--ch-muted)]">{updateInfo.message}</span>
                   ) : null}
                 </div>
 
-                <div className="v31-row">
-                  <button
-                    type="button"
-                    className="v31-btn"
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="h-[30px]"
                     disabled={checkingUpdate || installingUpdate}
                     onClick={handleCheckUpdate}
                   >
-                    <RefreshCw size={12} className={checkingUpdate ? 'spin-ico' : ''} />
+                    <RefreshCw size={12} className={checkingUpdate ? 'ch-spin' : ''} />
                     {checkingUpdate ? 'Sprawdzam...' : 'Sprawdź'}
-                  </button>
+                  </Button>
                   {updateInfo?.updateAvailable && updateInfo?.hasVerifiedChecksum && (
-                    <button
-                      type="button"
-                      className="v31-btn primary"
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      className="h-[30px]"
                       disabled={installingUpdate || (isMatchBusy && !settings.allowUpdateInMatch)}
                       onClick={() => handleInstallUpdate(false)}
                     >
@@ -1390,27 +1629,27 @@ function SettingsTab({
                         : isMatchBusy && !settings.allowUpdateInMatch
                         ? 'Zablokowane w meczu'
                         : `Zainstaluj v${updateInfo.latestVersion}`}
-                    </button>
+                    </Button>
                   )}
                   {updateInfo?.updateAvailable && !updateInfo?.hasVerifiedChecksum && updateInfo?.releaseUrl && (
-                    <button
-                      type="button"
-                      className="v31-btn primary"
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      className="h-[30px]"
                       onClick={() => rustBridge.openExternalUrl(updateInfo.releaseUrl)}
                     >
                       GitHub ↗
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>
 
-              <div
-                className="v31-row-between"
-                style={{ paddingTop: 10, borderTop: '1px solid var(--border-1)', gap: 14, flexWrap: 'nowrap' }}
-              >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
-                  <span className="v31-setting-title">Automatyczne aktualizacje (Auto-Update)</span>
-                  <span className="v31-muted" style={{ fontSize: 12, lineHeight: 1.4 }}>
+              <div className="flex items-center justify-between gap-4 pt-2.5 border-0 border-t border-solid border-[var(--ch-border)]">
+                <div className="flex flex-col gap-0.5 min-w-0">
+                  <span className="text-[13px] font-bold text-[var(--ch-fg)]">
+                    Automatyczne aktualizacje (Auto-Update)
+                  </span>
+                  <span className="text-[12px] text-[var(--ch-muted)] leading-snug">
                     Automatycznie pobiera i instaluje nowe zweryfikowane wersje ChaosHub (SHA-256) poza meczem — nigdy nie przerywa gry ani Champ Select.
                   </span>
                 </div>
@@ -1421,13 +1660,12 @@ function SettingsTab({
                 />
               </div>
 
-              <div
-                className="v31-row-between"
-                style={{ paddingTop: 10, borderTop: '1px solid var(--border-1)', gap: 14, flexWrap: 'nowrap' }}
-              >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
-                  <span className="v31-setting-title">Pozwalaj na aktualizacje w trakcie meczu</span>
-                  <span className="v31-muted" style={{ fontSize: 12, lineHeight: 1.4 }}>
+              <div className="flex items-center justify-between gap-4 pt-2.5 border-0 border-t border-solid border-[var(--ch-border)]">
+                <div className="flex flex-col gap-0.5 min-w-0">
+                  <span className="text-[13px] font-bold text-[var(--ch-fg)]">
+                    Pozwalaj na aktualizacje w trakcie meczu
+                  </span>
+                  <span className="text-[12px] text-[var(--ch-muted)] leading-snug">
                     Odblokowuje instalację nowej wersji podczas gry (nakładka zrestartuje się na ok. 3 s, nie przerywając meczu).
                   </span>
                 </div>
@@ -1439,85 +1677,80 @@ function SettingsTab({
               </div>
 
               {confirmInMatchUpdate && (
-                <div
-                  className="v31-card"
-                  style={{
-                    background: 'rgba(245, 158, 11, 0.1)',
-                    borderColor: 'rgba(245, 158, 11, 0.45)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 10,
-                    padding: '10px 12px'
-                  }}
-                >
-                  <span style={{ fontSize: 12, color: '#fde68a', lineHeight: 1.4 }}>
+                <div className="flex items-center justify-between gap-3 flex-wrap rounded-[10px] border border-solid border-[#fbbf24]/45 bg-[#f59e0b]/10 p-3">
+                  <span className="text-[12px] text-[#fde68a] leading-snug">
                     Jesteś w trakcie meczu — instalacja zrestartuje ChaosHub na ok. 3 sekundy (gra w LoL działa dalej). Kontynuować?
                   </span>
-                  <div className="v31-row" style={{ flexShrink: 0 }}>
-                    <button type="button" className="v31-btn" onClick={() => setConfirmInMatchUpdate(false)}>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button variant="secondary" size="sm" onClick={() => setConfirmInMatchUpdate(false)}>
                       Anuluj
-                    </button>
-                    <button type="button" className="v31-btn primary" onClick={() => handleInstallUpdate(true)}>
+                    </Button>
+                    <Button variant="primary" size="sm" onClick={() => handleInstallUpdate(true)}>
                       Zainstaluj teraz
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
 
               {updateInfo?.updateAvailable && (
-                <div className="updater-notes-box">
-                  <div className="v31-row-between" style={{ marginBottom: 8 }}>
-                    <span className="v31-setting-title">Zmiany w v{updateInfo.latestVersion}</span>
-                    <span className="v31-muted" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                      {updateInfo.hasVerifiedChecksum ? <CheckCircle2 size={12} color="#6ee7b7" /> : <AlertCircle size={12} color="#fbbf24" />}
+                <div className="rounded-[10px] border border-solid border-[var(--ch-border)] bg-[var(--ch-canvas)] p-3">
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span className="text-[12.5px] font-bold text-[var(--ch-fg)]">
+                      Zmiany w v{updateInfo.latestVersion}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[11.5px] text-[var(--ch-muted)]">
+                      {updateInfo.hasVerifiedChecksum ? (
+                        <CheckCircle2 size={12} color="#6ee7b7" />
+                      ) : (
+                        <AlertCircle size={12} color="#fbbf24" />
+                      )}
                       {updateInfo.hasVerifiedChecksum ? 'SHA-256 OK' : 'Brak SHA-256'}
                     </span>
                   </div>
                   <ReleaseNotesView markdown={updateInfo.releaseNotes} />
                 </div>
               )}
-            </div>
+            </Card>
 
-            <div className="v31-card v31-muted" style={{ lineHeight: 1.5 }}>
+            <Card className="p-4 text-[12px] leading-relaxed text-[var(--ch-muted)]">
               ChaosHub isn&apos;t endorsed by Riot Games and doesn&apos;t reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
-            </div>
+            </Card>
           </>
         )}
 
-        {/* 6. DEWELOPER (ONLY FOR DEV 852669917454139482 OR 5x CLICK UNLOCKED) */}
+        {/* 7. DEWELOPER */}
         {isDevAuthorized && activeCat === 'developer' && (
           <>
-            <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div className="v31-row-between">
-                <span className="v31-title" style={{ color: '#fcd34d', fontSize: 14.5 }}>
+            <Card className="p-4 flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 text-[14.5px] font-extrabold text-[#fcd34d]">
                   <Terminal size={15} /> Panel Dewelopera (DEV)
                 </span>
                 {settings.developerMode && (
-                  <button
-                    type="button"
-                    className="v31-btn danger"
+                  <Button
+                    variant="danger"
+                    size="sm"
                     onClick={() => {
                       set('developerMode', false);
                       selectCategory('appearance');
                     }}
                   >
                     Ukryj Tryb Dewelopera
-                  </button>
+                  </Button>
                 )}
               </div>
 
-              {/* Live Monitor Strip */}
-              <div className="v31-row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                <span className="v31-chip" style={{ height: 24, fontSize: 11 }}>Faza LCU: {matchPhase}</span>
-                <span className="v31-chip" style={{ height: 24, fontSize: 11 }}>Patch: {clientPatch || '—'}</span>
-                <span className="v31-chip" style={{ height: 24, fontSize: 11 }}>DDragon: {ver}</span>
-                <span className="v31-chip" style={{ height: 24, fontSize: 11 }}>Wersja: v{APP_VERSION}</span>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <Badge variant="default" className="h-[22px] text-[11px]">Faza LCU: {matchPhase}</Badge>
+                <Badge variant="default" className="h-[22px] text-[11px]">Patch: {clientPatch || '—'}</Badge>
+                <Badge variant="default" className="h-[22px] text-[11px]">DDragon: {ver}</Badge>
+                <Badge variant="default" className="h-[22px] text-[11px]">Wersja: v{APP_VERSION}</Badge>
               </div>
 
-              {/* Quick Simulators & Testers */}
-              <div className="v31-setting-row" style={{ margin: 0 }}>
-                <span className="v31-setting-title">Symulator Lobby (sloty graczy)</span>
+              <div className="flex items-center justify-between gap-3 flex-wrap rounded-[10px] border border-solid border-[var(--ch-border)] bg-[var(--ch-canvas)] px-3.5 py-2.5">
+                <span className="text-[12.5px] font-bold text-[var(--ch-fg)]">
+                  Symulator Lobby (sloty graczy)
+                </span>
                 <SegControl
                   value={Number(simPartySize || 0)}
                   options={[
@@ -1530,43 +1763,42 @@ function SettingsTab({
                 />
               </div>
 
-              <div className="v31-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <div className="flex items-center gap-2 flex-wrap">
                 {onTogglePreview && (
-                  <button
-                    type="button"
-                    className={`v31-btn ${previewActive ? 'primary' : ''}`}
+                  <Button
+                    variant={previewActive ? 'primary' : 'secondary'}
+                    size="sm"
                     onClick={onTogglePreview}
                   >
                     <Monitor size={12} /> {previewActive ? 'Zamknij Symulator HUD' : 'Symulator HUD'}
-                  </button>
+                  </Button>
                 )}
-                <button
-                  type="button"
-                  className="v31-btn"
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={() => {
                     playSoftNotify(true, false, settings.soundVolume);
                     if (onTestNotification) onTestNotification();
                   }}
                 >
                   <Sparkles size={12} /> Test powiadomienia + dźwięku
-                </button>
-                <button type="button" className="v31-btn" disabled={ocrTesting} onClick={handleTestOcr}>
+                </Button>
+                <Button variant="secondary" size="sm" disabled={ocrTesting} onClick={handleTestOcr}>
                   <ScanLine size={12} /> {ocrTesting ? 'Skanowanie...' : 'Testuj pHash / OCR'}
-                </button>
+                </Button>
                 {ocrDiag && (
-                  <span className="v31-muted">
+                  <span className="text-[11.5px] text-[var(--ch-muted)]">
                     {ocrDiag.ok ? `OK (${ocrDiag.ms} ms, ${ocrDiag.items.length} slotów)` : 'Brak wykrytych kart'}
                   </span>
                 )}
               </div>
 
-              <div
-                className="v31-row-between"
-                style={{ paddingTop: 10, borderTop: '1px solid var(--border-1)', gap: 14, flexWrap: 'nowrap' }}
-              >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
-                  <span className="v31-setting-title">Kanał Beta (pre-release)</span>
-                  <span className="v31-muted" style={{ fontSize: 12 }}>
+              <div className="flex items-center justify-between gap-4 pt-2.5 border-0 border-t border-solid border-[var(--ch-border)]">
+                <div className="flex flex-col gap-0.5 min-w-0">
+                  <span className="text-[13px] font-bold text-[var(--ch-fg)]">
+                    Kanał Beta (pre-release)
+                  </span>
+                  <span className="text-[12px] text-[var(--ch-muted)]">
                     Testowe wydania pre-release z GitHuba.
                   </span>
                 </div>
@@ -1576,226 +1808,92 @@ function SettingsTab({
                   label="Kanał Beta (pre-release)"
                 />
               </div>
-            </div>
+            </Card>
 
-            <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div className="v31-row-between">
+            <Card className="p-4 flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div>
-                  <div className="v31-setting-title">Historia wersji / Rollback (SHA-256)</div>
-                  <div className="v31-setting-sub">
+                  <div className="text-[13px] font-bold text-[var(--ch-fg)]">
+                    Historia wersji / Rollback (SHA-256)
+                  </div>
+                  <div className="text-[11.5px] text-[var(--ch-muted)] mt-0.5">
                     Cofnij lub przełącz się na dowolne z ostatnich 8 wydań GitHub Releases (każdy plik weryfikowany SHA-256).
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="v31-btn"
+                <Button
+                  variant="secondary"
+                  size="sm"
                   disabled={loadingReleases}
                   onClick={handleLoadReleaseHistory}
                 >
-                  <RefreshCw size={12} className={loadingReleases ? 'spin-ico' : ''} />
+                  <RefreshCw size={12} className={loadingReleases ? 'ch-spin' : ''} />
                   {loadingReleases ? 'Wczytuję...' : 'Wczytaj wersje'}
-                </button>
+                </Button>
               </div>
 
               {rollbackTarget && (
-                <div
-                  className="v31-card"
-                  style={{
-                    background: 'rgba(245, 158, 11, 0.1)',
-                    borderColor: 'rgba(245, 158, 11, 0.45)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 10,
-                    padding: '10px 12px'
-                  }}
-                >
-                  <span style={{ fontSize: 12, color: '#fde68a' }}>
+                <div className="flex items-center justify-between gap-3 flex-wrap rounded-[10px] border border-solid border-[#fbbf24]/45 bg-[#f59e0b]/10 p-3">
+                  <span className="text-[12px] text-[#fde68a]">
                     Zainstalować <strong>{rollbackTarget.tag}</strong>? ChaosHub zweryfikuje SHA-256 i zrestartuje się na ok. 3 s.
                   </span>
-                  <div className="v31-row" style={{ flexShrink: 0 }}>
-                    <button type="button" className="v31-btn" onClick={() => setRollbackTarget(null)}>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button variant="secondary" size="sm" onClick={() => setRollbackTarget(null)}>
                       Anuluj
-                    </button>
-                    <button type="button" className="v31-btn primary" onClick={() => handleConfirmRollback(rollbackTarget)}>
+                    </Button>
+                    <Button variant="primary" size="sm" onClick={() => handleConfirmRollback(rollbackTarget)}>
                       Potwierdź
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
 
               {releaseHistory.length > 0 ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div className="flex flex-col gap-1.5">
                   {releaseHistory.map((rel) => {
                     const sizeMb = rel.assetSizeBytes ? `${(rel.assetSizeBytes / (1024 * 1024)).toFixed(2)} MB` : '';
                     const dt = rel.publishedAt ? rel.publishedAt.slice(0, 10) : '';
                     return (
-                      <div key={rel.tag} className="v31-setting-row" style={{ padding: '8px 10px' }}>
-                        <div className="v31-row" style={{ gap: 8 }}>
-                          <strong style={{ fontSize: 13, color: 'var(--text-1)' }}>{rel.tag}</strong>
+                      <div
+                        key={rel.tag}
+                        className="flex items-center justify-between gap-2 flex-wrap rounded-[10px] border border-solid border-[var(--ch-border)] bg-[var(--ch-canvas)] px-3 py-2"
+                      >
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <strong className="text-[13px] text-[var(--ch-fg)]">{rel.tag}</strong>
                           {rel.isCurrent && (
-                            <span className="v31-chip active" style={{ height: 20, fontSize: 10.5 }}>Obecna</span>
+                            <Badge variant="accent" className="h-[20px] text-[10.5px]">Obecna</Badge>
                           )}
-                          <span
-                            className="v31-chip"
-                            style={{
-                              height: 20,
-                              fontSize: 10.5,
-                              color: rel.prerelease ? '#fde68a' : '#6ee7b7'
-                            }}
+                          <Badge
+                            variant={rel.prerelease ? 'warning' : 'success'}
+                            className="h-[20px] text-[10.5px]"
                           >
                             {rel.prerelease ? 'Beta' : 'Stabilna'}
-                          </span>
-                          <span className="v31-muted" style={{ fontSize: 11.5 }}>
+                          </Badge>
+                          <span className="text-[11.5px] text-[var(--ch-muted)] tabular-nums">
                             {[dt, sizeMb].filter(Boolean).join(' · ')}
                           </span>
                         </div>
-                        <button
-                          type="button"
-                          className="v31-btn"
-                          style={{ height: 28, fontSize: 11.5 }}
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="h-[28px] text-[11.5px]"
                           disabled={rel.isCurrent || !rel.hasExe || installingUpdate}
                           onClick={() => setRollbackTarget(rel)}
                         >
                           <ArrowDownToLine size={11} />
                           {rel.isCurrent ? 'Aktywna' : 'Cofnij / Zainstaluj'}
-                        </button>
+                        </Button>
                       </div>
                     );
                   })}
                 </div>
               ) : (
-                <span className="v31-muted" style={{ fontSize: 12 }}>
+                <span className="text-[12px] text-[var(--ch-muted)]">
                   Kliknij „Wczytaj wersje”, aby pobrać listę ostatnich wydań z GitHuba.
                 </span>
               )}
-            </div>
+            </Card>
           </>
         )}
-        {/* 3b. POKÓJ & OWNER (v0.63 CONDENSED COMPACT TOGGLES) */}
-        {activeCat === 'owner' && (
-          <>
-            <div className="v31-setting-row">
-              <span className="v31-setting-title">Limit miejsc w pokoju</span>
-              <SegControl
-                value={Number(settings.ownerDefaultMaxSlots || 5)}
-                options={[
-                  [2, '2'],
-                  [3, '3'],
-                  [4, '4'],
-                  [5, '5']
-                ]}
-                onChange={(n) => set('ownerDefaultMaxSlots', n)}
-              />
-            </div>
-
-            {[
-              ['ownerDefaultEveryoneCanStart', 'Wspólny Lider (każdy uruchamia kolejkę)', true],
-              ['ownerAutoLockRoom', 'Auto-blokada po zapełnieniu slotów', false],
-              ['ownerAllowMemberPings', 'Odbieraj pingi gotowości z pokoju', true],
-              ['ownerPingSound', 'Dźwięk przy odbiorze Pingu', true],
-              ['ownerAllowBuildShare', 'Przyjmuj udostępnione buildy z party', true]
-            ].map(([key, title, defVal]) => {
-              const isOn = settings[key] !== undefined ? Boolean(settings[key]) : defVal;
-              return (
-                <div key={key} className="v31-setting-row">
-                  <span className="v31-setting-title">{title}</span>
-                  <SwitchBtn on={isOn} onToggle={() => set(key, !isOn)} label={title} />
-                </div>
-              );
-            })}
-
-            {/* TRUSTED FRIENDS: AUTO-INVITE & AUTO-JOIN */}
-            <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div className="v31-row-between">
-                <span className="v31-setting-title">Zaufani znajomi (Auto-Zaproszenie / Dołączenie)</span>
-                <button
-                  type="button"
-                  className="v31-btn"
-                  disabled={loadingFriendsList || !rustBridge.isDesktop}
-                  onClick={loadFriendsForTrusted}
-                >
-                  <RefreshCw size={12} className={loadingFriendsList ? 'spin-ico' : ''} />
-                  Odśwież
-                </button>
-              </div>
-
-              <div className="v31-setting-row" style={{ margin: 0 }}>
-                <span className="v31-setting-title" style={{ fontSize: 12.5 }}>Auto-Zaproszenie do otwartego lobby</span>
-                <SwitchBtn
-                  on={Boolean(settings.autoInviteTrustedFriends)}
-                  onToggle={() => set('autoInviteTrustedFriends', !settings.autoInviteTrustedFriends)}
-                  label="Auto-Zaproszenie"
-                />
-              </div>
-
-              <div className="v31-setting-row" style={{ margin: 0 }}>
-                <span className="v31-setting-title" style={{ fontSize: 12.5 }}>Auto-Dołączenie do zaproszeń</span>
-                <SwitchBtn
-                  on={Boolean(settings.autoJoinTrustedFriends)}
-                  onToggle={() => set('autoJoinTrustedFriends', !settings.autoJoinTrustedFriends)}
-                  label="Auto-Dołączenie"
-                />
-              </div>
-
-              {(() => {
-                const trustedList = Array.isArray(settings.trustedFriendPuuids) ? settings.trustedFriendPuuids : [];
-                const labelsMap = settings.trustedFriendLabels || {};
-                const friendMap = new Map(lolFriendsList.filter((f) => f.puuid).map((f) => [f.puuid, f]));
-                return (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 7, paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
-                    <span className="v31-label">Wybrani zaufani znajomi ({trustedList.length})</span>
-                    {trustedList.length > 0 ? (
-                      <div className="v31-row" style={{ gap: 6 }}>
-                        {trustedList.map((puuid) => {
-                          const liveF = friendMap.get(puuid);
-                          const lbl = liveF?.gameName || labelsMap[puuid] || `Znajomy (${puuid.slice(0, 6)})`;
-                          return (
-                            <button
-                              key={puuid}
-                              type="button"
-                              className="v31-chip active"
-                              style={{ height: 26, fontSize: 11.5 }}
-                              title="Kliknij, aby usunąć z listy zaufanych"
-                              onClick={() => toggleTrustedPuuid(puuid, lbl)}
-                            >
-                              ★ {lbl} <X size={11} />
-                            </button>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <span className="v31-muted" style={{ fontSize: 11.5 }}>
-                        Brak wybranych znajomych — kliknij znajomego poniżej lub gwiazdkę w Lobby.
-                      </span>
-                    )}
-
-                    {lolFriendsList.length > 0 && (
-                      <div className="v31-row" style={{ gap: 5, marginTop: 2 }}>
-                        {lolFriendsList
-                          .filter((f) => f.puuid && !trustedList.includes(f.puuid))
-                          .slice(0, 12)
-                          .map((f) => (
-                            <button
-                              key={f.puuid}
-                              type="button"
-                              className="v31-chip"
-                              style={{ height: 25, fontSize: 11.5 }}
-                              title={`Dodaj ${f.gameName} do zaufanych`}
-                              onClick={() => toggleTrustedPuuid(f.puuid, f.gameName)}
-                            >
-                              + {f.gameName}
-                            </button>
-                          ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
-            </div>
-          </>
-        )}
-
       </div>
 
       {/* UPDATE PROGRESS MODAL (RADIX DIALOG) */}
@@ -1815,9 +1913,9 @@ function SettingsTab({
               Aktualizacja ChaosHub {updateInfo?.latestVersion ? `v${updateInfo.latestVersion}` : ''}
             </DialogTitle>
           </div>
-          <div className="v31-update-track">
+          <div className="w-full h-[6px] rounded-full bg-white/10 overflow-hidden">
             <div
-              className="v31-update-fill"
+              className="h-full rounded-full bg-[var(--ch-accent)] transition-[width] duration-200"
               style={{ width: `${Math.max(4, Math.min(100, Number(updateProgress?.pct || 0)))}%` }}
             />
           </div>

@@ -1,8 +1,9 @@
 import React, { useState, useMemo } from 'react';
 import { X, Plus, Trash2, ArrowUp, ArrowDown, Search, Save, RotateCcw, Share2 } from 'lucide-react';
-import { Dialog, DialogContent, DialogTitle } from './ui';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, Button, Input } from './ui';
 import { ALL_ITEMS, getItem } from '../engine/recommender';
 import { getItemCategories } from '../engine/itemCatalog';
+import { cn } from '../lib/utils';
 
 const SECTIONS = [
   { key: 'starter', label: 'Start (Komponent)', max: 2 },
@@ -120,44 +121,44 @@ export default function BuildEditorModal({
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent
         size="lg"
-        className="build-editor-modal w-[min(920px,94vw)] max-h-[88vh] z-[9860]"
+        className="w-[min(920px,94vw)] max-h-[88vh] z-[9860] flex flex-col"
         overlayClassName="z-[9850]"
         aria-describedby={undefined}
       >
-        <div className="v31-modal-head">
-          <div className="v31-row" style={{ gap: 10 }}>
+        <DialogHeader className="px-4 py-3 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <img
               src={champion.icon}
               alt={champion.name}
-              style={{ width: 32, height: 32, borderRadius: 8 }}
+              className="w-8 h-8 rounded-[8px] object-cover border border-solid border-[var(--ch-border-mid)] shrink-0"
             />
-            <div>
-              <DialogTitle style={{ fontSize: 15, fontWeight: 750 }}>
+            <div className="min-w-0">
+              <DialogTitle className="text-[15px] font-extrabold text-[var(--ch-fg)] leading-tight truncate">
                 Edytor Builda — {champion.name}
               </DialogTitle>
-              <div className="v31-muted">
+              <div className="text-[11.5px] text-[var(--ch-muted)] mt-0.5 truncate">
                 Zapisuje się w ustawieniach i automatycznie eksportuje do ZESTAWÓW w sklepie LoL.
               </div>
             </div>
           </div>
-          <button type="button" className="v31-btn" style={{ height: 30 }} onClick={onClose}>
+          <Button variant="secondary" size="sm" className="h-[30px] shrink-0" onClick={onClose}>
             <X size={13} /> Zamknij
-          </button>
-        </div>
+          </Button>
+        </DialogHeader>
 
-        <div className="build-editor-body">
+        <div className="grid grid-cols-1 md:grid-cols-[minmax(0,0.96fr)_minmax(0,1.08fr)] gap-3.5 p-4 flex-1 min-h-0 overflow-hidden">
           {/* LEFT: BUILD SLOTS & ORDER */}
-          <div className="build-editor-left">
-            <div>
-              <div className="setting-group-label">Nazwa builda</div>
-              <input
-                type="text"
-                className="search-input"
-                style={{ paddingLeft: 10 }}
+          <div className="flex flex-col gap-2.5 min-h-0 overflow-y-auto pr-1">
+            <div className="flex flex-col gap-1">
+              <div className="text-[11px] font-bold uppercase tracking-[0.05em] text-[var(--ch-muted)]">
+                Nazwa builda
+              </div>
+              <Input
                 value={name}
                 maxLength={40}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="np. Mój Burst AP"
+                className="h-[34px]"
               />
             </div>
 
@@ -167,22 +168,27 @@ export default function BuildEditorModal({
               return (
                 <div
                   key={sec.key}
-                  className={`build-editor-section ${isActive ? 'active' : ''}`}
                   onClick={() => setActiveSection(sec.key)}
+                  className={cn(
+                    'rounded-[10px] border border-solid p-2.5 flex flex-col gap-2 cursor-pointer transition-colors',
+                    isActive
+                      ? 'border-[var(--ch-accent)] bg-[rgba(var(--ch-accent-rgb),0.06)]'
+                      : 'border-[var(--ch-border)] bg-[var(--ch-canvas)] hover:border-[var(--ch-border-mid)]'
+                  )}
                 >
-                  <div className="build-editor-sec-head">
+                  <div className="flex items-center justify-between gap-2 text-[11.5px] font-bold text-[var(--ch-fg)]">
                     <span>
                       {sec.label} ({items.length}/{sec.max})
                     </span>
                     {isActive && (
-                      <span style={{ fontSize: 10, color: 'var(--cyan)', fontWeight: 700 }}>
+                      <span className="text-[10.5px] text-[var(--ch-accent)] font-bold">
                         Kliknij przedmiot z prawej →
                       </span>
                     )}
                   </div>
-                  <div className="build-editor-items">
+                  <div className="flex flex-col gap-1.5">
                     {items.length === 0 ? (
-                      <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                      <span className="text-[11px] text-[var(--ch-muted)] py-0.5">
                         Pusto — dodaj przedmiot z katalogu
                       </span>
                     ) : (
@@ -190,49 +196,61 @@ export default function BuildEditorModal({
                         const it = getItem(k);
                         if (!it) return null;
                         return (
-                          <div key={`${k}-${idx}`} className="build-editor-item-row">
-                            <img src={it.icon} alt="" />
-                            <span style={{ flex: 1, fontSize: 12, fontWeight: 600 }}>
+                          <div
+                            key={`${k}-${idx}`}
+                            className="flex items-center gap-2 rounded-[8px] border border-solid border-[var(--ch-border)] bg-[var(--ch-surface)] px-2 py-1.5"
+                          >
+                            <img
+                              src={it.icon}
+                              alt=""
+                              className="w-[24px] h-[24px] rounded-[5px] object-cover border border-solid border-[var(--ch-border-mid)] shrink-0"
+                            />
+                            <span className="flex-1 min-w-0 truncate text-[12px] font-semibold text-[var(--ch-fg)]">
                               {itemLabel(it)}
                             </span>
-                            <span style={{ fontSize: 10.5, color: 'var(--text-3)' }}>
+                            <span className="text-[10.5px] text-[var(--ch-muted)] tabular-nums shrink-0">
                               {it.gold}g
                             </span>
-                            <button
-                              type="button"
-                              className="icon-btn-sm"
-                              disabled={idx === 0}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                moveItem(sec.key, idx, -1);
-                              }}
-                              title="W górę"
-                            >
-                              <ArrowUp size={11} />
-                            </button>
-                            <button
-                              type="button"
-                              className="icon-btn-sm"
-                              disabled={idx === items.length - 1}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                moveItem(sec.key, idx, 1);
-                              }}
-                              title="W dół"
-                            >
-                              <ArrowDown size={11} />
-                            </button>
-                            <button
-                              type="button"
-                              className="icon-btn-sm"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                removeItem(sec.key, idx);
-                              }}
-                              title="Usuń"
-                            >
-                              <Trash2 size={11} />
-                            </button>
+                            <div className="flex items-center gap-0.5 shrink-0">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="w-[22px] h-[22px]"
+                                disabled={idx === 0}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  moveItem(sec.key, idx, -1);
+                                }}
+                                title="W górę"
+                              >
+                                <ArrowUp size={11} />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="w-[22px] h-[22px]"
+                                disabled={idx === items.length - 1}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  moveItem(sec.key, idx, 1);
+                                }}
+                                title="W dół"
+                              >
+                                <ArrowDown size={11} />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="w-[22px] h-[22px] hover:text-[#fca5a5]"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  removeItem(sec.key, idx);
+                                }}
+                                title="Usuń"
+                              >
+                                <Trash2 size={11} />
+                              </Button>
+                            </div>
                           </div>
                         );
                       })
@@ -244,50 +262,77 @@ export default function BuildEditorModal({
           </div>
 
           {/* RIGHT: SEARCHABLE ITEM CATALOG */}
-          <div className="build-editor-right">
-            <div className="v31-search">
-              <Search size={13} className="v31-search-ico" />
+          <div className="flex flex-col gap-2.5 min-h-0 overflow-hidden">
+            <div className="flex items-center gap-2 rounded-ch-ctrl border border-solid border-[var(--ch-border-mid)] bg-[var(--ch-canvas)] px-2.5 h-[34px] shrink-0 focus-within:border-[var(--ch-accent)]">
+              <Search size={13} className="text-[var(--ch-muted)] shrink-0" />
               <input
                 type="text"
                 placeholder="Szukaj przedmiotu (PL lub EN)..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+                className="flex-1 min-w-0 bg-transparent border-0 outline-none text-[12.5px] text-[var(--ch-fg)] placeholder:text-[var(--ch-muted)]"
               />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  className="border-0 bg-transparent text-[var(--ch-muted)] hover:text-[var(--ch-fg)] cursor-pointer p-0 flex items-center"
+                >
+                  <X size={12} />
+                </button>
+              )}
             </div>
 
-            <div className="v31-row" style={{ gap: 5, flexWrap: 'wrap' }}>
+            <div className="flex items-center gap-1 flex-wrap shrink-0">
               {CAT_FILTERS.map((c) => (
                 <button
                   key={c.id}
                   type="button"
-                  className={`v31-chip ${cat === c.id ? 'active' : ''}`}
-                  style={{ height: 26, fontSize: 11, padding: '0 9px' }}
                   onClick={() => setCat(c.id)}
+                  className={cn(
+                    'h-[26px] px-2.5 rounded-[7px] border border-solid text-[11px] font-bold cursor-pointer transition-colors',
+                    cat === c.id
+                      ? 'border-[var(--ch-accent)] bg-[var(--ch-accent)] text-[var(--ch-accent-fg)]'
+                      : 'border-[var(--ch-border-mid)] bg-[var(--ch-elevated)] text-[var(--ch-secondary)] hover:text-[var(--ch-fg)]'
+                  )}
                 >
                   {c.label}
                 </button>
               ))}
             </div>
 
-            <div className="build-editor-catalog">
+            <div className="grid grid-cols-2 gap-1.5 overflow-y-auto pr-1 flex-1 min-h-0 content-start">
               {filteredCatalog.map((it) => {
                 const alreadyInSec = (draft[activeSection] || []).includes(it.key);
                 return (
                   <button
                     key={it.key}
                     type="button"
-                    className={`build-catalog-tile ${alreadyInSec ? 'added' : ''}`}
                     onClick={() => addItem(it.key)}
                     title={`Dodaj ${itemLabel(it)} (${it.gold}g) do: ${
                       SECTIONS.find((s) => s.key === activeSection)?.label
                     }`}
+                    className={cn(
+                      'flex items-center gap-2 rounded-[8px] border border-solid px-2 py-1.5 text-left cursor-pointer transition-colors box-border min-w-0',
+                      alreadyInSec
+                        ? 'border-[var(--ch-accent-border)] bg-[var(--ch-accent-soft)]'
+                        : 'border-[var(--ch-border)] bg-[var(--ch-canvas)] hover:border-[var(--ch-border-strong)] hover:bg-[var(--ch-elevated)]'
+                    )}
                   >
-                    <img src={it.icon} alt="" />
-                    <div style={{ minWidth: 0, textAlign: 'left' }}>
-                      <div className="build-catalog-name">{itemLabel(it)}</div>
-                      <div style={{ fontSize: 10, color: 'var(--text-3)' }}>{it.gold}g</div>
+                    <img
+                      src={it.icon}
+                      alt=""
+                      className="w-[28px] h-[28px] rounded-[6px] object-cover border border-solid border-[var(--ch-border-mid)] shrink-0"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[11.5px] font-semibold text-[var(--ch-fg)] truncate">
+                        {itemLabel(it)}
+                      </div>
+                      <div className="text-[10px] text-[var(--ch-muted)] tabular-nums">
+                        {it.gold}g
+                      </div>
                     </div>
-                    <Plus size={12} style={{ marginLeft: 'auto', opacity: 0.65, flexShrink: 0 }} />
+                    <Plus size={12} className="text-[var(--ch-muted)] shrink-0" />
                   </button>
                 );
               })}
@@ -295,20 +340,16 @@ export default function BuildEditorModal({
           </div>
         </div>
 
-        <div className="v31-modal-foot">
-          <div className="v31-row" style={{ gap: 7 }}>
+        <DialogFooter className="justify-between px-4 py-3 shrink-0 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
             {baseBuild?.isCustom && onDelete && (
-              <button
-                type="button"
-                className="v31-btn danger"
-                onClick={() => onDelete(baseBuild.id)}
-              >
+              <Button variant="danger" size="md" onClick={() => onDelete(baseBuild.id)}>
                 <Trash2 size={12} /> Usuń własny build
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
-              className="v31-btn"
+            <Button
+              variant="secondary"
+              size="md"
               onClick={() =>
                 setDraft({
                   starter: [...(baseBuild?.starter || [])],
@@ -319,14 +360,14 @@ export default function BuildEditorModal({
               }
             >
               <RotateCcw size={12} /> Cofnij zmiany
-            </button>
+            </Button>
           </div>
 
-          <div className="v31-row" style={{ gap: 8 }}>
+          <div className="flex items-center gap-2 flex-wrap">
             {onShareBuild && (
-              <button
-                type="button"
-                className="v31-btn"
+              <Button
+                variant="secondary"
+                size="md"
                 disabled={draft.core.length === 0}
                 title={
                   canShareToParty
@@ -344,21 +385,21 @@ export default function BuildEditorModal({
                 }
               >
                 <Share2 size={12} /> Udostępnij build
-              </button>
+              </Button>
             )}
-            <button type="button" className="v31-btn" onClick={onClose}>
+            <Button variant="secondary" size="md" onClick={onClose}>
               Anuluj
-            </button>
-            <button
-              type="button"
-              className="v31-btn primary"
+            </Button>
+            <Button
+              variant="primary"
+              size="md"
               disabled={draft.core.length === 0}
               onClick={handleSave}
             >
               <Save size={12} /> Zapisz i eksportuj do LoL
-            </button>
+            </Button>
           </div>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

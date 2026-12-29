@@ -85,25 +85,26 @@ function TierListTab({
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="relative w-[225px]">
+            <div className="flex items-center gap-2 w-[225px] h-[32px] rounded-ch-ctrl border border-solid border-[var(--ch-border-mid)] bg-[var(--ch-canvas)] px-2.5 box-border focus-within:border-[var(--ch-accent)]">
               <Search
                 size={13}
-                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--ch-muted)]"
+                className="pointer-events-none text-[var(--ch-muted)] shrink-0"
               />
-              <Input
+              <input
+                type="text"
                 placeholder="Szukaj karty..."
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value);
                   setVisibleLimit(60);
                 }}
-                className="h-[32px] pl-8 pr-7 text-[12px]"
+                className="flex-1 min-w-0 h-full border-0 bg-transparent p-0 text-[12px] leading-none text-[var(--ch-fg)] placeholder:text-[var(--ch-muted)] outline-none"
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => setSearch('')}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 border-0 bg-transparent text-[var(--ch-muted)] hover:text-[var(--ch-fg)] cursor-pointer p-0.5"
+                  className="border-0 bg-transparent text-[var(--ch-muted)] hover:text-[var(--ch-fg)] cursor-pointer p-0 flex items-center shrink-0"
                 >
                   <X size={12} />
                 </button>

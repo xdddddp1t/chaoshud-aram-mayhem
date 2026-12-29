@@ -13,10 +13,12 @@ import {
   RefreshCw,
   ChevronLeft
 } from 'lucide-react';
+import { Card, Badge, Button, Popover, PopoverTrigger, PopoverContent } from './ui';
 import { getChampionByKey } from '../engine/recommender';
 import { getRecommendedLobbySpells } from '../engine/matchHelpers';
 import { getSpellIconUrl } from '../utils/ddragon';
 import { rustBridge } from '../bridge';
+import { cn } from '../lib/utils';
 
 // ARAM: Mayhem Summoner Spells (Flash is mandatory; Exhaust disabled in ARAM: Mayhem)
 const ARAM_SPELLS = [
@@ -126,7 +128,6 @@ export default function LobbyControlsPanel({
   const isCurrentFav = curChampKey > 0 && favSet.has(curChampKey);
 
   // Build unified bench pool (offered cards + bench champions, deduplicated, excluding self AND all teammates!)
-  // Support BOTH real Rust LeagueStatus keys (`offeredChampionKeys`/`benchChampionKeys`) AND preview aliases!
   const benchItems = useMemo(() => {
     const out = [];
     const seen = new Set();
@@ -178,7 +179,6 @@ export default function LobbyControlsPanel({
     curChampKey
   ]);
 
-  // Random pick pool (offered + bench keys !== curChampKey)
   const randomPool = useMemo(() => {
     return benchItems.map((b) => ({ key: b.key, source: b.source }));
   }, [benchItems]);
@@ -216,7 +216,7 @@ export default function LobbyControlsPanel({
     [leagueStatus?.ownedSkins, selectedSkinId]
   );
 
-  // Team roster for left column (self + real LCU `teammates` with trade state, or fallback `allyChampionKeys`)
+  // Team roster for left column
   const teamRows = useMemo(() => {
     const teammates =
       Array.isArray(leagueStatus?.teammates) && leagueStatus.teammates.length > 0
@@ -334,69 +334,137 @@ export default function LobbyControlsPanel({
     setEditingSpellSlot(null);
   };
 
-  // Fallback compact bar if ever rendered outside champ_select (e.g. readyCheck / queue)
+  // Fallback compact bar if ever rendered outside champ_select
   if (!isChampSelect) {
     if (!isConnected && !isReadyCheck && !isInQueue) return null;
     return (
-      <div className="v31-card v31-row-between" style={{ gap: 12 }}>
+      <Card className="px-4 py-3 flex items-center justify-between gap-3">
         {isReadyCheck ? (
           <>
-            <strong style={{ fontSize: 13.5, color: '#6ee7b7' }}>Znaleziono mecz!</strong>
-            <div className="v31-row">
-              <button type="button" className="v31-btn primary" onClick={onAcceptMatch}>
+            <strong className="text-[13.5px] text-[#6ee7b7]">Znaleziono mecz!</strong>
+            <div className="flex items-center gap-2">
+              <Button variant="primary" size="md" onClick={onAcceptMatch}>
                 <Check size={14} /> Akceptuj
-              </button>
-              <button type="button" className="v31-btn danger" onClick={onDeclineMatch}>
+              </Button>
+              <Button variant="danger" size="md" onClick={onDeclineMatch}>
                 <X size={14} /> Odrzuć
-              </button>
+              </Button>
             </div>
           </>
         ) : (
           <>
-            <span className="v31-muted">
+            <span className="text-[12.5px] text-[var(--ch-muted)]">
               {isInQueue ? 'Szukanie meczu...' : 'Poczekalnia LoL'}
               {autoPickFavorites && favoriteChampionKeys.length > 0
                 ? ` · Auto-Pick (${favoriteChampionKeys.length})`
                 : ''}
             </span>
             {onToggleQueue && (
-              <button
-                type="button"
-                className={`v31-btn ${isInQueue ? 'danger' : 'primary'}`}
+              <Button
+                variant={isInQueue ? 'danger' : 'primary'}
+                size="md"
                 onClick={() => onToggleQueue(!isInQueue)}
               >
                 {isInQueue ? <Square size={12} /> : <Play size={12} />}
                 {isInQueue ? 'Anuluj' : 'Szukaj meczu'}
-              </button>
+              </Button>
             )}
           </>
         )}
-      </div>
+      </Card>
     );
   }
 
   const splashSkinNum = equippedSkin ? equippedSkin.skinNum : 0;
   const heroSplashUrl = `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${champion.id}_${splashSkinNum}.jpg`;
 
-  return (
-    <div className="v31-cs tab-view-enter">
-      {/* LEFT COLUMN (280px): TEAM + TRADES + 158px CHAT */}
-      <aside className="v31-cs-left">
-        <div className="v31-row-between">
-          <span className="v31-cs-lbl">Drużyna i wymiany</span>
-          {isPreview && onExitPreview && (
+  const renderSpellPicker = (slot, currentId, label, spellMeta) => (
+    <Popover
+      open={editingSpellSlot === slot}
+      onOpenChange={(open) => setEditingSpellSlot(open ? slot : null)}
+    >
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          title={`${slot} — ${spellMeta.name} (kliknij, aby zmienić)`}
+          className={cn(
+            'relative w-[36px] h-[36px] rounded-[8px] border border-solid p-0 overflow-hidden cursor-pointer transition-all bg-[var(--ch-canvas)] shrink-0',
+            editingSpellSlot === slot
+              ? 'border-[var(--ch-accent)] shadow-[0_0_0_2px_rgba(var(--ch-accent-rgb),0.28)]'
+              : 'border-[var(--ch-border-strong)] hover:border-[var(--ch-accent)]'
+          )}
+        >
+          <img
+            src={getSpellIconUrl(spellMeta.icon)}
+            alt={spellMeta.name}
+            className="w-full h-full object-cover block"
+          />
+          <kbd className="absolute right-[2px] bottom-[2px] rounded-[3px] bg-black/85 px-[3px] text-[9px] font-extrabold text-[var(--ch-fg)] leading-tight">
+            {label}
+          </kbd>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent side="top" align="start" className="w-auto p-2.5 flex flex-col gap-2">
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-[11px] font-extrabold uppercase tracking-[0.05em] text-[var(--ch-muted)]">
+            Wybierz czar ({slot})
+          </span>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="w-[22px] h-[22px]"
+            onClick={() => setEditingSpellSlot(null)}
+          >
+            <X size={11} />
+          </Button>
+        </div>
+        <div className="grid grid-cols-4 gap-1.5">
+          {ARAM_SPELLS.map((sp) => (
             <button
+              key={sp.id}
               type="button"
-              className="v31-btn"
-              style={{ height: 24, padding: '0 8px', fontSize: 11 }}
+              title={sp.name}
+              onClick={() => handlePickSpell(slot, sp.id)}
+              className={cn(
+                'w-[36px] h-[36px] rounded-[8px] border border-solid p-0 overflow-hidden cursor-pointer transition-all bg-[var(--ch-canvas)]',
+                currentId === sp.id
+                  ? 'border-[var(--ch-accent)] shadow-[0_0_0_2px_rgba(var(--ch-accent-rgb),0.3)]'
+                  : 'border-[var(--ch-border-mid)] hover:border-[var(--ch-accent)]'
+              )}
+            >
+              <img
+                src={getSpellIconUrl(sp.icon)}
+                alt={sp.name}
+                className="w-full h-full object-cover block"
+              />
+            </button>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+
+  return (
+    <div className="tab-view-enter grid grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)] gap-3 h-[calc(100vh-100px)] min-h-0 overflow-hidden box-border">
+      {/* LEFT COLUMN: TEAM + TRADES + 158px CHAT */}
+      <aside className="flex flex-col gap-2 min-h-0 overflow-hidden">
+        <div className="flex items-center justify-between gap-2 shrink-0">
+          <span className="text-[11px] font-extrabold uppercase tracking-[0.06em] text-[var(--ch-muted)]">
+            Drużyna i wymiany
+          </span>
+          {isPreview && onExitPreview && (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="h-[24px] px-2 text-[11px]"
               onClick={onExitPreview}
             >
               <ChevronLeft size={12} /> Lobby
-            </button>
+            </Button>
           )}
         </div>
 
-        <div className="v31-cs-team">
+        <div className="flex flex-col gap-1.5 flex-1 min-h-0 overflow-y-auto pr-0.5">
           {teamRows.map((row) => {
             const incoming = row.tradeState === 'RECEIVED' && row.tradeId != null;
             const sent = row.tradeState === 'SENT' && row.tradeId != null;
@@ -406,27 +474,35 @@ export default function LobbyControlsPanel({
             return (
               <div
                 key={row.id}
-                className={`v31-cs-ally ${row.isMe ? 'me' : ''} ${incoming ? 'incoming' : ''}`}
+                className={cn(
+                  'flex items-center justify-between gap-2 rounded-[10px] border border-solid px-2.5 py-2 box-border transition-colors',
+                  row.isMe
+                    ? 'border-[var(--ch-accent-border)] bg-[var(--ch-accent-soft)]'
+                    : incoming
+                    ? 'border-[rgba(52,211,153,0.55)] bg-[rgba(16,185,129,0.12)]'
+                    : 'border-[var(--ch-border)] bg-[var(--ch-card)]'
+                )}
               >
-                <div className="v31-cs-ally-l">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   {row.champ?.icon ? (
-                    <img src={row.champ.icon} alt={row.champ.name} className="v31-cs-ally-ava" />
+                    <img
+                      src={row.champ.icon}
+                      alt={row.champ.name}
+                      className="w-[34px] h-[34px] rounded-[8px] object-cover border border-solid border-[var(--ch-border-mid)] shrink-0"
+                    />
                   ) : (
-                    <div className="v31-cs-ally-ava" />
+                    <div className="w-[34px] h-[34px] rounded-[8px] border border-solid border-[var(--ch-border)] bg-[var(--ch-canvas)] shrink-0" />
                   )}
-                  <div style={{ minWidth: 0 }}>
-                    <div className="v31-cs-ally-name">
-                      {row.isMe ? `${row.champ?.name || 'Ty'} (Ty)` : row.champ?.name || row.name}
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[12.5px] font-bold text-[var(--ch-fg)] truncate flex items-center gap-1">
+                      <span className="truncate">
+                        {row.isMe ? `${row.champ?.name || 'Ty'} (Ty)` : row.champ?.name || row.name}
+                      </span>
                       {isRowFav && !row.isMe && (
-                        <Star
-                          size={10}
-                          fill="#fbbf24"
-                          color="#fbbf24"
-                          style={{ marginLeft: 4, verticalAlign: 'middle' }}
-                        />
+                        <Star size={10} fill="#fbbf24" color="#fbbf24" className="shrink-0" />
                       )}
                     </div>
-                    <div className="v31-cs-ally-sub">
+                    <div className="text-[11px] text-[var(--ch-muted)] truncate">
                       {incoming
                         ? 'Prosi o wymianę!'
                         : sent
@@ -439,46 +515,50 @@ export default function LobbyControlsPanel({
                 </div>
 
                 {incoming && onTradeAction && (
-                  <div className="v31-row" style={{ gap: 4 }}>
-                    <button
-                      type="button"
-                      className="v31-cs-swap-btn ok"
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Button
+                      variant="primary"
+                      size="icon"
+                      className="w-[26px] h-[26px] bg-[#10b981] text-[#052e16] hover:bg-[#34d399]"
                       title="Akceptuj wymianę"
                       onClick={() => onTradeAction(row.tradeId, 'accept')}
                     >
                       <Check size={13} />
-                    </button>
-                    <button
-                      type="button"
-                      className="v31-cs-swap-btn danger"
+                    </Button>
+                    <Button
+                      variant="danger"
+                      size="icon"
+                      className="w-[26px] h-[26px]"
                       title="Odrzuć wymianę"
                       onClick={() => onTradeAction(row.tradeId, 'decline')}
                     >
                       <X size={13} />
-                    </button>
+                    </Button>
                   </div>
                 )}
 
                 {sent && onTradeAction && (
-                  <button
-                    type="button"
-                    className="v31-cs-swap-btn danger"
+                  <Button
+                    variant="danger"
+                    size="icon"
+                    className="w-[26px] h-[26px] shrink-0"
                     title="Anuluj prośbę o wymianę"
                     onClick={() => onTradeAction(row.tradeId, 'cancel')}
                   >
                     <X size={13} />
-                  </button>
+                  </Button>
                 )}
 
                 {canReq && onTradeAction && (
-                  <button
-                    type="button"
-                    className="v31-cs-swap-btn"
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className="w-[26px] h-[26px] shrink-0"
                     title={`Zaproponuj wymianę (${row.champ?.name || ''})`}
                     onClick={() => onTradeAction(row.tradeId, 'request')}
                   >
                     <ArrowLeftRight size={13} />
-                  </button>
+                  </Button>
                 )}
               </div>
             );
@@ -486,14 +566,22 @@ export default function LobbyControlsPanel({
         </div>
 
         {/* 158px PINNED LOBBY CHAT */}
-        <div className="v31-cs-chat">
-          <div className="v31-cs-chat-list">
+        <Card className="h-[158px] shrink-0 flex flex-col overflow-hidden p-2 gap-1.5">
+          <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1 pr-0.5 text-[11.5px] leading-snug">
             {chatMessages.length === 0 ? (
-              <div className="v31-cs-chat-msg sys">Czat lobby jest pusty.</div>
+              <div className="text-[var(--ch-muted)] italic">Czat lobby jest pusty.</div>
             ) : (
               chatMessages.map((m, idx) => (
-                <div key={m.id || idx} className={`v31-cs-chat-msg ${m.isSystem ? 'sys' : ''}`}>
-                  {!m.isSystem && m.sender && <b>{m.sender}:</b>}
+                <div
+                  key={m.id || idx}
+                  className={cn(
+                    'break-words',
+                    m.isSystem ? 'text-[var(--ch-muted)] italic' : 'text-[var(--ch-secondary)]'
+                  )}
+                >
+                  {!m.isSystem && m.sender && (
+                    <b className="text-[var(--ch-fg)] mr-1">{m.sender}:</b>
+                  )}
                   <span>{m.body}</span>
                 </div>
               ))
@@ -502,41 +590,42 @@ export default function LobbyControlsPanel({
           </div>
 
           {onSendChat && (
-            <form className="v31-cs-chat-form" onSubmit={handleSendChat}>
+            <form className="flex items-center gap-1.5 shrink-0" onSubmit={handleSendChat}>
               <input
                 type="text"
-                className="v31-cs-chat-input"
                 maxLength={160}
                 placeholder="Napisz na czacie lobby..."
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
                 disabled={sendingChat}
+                className="flex-1 min-w-0 h-[28px] rounded-[7px] border border-solid border-[var(--ch-border-mid)] bg-[var(--ch-canvas)] px-2.5 text-[11.5px] text-[var(--ch-fg)] placeholder:text-[var(--ch-muted)] outline-none focus-visible:border-[var(--ch-accent)]"
               />
-              <button
+              <Button
                 type="submit"
-                className="v31-cs-swap-btn"
-                style={{ width: 28, height: 28 }}
+                variant="secondary"
+                size="icon"
+                className="w-[28px] h-[28px] shrink-0"
                 disabled={sendingChat || !chatInput.trim()}
                 title="Wyślij wiadomość"
               >
                 <Send size={12} />
-              </button>
+              </Button>
             </form>
           )}
-        </div>
+        </Card>
       </aside>
 
-      {/* RIGHT COLUMN: BENCH (48px) + HERO BUILD BANNER + SKINS (1 CARD/BASE + CHROMA DOTS) + SPELLS */}
-      <div className="v31-cs-right">
+      {/* RIGHT COLUMN: BENCH + HERO BUILD BANNER + SKINS + SPELLS */}
+      <div className="flex flex-col gap-2.5 min-w-0 min-h-0 overflow-hidden">
         {/* BENCH BAR */}
-        <div className="v31-cs-bench-bar">
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div className="v31-cs-lbl" style={{ marginBottom: 6 }}>
+        <Card className="px-3 py-2 flex items-center justify-between gap-3 shrink-0">
+          <div className="min-w-0 flex-1">
+            <div className="text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[var(--ch-muted)] mb-1.5">
               Ławka ({benchItems.length}) — kliknij, aby wziąć
             </div>
-            <div className="v31-cs-bench-icons">
+            <div className="flex items-center gap-1.5 flex-wrap">
               {benchItems.length === 0 ? (
-                <span className="v31-muted" style={{ fontSize: 12 }}>
+                <span className="text-[12px] text-[var(--ch-muted)]">
                   Brak wolnych postaci na ławce.
                 </span>
               ) : (
@@ -547,21 +636,36 @@ export default function LobbyControlsPanel({
                     <button
                       key={`${source}-${key}`}
                       type="button"
-                      className={`v31-cs-b-slot ${isFav ? 'fav' : ''}`}
                       title={`${champ?.name || `#${key}`}${tier ? ` · Tier ${tier}` : ''}`}
                       onClick={() =>
                         source === 'bench'
                           ? onBenchSwap && onBenchSwap(key)
                           : onPickOffered && onPickOffered(key)
                       }
+                      className={cn(
+                        'relative w-[38px] h-[38px] rounded-[8px] border border-solid p-0 overflow-hidden cursor-pointer transition-transform hover:scale-105 bg-[var(--ch-canvas)] shrink-0',
+                        isFav
+                          ? 'border-[#fbbf24] shadow-[0_0_8px_rgba(251,191,36,0.35)]'
+                          : 'border-[var(--ch-border-mid)] hover:border-[var(--ch-accent)]'
+                      )}
                     >
-                      {champ?.icon && <img src={champ.icon} alt={champ.name} />}
+                      {champ?.icon && (
+                        <img
+                          src={champ.icon}
+                          alt={champ.name}
+                          className="w-full h-full object-cover block"
+                        />
+                      )}
                       {isFav && (
-                        <span className="v31-cs-b-fav">
-                          <Star size={9} fill="#fbbf24" color="#fbbf24" />
+                        <span className="absolute top-[1px] left-[1px] rounded-[3px] bg-black/75 p-[1px] flex">
+                          <Star size={8} fill="#fbbf24" color="#fbbf24" />
                         </span>
                       )}
-                      {tier && <span className="v31-cs-b-tier">{tier}</span>}
+                      {tier && (
+                        <span className="absolute bottom-[1px] right-[1px] rounded-[3px] bg-black/85 px-[3px] text-[8.5px] font-black text-[var(--ch-fg)] leading-tight">
+                          {tier}
+                        </span>
+                      )}
                     </button>
                   );
                 })
@@ -569,77 +673,83 @@ export default function LobbyControlsPanel({
             </div>
           </div>
 
-          <div className="v31-row" style={{ flexShrink: 0 }}>
+          <div className="flex items-center gap-1.5 shrink-0">
             {leagueStatus?.benchEnabled && Number(leagueStatus?.rerollsRemaining || 0) > 0 && onReroll && (
-              <button
-                type="button"
-                className="v31-btn"
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-[30px] text-[11.5px]"
                 onClick={onReroll}
                 title="Reroll (wymień postać w ARAM)"
               >
-                <RefreshCw size={13} /> Reroll ({leagueStatus.rerollsRemaining})
-              </button>
+                <RefreshCw size={12} /> Reroll ({leagueStatus.rerollsRemaining})
+              </Button>
             )}
             {randomPool.length > 0 && (
-              <button
-                type="button"
-                className="v31-btn"
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-[30px] text-[11.5px]"
                 onClick={handleRandomRoll}
                 title="Wylosuj postać z dostępnej ławki"
               >
-                <Dices size={14} /> Losuj postać
-              </button>
+                <Dices size={13} /> Losuj postać
+              </Button>
             )}
           </div>
-        </div>
+        </Card>
 
         {/* HERO BANNER WITH EXPOSED SPLASH + BUILD STYLE PICKER */}
-        <div className="v31-cs-hero">
-          <img src={heroSplashUrl} alt={champion.name} className="v31-cs-hero-sp" />
-          <div className="v31-cs-hero-scrim" aria-hidden="true" />
+        <div className="relative rounded-[14px] border border-solid border-[var(--ch-border-mid)] overflow-hidden min-h-[140px] max-h-[168px] shrink-0 flex flex-col justify-between p-3.5 box-border bg-[var(--ch-card)]">
+          <img
+            src={heroSplashUrl}
+            alt={champion.name}
+            className="absolute inset-0 w-full h-full object-cover object-[center_22%] pointer-events-none"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background:
+                'linear-gradient(100deg, rgba(8,10,14,0.88) 0%, rgba(8,10,14,0.48) 54%, rgba(8,10,14,0.72) 100%), linear-gradient(180deg, rgba(8,10,14,0.28) 0%, rgba(8,10,14,0.82) 100%)'
+            }}
+          />
 
-          <div className="v31-cs-hero-top" style={{ flexWrap: 'wrap', gap: 8, alignItems: 'flex-start' }}>
-            <div style={{ minWidth: 0, flex: '1 1 180px' }}>
-              <div className="v31-cs-hero-name">{champion.name}</div>
-              <div className="v31-cs-hero-sub">Wybierz styl builda na ten mecz:</div>
+          <div className="relative z-10 flex items-start justify-between gap-2 flex-wrap">
+            <div className="min-w-0">
+              <div className="text-[22px] font-black text-white leading-tight drop-shadow">
+                {champion.name}
+              </div>
+              <div className="text-[12px] text-white/75 mt-0.5">
+                Wybierz styl builda na ten mecz:
+              </div>
             </div>
 
-            <div className="v31-row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end', flexShrink: 1, maxWidth: '100%' }}>
+            <div className="flex items-center gap-1.5 flex-wrap justify-end">
               {isCurrentFav && (
-                <span
-                  className="v31-chip"
-                  style={{
-                    height: 26,
-                    background: 'rgba(17,18,20,0.72)',
-                    borderColor: 'rgba(251,191,36,0.45)',
-                    color: '#fde68a'
-                  }}
-                >
+                <Badge variant="warning" className="h-[24px] bg-black/70 text-[11px]">
                   ★ Ulubiona
-                </span>
+                </Badge>
               )}
               {champion?.aramkit?.tier && (
-                <span
-                  className="v31-chip"
-                  style={{ height: 26, background: 'rgba(17,18,20,0.72)' }}
-                >
+                <Badge variant="default" className="h-[24px] bg-black/70 text-white text-[11px]">
                   Tier {champion.aramkit.tier}
-                </span>
+                </Badge>
               )}
               {onOpenBuildEditor && (
-                <button
-                  type="button"
-                  className="v31-cs-build-pill"
-                  style={{ height: 26, padding: '0 9px', fontSize: 11.5 }}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="h-[26px] px-2.5 bg-black/70 text-white border-white/25 hover:bg-black/85 text-[11.5px]"
                   onClick={onOpenBuildEditor}
                 >
                   <Pencil size={11} /> Edytuj
-                </button>
+                </Button>
               )}
             </div>
           </div>
 
-          <div className="v31-cs-hero-builds">
+          <div className="relative z-10 flex items-center gap-1.5 flex-wrap">
             {(preferredBuilds.length > 0 ? preferredBuilds : selectedBuild ? [selectedBuild] : []).map((b) => {
               const active = b.id === selectedBuild?.id;
               const isLearned = learnedBuildInfo && learnedBuildInfo.build?.id === b.id;
@@ -647,8 +757,13 @@ export default function LobbyControlsPanel({
                 <button
                   key={b.id}
                   type="button"
-                  className={`v31-cs-build-pill ${active ? 'active' : ''}`}
                   onClick={(ev) => onSelectBuild && onSelectBuild(b.id, ev)}
+                  className={cn(
+                    'inline-flex items-center gap-1 h-[28px] px-3 rounded-full border border-solid text-[12px] font-bold cursor-pointer transition-colors',
+                    active
+                      ? 'border-[var(--ch-accent)] bg-[var(--ch-accent)] text-[var(--ch-accent-fg)]'
+                      : 'border-white/25 bg-black/60 text-white/90 hover:bg-black/80 hover:border-white/45'
+                  )}
                 >
                   {isLearned ? '★ ' : ''}
                   {b.name}
@@ -659,15 +774,15 @@ export default function LobbyControlsPanel({
         </div>
 
         {/* SKINS GRID: 1 CARD PER BASE SKIN + REAL CHROMA DOTS */}
-        <div className="v31-cs-skins-wrap">
-          <div className="v31-cs-lbl">
+        <div className="flex flex-col gap-1.5 flex-1 min-h-0 overflow-hidden">
+          <span className="text-[11px] font-extrabold uppercase tracking-[0.06em] text-[var(--ch-muted)] shrink-0">
             {skinGroups.length > 0
               ? `Skórki (${skinGroups.length} unikalne — chromy wybierasz kropkami)`
               : 'Skórki'}
-          </div>
+          </span>
 
           {skinGroups.length > 0 ? (
-            <div className="v31-cs-skins-row">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-2 overflow-y-auto pr-0.5 flex-1 min-h-0 content-start">
               {skinGroups.map((grp) => {
                 const { base, chromas, skinNum } = grp;
                 const isGroupActive =
@@ -680,7 +795,7 @@ export default function LobbyControlsPanel({
                     key={skinNum}
                     role="button"
                     tabIndex={0}
-                    className={`v31-cs-skin-card ${isGroupActive ? 'active' : ''}`}
+                    title={base.name}
                     onClick={() => onSelectSkin && onSelectSkin(base.id)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
@@ -688,21 +803,44 @@ export default function LobbyControlsPanel({
                         onSelectSkin && onSelectSkin(base.id);
                       }
                     }}
-                    title={base.name}
+                    className={cn(
+                      'relative h-[108px] rounded-[11px] border border-solid overflow-hidden cursor-pointer transition-all bg-[var(--ch-canvas)]',
+                      isGroupActive
+                        ? 'border-[var(--ch-accent)] shadow-[0_0_0_1.5px_rgba(var(--ch-accent-rgb),0.5)]'
+                        : 'border-[var(--ch-border-mid)] hover:border-[var(--ch-border-strong)]'
+                    )}
                   >
-                    <img src={splash} alt={base.name} className="sk-bg" loading="lazy" />
-                    <div className="v31-cs-skin-foot">
-                      <strong>{base.name}</strong>
+                    <img
+                      src={splash}
+                      alt={base.name}
+                      loading="lazy"
+                      className="w-full h-full object-cover object-[center_20%] block"
+                    />
+                    <div
+                      className="absolute inset-x-0 bottom-0 px-2.5 pt-6 pb-2 flex flex-col gap-1"
+                      style={{
+                        background:
+                          'linear-gradient(180deg, transparent 0%, rgba(8,10,14,0.92) 72%)'
+                      }}
+                    >
+                      <strong className="text-[11.5px] font-bold text-white truncate">
+                        {base.name}
+                      </strong>
                       {chromas.length > 0 && (
                         <div
-                          className="v31-cs-sk-dots"
+                          className="flex items-center gap-1 flex-wrap"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <button
                             type="button"
-                            className={`v31-cs-sk-dot base ${Number(base.id) === selectedSkinId ? 'on' : ''}`}
                             title={`${base.name} (Bazowa)`}
                             onClick={() => onSelectSkin && onSelectSkin(base.id)}
+                            className={cn(
+                              'w-[13px] h-[13px] rounded-full border border-solid p-0 cursor-pointer bg-white/80',
+                              Number(base.id) === selectedSkinId
+                                ? 'border-[var(--ch-accent)] scale-125 shadow-[0_0_0_1px_#000]'
+                                : 'border-black/60 hover:scale-110'
+                            )}
                           />
                           {chromas.map((ch, ci) => {
                             const cols = Array.isArray(ch.colors) ? ch.colors.filter(Boolean) : [];
@@ -717,10 +855,15 @@ export default function LobbyControlsPanel({
                               <button
                                 key={ch.id}
                                 type="button"
-                                className={`v31-cs-sk-dot ${activeChroma ? 'on' : ''}`}
                                 style={{ background: bg }}
                                 title={ch.name || `Barwa #${ci + 1}`}
                                 onClick={() => onSelectSkin && onSelectSkin(ch.id)}
+                                className={cn(
+                                  'w-[13px] h-[13px] rounded-full border border-solid p-0 cursor-pointer transition-transform',
+                                  activeChroma
+                                    ? 'border-[var(--ch-accent)] scale-125 shadow-[0_0_0_1px_#000]'
+                                    : 'border-black/60 hover:scale-110'
+                                )}
                               />
                             );
                           })}
@@ -732,95 +875,47 @@ export default function LobbyControlsPanel({
               })}
             </div>
           ) : (
-            <div className="v31-card v31-muted" style={{ flex: 1, display: 'grid', placeItems: 'center' }}>
+            <Card className="flex-1 flex items-center justify-center text-[12.5px] text-[var(--ch-muted)]">
               Brak dodatkowych skórek dla {champion.name}.
-            </div>
+            </Card>
           )}
         </div>
 
-        {/* CLEAN SPELLS FOOTER */}
-        <div className="v31-cs-foot">
-          <div className="v31-row" style={{ gap: 8 }}>
-            <span className="v31-cs-lbl" style={{ marginRight: 2 }}>Czary:</span>
-
-            <button
-              type="button"
-              className={`v31-cs-sp-btn ${editingSpellSlot === 'D' ? 'editing' : ''}`}
-              title={`D — ${spell1.name} (kliknij, aby zmienić)`}
-              onClick={() => setEditingSpellSlot((s) => (s === 'D' ? null : 'D'))}
-            >
-              <img src={getSpellIconUrl(spell1.icon)} alt={spell1.name} />
-              <kbd>D</kbd>
-            </button>
-
-            <button
-              type="button"
-              className="v31-cs-swap-btn"
-              style={{ width: 28, height: 28 }}
+        {/* CLEAN SPELLS FOOTER WITH RADIX POPOVER */}
+        <Card className="px-3 py-2 flex items-center justify-between gap-2 shrink-0 flex-wrap">
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-extrabold uppercase tracking-[0.06em] text-[var(--ch-muted)] mr-0.5">
+              Czary:
+            </span>
+            {renderSpellPicker('D', spell1Id, 'D', spell1)}
+            <Button
+              variant="secondary"
+              size="icon"
+              className="w-[28px] h-[28px]"
               title="Zamień miejscami D ⇄ F"
               onClick={() => onSetSpells && onSetSpells(spell2Id, spell1Id)}
             >
               <ArrowLeftRight size={13} />
-            </button>
-
-            <button
-              type="button"
-              className={`v31-cs-sp-btn ${editingSpellSlot === 'F' ? 'editing' : ''}`}
-              title={`F — ${spell2.name} (kliknij, aby zmienić)`}
-              onClick={() => setEditingSpellSlot((s) => (s === 'F' ? null : 'F'))}
-            >
-              <img src={getSpellIconUrl(spell2.icon)} alt={spell2.name} />
-              <kbd>F</kbd>
-            </button>
+            </Button>
+            {renderSpellPicker('F', spell2Id, 'F', spell2)}
 
             {recSpells && onSetSpells && (
-              <button
-                type="button"
-                className="v31-btn"
-                style={{ height: 30, padding: '0 10px', fontSize: 11.5 }}
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-[30px] px-2.5 text-[11.5px]"
                 title={`Ustaw zalecane czary dla ${champion.name}`}
                 onClick={() => onSetSpells(recSpells.spell1Id, recSpells.spell2Id)}
               >
                 <Wand2 size={12} /> Zalecane
-              </button>
+              </Button>
             )}
           </div>
 
-          <span className="v31-muted" style={{ fontSize: 12 }}>
+          <span className="text-[12px] text-[#6ee7b7] font-semibold">
             Runy i Zestawy LoL zsynchronizowane ✓
           </span>
-
-          {editingSpellSlot && (
-            <div className="v31-cs-sp-popover">
-              <div className="v31-row-between">
-                <span className="v31-cs-lbl">Wybierz czar ({editingSpellSlot})</span>
-                <button
-                  type="button"
-                  className="v31-cs-swap-btn"
-                  style={{ width: 22, height: 22 }}
-                  onClick={() => setEditingSpellSlot(null)}
-                >
-                  <X size={11} />
-                </button>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 34px)', gap: 6 }}>
-                {ARAM_SPELLS.map((sp) => (
-                  <button
-                    key={sp.id}
-                    type="button"
-                    className={`v31-cs-sp-btn ${
-                      (editingSpellSlot === 'D' ? spell1Id : spell2Id) === sp.id ? 'editing' : ''
-                    }`}
-                    title={sp.name}
-                    onClick={() => handlePickSpell(editingSpellSlot, sp.id)}
-                  >
-                    <img src={getSpellIconUrl(sp.icon)} alt={sp.name} />
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+        </Card>
       </div>
     </div>
   );

@@ -119,3 +119,117 @@ html.app-window-sleeping:not(.overlay-mode) [data-radix-popper-content-wrapper] 
 html.overlay-mode .ch-ui-portal {
   background: transparent;
 }
+
+/* =========================================================
+   v0.69.5 Shared Utility Styles (Tailwind-safe, 0% GPU in eco/sleep)
+   ========================================================= */
+@keyframes chSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.ch-spin {
+  animation: chSpin 0.85s linear infinite;
+}
+
+@keyframes chKenBurns {
+  0% { transform: scale(1.03) translate3d(0, 0, 0); }
+  100% { transform: scale(1.09) translate3d(-1.4%, -1.2%, 0); }
+}
+.ch-spirit-bg {
+  position: absolute;
+  inset: -3%;
+  background-size: cover;
+  background-position: center 40%;
+  filter: blur(2.5px) saturate(1.18) brightness(1.06);
+  transform: scale(1.04);
+  animation: chKenBurns 36s ease-in-out infinite alternate;
+  will-change: transform;
+  pointer-events: none;
+}
+.ch-spirit-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(16, 14, 24, 0.14) 0%, rgba(11, 10, 16, 0.54) 84%),
+    linear-gradient(180deg, rgba(13, 12, 18, 0.36) 0%, rgba(13, 12, 18, 0.10) 45%, rgba(11, 10, 16, 0.50) 100%);
+  pointer-events: none;
+}
+.ch-theme-gradient-bg {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 75% 65% at 42% 24%, rgba(var(--ch-accent-rgb, 230, 200, 138), 0.24) 0%, transparent 64%),
+    radial-gradient(ellipse 60% 55% at 88% 82%, rgba(var(--ch-accent-rgb, 230, 200, 138), 0.14) 0%, transparent 62%),
+    linear-gradient(155deg, var(--ch-surface, #1e1f22) 0%, var(--ch-canvas, #111214) 52%, rgba(6, 7, 10, 0.98) 100%);
+  pointer-events: none;
+}
+.ch-lobby-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.ch-friends-glass {
+  background: rgba(11, 12, 17, 0.62);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+html.no-ui-motion .ch-spirit-bg,
+html.app-window-sleeping .ch-spirit-bg,
+html.win-idle .ch-spirit-bg,
+html[data-anim="eco"] .ch-spirit-bg {
+  animation: none !important;
+  will-change: auto !important;
+}
+html.no-ui-motion .ch-friends-glass,
+html.app-window-sleeping .ch-friends-glass,
+html.win-idle .ch-friends-glass,
+html[data-anim="eco"] .ch-friends-glass {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: rgba(11, 12, 17, 0.82);
+}
+html.no-ui-motion .ch-spin,
+html.app-window-sleeping .ch-spin {
+  animation: none !important;
+}
+
+.ch-dev-ring {
+  border-color: rgba(251, 191, 36, 0.85) !important;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.28), 0 0 18px rgba(251, 191, 36, 0.28);
+}
+.ch-dev-card {
+  border-color: rgba(251, 191, 36, 0.45) !important;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.52), 0 0 22px rgba(251, 191, 36, 0.14);
+}
+.ch-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.16);
+  outline: none;
+  cursor: pointer;
+}
+.ch-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--ch-accent, #e6c88a);
+  border: 2px solid var(--ch-canvas, #111214);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.24);
+  cursor: pointer;
+}
+.ch-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--ch-accent, #e6c88a);
+  border: 2px solid var(--ch-canvas, #111214);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.24);
+  cursor: pointer;
+}

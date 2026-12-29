@@ -2,9 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, MessageSquare } from 'lucide-react';
 import BrandLogo from './BrandLogo';
+import { Button } from './ui';
 import { applyThemeToDocument } from '../engine/themeAccents';
 import { getDdragonVersion } from '../utils/ddragon';
 import { rustBridge } from '../bridge';
+import { cn } from '../lib/utils';
 
 export const WINDOW_SIZE_PRESETS = [
   { id: '1280x720', label: 'HD · 1280 × 720 (16:9)', w: 1280, h: 720 },
@@ -131,14 +133,19 @@ export default function OnboardingModal({
   };
 
   const renderDots = () => (
-    <div className="v31-ob-dots" aria-label="Kroki konfiguracji">
+    <div className="flex items-center justify-center gap-2" aria-label="Kroki konfiguracji">
       {[1, 2, 3].map((n) => (
         <button
           key={n}
           type="button"
-          className={step === n ? 'on' : ''}
           aria-label={`Krok ${n}`}
           onClick={() => setStep(n)}
+          className={cn(
+            'h-[7px] rounded-full border-0 p-0 cursor-pointer transition-all',
+            step === n
+              ? 'w-[22px] bg-[var(--ch-accent)]'
+              : 'w-[7px] bg-white/20 hover:bg-white/35'
+          )}
         />
       ))}
     </div>
@@ -147,24 +154,48 @@ export default function OnboardingModal({
   const discordUser = settings?.discordUser || null;
 
   return createPortal(
-    <div className="v31-ob-backdrop" role="dialog" aria-modal="true" aria-label="Pierwsze uruchomienie ChaosHub">
-      <div className="v31-ob-ambient" aria-hidden="true" />
+    <div
+      className="ch-ui-portal fixed inset-0 z-[9990] flex items-center justify-center overflow-hidden bg-[var(--ch-canvas)] text-[var(--ch-fg)] font-[var(--ch-font-sans)]"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Pierwsze uruchomienie ChaosHub"
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(ellipse 68% 58% at 50% 28%, rgba(var(--ch-accent-rgb), 0.16) 0%, transparent 62%), radial-gradient(ellipse 55% 45% at 85% 88%, rgba(125, 162, 255, 0.1) 0%, transparent 60%)'
+        }}
+      />
 
       {/* STEP 1: ANIMATED LOADING SCREEN */}
       {step === 1 && (
-        <section key="ob-s1" className="v31-ob-step">
-          <div className="v31-ob-logo-ring">
+        <section
+          key="ob-s1"
+          className="relative z-10 flex flex-col items-center justify-center px-6 text-center"
+        >
+          <div className="w-[88px] h-[88px] rounded-[24px] border border-solid border-[var(--ch-border-strong)] bg-[var(--ch-surface)] shadow-ch-dialog flex items-center justify-center mb-5">
             <BrandLogo size={48} />
           </div>
-          <div className="v31-ob-load-title">ChaosHub</div>
-          <div className="v31-ob-load-sub">{loadLabel || `Wczytywanie bohaterów (${shortPatch})...`}</div>
-          <div className="v31-ob-load-track" aria-hidden="true">
-            <div className="v31-ob-load-fill" style={{ width: `${loadPct}%` }} />
+          <div className="text-[28px] font-black tracking-tight text-[var(--ch-fg)]">
+            ChaosHub
+          </div>
+          <div className="text-[13px] text-[var(--ch-muted)] mt-1.5 min-h-[20px]">
+            {loadLabel || `Wczytywanie bohaterów (${shortPatch})...`}
+          </div>
+          <div
+            aria-hidden="true"
+            className="w-[260px] h-[5px] rounded-full bg-white/10 overflow-hidden mt-5"
+          >
+            <div
+              className="h-full rounded-full bg-[var(--ch-accent)] transition-[width] duration-300"
+              style={{ width: `${loadPct}%` }}
+            />
           </div>
           <button
             type="button"
-            className="v31-ob-btn-skip"
-            style={{ marginTop: 24 }}
+            className="mt-6 border-0 bg-transparent text-[12px] font-semibold text-[var(--ch-muted)] hover:text-[var(--ch-fg)] cursor-pointer transition-colors"
             onClick={() => setStep(2)}
           >
             Przejdź dalej ›
@@ -174,29 +205,37 @@ export default function OnboardingModal({
 
       {/* STEP 2: OPTIONAL DISCORD CONNECTION */}
       {step === 2 && (
-        <section key="ob-s2" className="v31-ob-step">
-          <div className="v31-ob-panel">
+        <section key="ob-s2" className="relative z-10 w-[min(420px,calc(100vw-32px))]">
+          <div className="flex flex-col items-center gap-3.5 rounded-[18px] border border-solid border-[var(--ch-border-strong)] bg-[var(--ch-surface)] px-7 py-7 text-center shadow-ch-dialog box-border">
             {renderDots()}
-            <div className="v31-ob-dc-badge">
+            <div className="w-[62px] h-[62px] rounded-full border border-solid border-[#5865f2]/50 bg-[#5865f2]/18 text-[#c7d2fe] flex items-center justify-center overflow-hidden mt-1">
               {discordUser?.avatarUrl ? (
                 <img
                   src={discordUser.avatarUrl}
                   alt={discordUser.globalName || discordUser.username}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  className="w-full h-full object-cover"
                 />
               ) : (
                 <MessageSquare size={26} />
               )}
             </div>
-            <h2>{discordUser ? `Połączono: ${discordUser.globalName || discordUser.username}` : 'Połącz Discord'}</h2>
-            <p>
+            <h2 className="m-0 text-[19px] font-extrabold text-[var(--ch-fg)]">
+              {discordUser
+                ? `Połączono: ${discordUser.globalName || discordUser.username}`
+                : 'Połącz Discord'}
+            </h2>
+            <p className="m-0 text-[12.5px] leading-relaxed text-[var(--ch-secondary)] max-w-[320px]">
               {discordUser
                 ? 'Twój avatar z Discorda i status aktywności ARAM: Mayhem są gotowe do działania.'
                 : 'Opcjonalnie — użyj swojego avatara, statusu aktywności i wspólnego pokoju ze znajomymi.'}
             </p>
-            <button
-              type="button"
-              className={`v31-ob-btn-main ${discordUser ? '' : 'v31-ob-btn-dc'}`}
+            <Button
+              variant={discordUser ? 'primary' : 'secondary'}
+              className={cn(
+                'w-full h-[38px] text-[13px] font-bold mt-1',
+                !discordUser &&
+                  'bg-[#5865f2] text-white border-transparent hover:bg-[#4752c4]'
+              )}
               disabled={discordLoggingIn}
               onClick={handleDiscordClick}
             >
@@ -209,8 +248,12 @@ export default function OnboardingModal({
               ) : (
                 'Połącz konto Discord'
               )}
-            </button>
-            <button type="button" className="v31-ob-btn-skip" onClick={() => setStep(3)}>
+            </Button>
+            <button
+              type="button"
+              className="border-0 bg-transparent text-[12px] font-semibold text-[var(--ch-muted)] hover:text-[var(--ch-fg)] cursor-pointer transition-colors"
+              onClick={() => setStep(3)}
+            >
               Pomiń na teraz
             </button>
           </div>
@@ -219,32 +262,39 @@ export default function OnboardingModal({
 
       {/* STEP 3: SIMPLIFIED QUICK SETTINGS + LIVE HUD SCALE PREVIEW */}
       {step === 3 && (
-        <section key="ob-s3" className="v31-ob-step">
-          <div className="v31-ob-setup">
-            <div className="v31-ob-setup-head">
+        <section key="ob-s3" className="relative z-10 w-[min(780px,calc(100vw-32px))]">
+          <div className="flex flex-col gap-4 rounded-[18px] border border-solid border-[var(--ch-border-strong)] bg-[var(--ch-surface)] p-6 shadow-ch-dialog box-border">
+            <div className="flex items-center justify-between gap-3">
               <div>
-                <h2>Dostosuj pod siebie</h2>
-                <span style={{ fontSize: 12, color: 'var(--text-3)' }}>
+                <h2 className="m-0 text-[18px] font-extrabold text-[var(--ch-fg)]">
+                  Dostosuj pod siebie
+                </h2>
+                <span className="text-[12px] text-[var(--ch-muted)]">
                   Wszystko zmienisz później w Ustawieniach
                 </span>
               </div>
               {renderDots()}
             </div>
 
-            <div className="v31-ob-sgrid">
-              <div className="v31-ob-rows">
-                <div className="v31-ob-srow">
-                  <div>
-                    <strong>Motyw</strong>
-                    <small>Wybierz klimat tła</small>
+            <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] gap-4 items-stretch">
+              <div className="flex flex-col gap-2.5">
+                <div className="flex items-center justify-between gap-3 rounded-[12px] border border-solid border-[var(--ch-border)] bg-[var(--ch-canvas)] px-3.5 py-3 flex-wrap">
+                  <div className="flex flex-col gap-0.5">
+                    <strong className="text-[12.5px] font-bold text-[var(--ch-fg)]">Motyw</strong>
+                    <small className="text-[11px] text-[var(--ch-muted)]">Wybierz klimat tła</small>
                   </div>
-                  <div className="v31-seg">
+                  <div className="inline-flex items-center gap-0.5 rounded-[8px] border border-solid border-[var(--ch-border)] bg-[var(--ch-surface)] p-[3px]">
                     {THEME_OPTIONS.map((t) => (
                       <button
                         key={t.id}
                         type="button"
-                        className={surfacePreset === t.id ? 'active' : ''}
                         onClick={() => setSurfacePreset(t.id)}
+                        className={cn(
+                          'h-[26px] px-2.5 rounded-[6px] border-0 text-[11px] font-bold cursor-pointer transition-colors whitespace-nowrap',
+                          surfacePreset === t.id
+                            ? 'bg-[var(--ch-accent)] text-[var(--ch-accent-fg)]'
+                            : 'bg-transparent text-[var(--ch-secondary)] hover:text-[var(--ch-fg)]'
+                        )}
                       >
                         {t.label}
                       </button>
@@ -252,38 +302,48 @@ export default function OnboardingModal({
                   </div>
                 </div>
 
-                <div className="v31-ob-srow">
-                  <div>
-                    <strong>Kolor akcentu</strong>
-                    <small>Domyślnie czysty biały</small>
+                <div className="flex items-center justify-between gap-3 rounded-[12px] border border-solid border-[var(--ch-border)] bg-[var(--ch-canvas)] px-3.5 py-3">
+                  <div className="flex flex-col gap-0.5">
+                    <strong className="text-[12.5px] font-bold text-[var(--ch-fg)]">Kolor akcentu</strong>
+                    <small className="text-[11px] text-[var(--ch-muted)]">Domyślnie czysty biały</small>
                   </div>
-                  <div className="v31-ob-sws">
+                  <div className="flex items-center gap-2">
                     {ACCENT_SWATCHES.map((sw) => (
                       <button
                         key={sw.id}
                         type="button"
-                        className={`v31-ob-sw ${accentTheme === sw.id ? 'on' : ''}`}
-                        style={{ background: sw.hex }}
                         title={sw.label}
                         aria-label={sw.label}
                         onClick={() => setAccentTheme(sw.id)}
+                        className={cn(
+                          'w-[24px] h-[24px] rounded-full cursor-pointer transition-transform border-2 border-solid',
+                          accentTheme === sw.id
+                            ? 'border-[var(--ch-fg)] scale-110 shadow-[0_0_0_2px_rgba(0,0,0,0.65)]'
+                            : 'border-white/20 hover:scale-105'
+                        )}
+                        style={{ background: sw.hex }}
                       />
                     ))}
                   </div>
                 </div>
 
-                <div className="v31-ob-srow">
-                  <div>
-                    <strong>Rozmiar okna</strong>
-                    <small>Tylko 2 tryby 16:9</small>
+                <div className="flex items-center justify-between gap-3 rounded-[12px] border border-solid border-[var(--ch-border)] bg-[var(--ch-canvas)] px-3.5 py-3 flex-wrap">
+                  <div className="flex flex-col gap-0.5">
+                    <strong className="text-[12.5px] font-bold text-[var(--ch-fg)]">Rozmiar okna</strong>
+                    <small className="text-[11px] text-[var(--ch-muted)]">Tylko 2 tryby 16:9</small>
                   </div>
-                  <div className="v31-seg">
+                  <div className="inline-flex items-center gap-0.5 rounded-[8px] border border-solid border-[var(--ch-border)] bg-[var(--ch-surface)] p-[3px]">
                     {SIZE_OPTIONS.map((sz) => (
                       <button
                         key={sz.id}
                         type="button"
-                        className={windowSize === sz.id ? 'active' : ''}
                         onClick={() => handleSizePick(sz.id)}
+                        className={cn(
+                          'h-[26px] px-2.5 rounded-[6px] border-0 text-[11px] font-bold cursor-pointer transition-colors whitespace-nowrap',
+                          windowSize === sz.id
+                            ? 'bg-[var(--ch-accent)] text-[var(--ch-accent-fg)]'
+                            : 'bg-transparent text-[var(--ch-secondary)] hover:text-[var(--ch-fg)]'
+                        )}
                       >
                         {sz.label}
                       </button>
@@ -292,16 +352,22 @@ export default function OnboardingModal({
                 </div>
               </div>
 
-              <div className="v31-ob-cal-box">
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                  <strong style={{ color: 'var(--text-1)' }}>Skala nakładki</strong>
-                  <span style={{ color: 'var(--text-3)', fontVariantNumeric: 'tabular-nums' }}>
+              <div className="flex flex-col justify-between gap-3 rounded-[12px] border border-solid border-[var(--ch-border)] bg-[var(--ch-canvas)] p-3.5">
+                <div className="flex items-center justify-between text-[12px]">
+                  <strong className="text-[var(--ch-fg)] font-bold">Skala nakładki</strong>
+                  <span className="text-[var(--ch-muted)] tabular-nums font-bold">
                     {hudScale}%
                   </span>
                 </div>
-                <div className="v31-ob-cal-screen">
+                <div
+                  className="relative h-[108px] rounded-[10px] border border-solid border-white/10 overflow-hidden flex items-center justify-center"
+                  style={{
+                    background:
+                      'radial-gradient(circle at 50% 35%, rgba(var(--ch-accent-rgb), 0.16), transparent 65%), #090b0f'
+                  }}
+                >
                   <div
-                    className="v31-ob-cal-hud"
+                    className="px-3.5 py-2 rounded-[9px] border border-solid border-[var(--ch-accent-border)] bg-[#14171f]/95 text-[var(--ch-accent)] text-[12.5px] font-extrabold shadow-[0_8px_22px_rgba(0,0,0,0.6)] transition-transform"
                     style={{ transform: `scale(${hudScale / 100})` }}
                   >
                     S+ · Piekielny
@@ -315,22 +381,22 @@ export default function OnboardingModal({
                   value={hudScale}
                   aria-label="Skala nakładki HUD"
                   onChange={(e) => setHudScale(Number(e.target.value))}
+                  className="ch-range"
                 />
               </div>
             </div>
 
-            <div className="v31-ob-foot">
-              <button type="button" className="v31-ob-btn-skip" onClick={() => setStep(2)}>
-                ‹ Wróć
-              </button>
+            <div className="flex items-center justify-between gap-3 pt-2 border-0 border-t border-solid border-[var(--ch-border)]">
               <button
                 type="button"
-                className="v31-ob-btn-main"
-                style={{ width: 200 }}
-                onClick={finish}
+                className="border-0 bg-transparent text-[12.5px] font-semibold text-[var(--ch-muted)] hover:text-[var(--ch-fg)] cursor-pointer transition-colors"
+                onClick={() => setStep(2)}
               >
-                Gotowe — startuj
+                ‹ Wróć
               </button>
+              <Button variant="primary" className="w-[200px] h-[36px] text-[13px]" onClick={finish}>
+                Gotowe — startuj
+              </Button>
             </div>
           </div>
         </section>

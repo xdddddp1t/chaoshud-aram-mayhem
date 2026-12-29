@@ -3,11 +3,8 @@ import {
   Crown,
   Plus,
   Play,
-  Square,
   Check,
   X,
-  Zap,
-  Star,
   Eye,
   Users,
   Search,
@@ -16,7 +13,6 @@ import {
   RefreshCw,
   UserPlus,
   Sparkles,
-  Award,
   Lock,
   Unlock,
   Bell,
@@ -25,10 +21,12 @@ import {
   ShieldCheck,
   Radio
 } from 'lucide-react';
+import { Badge, Button, Popover, PopoverTrigger, PopoverContent } from './ui';
 import { rustBridge } from '../bridge';
 import { getChampionById, getChampionByKey } from '../engine/recommender';
 import spiritBlossomBg from '../assets/spirit-blossom-lobby.jpg';
 import { getProfileIconUrl } from '../utils/ddragon';
+import { cn } from '../lib/utils';
 import BrandLogo from './BrandLogo';
 
 const DEV_DISCORD_ID = '852669917454139482';
@@ -55,8 +53,8 @@ function buildPlayAramUrl(riotId, region = 'eune') {
 }
 
 /**
- * v0.63.0 Living Spirit Blossom ARAM Canvas:
- * Gently drifting pink sakura petals + floating spirit-blue motes over blurred Spirit Blossom bridge.
+ * Living Spirit Blossom ARAM Canvas:
+ * Gently drifting pink sakura petals + floating spirit-blue motes.
  * Strictly pauses rAF (0% CPU/GPU) when hidden, sleeping in background, or eco mode!
  */
 function LobbyAmbientCanvas({ enabled = true, subtle = false }) {
@@ -126,7 +124,6 @@ function LobbyAmbientCanvas({ enabled = true, subtle = false }) {
       ctx.clearRect(0, 0, width, height);
       const alphaMul = subtle ? 0.55 : 0.85;
 
-      // 1. Drifting pink sakura petals
       for (const p of petals) {
         p.x += p.vx + Math.sin(t + p.phase) * 0.00014;
         p.y += p.vy;
@@ -144,7 +141,6 @@ function LobbyAmbientCanvas({ enabled = true, subtle = false }) {
         ctx.restore();
       }
 
-      // 2. Rising spirit-blue glowing motes
       for (const m of motes) {
         m.x += m.vx + Math.cos(t * 0.8 + m.phase) * 0.00006;
         m.y += m.vy;
@@ -169,7 +165,7 @@ function LobbyAmbientCanvas({ enabled = true, subtle = false }) {
   }, [enabled, subtle]);
 
   if (!enabled) return null;
-  return <canvas ref={canvasRef} className="v43-lobby-canvas" aria-hidden="true" />;
+  return <canvas ref={canvasRef} className="ch-lobby-canvas" aria-hidden="true" />;
 }
 
 export default function PartyLobbyStage({
@@ -199,8 +195,6 @@ export default function PartyLobbyStage({
   const [sendingChat, setSendingChat] = useState(false);
   const searchInputRef = useRef(null);
 
-  // Shared Party Room ("Wspólny Lider") UI popover state — actual room state & keepalive polling live in App.jsx
-  // so the room persists across Lobby -> Champ Select -> InGame -> EOG -> Lobby until all members leave!
   const [sharedRoomPopoverOpen, setSharedRoomPopoverOpen] = useState(false);
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [roomMaxSlots, setRoomMaxSlots] = useState(5);
@@ -211,7 +205,6 @@ export default function PartyLobbyStage({
   const roomBusy = Boolean(sharedRoomCtrl?.busy);
   const isAutoSyncedRoom = Boolean(sharedRoomCtrl?.isAutoSynced);
 
-  // Final hard-dedupe guard for Wspólny Lider popover + Lobby Sync counter + Lobby DEV matching
   const dedupedRoomMembers = useMemo(() => {
     const raw = Array.isArray(sharedRoom?.members) ? sharedRoom.members : [];
     const norm = (v) =>
@@ -284,7 +277,6 @@ export default function PartyLobbyStage({
   const myAvatarUrl = settings?.discordUser?.avatarUrl || lolAvatarUrl;
   const myLevel = profile?.summonerLevel || null;
 
-  // Fetch LoL profile background splash (backgroundSkinId) once when connected
   useEffect(() => {
     if (!rustBridge.isDesktop || !isConnected) {
       setMyBgSplashUrl(null);
@@ -329,7 +321,6 @@ export default function PartyLobbyStage({
     }
   }, [isConnected]);
 
-  // Refresh online friends every 7s ONLY when connected & window focused
   useEffect(() => {
     if (!rustBridge.isDesktop || !isConnected) {
       setOnlineFriends([]);
@@ -344,7 +335,6 @@ export default function PartyLobbyStage({
     return () => clearInterval(id);
   }, [isConnected, refreshOnlineFriends]);
 
-  // v0.50 Canonical 20-game LCU stats for HOST too so BOTH PCs show 100% identical numbers side-by-side!
   const [myCanonicalStats, setMyCanonicalStats] = useState(null);
   useEffect(() => {
     if (!rustBridge.isDesktop || !isConnected || (!profile?.summonerId && !profile?.puuid)) {
@@ -375,7 +365,6 @@ export default function PartyLobbyStage({
     };
   }, [isConnected, profile?.summonerId, profile?.puuid]);
 
-  // Compute YOUR personal ARAM: Mayhem stats (canonical 20-game LCU first, local history fallback when offline)
   const myStats = useMemo(() => {
     if (myCanonicalStats && myCanonicalStats.totalGames > 0) {
       return myCanonicalStats;
@@ -408,11 +397,8 @@ export default function PartyLobbyStage({
       avgKda: totalGames > 0 ? (kdaSum / totalGames).toFixed(1) : null,
       topChamps
     };
-  }, [personalProfile]);
+  }, [personalProfile, myCanonicalStats]);
 
-  // v0.43 Hard deduplication of lobby teammates by normalized PUUID -> summonerId -> riotId/gameName
-  // Also excludes host's own PUUID/riotId in case LCU briefly omits `isMe` after reconnect/update!
-  // v0.63 Dev Lobby Simulator: when simPartySize > 1, fill realistic full player cards to verify 1/2/5 symmetry!
   const otherPartyMembers = useMemo(() => {
     if (simPartySize >= 1) {
       const simCount = Math.max(0, Math.min(4, Number(simPartySize) - 1));
@@ -452,8 +438,6 @@ export default function PartyLobbyStage({
     return out;
   }, [party, profile?.puuid, profile?.summonerId, myRiotId, simPartySize]);
 
-  // Always place filled teammates closest to the center host card, expanding symmetrically outward:
-  // 1st -> Inner Left, 2nd -> Inner Right, 3rd -> Outer Left, 4th -> Outer Right!
   const leftSlots = [otherPartyMembers[2] || null, otherPartyMembers[0] || null];
   const rightSlots = [otherPartyMembers[1] || null, otherPartyMembers[3] || null];
   const filledPartyCount = 1 + otherPartyMembers.length;
@@ -488,7 +472,6 @@ export default function PartyLobbyStage({
     [settings, onUpdateSettings, onToast]
   );
 
-  // Shared Party Room ("Wspólny Lider") actions — delegated to App.jsx persistent controller
   const handleCreateSharedRoom = () =>
     sharedRoomCtrl?.onCreate && sharedRoomCtrl.onCreate(roomMaxSlots, roomEveryoneStart);
 
@@ -546,57 +529,53 @@ export default function PartyLobbyStage({
     }
   };
 
-  const handleInspectMember = useCallback(
-    async (member) => {
-      if (!member?.summonerId || !rustBridge.isDesktop) return;
-      setFriendPreviews((prev) => {
-        if (prev[member.summonerId]?.loaded || prev[member.summonerId]?.loading) return prev;
-        return {
-          ...prev,
-          [member.summonerId]: { loading: true, loaded: false, champs: [] }
-        };
-      });
-      try {
-        const res = await rustBridge.getFriendPreview(member.summonerId, member.puuid || '');
-        const champs = (res?.topChampionKeys || [])
-          .map((k, idx) => ({
-            champ: getChampionByKey(k),
-            points: res?.masteryPoints?.[idx] || 0
-          }))
-          .filter((x) => x.champ);
-        setFriendPreviews((prev) => ({
-          ...prev,
-          [member.summonerId]: {
-            loading: false,
-            loaded: true,
-            champs,
-            bgSkinId: Number(res?.backgroundSkinId || 0) >= 1000 ? Number(res.backgroundSkinId) : null,
-            summonerLevel: Number(res?.summonerLevel || 0) > 0 ? Number(res.summonerLevel) : null,
-            winrate: typeof res?.winrate === 'number' ? res.winrate : null,
-            avgKda: res?.avgKda || null,
-            games: Number(res?.games || 0)
-          }
-        }));
-      } catch (_) {
-        setFriendPreviews((prev) => ({
-          ...prev,
-          [member.summonerId]: {
-            loading: false,
-            loaded: true,
-            champs: [],
-            bgSkinId: null,
-            summonerLevel: null,
-            winrate: null,
-            avgKda: null,
-            games: 0
-          }
-        }));
-      }
-    },
-    []
-  );
+  const handleInspectMember = useCallback(async (member) => {
+    if (!member?.summonerId || !rustBridge.isDesktop) return;
+    setFriendPreviews((prev) => {
+      if (prev[member.summonerId]?.loaded || prev[member.summonerId]?.loading) return prev;
+      return {
+        ...prev,
+        [member.summonerId]: { loading: true, loaded: false, champs: [] }
+      };
+    });
+    try {
+      const res = await rustBridge.getFriendPreview(member.summonerId, member.puuid || '');
+      const champs = (res?.topChampionKeys || [])
+        .map((k, idx) => ({
+          champ: getChampionByKey(k),
+          points: res?.masteryPoints?.[idx] || 0
+        }))
+        .filter((x) => x.champ);
+      setFriendPreviews((prev) => ({
+        ...prev,
+        [member.summonerId]: {
+          loading: false,
+          loaded: true,
+          champs,
+          bgSkinId: Number(res?.backgroundSkinId || 0) >= 1000 ? Number(res.backgroundSkinId) : null,
+          summonerLevel: Number(res?.summonerLevel || 0) > 0 ? Number(res.summonerLevel) : null,
+          winrate: typeof res?.winrate === 'number' ? res.winrate : null,
+          avgKda: res?.avgKda || null,
+          games: Number(res?.games || 0)
+        }
+      }));
+    } catch (_) {
+      setFriendPreviews((prev) => ({
+        ...prev,
+        [member.summonerId]: {
+          loading: false,
+          loaded: true,
+          champs: [],
+          bgSkinId: null,
+          summonerLevel: null,
+          winrate: null,
+          avgKda: null,
+          games: 0
+        }
+      }));
+    }
+  }, []);
 
-  // Auto-load teammate top champions in background so we never render an empty "Ulubione postacie" pill
   useEffect(() => {
     if (!rustBridge.isDesktop || !isConnected || otherPartyMembers.length === 0) return;
     for (const member of otherPartyMembers) {
@@ -628,23 +607,231 @@ export default function PartyLobbyStage({
     return `${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
+  const renderPlayerCard = ({
+    key,
+    name,
+    sub,
+    avatarSrc,
+    avatarFallback,
+    bgSplashUrl,
+    level,
+    showCrown,
+    isSelf = false,
+    isDev = false,
+    isChaosHubUser = false,
+    readyDot = null,
+    stats,
+    topChamps = [],
+    playUrl = null,
+    onKick = null,
+    titleAttr = ''
+  }) => (
+    <div
+      key={key}
+      className={cn(
+        'relative flex flex-col items-center justify-between gap-2 rounded-[16px] border border-solid px-2.5 pt-3 pb-3 overflow-hidden box-border min-w-0 min-h-[296px] max-[1220px]:min-h-[264px] max-[1220px]:px-2 max-[1220px]:py-2.5 transition-colors',
+        isSelf
+          ? 'border-[var(--ch-accent-border)] bg-[rgba(14,16,24,0.72)] shadow-[0_18px_38px_rgba(0,0,0,0.48)]'
+          : 'border-white/[0.12] bg-[rgba(12,14,20,0.68)] shadow-[0_14px_30px_rgba(0,0,0,0.4)]',
+        isDev && 'ch-dev-card'
+      )}
+    >
+      {bgSplashUrl && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-cover bg-[center_20%] opacity-[0.26] pointer-events-none"
+          style={{ backgroundImage: `url(${bgSplashUrl})` }}
+        />
+      )}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background:
+            'linear-gradient(180deg, rgba(11,13,19,0.28) 0%, rgba(11,13,19,0.78) 58%, rgba(9,10,15,0.94) 100%)'
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-0 top-0 h-[2px] pointer-events-none"
+        style={{
+          background: isDev
+            ? 'linear-gradient(90deg, transparent, #fbbf24, transparent)'
+            : isSelf
+            ? 'linear-gradient(90deg, transparent, var(--ch-accent), transparent)'
+            : 'linear-gradient(90deg, transparent, rgba(255,255,255,0.28), transparent)'
+        }}
+      />
+
+      {onKick && (
+        <button
+          type="button"
+          onClick={onKick}
+          title={`Wyrzuć ${name} z poczekalni`}
+          aria-label={`Wyrzuć ${name} z poczekalni`}
+          className="absolute top-2 right-2 z-20 w-[22px] h-[22px] rounded-full border border-solid border-white/15 bg-black/60 text-white/75 hover:bg-[#ef4444]/85 hover:text-white flex items-center justify-center p-0 cursor-pointer transition-colors"
+        >
+          <X size={12} />
+        </button>
+      )}
+
+      <div className="relative z-10 flex flex-col items-center w-full gap-1.5 min-w-0">
+        <div
+          className="h-[18px] flex items-center justify-center text-[#fbbf24]"
+          style={{ visibility: showCrown ? 'visible' : 'hidden' }}
+        >
+          <Crown size={16} />
+        </div>
+
+        <div className="relative">
+          <div
+            className={cn(
+              'w-[74px] h-[74px] max-[1220px]:w-[62px] max-[1220px]:h-[62px] rounded-full border-[2.5px] border-solid p-[2px] bg-black/50',
+              isDev
+                ? 'ch-dev-ring'
+                : isSelf
+                ? 'border-[var(--ch-accent)]'
+                : 'border-white/25'
+            )}
+          >
+            <img
+              src={avatarSrc}
+              alt={name}
+              className="w-full h-full rounded-full object-cover block"
+              onError={(e) => {
+                if (avatarFallback && e.currentTarget.src !== avatarFallback) {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = avatarFallback;
+                }
+              }}
+            />
+          </div>
+          {level && (
+            <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full border border-solid border-white/20 bg-[#0b0d13] px-1.5 py-[1px] text-[9.5px] font-extrabold text-white leading-tight tabular-nums whitespace-nowrap">
+              {level}
+            </span>
+          )}
+          {readyDot != null && (
+            <span
+              className={cn(
+                'absolute top-0.5 right-0.5 w-[11px] h-[11px] rounded-full border-2 border-solid border-[#0b0d13]',
+                readyDot ? 'bg-[#34d399]' : 'bg-[#64748b]'
+              )}
+            />
+          )}
+        </div>
+
+        <div
+          title={titleAttr || name}
+          className="mt-1.5 flex items-center justify-center gap-1 max-w-full min-w-0"
+        >
+          <span className="text-[14px] max-[1220px]:text-[13px] font-extrabold text-white truncate">
+            {name}
+          </span>
+          {isDev && (
+            <span
+              title="Twórca ChaosHub (DEV)"
+              className="inline-flex items-center gap-0.5 rounded-[5px] border border-solid border-[#fbbf24]/60 bg-[#f59e0b]/20 px-1 py-[1px] text-[9px] font-black text-[#fde68a] shrink-0"
+            >
+              <ShieldCheck size={9} /> DEV
+            </span>
+          )}
+          {isChaosHubUser && (
+            <span
+              title="Aktywnie korzysta z ChaosHub"
+              aria-label="Użytkownik ChaosHub"
+              className="inline-flex items-center justify-center shrink-0"
+            >
+              <BrandLogo size={17} />
+            </span>
+          )}
+        </div>
+
+        <div className="text-[10.5px] font-semibold text-white/60 truncate max-w-full">
+          {sub}
+        </div>
+      </div>
+
+      {/* Stats + Top Champs + Link */}
+      <div className="relative z-10 flex flex-col items-center w-full gap-2 min-w-0">
+        <div className="grid grid-cols-3 gap-1 w-full rounded-[10px] border border-solid border-white/[0.08] bg-black/45 px-1 py-1.5 text-center">
+          <div className="flex flex-col min-w-0">
+            <span className="text-[12.5px] max-[1220px]:text-[11.5px] font-extrabold text-white tabular-nums leading-tight">
+              {stats.wr != null ? `${stats.wr}%` : '—'}
+            </span>
+            <span className="text-[9px] font-semibold text-white/50 uppercase tracking-[0.03em] truncate">
+              WR
+            </span>
+          </div>
+          <div className="flex flex-col min-w-0 border-0 border-x border-solid border-white/[0.07]">
+            <span className="text-[12.5px] max-[1220px]:text-[11.5px] font-extrabold text-white tabular-nums leading-tight">
+              {stats.avgKda || '—'}
+            </span>
+            <span className="text-[9px] font-semibold text-white/50 uppercase tracking-[0.03em] truncate">
+              KDA
+            </span>
+          </div>
+          <div className="flex flex-col min-w-0">
+            <span className="text-[12.5px] max-[1220px]:text-[11.5px] font-extrabold text-white tabular-nums leading-tight">
+              {stats.games > 0 ? stats.games : '—'}
+            </span>
+            <span className="text-[9px] font-semibold text-white/50 uppercase tracking-[0.03em] truncate">
+              Gry
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-center gap-1.5 h-[28px]">
+          {topChamps.map((tc) => (
+            <div
+              key={tc.champ.id}
+              title={`${tc.champ.name}${tc.points ? ` (${Math.round(tc.points / 1000)}k pkt)` : tc.games ? `: ${tc.games} gier${tc.wr != null ? ` · ${tc.wr}% WR` : ''}` : ''}`}
+              className="w-[26px] h-[26px] rounded-full overflow-hidden border border-solid border-white/25 bg-black/50 shrink-0"
+            >
+              <img src={tc.champ.icon} alt={tc.champ.name} className="w-full h-full object-cover block" />
+            </div>
+          ))}
+        </div>
+
+        {playUrl ? (
+          <a
+            href={playUrl}
+            target="_blank"
+            rel="noreferrer"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              rustBridge.openExternalUrl(playUrl);
+            }}
+            className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[var(--ch-accent)]/90 hover:text-[var(--ch-accent)] no-underline hover:underline"
+          >
+            playaram.gg <ExternalLink size={10} />
+          </a>
+        ) : (
+          <span className="h-[15px]" />
+        )}
+      </div>
+    </div>
+  );
+
   const renderFriendSlot = (member, slotKey) => {
     if (!member) {
       return (
         <button
           key={slotKey}
           type="button"
-          className="party-slot-empty"
           onClick={() => searchInputRef.current?.focus()}
           title="Zaproś znajomego z listy online po prawej"
+          className="flex flex-col items-center justify-center gap-2.5 rounded-[16px] border border-dashed border-white/[0.16] bg-[rgba(10,12,18,0.34)] hover:bg-[rgba(16,18,28,0.52)] hover:border-[var(--ch-accent-border)] text-white/55 hover:text-white min-h-[296px] max-[1220px]:min-h-[264px] cursor-pointer transition-colors p-2 box-border"
         >
-          <span className="party-plus-ring">
+          <span className="w-[46px] h-[46px] rounded-full border border-solid border-white/[0.18] bg-white/[0.04] flex items-center justify-center">
             <Plus size={18} />
           </span>
-          <span className="party-slot-hint">Zaproś</span>
+          <span className="text-[11.5px] font-bold tracking-[0.02em]">Zaproś</span>
         </button>
       );
     }
+
     const preview = member._simPreview
       ? {
           ...member._simPreview,
@@ -670,7 +857,6 @@ export default function PartyLobbyStage({
       (resolvedRiotId ? resolvedRiotId.split('#')[0] : '') ||
       '';
 
-    // Match friend with ChaosHub Shared Room presence to display their Discord avatar, name & global DEV rank!
     const otherRoomMembers = dedupedRoomMembers.filter((rm) => !rm.isSelf);
     const normStr = (s) =>
       String(s || '')
@@ -711,131 +897,44 @@ export default function PartyLobbyStage({
       matchedRoomMember?.isDev || isDevDiscordId(matchedRoomMember?.discordId)
     );
     const playUrl = buildPlayAramUrl(resolvedRiotId, region.toLowerCase());
+    const canKick =
+      Boolean(party?.members?.find((m) => m.isMe)?.isLeader) && member.summonerId > 0;
 
-    return (
-      <div
-        key={slotKey}
-        className={`party-center-banner v2-host-card party-member-card ${isFriendDev ? 'is-dev-rank' : ''}`}
-      >
-        {friendBgSplashUrl && (
-          <div
-            className="party-host-bg-splash"
-            aria-hidden="true"
-            style={{ backgroundImage: `url(${friendBgSplashUrl})` }}
-          />
-        )}
-        <div className="party-banner-top-glow" />
-        <div className="party-banner-crown" style={{ visibility: member.isLeader ? 'visible' : 'hidden' }}>
-          <Crown size={16} />
-        </div>
-
-        <div className={`party-my-avatar-ring ${isFriendDev ? 'is-dev-ring' : ''}`}>
-          <img
-            src={avatarSrc}
-            alt={displayName}
-            className="party-my-avatar"
-            onError={(e) => {
-              e.currentTarget.onerror = null;
-              e.currentTarget.src = lolIconFallback;
-            }}
-          />
-          {friendLevel && <span className="party-level-pill">{friendLevel}</span>}
-          <span className={`party-ready-dot ${member.ready ? 'ready' : ''}`} />
-        </div>
-
-        <div className="party-my-name party-name-with-badge" title={resolvedRiotId || displayName}>
-          <span className="party-name-ellipsis">{displayName}</span>
-          {isFriendDev && (
-            <span className="v56-dev-badge" title="Twórca ChaosHub (DEV)">
-              <ShieldCheck size={10} /> DEV
-            </span>
-          )}
-          {isChaosHubUser && (
-            <span
-              className="party-ch-badge v42-ch-badge-lg"
-              title="Aktywnie korzysta z ChaosHub"
-              aria-label="Użytkownik ChaosHub"
-            >
-              <BrandLogo size={19} />
-            </span>
-          )}
-          {Boolean(party?.members?.find((m) => m.isMe)?.isLeader) && member.summonerId > 0 && (
-            <button
-              type="button"
-              className="v43-kick-btn"
-              title={`Wyrzuć ${displayName} z poczekalni`}
-              aria-label={`Wyrzuć ${displayName} z poczekalni`}
-              onClick={async (e) => {
-                e.stopPropagation();
-                const res = await rustBridge.kickLobbyMember(member.summonerId);
-                if (onToast) {
-                  onToast(
-                    res?.ok
-                      ? `Wyrzucono ${displayName} z poczekalni.`
-                      : res?.message || 'Nie udało się wyrzucić gracza.'
-                  );
-                }
-              }}
-            >
-              <X size={12} />
-            </button>
-          )}
-        </div>
-        <div className="party-my-sub">
-          {friendTag} · {region}
-        </div>
-
-        <div className="party-my-stats">
-          <div className="party-stat-cell">
-            <span className="party-stat-val">
-              {preview?.winrate != null ? `${preview.winrate}%` : '—'}
-            </span>
-            <span className="party-stat-lbl">Winrate</span>
-          </div>
-          <div className="party-stat-cell">
-            <span className="party-stat-val">{preview?.avgKda || '—'}</span>
-            <span className="party-stat-lbl">Śr. KDA</span>
-          </div>
-          <div className="party-stat-cell">
-            <span className="party-stat-val">
-              {preview?.games > 0 ? preview.games : '—'}
-            </span>
-            <span className="party-stat-lbl">Mecze</span>
-          </div>
-        </div>
-
-        {preview?.loaded && preview.champs.length > 0 && (
-          <div className="party-top-champs v2-fav-circles">
-            {preview.champs.map((c) => (
-              <div
-                key={c.champ.id}
-                className="party-fav-circle"
-                title={`${c.champ.name}${c.points ? ` (${Math.round(c.points / 1000)}k pkt)` : ''}`}
-              >
-                <img src={c.champ.icon} alt={c.champ.name} />
-              </div>
-            ))}
-          </div>
-        )}
-
-        {playUrl && (
-          <a
-            href={playUrl}
-            target="_blank"
-            rel="noreferrer"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              rustBridge.openExternalUrl(playUrl);
-            }}
-            className="party-slot-link"
-            style={{ marginTop: 4 }}
-          >
-            playaram.gg <ExternalLink size={10} />
-          </a>
-        )}
-      </div>
-    );
+    return renderPlayerCard({
+      key: slotKey,
+      name: displayName,
+      sub: `${friendTag} · ${region}`,
+      avatarSrc,
+      avatarFallback: lolIconFallback,
+      bgSplashUrl: friendBgSplashUrl,
+      level: friendLevel,
+      showCrown: Boolean(member.isLeader),
+      isSelf: false,
+      isDev: isFriendDev,
+      isChaosHubUser,
+      readyDot: Boolean(member.ready),
+      stats: {
+        wr: preview?.winrate ?? null,
+        avgKda: preview?.avgKda || null,
+        games: preview?.games || 0
+      },
+      topChamps: preview?.loaded ? preview.champs : [],
+      playUrl,
+      titleAttr: resolvedRiotId || displayName,
+      onKick: canKick
+        ? async (e) => {
+            e.stopPropagation();
+            const res = await rustBridge.kickLobbyMember(member.summonerId);
+            if (onToast) {
+              onToast(
+                res?.ok
+                  ? `Wyrzucono ${displayName} z poczekalni.`
+                  : res?.message || 'Nie udało się wyrzucić gracza.'
+              );
+            }
+          }
+        : null
+    });
   };
 
   const myPlayUrl = buildPlayAramUrl(myRiotId, region.toLowerCase());
@@ -854,24 +953,22 @@ export default function PartyLobbyStage({
       : spiritBlossomBg;
 
   return (
-    <div className="party-lobby-layout v693-fullbleed-lobby">
-      {/* EDGE-TO-EDGE BACKDROP SPANNING 100% OF THE GRA / LOBBY TAB (INCLUDING BEHIND ONLINE PANEL!) */}
-      <div className="v31-lobby-ambient v693-lobby-bg-full" aria-hidden="true">
+    /* Keep single marker class `party-lobby-layout` so v31-rewrite.css `.main-scroll:has(...)` keeps 0px scroll until Step 3 */
+    <div className="party-lobby-layout relative w-full h-full overflow-hidden box-border">
+      {/* EDGE-TO-EDGE FULL-BLEED BACKDROP (100% BEHIND STAGE + ONLINE SIDEBAR) */}
+      <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
         {activeBgImage ? (
           <div
-            className="v63-spirit-bg"
+            className="ch-spirit-bg"
             style={{
               backgroundImage: `url(${activeBgImage})`,
               opacity: lobbyBgOpacity
             }}
           />
         ) : (
-          <div
-            className="v693-theme-gradient-bg"
-            style={{ opacity: lobbyBgOpacity }}
-          />
+          <div className="ch-theme-gradient-bg" style={{ opacity: lobbyBgOpacity }} />
         )}
-        <div className="v63-spirit-vignette" />
+        <div className="ch-spirit-vignette" />
         <LobbyAmbientCanvas
           enabled={
             lobbyBgMode !== 'theme_gradient' &&
@@ -883,410 +980,405 @@ export default function PartyLobbyStage({
       </div>
 
       {/* LEFT / CENTER: OPEN CINEMATIC 5-SLOT PARTY FORMATION */}
-      <div className="party-stage-panel party-stage-open">
-        {/* Top Lobby Meta Strip + Ghost Pill for Pokój · Kod + 1-click Ping */}
-        <div className="party-stage-top" style={{ position: 'relative' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+      <div className="relative z-[2] flex flex-col justify-between gap-2 h-full min-h-0 px-4 py-3 max-[1220px]:px-3 max-[1220px]:py-2.5 overflow-hidden box-border">
+        {/* TOP META STRIP */}
+        <div className="flex items-center justify-between gap-2 shrink-0 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
             <span
-              className={`dot ${
-                isReadyCheck || isInQueue ? 'live' : isConnected ? 'lobby' : ''
-              }`}
+              className={cn(
+                'w-2 h-2 rounded-full shrink-0',
+                isReadyCheck || isInQueue
+                  ? 'bg-[#34d399] shadow-[0_0_8px_#34d399]'
+                  : isConnected
+                  ? 'bg-[#fbbf24] shadow-[0_0_6px_rgba(251,191,36,0.5)]'
+                  : 'bg-white/30'
+              )}
             />
-            <span style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text-1)' }}>
+            <span className="text-[13.5px] font-extrabold text-white drop-shadow">
               {party?.queueName || 'ARAM: Mayhem'}
             </span>
-            <span className="party-region-pill">{region}</span>
+            <Badge
+              variant="default"
+              className="h-[20px] px-2 text-[10px] font-extrabold bg-black/50 border-white/15 text-white/85"
+            >
+              {region}
+            </Badge>
             {isConnected && party && (
-              <span style={{ fontSize: 12, color: 'var(--text-3)' }}>
+              <span className="text-[12px] font-semibold text-white/65 tabular-nums">
                 Grupa {party.members.length}/5
               </span>
             )}
             {sharedRoomCtrl?.lastPing && (
-              <span className="v41-ping-banner" role="status">
-                <Bell size={11} />
-                <span>Ping: {sharedRoomCtrl.lastPing.byLabel}</span>
-              </span>
+              <Badge variant="warning" className="h-[22px] px-2 text-[10.5px]">
+                <Bell size={10} />
+                Ping: {sharedRoomCtrl.lastPing.byLabel}
+              </Badge>
             )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+          <div className="flex items-center gap-1.5 flex-wrap">
             {sharedRoom && (
               <button
                 type="button"
-                className="party-ghost-pill v41-ping-btn"
                 onClick={() => sharedRoomCtrl?.onAction && sharedRoomCtrl.onAction('ping')}
                 title="Wyślij Ping do wszystkich w pokoju"
+                className="inline-flex items-center gap-1.5 h-[28px] px-2.5 rounded-full border border-solid border-white/15 bg-black/45 text-[11.5px] font-bold text-white/90 hover:border-[var(--ch-accent)] hover:text-white cursor-pointer transition-colors"
               >
                 <Bell size={12} />
                 <span>Ping</span>
               </button>
             )}
-            <button
-              type="button"
-              className={`party-ghost-pill ${sharedRoomPopoverOpen || sharedRoom ? 'active' : ''}`}
-              onClick={() => setSharedRoomPopoverOpen((v) => !v)}
-              title={
-                isAutoSyncedRoom
-                  ? 'Automatyczna synchronizacja pokoju po lobby LoLa (Wspólny Lider + avatary Discord)'
-                  : 'Wspólny Lider — automatyczna synchronizacja pokoju z lobby LoLa'
-              }
-            >
-              <Radio size={12} />
-              <span>
-                {sharedRoom
-                  ? isAutoSyncedRoom
-                    ? `Lobby Sync · ${dedupedRoomMembers.length || 1}`
-                    : `Pokój · ${sharedRoom.code}`
-                  : 'Wspólny Lider'}
-              </span>
-            </button>
+
+            <Popover open={sharedRoomPopoverOpen} onOpenChange={setSharedRoomPopoverOpen}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  title={
+                    isAutoSyncedRoom
+                      ? 'Automatyczna synchronizacja pokoju po lobby LoLa (Wspólny Lider + avatary Discord)'
+                      : 'Wspólny Lider — automatyczna synchronizacja pokoju z lobby LoLa'
+                  }
+                  className={cn(
+                    'inline-flex items-center gap-1.5 h-[28px] px-3 rounded-full border border-solid text-[11.5px] font-bold cursor-pointer transition-colors',
+                    sharedRoomPopoverOpen || sharedRoom
+                      ? 'border-[var(--ch-accent-border)] bg-[var(--ch-accent-soft)] text-white'
+                      : 'border-white/15 bg-black/45 text-white/85 hover:border-white/35 hover:text-white'
+                  )}
+                >
+                  <Radio size={12} />
+                  <span>
+                    {sharedRoom
+                      ? isAutoSyncedRoom
+                        ? `Lobby Sync · ${dedupedRoomMembers.length || 1}`
+                        : `Pokój · ${sharedRoom.code}`
+                      : 'Wspólny Lider'}
+                  </span>
+                </button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="end"
+                sideOffset={8}
+                className="w-[340px] p-3 flex flex-col gap-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Radio size={13} className="text-[var(--ch-accent)]" />
+                    <span className="text-[12.5px] font-extrabold text-[var(--ch-fg)]">
+                      Wspólny Lider
+                    </span>
+                    {sharedRoom && (
+                      <button
+                        type="button"
+                        title="Kliknij, aby skopiować kod pokoju"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(sharedRoom.code).catch(() => {});
+                          onToast && onToast(`Skopiowano kod pokoju: ${sharedRoom.code}`);
+                        }}
+                        className="inline-flex items-center gap-1 h-[22px] px-2 rounded-full border border-solid border-[var(--ch-accent-border)] bg-[var(--ch-accent-soft)] text-[11px] font-extrabold text-[var(--ch-accent)] cursor-pointer tabular-nums"
+                      >
+                        <span>{sharedRoom.code}</span>
+                        <Copy size={10} />
+                      </button>
+                    )}
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="w-[24px] h-[24px]"
+                    onClick={() => setSharedRoomPopoverOpen(false)}
+                    aria-label="Zamknij"
+                  >
+                    <X size={13} />
+                  </Button>
+                </div>
+
+                {sharedRoom ? (
+                  <>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <Button
+                        variant={myRoomReady ? 'primary' : 'secondary'}
+                        size="sm"
+                        className="h-[26px] text-[11px]"
+                        onClick={handleToggleSharedReady}
+                      >
+                        <Check size={11} /> {myRoomReady ? 'Gotowy' : 'Nie gotowy'}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="h-[26px] text-[11px]"
+                        onClick={() => handleSharedRoomAction('ping')}
+                      >
+                        <Bell size={11} /> Ping
+                      </Button>
+                      {sharedRoom.canStart && (
+                        <Button
+                          variant={isInQueue ? 'danger' : 'primary'}
+                          size="sm"
+                          className="h-[26px] text-[11px]"
+                          onClick={() =>
+                            handleSharedRoomAction(isInQueue ? 'stop_queue' : 'start_queue')
+                          }
+                        >
+                          {isInQueue ? <X size={11} /> : <Play size={10} fill="currentColor" />}
+                          {isInQueue ? 'Stop' : 'Startuj'}
+                        </Button>
+                      )}
+                      {sharedRoom.isLeader && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="w-[26px] h-[26px]"
+                          onClick={() =>
+                            handleSharedRoomAction(sharedRoom.locked ? 'unlock' : 'lock')
+                          }
+                          title={sharedRoom.locked ? 'Odblokuj' : 'Zablokuj'}
+                        >
+                          {sharedRoom.locked ? <Lock size={12} /> : <Unlock size={12} />}
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="w-[26px] h-[26px] hover:text-[#fca5a5]"
+                        onClick={handleLeaveSharedRoom}
+                        title="Opuść pokój"
+                      >
+                        <LogOut size={12} />
+                      </Button>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 flex-wrap pt-1.5 border-0 border-t border-solid border-[var(--ch-border)]">
+                      {dedupedRoomMembers.map((m) => {
+                        const onWl = (sharedRoom.leaderWhitelist || []).includes(m.label);
+                        const mIsDev = Boolean(m.isDev || isDevDiscordId(m.discordId));
+                        return (
+                          <div
+                            key={m.discordId || `${m.slot}-${m.label}`}
+                            className={cn(
+                              'inline-flex items-center gap-1.5 rounded-full border border-solid px-2 py-1 text-[11px] font-semibold',
+                              mIsDev
+                                ? 'border-[#fbbf24]/50 bg-[#f59e0b]/12 text-[#fde68a]'
+                                : m.isSelf
+                                ? 'border-[var(--ch-accent-border)] bg-[var(--ch-accent-soft)] text-[var(--ch-fg)]'
+                                : 'border-[var(--ch-border)] bg-[var(--ch-canvas)] text-[var(--ch-secondary)]'
+                            )}
+                          >
+                            {m.avatarUrl ? (
+                              <img
+                                src={m.avatarUrl}
+                                alt=""
+                                className="w-4 h-4 rounded-full object-cover shrink-0"
+                              />
+                            ) : (
+                              <span
+                                className={cn(
+                                  'w-2 h-2 rounded-full shrink-0',
+                                  m.ready ? 'bg-[#34d399]' : 'bg-[#64748b]'
+                                )}
+                              />
+                            )}
+                            {m.isLeader && <Crown size={11} color="#fbbf24" />}
+                            <span>{m.label}</span>
+                            {mIsDev && (
+                              <span className="rounded-[4px] bg-[#f59e0b]/25 px-1 text-[9px] font-black text-[#fde68a]">
+                                DEV
+                              </span>
+                            )}
+                            {sharedRoom.isLeader && !m.isLeader && !sharedRoom.everyoneCanStart && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const cur = sharedRoom.leaderWhitelist || [];
+                                  const next = onWl
+                                    ? cur.filter((x) => x !== m.label)
+                                    : [...cur, m.label];
+                                  handleConfigureSharedRoom({ leaderWhitelist: next });
+                                }}
+                                className={cn(
+                                  'rounded-full border border-solid px-1.5 py-[1px] text-[10px] font-bold cursor-pointer',
+                                  onWl
+                                    ? 'border-[var(--ch-accent)] bg-[var(--ch-accent)] text-[var(--ch-accent-fg)]'
+                                    : 'border-[var(--ch-border-mid)] bg-transparent text-[var(--ch-muted)]'
+                                )}
+                              >
+                                {onWl ? 'Lider ✓' : '+Lider'}
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                      {sharedRoom.isLeader && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleConfigureSharedRoom({
+                              everyoneCanStart: !sharedRoom.everyoneCanStart
+                            })
+                          }
+                          className={cn(
+                            'rounded-full border border-solid px-2.5 py-1 text-[10.5px] font-bold cursor-pointer ml-auto',
+                            sharedRoom.everyoneCanStart
+                              ? 'border-[var(--ch-accent)] bg-[var(--ch-accent-soft)] text-[var(--ch-accent)]'
+                              : 'border-[var(--ch-border-mid)] bg-[var(--ch-canvas)] text-[var(--ch-muted)]'
+                          )}
+                        >
+                          Każdy startuje: {sharedRoom.everyoneCanStart ? 'TAK' : 'NIE'}
+                        </button>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <select
+                        value={roomMaxSlots}
+                        onChange={(e) => setRoomMaxSlots(Number(e.target.value))}
+                        className="h-[28px] rounded-[7px] border border-solid border-[var(--ch-border-mid)] bg-[var(--ch-canvas)] px-2 text-[11.5px] font-semibold text-[var(--ch-fg)] outline-none cursor-pointer"
+                      >
+                        {[2, 3, 4, 5].map((n) => (
+                          <option key={n} value={n}>
+                            Limit {n}
+                          </option>
+                        ))}
+                      </select>
+                      <Button
+                        variant={roomEveryoneStart ? 'primary' : 'secondary'}
+                        size="sm"
+                        className="h-[28px] text-[11.5px]"
+                        onClick={() => setRoomEveryoneStart((v) => !v)}
+                      >
+                        Każdy startuje
+                      </Button>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        className="h-[28px] text-[11.5px] ml-auto"
+                        disabled={roomBusy}
+                        onClick={handleCreateSharedRoom}
+                      >
+                        Utwórz pokój
+                      </Button>
+                    </div>
+                    <form onSubmit={handleJoinSharedRoom} className="flex items-center gap-1.5 w-full">
+                      <input
+                        type="text"
+                        placeholder="Kod pokoju (6 znaków)..."
+                        maxLength={6}
+                        value={joinCodeInput}
+                        onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
+                        className="flex-1 min-w-0 h-[30px] rounded-[8px] border border-solid border-[var(--ch-border-mid)] bg-[var(--ch-canvas)] px-2.5 text-[12px] font-bold uppercase tracking-[0.06em] text-[var(--ch-fg)] placeholder:text-[var(--ch-muted)] placeholder:normal-case placeholder:tracking-normal outline-none focus-visible:border-[var(--ch-accent)]"
+                      />
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        size="sm"
+                        className="h-[30px] px-3 text-[11.5px] shrink-0"
+                        disabled={roomBusy || joinCodeInput.trim().length < 6}
+                      >
+                        Dołącz
+                      </Button>
+                    </form>
+                  </div>
+                )}
+              </PopoverContent>
+            </Popover>
+
             {settings?.developerMode && onPreviewChampSelect && (
-              <button type="button" className="party-ghost-pill" onClick={onPreviewChampSelect}>
+              <button
+                type="button"
+                onClick={onPreviewChampSelect}
+                className="inline-flex items-center gap-1.5 h-[28px] px-2.5 rounded-full border border-solid border-white/15 bg-black/45 text-[11.5px] font-bold text-white/85 hover:border-white/35 hover:text-white cursor-pointer transition-colors"
+              >
                 <Eye size={12} /> Podgląd Champ Select
               </button>
             )}
             {settings?.developerMode && onPreviewMatchLayout && (
-              <button type="button" className="party-ghost-pill" onClick={onPreviewMatchLayout}>
+              <button
+                type="button"
+                onClick={onPreviewMatchLayout}
+                className="inline-flex items-center gap-1.5 h-[28px] px-2.5 rounded-full border border-solid border-white/15 bg-black/45 text-[11.5px] font-bold text-white/85 hover:border-white/35 hover:text-white cursor-pointer transition-colors"
+              >
                 <Eye size={12} /> Podgląd meczu
               </button>
             )}
           </div>
-
-          {/* POPOVER FOR WSPÓLNY LIDER (ONLY WHEN CLICKED — NEVER CLUTTERS LOBBY!) */}
-          {sharedRoomPopoverOpen && (
-            <div className="shared-room-popover card-surface">
-              <div className="shared-leader-head">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-                  <Radio size={13} color="var(--accent, #f2f3f5)" />
-                  <span style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--text-1)' }}>
-                    Wspólny Lider
-                  </span>
-                  {sharedRoom && (
-                    <button
-                      type="button"
-                      className="shared-room-code-pill"
-                      title="Kliknij, aby skopiować kod pokoju"
-                      onClick={() => {
-                        navigator.clipboard?.writeText(sharedRoom.code).catch(() => {});
-                        onToast && onToast(`Skopiowano kod pokoju: ${sharedRoom.code}`);
-                      }}
-                    >
-                      <span>{sharedRoom.code}</span>
-                      <Copy size={11} />
-                    </button>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  className="icon-btn-sm"
-                  onClick={() => setSharedRoomPopoverOpen(false)}
-                  aria-label="Zamknij"
-                >
-                  <X size={13} />
-                </button>
-              </div>
-
-              {sharedRoom ? (
-                <>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      className={`pill-btn ${myRoomReady ? 'active' : ''}`}
-                      style={{ fontSize: 11.5, padding: '4px 9px' }}
-                      onClick={handleToggleSharedReady}
-                    >
-                      <Check size={11} /> {myRoomReady ? 'Gotowy' : 'Nie gotowy'}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-xs"
-                      onClick={() => handleSharedRoomAction('ping')}
-                    >
-                      <Bell size={11} /> Ping
-                    </button>
-                    {sharedRoom.canStart && (
-                      <button
-                        type="button"
-                        className="btn btn-xs btn-cyan"
-                        onClick={() => handleSharedRoomAction(isInQueue ? 'stop_queue' : 'start_queue')}
-                      >
-                        {isInQueue ? <X size={11} /> : <Play size={10} fill="currentColor" />}
-                        {isInQueue ? 'Stop' : 'Startuj'}
-                      </button>
-                    )}
-                    {sharedRoom.isLeader && (
-                      <button
-                        type="button"
-                        className="icon-btn-sm"
-                        onClick={() => handleSharedRoomAction(sharedRoom.locked ? 'unlock' : 'lock')}
-                        title={sharedRoom.locked ? 'Odblokuj' : 'Zablokuj'}
-                      >
-                        {sharedRoom.locked ? <Lock size={12} /> : <Unlock size={12} />}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="icon-btn-sm"
-                      onClick={handleLeaveSharedRoom}
-                      title="Opuść pokój"
-                    >
-                      <LogOut size={12} />
-                    </button>
-                  </div>
-
-                  <div className="shared-leader-members">
-                    {dedupedRoomMembers.map((m) => {
-                      const onWl = (sharedRoom.leaderWhitelist || []).includes(m.label);
-                      const mIsDev = Boolean(m.isDev || isDevDiscordId(m.discordId));
-                      return (
-                        <div
-                          key={m.discordId || `${m.slot}-${m.label}`}
-                          className={`shared-room-member-pill ${m.isSelf ? 'self' : ''} ${m.ready ? 'ready' : ''} ${mIsDev ? 'is-dev' : ''}`}
-                        >
-                          {m.avatarUrl ? (
-                            <img
-                              src={m.avatarUrl}
-                              alt=""
-                              style={{ width: 16, height: 16, borderRadius: '50%', objectFit: 'cover' }}
-                            />
-                          ) : (
-                            <span className={`party-ready-dot ${m.ready ? 'ready' : ''}`} style={{ position: 'static' }} />
-                          )}
-                          {m.isLeader && <Crown size={11} color="#fbbf24" />}
-                          <span>
-                            {m.label}
-                          </span>
-                          {mIsDev && (
-                            <span className="v56-dev-badge v56-dev-badge-xs" title="Twórca ChaosHub (DEV)">
-                              DEV
-                            </span>
-                          )}
-                          {sharedRoom.isLeader && !m.isLeader && !sharedRoom.everyoneCanStart && (
-                            <button
-                              type="button"
-                              className={`pill-btn ${onWl ? 'active' : ''}`}
-                              style={{ fontSize: 10.5, padding: '1px 5px' }}
-                              onClick={() => {
-                                const cur = sharedRoom.leaderWhitelist || [];
-                                const next = onWl ? cur.filter((x) => x !== m.label) : [...cur, m.label];
-                                handleConfigureSharedRoom({ leaderWhitelist: next });
-                              }}
-                            >
-                              {onWl ? 'Lider ✓' : '+Lider'}
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                    {sharedRoom.isLeader && (
-                      <button
-                        type="button"
-                        className={`pill-btn ${sharedRoom.everyoneCanStart ? 'active' : ''}`}
-                        style={{ fontSize: 11, padding: '3px 9px', marginLeft: 'auto' }}
-                        onClick={() =>
-                          handleConfigureSharedRoom({ everyoneCanStart: !sharedRoom.everyoneCanStart })
-                        }
-                      >
-                        Każdy w lobby może startować: {sharedRoom.everyoneCanStart ? 'TAK' : 'NIE'}
-                      </button>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <select
-                      className="clean-select"
-                      style={{ height: 28, fontSize: 12, padding: '0 8px' }}
-                      value={roomMaxSlots}
-                      onChange={(e) => setRoomMaxSlots(Number(e.target.value))}
-                    >
-                      {[2, 3, 4, 5].map((n) => (
-                        <option key={n} value={n}>
-                          Limit {n}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      className={`pill-btn ${roomEveryoneStart ? 'active' : ''}`}
-                      style={{ fontSize: 11.5, padding: '4px 9px' }}
-                      onClick={() => setRoomEveryoneStart((v) => !v)}
-                    >
-                      Każdy startuje
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-xs btn-cyan"
-                      disabled={roomBusy}
-                      onClick={handleCreateSharedRoom}
-                    >
-                      Utwórz pokój
-                    </button>
-                  </div>
-                  <form onSubmit={handleJoinSharedRoom} style={{ display: 'flex', gap: 6, width: '100%' }}>
-                    <input
-                      type="text"
-                      className="search-input"
-                      style={{ flex: 1, minWidth: 0, width: '100%', height: 30, paddingLeft: 10, paddingRight: 10, fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.04em' }}
-                      placeholder="Kod pokoju (6 znaków)..."
-                      maxLength={6}
-                      value={joinCodeInput}
-                      onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
-                    />
-                    <button type="submit" className="btn btn-xs btn-cyan" style={{ flexShrink: 0 }} disabled={roomBusy || joinCodeInput.trim().length < 6}>
-                      Dołącz
-                    </button>
-                  </form>
-                </div>
-              )}
-            </div>
-          )}
         </div>
 
-        {/* 5-PLAYER PARTY FORMATION: FILLED CARDS EQUAL SIZE & CLOSEST TO CENTER, COMPACT EMPTY SLOTS */}
-        <div className="party-formation-stage">
-          <div className="party-formation-row" data-party-size={filledPartyCount}>
+        {/* 5-PLAYER SYMMETRIC PARTY FORMATION + CTA */}
+        <div className="flex flex-col items-center justify-center gap-3.5 my-auto w-full min-h-0">
+          <div
+            data-party-size={filledPartyCount}
+            className="grid grid-cols-5 gap-2.5 max-[1220px]:gap-[7px] w-full items-stretch"
+          >
             {leftSlots.map((m, idx) => renderFriendSlot(m, `left-${idx}`))}
 
-            {/* CENTER HERO BANNER — YOU (VARIANT B: LOL PROFILE SPLASH + EQUAL SIZE WITH TEAMMATES) */}
-            <div className={`party-center-banner v2-host-card party-member-card is-self ${isSelfDev ? 'is-dev-rank' : ''}`}>
-              {myBgSplashUrl && (
-                <div
-                  className="party-host-bg-splash"
-                  aria-hidden="true"
-                  style={{ backgroundImage: `url(${myBgSplashUrl})` }}
-                />
-              )}
-              <div className="party-banner-top-glow" />
-              <div
-                className="party-banner-crown"
-                style={{ visibility: !party || party.isLocalLeader ? 'visible' : 'hidden' }}
-              >
-                <Crown size={16} />
-              </div>
-
-              <div className={`party-my-avatar-ring ${isSelfDev ? 'is-dev-ring' : ''}`}>
-                <img
-                  src={myAvatarUrl}
-                  alt={myName}
-                  className="party-my-avatar"
-                  onError={(e) => {
-                    if (e.currentTarget.src !== lolAvatarUrl) {
-                      e.currentTarget.src = lolAvatarUrl;
-                    }
-                  }}
-                />
-                {myLevel && <span className="party-level-pill">{myLevel}</span>}
-              </div>
-
-              <div className="party-my-name party-name-with-badge">
-                <span className="party-name-ellipsis">{myName}</span>
-                {isSelfDev && (
-                  <span className="v56-dev-badge" title="Twórca ChaosHub (DEV)">
-                    <ShieldCheck size={10} /> DEV
-                  </span>
-                )}
-              </div>
-              <div className="party-my-sub">
-                {myRiotId.includes('#') ? `#${myRiotId.split('#')[1]}` : 'ARAM: Mayhem'} · {region}
-              </div>
-
-              {/* Personal Mayhem Stats & Favorite Champions */}
-              <div className="party-my-stats">
-                <div className="party-stat-cell">
-                  <span className="party-stat-val">
-                    {myStats.wr != null ? `${myStats.wr}%` : '—'}
-                  </span>
-                  <span className="party-stat-lbl">Winrate</span>
-                </div>
-                <div className="party-stat-cell">
-                  <span className="party-stat-val">{myStats.avgKda || '—'}</span>
-                  <span className="party-stat-lbl">Śr. KDA</span>
-                </div>
-                <div className="party-stat-cell">
-                  <span className="party-stat-val">{myStats.totalGames}</span>
-                  <span className="party-stat-lbl">Mecze</span>
-                </div>
-              </div>
-
-              {myStats.topChamps.length > 0 && (
-                <div className="party-top-champs v2-fav-circles">
-                  {myStats.topChamps.map((tc) => (
-                    <div
-                      key={tc.champ.id}
-                      className="party-fav-circle"
-                      title={`${tc.champ.name}: ${tc.games} gier${tc.wr != null ? ` · ${tc.wr}% WR` : ''}`}
-                    >
-                      <img src={tc.champ.icon} alt={tc.champ.name} />
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {myPlayUrl && (
-                <a
-                  href={myPlayUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    rustBridge.openExternalUrl(myPlayUrl);
-                  }}
-                  className="party-slot-link"
-                  style={{ marginTop: 4 }}
-                >
-                  playaram.gg <ExternalLink size={10} />
-                </a>
-              )}
-            </div>
+            {renderPlayerCard({
+              key: 'self-host',
+              name: myName,
+              sub: `${myRiotId.includes('#') ? `#${myRiotId.split('#')[1]}` : 'ARAM: Mayhem'} · ${region}`,
+              avatarSrc: myAvatarUrl,
+              avatarFallback: lolAvatarUrl,
+              bgSplashUrl: myBgSplashUrl,
+              level: myLevel,
+              showCrown: !party || Boolean(party.isLocalLeader),
+              isSelf: true,
+              isDev: isSelfDev,
+              isChaosHubUser: false,
+              stats: {
+                wr: myStats.wr,
+                avgKda: myStats.avgKda,
+                games: myStats.totalGames
+              },
+              topChamps: myStats.topChamps,
+              playUrl: myPlayUrl,
+              titleAttr: myRiotId
+            })}
 
             {rightSlots.map((m, idx) => renderFriendSlot(m, `right-${idx}`))}
           </div>
 
-          {/* CENTERED QUEUE / READY-CHECK CTA DIRECTLY BELOW THE EQUAL-HEIGHT PARTY ROW */}
-          <div className="party-stage-cta-bar">
+          {/* CENTERED QUEUE / READY-CHECK CTA */}
+          <div className="w-[min(300px,100%)] flex items-center justify-center">
             {isReadyCheck ? (
-              <div style={{ display: 'flex', gap: 8, width: '100%' }}>
-                <button
-                  type="button"
-                  className="btn btn-cyan party-cta-btn"
-                  style={{ flex: 1 }}
+              <div className="flex gap-2 w-full">
+                <Button
+                  variant="primary"
+                  className="flex-1 h-[42px] rounded-full text-[13px] font-black tracking-[0.04em] shadow-ch-glow"
                   onClick={onAcceptMatch}
                 >
                   <Check size={15} /> AKCEPTUJ
-                </button>
-                <button
-                  type="button"
-                  className="btn party-cta-cancel"
-                  style={{ width: 44, padding: 0 }}
+                </Button>
+                <Button
+                  variant="danger"
+                  className="w-[44px] h-[42px] rounded-full p-0"
                   onClick={onDeclineMatch}
+                  aria-label="Odrzuć mecz"
                 >
                   <X size={15} />
-                </button>
+                </Button>
               </div>
             ) : isInQueue ? (
-              <button
-                type="button"
-                className="btn party-cta-btn party-cta-cancel"
+              <Button
+                variant="danger"
+                className="w-full h-[42px] rounded-full text-[13px] font-black tracking-[0.04em] tabular-nums"
                 onClick={() => onToggleQueue && onToggleQueue(false)}
               >
                 <X size={14} /> ANULUJ · {formatQueueTime(leagueStatus.queueTime)}
-              </button>
+              </Button>
             ) : party ? (
-              <button
-                type="button"
-                className="btn btn-cyan party-cta-btn"
+              <Button
+                variant="primary"
+                className="w-full h-[42px] rounded-full text-[13px] font-black tracking-[0.05em] shadow-ch-glow"
                 disabled={!isConnected}
                 onClick={() => onToggleQueue && onToggleQueue(true)}
               >
                 <Play size={13} fill="currentColor" /> SZUKAJ ROZGRYWKI
-              </button>
+              </Button>
             ) : (
-              <button
-                type="button"
-                className="btn btn-cyan party-cta-btn"
+              <Button
+                variant="primary"
+                className="w-full h-[42px] rounded-full text-[12.5px] font-black tracking-[0.04em] shadow-ch-glow"
                 disabled={!isConnected}
                 onClick={() =>
                   onCreateLobby ? onCreateLobby() : onToggleQueue && onToggleQueue(true)
@@ -1294,80 +1386,81 @@ export default function PartyLobbyStage({
               >
                 <Sparkles size={13} />
                 {isConnected ? 'OTWÓRZ POKÓJ MAYHEM' : 'URUCHOM KLIENTA LOL'}
-              </button>
+              </Button>
             )}
           </div>
         </div>
 
-        {/* CLEAN LOBBY CHAT BAR (ONLY WHEN IN AN ACTIVE PARTY ROOM) */}
-        {party && (
-          <div className="party-chat-bar">
-            <form
-              className="party-chat-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleSendChatText(chatInput);
-              }}
+        {/* COMPACT PILL LOBBY CHAT BAR (ONLY WHEN IN AN ACTIVE PARTY ROOM) */}
+        {party ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleSendChatText(chatInput);
+            }}
+            className="flex items-center gap-2 shrink-0 w-[min(560px,100%)] mx-auto rounded-full border border-solid border-white/[0.14] bg-black/55 px-3 py-1 box-border"
+          >
+            <input
+              type="text"
+              placeholder="Napisz wiadomość na czacie pokoju..."
+              value={chatInput}
+              disabled={sendingChat}
+              onChange={(e) => setChatInput(e.target.value)}
+              maxLength={160}
+              className="flex-1 min-w-0 h-[28px] border-0 bg-transparent text-[12px] text-white placeholder:text-white/45 outline-none"
+            />
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              className="h-[26px] rounded-full px-3 text-[11.5px] shrink-0"
+              disabled={sendingChat || !chatInput.trim()}
             >
-              <input
-                type="text"
-                className="search-input"
-                style={{ paddingLeft: 10, height: 32, fontSize: 12 }}
-                placeholder="Napisz wiadomość na czacie pokoju..."
-                value={chatInput}
-                disabled={sendingChat}
-                onChange={(e) => setChatInput(e.target.value)}
-                maxLength={160}
-              />
-              <button
-                type="submit"
-                className="btn btn-xs btn-cyan"
-                style={{ height: 32, padding: '0 12px' }}
-                disabled={sendingChat || !chatInput.trim()}
-              >
-                <Send size={12} /> Wyślij
-              </button>
-            </form>
-          </div>
+              <Send size={11} /> Wyślij
+            </Button>
+          </form>
+        ) : (
+          <div className="h-[6px] shrink-0" />
         )}
       </div>
 
-      {/* RIGHT SIDEBAR: ONLINE FRIENDS LIST (SPOŁECZNOŚĆ — ON-LINE) */}
-      <div className="party-friends-panel card-surface">
-        <div className="section-head" style={{ marginBottom: 8 }}>
-          <span className="section-title" style={{ fontSize: 12.5 }}>
-            <Users size={13} /> Online ({onlineFriends.length})
+      {/* RIGHT SIDEBAR: TRANSLUCENT ONLINE FRIENDS LIST (0% GPU IN ECO/SLEEP) */}
+      <aside className="ch-friends-glass relative z-[3] flex flex-col h-full min-h-0 border-0 border-l border-solid border-white/[0.09] px-3 py-3 overflow-hidden box-border">
+        <div className="flex items-center justify-between gap-2 mb-2 shrink-0">
+          <span className="inline-flex items-center gap-1.5 text-[12.5px] font-extrabold text-white">
+            <Users size={13} className="text-[var(--ch-accent)]" />
+            Online ({onlineFriends.length})
           </span>
-          <button
-            type="button"
-            className="icon-btn-sm"
+          <Button
+            variant="ghost"
+            size="icon"
+            className="w-[26px] h-[26px] text-white/75 hover:text-white"
             onClick={refreshOnlineFriends}
             disabled={!isConnected || loadingFriends}
             title="Odśwież listę znajomych online"
           >
-            <RefreshCw size={12} className={loadingFriends ? 'spin-ico' : ''} />
-          </button>
+            <RefreshCw size={12} className={loadingFriends ? 'ch-spin' : ''} />
+          </Button>
         </div>
 
-        <div className="search-wrap" style={{ marginBottom: 8 }}>
-          <Search size={13} className="search-icon" />
+        <div className="flex items-center gap-1.5 h-[30px] rounded-[8px] border border-solid border-white/[0.12] bg-black/45 px-2.5 mb-2 shrink-0 focus-within:border-[var(--ch-accent)]">
+          <Search size={12} className="text-white/45 shrink-0" />
           <input
             ref={searchInputRef}
-            className="search-input"
-            style={{ height: 30, fontSize: 11.5 }}
             placeholder="Szukaj znajomego..."
             value={friendSearch}
             onChange={(e) => setFriendSearch(e.target.value)}
+            className="flex-1 min-w-0 border-0 bg-transparent text-[11.5px] text-white placeholder:text-white/40 outline-none"
           />
         </div>
 
-        <div className="party-friends-list">
+        <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-1.5 pr-0.5">
           {!isConnected ? (
-            <div className="party-friends-empty">
+            <div className="rounded-[10px] border border-dashed border-white/[0.12] bg-black/25 p-3 text-[11.5px] leading-relaxed text-white/55 text-center mt-2">
               Uruchom League of Legends, aby zobaczyć znajomych online i zapraszać 1 kliknięciem.
             </div>
           ) : filteredFriends.length === 0 ? (
-            <div className="party-friends-empty">
+            <div className="rounded-[10px] border border-dashed border-white/[0.12] bg-black/25 p-3 text-[11.5px] leading-relaxed text-white/55 text-center mt-2">
               {onlineFriends.length === 0
                 ? 'Brak znajomych online w tej chwili.'
                 : 'Brak znajomych pasujących do filtra.'}
@@ -1377,29 +1470,37 @@ export default function PartyLobbyStage({
               const inParty = partyIdsSet.has(Number(f.summonerId));
               const invState = invitedIds[f.summonerId];
               const isInGameFriend = f.availability === 'dnd';
+              const isTrusted = f.puuid && trustedPuuidsSet.has(f.puuid);
               return (
-                <div key={f.summonerId} className="party-friend-row">
-                  <div className="party-friend-ava-wrap">
+                <div
+                  key={f.summonerId}
+                  className="flex items-center gap-2 rounded-[9px] border border-solid border-white/[0.06] bg-white/[0.03] hover:bg-white/[0.06] px-2 py-1.5 transition-colors"
+                >
+                  <div className="relative shrink-0">
                     <img
                       src={getProfileIconUrl(f.icon)}
                       alt={f.gameName}
-                      className="party-friend-ava"
+                      className="w-[30px] h-[30px] rounded-full object-cover block border border-solid border-white/15"
                     />
                     <span
-                      className={`party-friend-dot ${
+                      className={cn(
+                        'absolute -bottom-0.5 -right-0.5 w-[9px] h-[9px] rounded-full border-[1.5px] border-solid border-[#0b0d13]',
                         f.availability === 'chat'
-                          ? 'online'
+                          ? 'bg-[#34d399]'
                           : isInGameFriend
-                          ? 'ingame'
-                          : 'away'
-                      }`}
+                          ? 'bg-[#60a5fa]'
+                          : 'bg-[#fbbf24]'
+                      )}
                     />
                   </div>
-                  <div className="party-friend-info">
-                    <div className="party-friend-name" title={f.riotId}>
+                  <div className="min-w-0 flex-1">
+                    <div
+                      title={f.riotId}
+                      className="text-[11.5px] font-bold text-white truncate"
+                    >
                       {f.gameName}
                     </div>
-                    <div className="party-friend-status">
+                    <div className="text-[10px] text-white/50 truncate">
                       {f.availability === 'chat'
                         ? f.product === 'league_of_legends'
                           ? 'Dostępny (LoL)'
@@ -1409,42 +1510,45 @@ export default function PartyLobbyStage({
                         : 'Zaraz wracam'}
                     </div>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <div className="flex items-center gap-1 shrink-0">
                     {f.puuid && onUpdateSettings && (
                       <button
                         type="button"
-                        className={`trusted-friend-btn ${trustedPuuidsSet.has(f.puuid) ? 'trusted' : ''}`}
                         onClick={() => handleToggleTrustedFriend(f)}
                         title={
-                          trustedPuuidsSet.has(f.puuid)
+                          isTrusted
                             ? 'Zaufany znajomy (kliknij, aby usunąć)'
                             : 'Oznacz jako zaufanego znajomego (Auto-Invite / Auto-Join)'
                         }
+                        className={cn(
+                          'w-[22px] h-[22px] rounded-[6px] border border-solid flex items-center justify-center p-0 cursor-pointer transition-colors',
+                          isTrusted
+                            ? 'border-[#34d399]/60 bg-[#10b981]/20 text-[#6ee7b7]'
+                            : 'border-white/10 bg-transparent text-white/45 hover:text-white hover:border-white/25'
+                        )}
                       >
-                        <ShieldCheck size={12} />
+                        <ShieldCheck size={11} />
                       </button>
                     )}
                     {inParty ? (
-                      <span className="party-in-badge">W grupie</span>
+                      <Badge variant="success" className="px-1.5 py-[2px] text-[9.5px]">
+                        W grupie
+                      </Badge>
                     ) : (
-                      <button
-                        type="button"
-                        className={`btn btn-xs ${invState === 'sent' ? '' : 'btn-cyan'}`}
-                        style={{ padding: '3px 7px', fontSize: 10.5 }}
+                      <Button
+                        variant={invState === 'sent' ? 'secondary' : 'primary'}
+                        size="sm"
+                        className="h-[22px] px-1.5 text-[10px]"
                         disabled={invState === 'sending' || invState === 'sent'}
                         onClick={() => handleInvite(f)}
                         title={`Zaproś ${f.gameName} do poczekalni`}
                       >
                         {invState === 'sent' ? (
-                          <>
-                            <Check size={10} /> Wysłano
-                          </>
+                          <Check size={10} />
                         ) : (
-                          <>
-                            <UserPlus size={10} /> Zaproś
-                          </>
+                          <UserPlus size={10} />
                         )}
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>
@@ -1452,7 +1556,7 @@ export default function PartyLobbyStage({
             })
           )}
         </div>
-      </div>
+      </aside>
     </div>
   );
 }

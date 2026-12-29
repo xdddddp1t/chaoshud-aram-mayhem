@@ -1,18 +1,18 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { createPortal } from 'react-dom';
 import {
   RefreshCw,
   SlidersHorizontal,
-  X,
   Check,
   Image as ImageIcon,
   User,
   RotateCcw,
   Search
 } from 'lucide-react';
+import { Card, Badge, Button } from './ui';
 import { rustBridge } from '../bridge';
 import { ALL_CHAMPIONS, ALL_AUGMENTS, getChampionById, getChampionByKey } from '../engine/recommender';
 import { getProfileIconUrl, onIconError } from '../utils/ddragon';
+import { cn } from '../lib/utils';
 
 const CACHE = { account: null, fetchedAt: 0, icons: [] };
 
@@ -173,7 +173,7 @@ function ProfileAndRunesTab({
 
   const [sessionSummary, setSessionSummary] = useState(null);
 
-  // v0.50 Compute "Dzisiaj / w tej sesji" summary in Rust (`stats_engine.rs`) with instant JS fallback
+  // Compute "Dzisiaj / w tej sesji" summary in Rust (`stats_engine.rs`) with instant JS fallback
   useEffect(() => {
     let alive = true;
     const list = Array.isArray(matchHistory) ? matchHistory : [];
@@ -250,16 +250,28 @@ function ProfileAndRunesTab({
   }, [matchHistory]);
 
   return (
-    <div className="v31-page tab-view-enter">
-      {/* 1. CLEAN PROFILE HERO BANNER (1:1 WITH MOCKUP 8. PROFIL) */}
-      <section className="v31-prof-hero">
-        <div className="v31-prof-splash" style={{ backgroundImage: `url(${heroSplash})` }} aria-hidden="true" />
-        <div className="v31-prof-hero-inner">
-          <div className="v31-row" style={{ gap: 15 }}>
+    <div className="tab-view-enter flex flex-col gap-3.5 pb-4">
+      {/* 1. CLEAN PROFILE HERO BANNER */}
+      <section className="relative rounded-[14px] border border-solid border-[var(--ch-border-mid)] bg-[var(--ch-card)] overflow-hidden min-h-[138px]">
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-cover bg-center opacity-35"
+          style={{ backgroundImage: `url(${heroSplash})` }}
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(90deg, rgba(10,12,16,0.92) 0%, rgba(10,12,16,0.72) 55%, rgba(10,12,16,0.88) 100%)'
+          }}
+        />
+        <div className="relative z-10 flex items-center justify-between gap-4 flex-wrap px-5 py-4">
+          <div className="flex items-center gap-4 min-w-0">
             <img
               src={avatarUrl}
               alt={riotId}
-              className="v31-prof-ava"
+              className="w-[74px] h-[74px] rounded-[16px] object-cover border-2 border-solid border-[var(--ch-border-strong)] shadow-[0_10px_28px_rgba(0,0,0,0.55)] shrink-0"
               onError={(e) => {
                 if (e.currentTarget.src !== lolAvatarUrl) {
                   e.currentTarget.src = lolAvatarUrl;
@@ -268,123 +280,143 @@ function ProfileAndRunesTab({
                 }
               }}
             />
-            <div>
-              <div className="v31-prof-name">
-                {riotId} <span className="v31-muted" style={{ fontSize: 13 }}>· {region}</span>
+            <div className="min-w-0">
+              <div className="text-[20px] font-black text-[var(--ch-fg)] leading-tight flex items-center gap-2 flex-wrap">
+                <span>{riotId}</span>
+                <span className="text-[13px] font-semibold text-[var(--ch-muted)]">· {region}</span>
               </div>
-              <div className="v31-prof-sub">
+              <div className="text-[12.5px] text-[var(--ch-secondary)] mt-0.5">
                 {level ? `Poziom ${level} · ` : ''}ARAM: Mayhem
               </div>
-              <div className="v31-row" style={{ marginTop: 9 }}>
-                <button
-                  type="button"
-                  className={`v31-btn ${editorOpen ? 'primary' : ''}`}
+              <div className="flex items-center gap-2 mt-2.5 flex-wrap">
+                <Button
+                  variant={editorOpen ? 'primary' : 'secondary'}
+                  size="sm"
+                  className="h-[30px] px-3 text-[12px]"
                   onClick={() => setEditorOpen((v) => !v)}
                 >
                   <SlidersHorizontal size={13} />
                   {editorOpen ? 'Zamknij edytor LoL' : 'Personalizuj profil LoL'}
-                </button>
-                <button
-                  type="button"
-                  className="v31-btn"
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  className="w-[30px] h-[30px]"
                   disabled={loading || !rustBridge.isDesktop}
                   onClick={() => loadAccount(true)}
                   title="Odśwież z klienta LoL"
                 >
-                  <RefreshCw size={13} className={loading ? 'spin-ico' : ''} />
-                </button>
+                  <RefreshCw size={13} className={loading ? 'ch-spin' : ''} />
+                </Button>
               </div>
             </div>
           </div>
 
-          <div className="v31-prof-stats">
-            <div className="v31-stat-tile">
-              <span className={`v31-stat-val ${stats.wr != null && stats.wr >= 50 ? 'win' : ''}`}>
-                {stats.wr != null ? `${stats.wr}%` : '—'}
-              </span>
-              <span className="v31-stat-lbl">Winrate</span>
-            </div>
-            <div className="v31-stat-tile">
-              <span className="v31-stat-val">{stats.avgKda}</span>
-              <span className="v31-stat-lbl">Śr. KDA</span>
-            </div>
-            <div className="v31-stat-tile">
-              <span className="v31-stat-val">{stats.totalGames}</span>
-              <span className="v31-stat-lbl">Mecze</span>
-            </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            {[
+              {
+                val: stats.wr != null ? `${stats.wr}%` : '—',
+                lbl: 'Winrate',
+                tone: stats.wr != null && stats.wr >= 50 ? 'text-[#6ee7b7]' : 'text-[var(--ch-fg)]'
+              },
+              { val: stats.avgKda, lbl: 'Śr. KDA', tone: 'text-[var(--ch-fg)]' },
+              { val: stats.totalGames, lbl: 'Mecze', tone: 'text-[var(--ch-fg)]' }
+            ].map((tile) => (
+              <div
+                key={tile.lbl}
+                className="min-w-[82px] rounded-[11px] border border-solid border-white/10 bg-black/45 px-3 py-2 text-center backdrop-blur-[4px]"
+              >
+                <div className={cn('text-[18px] font-black tabular-nums leading-tight', tile.tone)}>
+                  {tile.val}
+                </div>
+                <div className="text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[var(--ch-muted)] mt-0.5">
+                  {tile.lbl}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* OPTIONAL COLLAPSIBLE LOL CLIENT PROFILE EDITOR (NO TITLES/MEDALLIONS) */}
+      {/* OPTIONAL COLLAPSIBLE LOL CLIENT PROFILE EDITOR */}
       {editorOpen && (
-        <section className="v31-card v31-prof-editor">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div className="v31-row-between">
-              <span className="v31-label">
-                <ImageIcon size={12} style={{ verticalAlign: '-2px', marginRight: 5 }} />
-                Tło profilu LoL
+        <Card className="p-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="flex flex-col gap-2.5 min-w-0">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1.5 text-[11.5px] font-extrabold uppercase tracking-[0.05em] text-[var(--ch-muted)]">
+                <ImageIcon size={12} /> Tło profilu LoL
               </span>
-              <div className="v31-search" style={{ width: 170, minWidth: 140 }}>
-                <Search size={12} />
+              <div className="flex items-center gap-1.5 h-[28px] w-[170px] rounded-[8px] border border-solid border-[var(--ch-border-mid)] bg-[var(--ch-canvas)] px-2">
+                <Search size={12} className="text-[var(--ch-muted)] shrink-0" />
                 <input
                   placeholder="Bohater..."
                   value={bgSearch}
                   onChange={(e) => setBgSearch(e.target.value)}
+                  className="flex-1 min-w-0 border-0 bg-transparent text-[11.5px] text-[var(--ch-fg)] placeholder:text-[var(--ch-muted)] outline-none"
                 />
               </div>
             </div>
 
-            <div className="v31-row" style={{ gap: 5 }}>
+            <div className="flex items-center gap-1.5 flex-wrap">
               {filteredBgChamps.slice(0, 10).map((c) => (
                 <button
                   key={c.id}
                   type="button"
-                  className={`v31-chip ${c.id === bgChampId ? 'active' : ''}`}
-                  style={{ height: 26, padding: '0 8px' }}
                   onClick={() => setBgChampId(c.id)}
+                  className={cn(
+                    'h-[26px] px-2.5 rounded-[7px] border border-solid text-[11px] font-bold cursor-pointer transition-colors',
+                    c.id === bgChampId
+                      ? 'border-[var(--ch-accent)] bg-[var(--ch-accent)] text-[var(--ch-accent-fg)]'
+                      : 'border-[var(--ch-border-mid)] bg-[var(--ch-elevated)] text-[var(--ch-secondary)] hover:text-[var(--ch-fg)]'
+                  )}
                 >
                   {c.name}
                 </button>
               ))}
             </div>
 
-            <div className="v31-row" style={{ gap: 6 }}>
-              {(champSkins.length > 0 ? champSkins : [{ id: Number(bgChamp?.key || 1) * 1000, skinNum: 0, name: bgChamp?.name || 'Klasyczny' }])
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {(champSkins.length > 0
+                ? champSkins
+                : [{ id: Number(bgChamp?.key || 1) * 1000, skinNum: 0, name: bgChamp?.name || 'Klasyczny' }]
+              )
                 .slice(0, 6)
                 .map((sk) => (
-                  <button
+                  <Button
                     key={sk.id}
-                    type="button"
-                    className="v31-btn"
+                    variant="secondary"
+                    size="sm"
                     disabled={!connected || saving === 'bg'}
-                    onClick={() => runAction('bg', () => rustBridge.setProfileBackground(sk.id), 'Zmieniono tło profilu')}
+                    onClick={() =>
+                      runAction('bg', () => rustBridge.setProfileBackground(sk.id), 'Zmieniono tło profilu')
+                    }
                   >
                     <Check size={11} /> {sk.name}
-                  </button>
+                  </Button>
                 ))}
             </div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div className="v31-row-between">
-              <span className="v31-label">
-                <User size={12} style={{ verticalAlign: '-2px', marginRight: 5 }} />
-                Status i Ikona LoL
+          <div className="flex flex-col gap-2.5 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11.5px] font-extrabold uppercase tracking-[0.05em] text-[var(--ch-muted)]">
+                <User size={12} /> Status i Ikona LoL
               </span>
-              <button
-                type="button"
-                className="v31-btn"
-                style={{ height: 26, padding: '0 9px' }}
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-[26px] px-2.5 text-[11px]"
                 disabled={!connected || saving === 'ux'}
-                onClick={() => runAction('ux', () => rustBridge.restartClientUx(), 'Zrestartowano UX klienta LoL')}
+                onClick={() =>
+                  runAction('ux', () => rustBridge.restartClientUx(), 'Zrestartowano UX klienta LoL')
+                }
               >
                 <RotateCcw size={11} /> Restart UX
-              </button>
+              </Button>
             </div>
 
-            <div className="v31-row">
-              <div className="v31-seg">
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="inline-flex items-center gap-0.5 rounded-[8px] border border-solid border-[var(--ch-border)] bg-[var(--ch-canvas)] p-[3px]">
                 {[
                   ['chat', 'Online'],
                   ['away', 'Zaraz wracam'],
@@ -393,16 +425,22 @@ function ProfileAndRunesTab({
                   <button
                     key={id}
                     type="button"
-                    className={`v31-seg-btn ${availDraft === id ? 'active' : ''}`}
                     onClick={() => setAvailDraft(id)}
+                    className={cn(
+                      'h-[26px] px-2.5 rounded-[6px] border-0 text-[11.5px] font-bold cursor-pointer transition-colors whitespace-nowrap',
+                      availDraft === id
+                        ? 'bg-[var(--ch-accent)] text-[var(--ch-accent-fg)]'
+                        : 'bg-transparent text-[var(--ch-secondary)] hover:text-[var(--ch-fg)]'
+                    )}
                   >
                     {lbl}
                   </button>
                 ))}
               </div>
-              <button
-                type="button"
-                className="v31-btn primary"
+              <Button
+                variant="primary"
+                size="sm"
+                className="h-[32px] px-3 text-[12px]"
                 disabled={!connected || saving === 'presence'}
                 onClick={() =>
                   runAction(
@@ -413,50 +451,56 @@ function ProfileAndRunesTab({
                 }
               >
                 Zapisz
-              </button>
+              </Button>
             </div>
 
             <input
-              className="v31-select"
-              style={{ width: '100%' }}
               placeholder="Opis statusu w kliencie LoL..."
               maxLength={80}
               value={statusDraft}
               onChange={(e) => setStatusDraft(e.target.value)}
+              className="h-[34px] w-full rounded-ch-ctrl border border-solid border-[var(--ch-border-mid)] bg-[var(--ch-canvas)] px-3 text-[12.5px] text-[var(--ch-fg)] placeholder:text-[var(--ch-muted)] outline-none focus-visible:border-[var(--ch-accent)] box-border"
             />
 
             {ownedIcons.length > 0 && (
-              <div className="v31-row" style={{ gap: 6 }}>
+              <div className="flex items-center gap-1.5 flex-wrap">
                 {ownedIcons.slice(0, 8).map((ico) => (
                   <button
                     key={ico.id}
                     type="button"
-                    style={{ padding: 0, border: '1px solid var(--border-2)', borderRadius: 8, overflow: 'hidden', cursor: 'pointer', background: 'none' }}
                     disabled={!connected || saving === 'icon'}
                     title={`Ustaw ikonę #${ico.id}`}
                     onClick={() => runAction('icon', () => rustBridge.setProfileIcon(ico.id), 'Zmieniono ikonę')}
+                    className="p-0 border border-solid border-[var(--ch-border-mid)] rounded-[8px] overflow-hidden cursor-pointer bg-transparent hover:border-[var(--ch-accent)] transition-colors disabled:opacity-45"
                   >
-                    <img src={getProfileIconUrl(ico.id)} alt="" style={{ width: 28, height: 28, display: 'block' }} onError={onIconError} />
+                    <img
+                      src={getProfileIconUrl(ico.id)}
+                      alt=""
+                      className="w-[30px] h-[30px] block object-cover"
+                      onError={onIconError}
+                    />
                   </button>
                 ))}
               </div>
             )}
           </div>
-        </section>
+        </Card>
       )}
 
-      {/* 1b. v0.55 FULL-WIDTH RUST-POWERED SESSION SUMMARY BANNER (ABOVE 2-COL GRID!) */}
-      <section className="v31-card v50-session-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div className="v31-row-between">
-          <span className="v31-label">Dzisiaj / w tej sesji (ostatnie 12h)</span>
+      {/* 1b. FULL-WIDTH RUST-POWERED SESSION SUMMARY BANNER */}
+      <Card className="p-4 flex flex-col gap-2.5">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="text-[11.5px] font-extrabold uppercase tracking-[0.06em] text-[var(--ch-muted)]">
+            Dzisiaj / w tej sesji (ostatnie 12h)
+          </span>
           {sessionSummary?.games > 0 && (
-            <span className="v31-chip" style={{ height: 22, fontSize: 11 }}>
+            <Badge variant="default" className="h-[22px] text-[11px]">
               {sessionSummary.wins}W – {sessionSummary.losses}L
-            </span>
+            </Badge>
           )}
         </div>
         {!sessionSummary || sessionSummary.games === 0 ? (
-          <div className="v31-muted" style={{ fontSize: 12 }}>
+          <div className="text-[12px] text-[var(--ch-muted)]">
             Rozegraj pierwszy mecz w tej sesji — tutaj pojawi się bilans W/L, WR%, najlepszy bohater i najczęstsza karta.
           </div>
         ) : (() => {
@@ -465,73 +509,110 @@ function ProfileAndRunesTab({
             ? ALL_AUGMENTS.find((a) => a.id === sessionSummary.topAugmentId)
             : null;
           return (
-            <div className="v50-session-grid">
-              <div className="v50-session-kpi">
-                <span className="v50-session-val" style={{ color: (sessionSummary.winrate ?? 0) >= 50 ? '#6ee7b7' : '#fca5a5' }}>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+              <div className="rounded-[10px] border border-solid border-[var(--ch-border)] bg-[var(--ch-canvas)] px-3 py-2.5 flex flex-col gap-1">
+                <span
+                  className={cn(
+                    'text-[18px] font-black tabular-nums leading-tight',
+                    (sessionSummary.winrate ?? 0) >= 50 ? 'text-[#6ee7b7]' : 'text-[#fca5a5]'
+                  )}
+                >
                   {sessionSummary.winrate != null ? `${sessionSummary.winrate}%` : '—'}
                 </span>
-                <span className="v50-session-lbl">Winrate ({sessionSummary.games} gier)</span>
+                <span className="text-[11px] text-[var(--ch-muted)]">
+                  Winrate ({sessionSummary.games} gier)
+                </span>
               </div>
-              <div className="v50-session-kpi">
-                <span className="v50-session-val">{sessionSummary.avgKda || '—'}</span>
-                <span className="v50-session-lbl">Śr. KDA w sesji</span>
+              <div className="rounded-[10px] border border-solid border-[var(--ch-border)] bg-[var(--ch-canvas)] px-3 py-2.5 flex flex-col gap-1">
+                <span className="text-[18px] font-black text-[var(--ch-fg)] tabular-nums leading-tight">
+                  {sessionSummary.avgKda || '—'}
+                </span>
+                <span className="text-[11px] text-[var(--ch-muted)]">Śr. KDA w sesji</span>
               </div>
-              <div className="v50-session-kpi">
-                <div className="v31-row" style={{ gap: 7 }}>
+              <div className="rounded-[10px] border border-solid border-[var(--ch-border)] bg-[var(--ch-canvas)] px-3 py-2.5 flex flex-col gap-1 justify-center">
+                <div className="flex items-center gap-2 min-w-0">
                   {bestCh && (
-                    <img src={bestCh.icon} alt={bestCh.name} style={{ width: 24, height: 24, borderRadius: 6 }} onError={onIconError} />
+                    <img
+                      src={bestCh.icon}
+                      alt={bestCh.name}
+                      className="w-6 h-6 rounded-[6px] object-cover shrink-0"
+                      onError={onIconError}
+                    />
                   )}
-                  <span className="v50-session-val" style={{ fontSize: 13 }}>
+                  <span className="text-[13px] font-bold text-[var(--ch-fg)] truncate">
                     {bestCh ? `${bestCh.name} (${sessionSummary.bestChampionWr}%)` : '—'}
                   </span>
                 </div>
-                <span className="v50-session-lbl">Najlepszy bohater</span>
+                <span className="text-[11px] text-[var(--ch-muted)]">Najlepszy bohater</span>
               </div>
-              <div className="v50-session-kpi">
-                <div className="v31-row" style={{ gap: 7 }}>
+              <div className="rounded-[10px] border border-solid border-[var(--ch-border)] bg-[var(--ch-canvas)] px-3 py-2.5 flex flex-col gap-1 justify-center">
+                <div className="flex items-center gap-2 min-w-0">
                   {topAug?.icon && (
-                    <img src={topAug.icon} alt="" style={{ width: 24, height: 24, borderRadius: 6 }} onError={onIconError} />
+                    <img
+                      src={topAug.icon}
+                      alt=""
+                      className="w-6 h-6 rounded-[6px] object-cover shrink-0"
+                      onError={onIconError}
+                    />
                   )}
-                  <span className="v50-session-val" style={{ fontSize: 13 }}>
+                  <span className="text-[13px] font-bold text-[var(--ch-fg)] truncate">
                     {topAug ? `${topAug.namePl || topAug.name} (×${sessionSummary.topAugmentGames})` : '—'}
                   </span>
                 </div>
-                <span className="v50-session-lbl">Najczęstsza karta</span>
+                <span className="text-[11px] text-[var(--ch-muted)]">Najczęstsza karta</span>
               </div>
             </div>
           );
         })()}
-      </section>
+      </Card>
 
       {/* 2. NAJCZĘŚCIEJ GRANE */}
-      <section className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <span className="v31-label">Najczęściej grane</span>
+      <Card className="p-4 flex flex-col gap-2.5">
+        <span className="text-[11.5px] font-extrabold uppercase tracking-[0.06em] text-[var(--ch-muted)]">
+          Najczęściej grane
+        </span>
         {stats.topChamps.length === 0 ? (
-          <div className="v31-muted">Zagraj kilka meczów ARAM: Mayhem, aby zobaczyć top bohaterów.</div>
+          <div className="text-[12px] text-[var(--ch-muted)]">
+            Zagraj kilka meczów ARAM: Mayhem, aby zobaczyć top bohaterów.
+          </div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 8 }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {stats.topChamps.map((tc) => (
-              <div key={tc.champ.id} className="v31-top-champ-row">
-                <img src={tc.champ.icon} alt={tc.champ.name} onError={onIconError} />
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontSize: 13, fontWeight: 750, color: 'var(--text-1)' }}>{tc.champ.name}</div>
-                  <div className="v31-muted">{tc.games} gier · KDA {tc.avgKda}</div>
+              <div
+                key={tc.champ.id}
+                className="flex items-center gap-3 rounded-[10px] border border-solid border-[var(--ch-border)] bg-[var(--ch-canvas)] px-3 py-2.5"
+              >
+                <img
+                  src={tc.champ.icon}
+                  alt={tc.champ.name}
+                  className="w-10 h-10 rounded-[9px] object-cover border border-solid border-[var(--ch-border-mid)] shrink-0"
+                  onError={onIconError}
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="text-[13px] font-bold text-[var(--ch-fg)] truncate">
+                    {tc.champ.name}
+                  </div>
+                  <div className="text-[11.5px] text-[var(--ch-muted)] tabular-nums">
+                    {tc.games} gier · KDA {tc.avgKda}
+                  </div>
                 </div>
-                <div className="v31-top-wr-col">
+                <div className="flex flex-col items-end gap-1 shrink-0 w-[56px]">
                   <span
-                    style={{
-                      fontSize: 12.5,
-                      fontWeight: 800,
-                      fontVariantNumeric: 'tabular-nums',
-                      color: tc.wr == null ? 'var(--text-3)' : tc.wr >= 50 ? '#6ee7b7' : '#f87171'
-                    }}
+                    className={cn(
+                      'text-[12.5px] font-extrabold tabular-nums',
+                      tc.wr == null
+                        ? 'text-[var(--ch-muted)]'
+                        : tc.wr >= 50
+                        ? 'text-[#6ee7b7]'
+                        : 'text-[#f87171]'
+                    )}
                   >
                     {tc.wr != null ? `${tc.wr}%` : '—'}
                   </span>
                   {tc.wr != null && (
-                    <div className="v31-top-wr-bar">
+                    <div className="w-full h-[4px] rounded-full bg-white/10 overflow-hidden">
                       <div
-                        className="v31-top-wr-fill"
+                        className="h-full rounded-full"
                         style={{
                           width: `${Math.max(8, Math.min(100, tc.wr))}%`,
                           background: tc.wr >= 50 ? '#34d399' : '#f87171'
@@ -544,7 +625,7 @@ function ProfileAndRunesTab({
             ))}
           </div>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { X, Check, Sparkles, BookOpen, ExternalLink, Layers } from 'lucide-react';
-import { Dialog, DialogContent, DialogTitle, Badge, Tooltip, TooltipTrigger } from './ui';
+import { Dialog, DialogContent, DialogTitle, Badge, Button, Tooltip, TooltipTrigger } from './ui';
 import { ItemTooltipContent } from './ItemTooltipCard';
 import {
   getBuildsForChampion,
@@ -14,6 +14,7 @@ import { classifyEnemyLiveBuild } from '../engine/matchHelpers';
 import { getNextSkillRecommendation } from '../data/skillOrders';
 import { getItemIconUrl } from '../utils/ddragon';
 import { rustBridge } from '../bridge';
+import { cn } from '../lib/utils';
 
 function formatItemName(it, languageMode) {
   if (!it) return '';
@@ -29,6 +30,14 @@ function buildPlayAramUrl(riotId, region = 'eune') {
   if (!gameName || !tagLine) return null;
   const reg = String(region || 'eune').toLowerCase();
   return `https://playaram.gg/en/profile/${encodeURIComponent(reg)}/${encodeURIComponent(gameName)}%23${encodeURIComponent(tagLine)}`;
+}
+
+function getToneVariant(tone) {
+  if (tone === 'ap' || tone === 'magic') return 's';
+  if (tone === 'ad' || tone === 'crit') return 'warning';
+  if (tone === 'tank') return 'success';
+  if (tone === 'burst' || tone === 'lethality') return 'danger';
+  return 'default';
 }
 
 export default function ChampionBuildsModal({
@@ -129,22 +138,41 @@ export default function ChampionBuildsModal({
     const items = (keys || []).map((k) => getItem(k)).filter(Boolean);
     if (!items.length) return null;
     return (
-      <div className="cbm-item-group">
-        <div className="cbm-group-label">{label}</div>
-        <div className="cbm-item-row">
+      <div className="flex flex-col gap-1.5">
+        <div className="text-[11px] font-bold uppercase tracking-[0.05em] text-[var(--ch-muted)]">
+          {label}
+        </div>
+        <div className="flex items-center gap-1.5 flex-wrap">
           {items.map((it) => {
             const owned = ownedIds.has(String(it.id));
             const nm = formatItemName(it, languageMode);
             return (
               <Tooltip key={it.key}>
                 <TooltipTrigger asChild>
-                  <div className={`cbm-item-chip ${owned ? 'owned' : ''}`}>
-                    <img src={it.icon} alt="" />
-                    <div style={{ minWidth: 0 }}>
-                      <div className="cbm-item-name">{nm}</div>
-                      {it.gold > 0 && <div className="cbm-item-gold">{it.gold}g</div>}
+                  <div
+                    className={cn(
+                      'inline-flex items-center gap-2 rounded-[9px] border border-solid px-2 py-1.5 cursor-default transition-colors max-w-[220px]',
+                      owned
+                        ? 'border-[rgba(52,211,153,0.48)] bg-[rgba(16,185,129,0.12)]'
+                        : 'border-[var(--ch-border)] bg-[var(--ch-canvas)] hover:border-[var(--ch-border-strong)]'
+                    )}
+                  >
+                    <img
+                      src={it.icon}
+                      alt=""
+                      className="w-[28px] h-[28px] rounded-[6px] object-cover border border-solid border-[var(--ch-border-mid)] shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-[11.5px] font-semibold text-[var(--ch-fg)] truncate">
+                        {nm}
+                      </div>
+                      {it.gold > 0 && (
+                        <div className="text-[10px] text-[var(--ch-muted)] tabular-nums">
+                          {it.gold}g
+                        </div>
+                      )}
                     </div>
-                    {owned && <Check size={12} color="#34d399" style={{ flexShrink: 0 }} />}
+                    {owned && <Check size={12} color="#34d399" className="shrink-0" />}
                   </div>
                 </TooltipTrigger>
                 <ItemTooltipContent item={it} name={nm} tagLabel={owned ? `${label} · Kupiony` : label} />
@@ -160,15 +188,16 @@ export default function ChampionBuildsModal({
     <Dialog open onOpenChange={(open) => { if (!open) onClose && onClose(); }}>
       <DialogContent
         size="lg"
-        className="cbm-modal w-[min(920px,94vw)] max-h-[88vh] overflow-y-auto p-[14px_18px_16px] flex flex-col gap-2.5"
+        className="w-[min(920px,94vw)] max-h-[88vh] overflow-y-auto p-[14px_18px_16px] flex flex-col gap-3"
         aria-describedby={undefined}
       >
-        <DialogTitle style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0,0,0,0)' }}>
+        <DialogTitle className="sr-only">
           {champion.name} — Buildy i top karty
         </DialogTitle>
-        {/* TOP ROSTER QUICK SWITCHER STRIP (HOP BETWEEN ALL 10 PLAYERS IN 1 CLICK!) */}
+
+        {/* TOP ROSTER QUICK SWITCHER STRIP */}
         {allPlayers.length > 1 && onSelectPlayer && (
-          <div className="cbm-roster-bar">
+          <div className="flex items-center gap-1 flex-wrap pb-2 border-0 border-b border-solid border-[var(--ch-border)]">
             {allPlayers.map((rp, idx) => {
               const rCh = findChampionByName(rp.championName) || getChampionById(rp.championName);
               const isSelected =
@@ -177,12 +206,27 @@ export default function ChampionBuildsModal({
                 <button
                   key={`${rp.championName}-${rp.isAlly ? 'a' : 'e'}-${idx}`}
                   type="button"
-                  className={`cbm-roster-pill ${rp.isAlly ? 'ally' : 'enemy'} ${isSelected ? 'active' : ''}`}
                   onClick={() => onSelectPlayer(rp)}
                   title={`${rCh?.name || rp.championName} (${rp.isAlly ? 'Sojusznik' : 'Wróg'})`}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 h-[28px] px-2 rounded-[8px] border border-solid text-[11px] font-bold cursor-pointer transition-colors',
+                    isSelected
+                      ? rp.isAlly
+                        ? 'border-[#34d399] bg-[rgba(16,185,129,0.2)] text-[#a7f3d0]'
+                        : 'border-[#f87171] bg-[rgba(239,68,68,0.2)] text-[#fecaca]'
+                      : rp.isAlly
+                      ? 'border-[var(--ch-border)] bg-[var(--ch-canvas)] text-[var(--ch-secondary)] hover:border-[rgba(52,211,153,0.45)] hover:text-[var(--ch-fg)]'
+                      : 'border-[var(--ch-border)] bg-[var(--ch-canvas)] text-[var(--ch-secondary)] hover:border-[rgba(248,113,113,0.45)] hover:text-[var(--ch-fg)]'
+                  )}
                 >
-                  {rCh && <img src={rCh.icon} alt="" />}
-                  <span>{rCh?.name || rp.championName}</span>
+                  {rCh && (
+                    <img
+                      src={rCh.icon}
+                      alt=""
+                      className="w-[18px] h-[18px] rounded-[4px] object-cover shrink-0"
+                    />
+                  )}
+                  <span className="truncate max-w-[82px]">{rCh?.name || rp.championName}</span>
                 </button>
               );
             })}
@@ -190,33 +234,37 @@ export default function ChampionBuildsModal({
         )}
 
         {/* CHAMPION HEADER */}
-        <div className="cbm-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-            <img src={champion.icon} alt={champion.name} className="cbm-champ-ava" />
-            <div style={{ minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 17, fontWeight: 800 }}>{champion.name}</span>
-                <span className={`cbm-team-tag ${player.isAlly ? 'ally' : 'enemy'}`}>
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <img
+              src={champion.icon}
+              alt={champion.name}
+              className="w-[50px] h-[50px] rounded-[12px] object-cover border border-solid border-[var(--ch-border-strong)] shrink-0"
+            />
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[17px] font-extrabold text-[var(--ch-fg)]">{champion.name}</span>
+                <Badge variant={player.isAlly ? 'success' : 'danger'} className="text-[10px]">
                   {player.isMe ? 'TY' : player.isAlly ? 'SOJUSZNIK' : 'PRZECIWNIK'}
-                </span>
+                </Badge>
                 {champion.aramkit && (
-                  <span className="ak-tier-pill">
+                  <Badge variant="accent" className="text-[10.5px]">
                     Tier {champion.aramkit.tier} · {champion.aramkit.winRate}% WR
-                  </span>
+                  </Badge>
                 )}
                 {liveBuild && (
-                  <span className={`enemy-build-badge tone-${liveBuild.tone}`}>
+                  <Badge variant={getToneVariant(liveBuild.tone)} className="text-[10.5px]">
                     {liveBuild.fromLiveItems ? `Buduje: ${liveBuild.label}` : `Typowo: ${liveBuild.label}`}
-                  </span>
+                  </Badge>
                 )}
               </div>
-              <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 3, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <div className="text-[11.5px] text-[var(--ch-muted)] mt-1 flex items-center gap-2 flex-wrap tabular-nums">
                 <span>
                   Poz. {player.level || 1} · {player.kills ?? 0}/{player.deaths ?? 0}/{player.assists ?? 0} · {player.creepScore ?? 0} CS
                 </span>
                 {skillRec && (
                   <span>
-                    · Max: <strong style={{ color: 'var(--cyan)' }}>{skillRec.priority.join(' › ')}</strong>
+                    · Max: <strong className="text-[var(--ch-accent)]">{skillRec.priority.join(' › ')}</strong>
                   </span>
                 )}
                 {aramUrl && (
@@ -229,7 +277,7 @@ export default function ChampionBuildsModal({
                       e.stopPropagation();
                       rustBridge.openExternalUrl(aramUrl);
                     }}
-                    style={{ color: 'var(--cyan)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, fontWeight: 600 }}
+                    className="inline-flex items-center gap-1 text-[var(--ch-accent)] hover:underline font-semibold no-underline"
                   >
                     {player.riotId} <ExternalLink size={10} />
                   </a>
@@ -238,28 +286,38 @@ export default function ChampionBuildsModal({
             </div>
           </div>
 
-          <button type="button" className="icon-btn-sm" onClick={onClose} title="Zamknij (Esc)">
+          <Button variant="ghost" size="icon" onClick={onClose} title="Zamknij (Esc)">
             <X size={15} />
-          </button>
+          </Button>
         </div>
 
         {/* CURRENT LIVE INVENTORY STRIP */}
         {ownedIds.size > 0 && (
-          <div className="cbm-live-inv">
-            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-3)' }}>
+          <div className="flex items-center gap-2 flex-wrap rounded-[10px] border border-solid border-[var(--ch-border)] bg-[var(--ch-canvas)] px-3 py-2">
+            <span className="text-[11px] font-bold text-[var(--ch-muted)] shrink-0">
               Aktualny ekwipunek w meczu:
             </span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+            <div className="flex items-center gap-1.5 flex-wrap">
               {(player.items || [])
                 .filter((id) => Number(id) > 0 && Number(id) !== 2052)
                 .slice(0, 6)
                 .map((iid, idx) => {
                   const known = getItemByNumericId(iid);
+                  const nm = known ? formatItemName(known, languageMode) : `#${iid}`;
                   return (
-                    <div key={`${iid}-${idx}`} className="item-chip-compact owned">
-                      <img src={getItemIconUrl(iid, known?.icon || null)} alt="" />
-                      <span>{known ? formatItemName(known, languageMode) : `#${iid}`}</span>
-                    </div>
+                    <Tooltip key={`${iid}-${idx}`}>
+                      <TooltipTrigger asChild>
+                        <div className="inline-flex items-center gap-1.5 rounded-[7px] border border-solid border-[rgba(52,211,153,0.35)] bg-[rgba(16,185,129,0.1)] px-1.5 py-1 text-[11px] font-semibold text-[var(--ch-fg)]">
+                          <img
+                            src={getItemIconUrl(iid, known?.icon || null)}
+                            alt=""
+                            className="w-[18px] h-[18px] rounded-[4px] object-cover shrink-0"
+                          />
+                          <span>{nm}</span>
+                        </div>
+                      </TooltipTrigger>
+                      {known && <ItemTooltipContent item={known} name={nm} tagLabel="Aktualny ekwipunek" />}
+                    </Tooltip>
                   );
                 })}
             </div>
@@ -267,34 +325,39 @@ export default function ChampionBuildsModal({
         )}
 
         {/* SELECTABLE BUILD TABS FOR THIS CHAMPION */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-            <span className="section-title">
-              <BookOpen size={13} color="var(--cyan)" /> Możliwe buildy dla {champion.name} ({preferred.length})
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[var(--ch-fg)]">
+              <BookOpen size={13} className="text-[var(--ch-accent)]" />
+              Możliwe buildy dla {champion.name} ({preferred.length})
             </span>
             {others.length > 0 && (
-              <button
-                type="button"
-                className="v31-btn"
-                style={{ height: 26, fontSize: 11.5 }}
+              <Button
+                variant="secondary"
+                size="sm"
+                className="h-[26px] text-[11.5px]"
                 onClick={() => setShowOtherBuilds((v) => !v)}
               >
                 <Layers size={11} /> {showOtherBuilds ? 'Ukryj off-meta' : `Pokaż off-meta (+${others.length})`}
-              </button>
+              </Button>
             )}
           </div>
 
-          <div className="cbm-build-tabs">
+          <div className="flex items-center gap-1.5 flex-wrap">
             {preferred.map((b) => (
               <button
                 key={b.id}
                 type="button"
-                className={`v31-chip ${activeBuild?.id === b.id ? 'active' : ''}`}
-                style={{ height: 28, fontSize: 12 }}
                 onClick={() => setSelectedBuildId(b.id)}
+                className={cn(
+                  'inline-flex items-center gap-1 h-[28px] px-2.5 rounded-[8px] border border-solid text-[12px] font-bold cursor-pointer transition-colors',
+                  activeBuild?.id === b.id
+                    ? 'border-[var(--ch-accent)] bg-[var(--ch-accent)] text-[var(--ch-accent-fg)]'
+                    : 'border-[var(--ch-border-mid)] bg-[var(--ch-elevated)] text-[var(--ch-secondary)] hover:text-[var(--ch-fg)]'
+                )}
               >
                 {b.name}
-                {b.badge && <span style={{ opacity: 0.72, marginLeft: 4, fontSize: 10 }}>{b.badge}</span>}
+                {b.badge && <span className="opacity-75 text-[10px]">{b.badge}</span>}
               </button>
             ))}
             {showOtherBuilds &&
@@ -302,9 +365,13 @@ export default function ChampionBuildsModal({
                 <button
                   key={b.id}
                   type="button"
-                  className={`v31-chip ${activeBuild?.id === b.id ? 'active' : ''}`}
-                  style={{ height: 28, fontSize: 12, opacity: activeBuild?.id === b.id ? 1 : 0.75 }}
                   onClick={() => setSelectedBuildId(b.id)}
+                  className={cn(
+                    'inline-flex items-center gap-1 h-[28px] px-2.5 rounded-[8px] border border-solid text-[12px] font-bold cursor-pointer transition-colors',
+                    activeBuild?.id === b.id
+                      ? 'border-[var(--ch-accent)] bg-[var(--ch-accent)] text-[var(--ch-accent-fg)]'
+                      : 'border-[var(--ch-border)] bg-[var(--ch-canvas)] text-[var(--ch-muted)] hover:text-[var(--ch-fg)]'
+                  )}
                 >
                   {b.name}
                 </button>
@@ -314,7 +381,7 @@ export default function ChampionBuildsModal({
 
         {/* BUILD ITEM PATH */}
         {activeBuild && (
-          <div className="cbm-build-body">
+          <div className="flex flex-col gap-2.5 rounded-[12px] border border-solid border-[var(--ch-border)] bg-[var(--ch-elevated)]/40 p-3">
             {renderItemGroup('Start (1. składnik)', activeBuild.starter)}
             {renderItemGroup('Główne przedmioty (Core)', activeBuild.core)}
             {renderItemGroup('Buty', activeBuild.boots)}
@@ -322,13 +389,13 @@ export default function ChampionBuildsModal({
           </div>
         )}
 
-        {/* TOP 6 RECOMMENDED AUGMENTS FOR THIS CHAMPION & BUILD */}
+        {/* TOP 6 RECOMMENDED AUGMENTS */}
         {topAugments.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 7, paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
-            <span className="section-title">
+          <div className="flex flex-col gap-2 pt-2.5 border-0 border-t border-solid border-[var(--ch-border)]">
+            <span className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[var(--ch-fg)]">
               <Sparkles size={13} color="#fbbf24" /> Top karty dla {champion.name} ({activeBuild?.name})
             </span>
-            <div className="cbm-augs-grid">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
               {topAugments.map((aug) => {
                 const rawTier = String(aug.dynamicTier || '').toUpperCase();
                 const isSPlus = rawTier === 'S+' || rawTier === 'MUST HAVE';
@@ -341,15 +408,21 @@ export default function ChampionBuildsModal({
                 return (
                   <div
                     key={aug.id}
-                    className="cbm-aug-chip"
                     title={languageMode === 'en_only' ? aug.description : aug.descPl || aug.description}
+                    className="flex items-center gap-2 rounded-[10px] border border-solid border-[var(--ch-border)] bg-[var(--ch-canvas)] p-2 min-w-0"
                   >
-                    {aug.icon && <img src={aug.icon} alt="" />}
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div className="cbm-aug-name">
+                    {aug.icon && (
+                      <img
+                        src={aug.icon}
+                        alt=""
+                        className="w-[30px] h-[30px] rounded-[7px] object-cover border border-solid border-[var(--ch-border-mid)] shrink-0"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[11.5px] font-bold text-[var(--ch-fg)] truncate">
                         {languageMode === 'en_only' ? aug.name : aug.namePl || aug.name}
                       </div>
-                      <div style={{ fontSize: 10, color: 'var(--text-3)' }}>{aug.tier}</div>
+                      <div className="text-[10px] text-[var(--ch-muted)] truncate">{aug.tier}</div>
                     </div>
                     <Badge variant={tierVariant} className="text-[10px] px-[7px] py-[3px] shrink-0">
                       {tierLabel} {aug.score}

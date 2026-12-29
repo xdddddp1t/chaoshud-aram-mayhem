@@ -1,4 +1,4 @@
-import React, { Suspense } from 'react';
+import React, { Suspense, useEffect } from 'react';
 import ReactDOM from 'react-dom/client';
 import './styles.css';
 import './styles/v31-rewrite.css';
@@ -19,34 +19,31 @@ if (typeof window !== 'undefined') {
   });
 }
 
-// Clean code-split: `#overlay` NEVER downloads or parses any desktop UI tabs!
+function dismissPreBootLoader() {
+  const el = typeof document !== 'undefined' ? document.getElementById('pre-boot-loader') : null;
+  if (!el) return;
+  el.classList.add('is-done');
+  setTimeout(() => el.remove(), 180);
+}
+
 const RootApp = IS_OVERLAY
   ? React.lazy(() => import('./OverlayRoot'))
   : React.lazy(() => import('./App'));
 
-const bootFallback = IS_OVERLAY ? null : (
-  <div
-    style={{
-      minHeight: '100vh',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      background: '#14171e',
-      color: '#a7adba',
-      fontSize: 13,
-      fontWeight: 600,
-      fontFamily: 'Segoe UI, sans-serif'
-    }}
-  >
-    Ładowanie ChaosHub...
-  </div>
-);
+function MountedNotifier({ children }) {
+  useEffect(() => {
+    dismissPreBootLoader();
+  }, []);
+  return children;
+}
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <AppErrorBoundary>
-      <Suspense fallback={bootFallback}>
-        <RootApp />
+      <Suspense fallback={null}>
+        <MountedNotifier>
+          <RootApp />
+        </MountedNotifier>
       </Suspense>
     </AppErrorBoundary>
   </React.StrictMode>

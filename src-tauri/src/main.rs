@@ -67,8 +67,8 @@ use rso::open_allowed_external_url;
 use scanner::{
     create_cached_ocr_engine, find_lol_game_window, get_cursor_normalized, get_primary_screen_rect,
     is_left_alt_down, is_left_mouse_down, is_lol_or_overlay_foreground, is_right_mouse_down,
-    poll_left_alt_hotkeys_mask, scan_cards_fast, scan_minimap_relics, scan_tooltip_near_cursor,
-    scan_xp_arc_pct, MinimapRelicTimer, MinimapRelicsTracker, ScanResult, ScannedTextCluster,
+    poll_left_alt_hotkeys_mask, scan_cards_fast, scan_tooltip_near_cursor,
+    scan_xp_arc_pct, ScanResult, ScannedTextCluster,
     WindowRect,
 };
 use serde::{Deserialize, Serialize};
@@ -1579,6 +1579,7 @@ fn main() {
         .setup(|app| {
             let app_handle_close = app.handle().clone();
             if let Some(main_win) = app.get_webview_window("main") {
+                let _ = main_win.center();
                 main_win.on_window_event(move |event| {
                     if let tauri::WindowEvent::CloseRequested { .. } = event {
                         if let Some(ov) = app_handle_close.get_webview_window("overlay") {
@@ -1843,10 +1844,6 @@ fn main() {
                 let mut xp_buf: Vec<u8> = Vec::new();
                 let mut last_xp_scan_at = Instant::now() - Duration::from_secs(5);
                 let mut last_xp_emitted: Option<u8> = None;
-                let mut minimap_buf: Vec<u8> = Vec::new();
-                let mut last_minimap_scan_at = Instant::now() - Duration::from_secs(5);
-                let mut relic_tracker = MinimapRelicsTracker::default();
-                let mut last_relics_emitted: Vec<MinimapRelicTimer> = Vec::new();
                 let mut cached_hud_cfg = read_lol_hud_config();
                 let mut last_scale_refresh_at = Instant::now();
 
@@ -1900,15 +1897,21 @@ fn main() {
                         ocr_buf.reserve(3840 * 240 * 4);
                     }
 
-                    let (idle_ms, active_ms) = match spd.as_str() {
-                        "eco" => (550u64, 200u64),
-                        "fast" => (240u64, 120u64),
-                        _ => (420u64, 160u64), // "balanced" — ultra-low CPU idle with snappy card response!
+                    let (idle_ms, burst_ms) = match spd.as_str() {
+                        "eco" => (420u64, 55u64),
+                        "fast" => (180u64, 35u64),
+                        _ => (280u64, 42u64), // "balanced" — DXGI + pHash burst < 50ms when cards visible!
                     };
+                    let in_post_click_burst = state
+                        .post_click_verify_until
+                        .lock()
+                        .unwrap()
+                        .map(|u| Instant::now() <= u)
+                        .unwrap_or(false);
                     let sleep_ms = if hover_sync_active {
-                        180
-                    } else if last_had_clusters {
-                        active_ms
+                        160
+                    } else if last_had_clusters || in_post_click_burst {
+                        burst_ms
                     } else {
                         idle_ms
                     };
@@ -1953,43 +1956,6 @@ fn main() {
                             last_xp_emitted = None;
                             xp_buf = Vec::new();
                             let _ = app_scanner.emit("hud:xp_pct", Option::<u8>::None);
-                        }
-                    }
-
-                    // Independent 4-Health-Relic ARAM Minimap Pixel Scanner (<0.05ms every 650ms while in-game!)
-                    // Always check !in_game_now even when !is_vis (e.g. game just closed) so timers reset cleanly between matches.
-                    if last_minimap_scan_at.elapsed() >= Duration::from_millis(650) {
-                        last_minimap_scan_at = Instant::now();
-                        let (in_game_now, game_time_now) = {
-                            let lg = state.league.lock().unwrap();
-                            (lg.phase == "in_game", lg.game_time)
-                        };
-                        if in_game_now && is_vis {
-                            if last_scale_refresh_at.elapsed() >= Duration::from_secs(45) {
-                                last_scale_refresh_at = Instant::now();
-                                cached_hud_cfg = read_lol_hud_config();
-                            }
-                            let timers = scan_minimap_relics(
-                                &rect,
-                                cached_hud_cfg.minimap_scale,
-                                cached_hud_cfg.flip_minimap,
-                                game_time_now as f64,
-                                &mut relic_tracker,
-                                &mut minimap_buf,
-                            );
-                            if timers != last_relics_emitted {
-                                last_relics_emitted = timers.clone();
-                                let _ = app_scanner.emit_to("overlay", "hud:minimap_relics", timers);
-                            }
-                        } else if !in_game_now && !last_relics_emitted.is_empty() {
-                            relic_tracker.reset();
-                            last_relics_emitted.clear();
-                            minimap_buf = Vec::new();
-                            let _ = app_scanner.emit_to(
-                                "overlay",
-                                "hud:minimap_relics",
-                                Vec::<MinimapRelicTimer>::new(),
-                            );
                         }
                     }
 

@@ -3654,3 +3654,96 @@ html.app-window-sleeping:not(.overlay-mode) *::after {
 html.app-window-sleeping:not(.overlay-mode) .ch-ambient-backdrop {
   opacity: 0 !important;
 }
+
+/* =========================================================
+   v0.62.0 — HEXTECH ARCANE OVERLAY HUD (#e6c88a, ZERO CYAN)
+   + USER-ACCENT Q/W/E/R LEVEL-UP HIGHLIGHT
+   ========================================================= */
+.card-crest.hextech-arcane {
+  background: linear-gradient(180deg, rgba(24, 20, 15, 0.96), rgba(13, 12, 10, 0.96)) !important;
+  border: 1.5px solid rgba(200, 170, 110, 0.48) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(240, 230, 210, 0.14) !important;
+}
+.card-crest.hextech-arcane.best {
+  border-color: #e6c88a !important;
+  box-shadow: 0 0 24px rgba(230, 200, 138, 0.28), 0 12px 30px rgba(0, 0, 0, 0.72) !important;
+}
+.card-crest.hextech-arcane.reroll-weak {
+  border-color: rgba(244, 63, 94, 0.45) !important;
+}
+.hextech-tier-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  background: rgba(230, 200, 138, 0.14);
+  border: 1px solid rgba(230, 200, 138, 0.42);
+  color: #e6c88a;
+}
+.hextech-tier-pill.is-best {
+  background: linear-gradient(135deg, #e6c88a, #c8aa6e);
+  border-color: #f5dfa8;
+  color: #14110c;
+}
+.hextech-score-num {
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #f0e6d2;
+}
+.hextech-reroll-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: rgba(244, 63, 94, 0.16);
+  border: 1px solid rgba(244, 63, 94, 0.45);
+  color: #fda4af;
+}
+.hextech-synergy-line {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(230, 200, 138, 0.16);
+  font-size: 11px;
+  line-height: 1.38;
+  color: #e6c88a;
+  font-weight: 600;
+}
+
+/* User-chosen accent color for Q/W/E/R level-up highlight (overlay + Settings preview) */
+.hud-sim-slot.is-target {
+  border-color: var(--accent, #e6c88a) !important;
+  color: var(--accent, #e6c88a) !important;
+}
+.hud-sim-lime-frame {
+  border-color: var(--accent, #e6c88a) !important;
+  box-shadow: 0 0 12px rgba(var(--accent-rgb, 230, 200, 138), 0.42) !important;
+}
+.hud-sim-lime-pip {
+  background: var(--accent, #e6c88a) !important;
+  color: var(--accent-ink, #111214) !important;
+}
+.skill-hud-cell.is-next,
+.skill-slot-box.is-next,
+.skill-slot-frame.is-next {
+  border-color: var(--accent, #e6c88a) !important;
+  box-shadow: 0 0 16px rgba(var(--accent-rgb, 230, 200, 138), 0.5) !important;
+}
+.skill-hud-cell.is-next .skill-hud-arrow,
+.skill-hud-cell.is-next .skill-hud-letter,
+.skill-arrow-float {
+  color: var(--accent, #e6c88a) !important;
+  text-shadow: 0 0 10px rgba(var(--accent-rgb, 230, 200, 138), 0.65) !important;
+}
+.skill-hud-cell.is-next .skill-hud-dot.filled,
+.skill-slot-pip {
+  background: var(--accent, #e6c88a) !important;
+  color: var(--accent-ink, #111214) !important;
+}

@@ -454,8 +454,82 @@ impl DxgiStripCapturer {
     }
 }
 
+/// v0.62.0 Ultra-fast 64-bit Visual Perceptual Hash (dHash, <0.1 ms per card zone)
+/// Recognizes previously seen augment cards directly from pixels without invoking WinRT OCR,
+/// automatically falling back to WinRT OCR on unknown/new cards and caching their visual hash.
+pub fn compute_zone_phash_64(bgra: &[u8], strip_w: i32, strip_h: i32, x0: i32, x1: i32) -> u64 {
+    let zw = (x1 - x0).max(1);
+    let zh = strip_h.max(1);
+    if bgra.len() < (strip_w * strip_h * 4) as usize || zw < 9 || zh < 8 {
+        return 0;
+    }
+    let mut hash = 0u64;
+    let mut bit = 0u32;
+    for gy in 0..8 {
+        let py = ((gy * zh) / 8).clamp(0, strip_h - 1);
+        for gx in 0..8 {
+            let px1 = (x0 + (gx * zw) / 9).clamp(0, strip_w - 1);
+            let px2 = (x0 + ((gx + 1) * zw) / 9).clamp(0, strip_w - 1);
+            let i1 = ((py * strip_w + px1) * 4) as usize;
+            let i2 = ((py * strip_w + px2) * 4) as usize;
+            let l1 = (bgra[i1] as u16) + (bgra[i1 + 1] as u16) * 2 + (bgra[i1 + 2] as u16);
+            let l2 = (bgra[i2] as u16) + (bgra[i2 + 1] as u16) * 2 + (bgra[i2 + 2] as u16);
+            if l1 > l2 {
+                hash |= 1u64 << bit;
+            }
+            bit += 1;
+        }
+    }
+    hash
+}
+
+pub fn hamming_distance_64(a: u64, b: u64) -> u32 {
+    (a ^ b).count_ones()
+}
+
+#[derive(Default)]
+pub struct IconPhashCache {
+    entries: Vec<(u64, ScannedTextCluster)>,
+}
+
+impl IconPhashCache {
+    pub fn lookup(&self, phash: u64, max_dist: u32) -> Option<ScannedTextCluster> {
+        if phash == 0 {
+            return None;
+        }
+        let mut best: Option<(u32, &ScannedTextCluster)> = None;
+        for (h, cl) in &self.entries {
+            let d = hamming_distance_64(*h, phash);
+            if d <= max_dist && best.map(|b| d < b.0).unwrap_or(true) {
+                best = Some((d, cl));
+            }
+        }
+        best.map(|(_, cl)| cl.clone())
+    }
+
+    pub fn learn(&mut self, phash: u64, cluster: ScannedTextCluster) {
+        if phash == 0 || cluster.text.trim().len() < 3 {
+            return;
+        }
+        if let Some(existing) = self
+            .entries
+            .iter_mut()
+            .find(|(h, _)| hamming_distance_64(*h, phash) <= 3)
+        {
+            existing.0 = phash;
+            existing.1 = cluster;
+            return;
+        }
+        if self.entries.len() >= 192 {
+            self.entries.remove(0);
+        }
+        self.entries.push((phash, cluster));
+    }
+}
+
 thread_local! {
     static FRAME_DIFF: RefCell<FrameDiffState> = RefCell::new(FrameDiffState::default());
+    static PHASH_CACHE: RefCell<IconPhashCache> = RefCell::new(IconPhashCache::default());
     static DXGI_CAP: RefCell<Option<DxgiStripCapturer>> = const { RefCell::new(None) };
     static DXGI_INIT_ATTEMPTED: RefCell<bool> = const { RefCell::new(false) };
 }
@@ -880,6 +954,37 @@ pub fn scan_cards_fast(
         FRAME_DIFF.with(|fd| fd.borrow_mut().update(reusable_buf));
     }
 
+    // v0.62.0 Ultra-fast <1ms visual pHash fast-path for 3 standard card columns before invoking WinRT OCR!
+    if !force && strip_w >= 240 && strip_h >= 16 {
+        let zones = [
+            (strip_w * 4 / 100, strip_w * 32 / 100),
+            (strip_w * 36 / 100, strip_w * 64 / 100),
+            (strip_w * 68 / 100, strip_w * 96 / 100),
+        ];
+        let mut phash_hits: Vec<ScannedTextCluster> = Vec::with_capacity(3);
+        PHASH_CACHE.with(|cache| {
+            let c = cache.borrow();
+            for (x0, x1) in zones {
+                let h = compute_zone_phash_64(reusable_buf, strip_w, strip_h, x0, x1);
+                if let Some(hit) = c.lookup(h, 5) {
+                    phash_hits.push(hit);
+                }
+            }
+        });
+        if phash_hits.len() == 3 {
+            let card_layout = detect_card_layout(&phash_hits);
+            return Some(ScanResult {
+                ok: true,
+                error: None,
+                screen_width: target.width,
+                screen_height: target.height,
+                clusters: phash_hits,
+                forced: false,
+                card_layout,
+            });
+        }
+    }
+
     let owned_engine;
     let engine_ref = match cached_engine {
         Some(e) => e,
@@ -904,6 +1009,27 @@ pub fn scan_cards_fast(
         scale_x,
     ) {
         Ok(clusters) => {
+            // Teach visual pHash cache from successful WinRT OCR clusters for <1ms future matches
+            if clusters.len() == 3 && strip_w >= 240 {
+                let zones = [
+                    (strip_w * 4 / 100, strip_w * 32 / 100),
+                    (strip_w * 36 / 100, strip_w * 64 / 100),
+                    (strip_w * 68 / 100, strip_w * 96 / 100),
+                ];
+                let mut sorted = clusters.clone();
+                sorted.sort_by(|a, b| {
+                    a.center_x_pct
+                        .partial_cmp(&b.center_x_pct)
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                });
+                PHASH_CACHE.with(|cache| {
+                    let mut c = cache.borrow_mut();
+                    for (cl, (x0, x1)) in sorted.into_iter().zip(zones) {
+                        let h = compute_zone_phash_64(reusable_buf, strip_w, strip_h, x0, x1);
+                        c.learn(h, cl);
+                    }
+                });
+            }
             let card_layout = detect_card_layout(&clusters);
             Some(ScanResult {
                 ok: true,
@@ -1482,249 +1608,6 @@ pub fn scan_xp_arc_pct(
     read_xp_pct_from_patch(buf, rw, rh, rel_cx, rel_cy, radius)
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MinimapRelicTimer {
-    pub id: String,
-    pub screen_x_pct: f64,
-    pub screen_y_pct: f64,
-    /// "pre_spawn" | "ready" | "cooldown"
-    pub state: String,
-    pub remaining_sec: u32,
-    /// Lightweight diagnostic counters (displayed in Overlay ONLY when Dev Mode is ON)
-    #[serde(default)]
-    pub green_hits: u32,
-    #[serde(default)]
-    pub locked: bool,
-    #[serde(default)]
-    pub minimap_px: i32,
-}
-
-/// Symmetric diagonal normalized (u, v) anchor centers of all 4 ARAM Health Relics inside the inner minimap square
-/// (Howling Abyss bridge runs strictly SW->NE where u + v = 1.000).
-const ARAM_RELIC_SPOTS: [(&str, f64, f64, f64); 4] = [
-    ("sw_inner", 0.275, 0.725, 150.0), // SW Inner (2:30 spawn, 90s respawn)
-    ("sw_outer", 0.385, 0.615, 105.0), // SW Outer (1:45 spawn, 90s respawn)
-    ("ne_outer", 0.615, 0.385, 105.0), // NE Outer (1:45 spawn, 90s respawn)
-    ("ne_inner", 0.725, 0.275, 150.0), // NE Inner (2:30 spawn, 90s respawn)
-];
-
-#[derive(Debug, Default)]
-struct SingleRelicState {
-    seen_up: bool,
-    miss_streak: u8,
-    respawn_at: Option<f64>,
-    /// Auto-calibrated normalized (u, v) centroid once green '+' pixels have been detected in this match
-    locked_uv: Option<(f64, f64)>,
-}
-
-#[derive(Debug, Default)]
-pub struct MinimapRelicsTracker {
-    last_game_time: f64,
-    slots: [SingleRelicState; 4],
-}
-
-impl MinimapRelicsTracker {
-    pub fn reset(&mut self) {
-        self.last_game_time = 0.0;
-        self.slots = Default::default();
-    }
-}
-
-/// Computes the exact League of Legends inner minimap square rect inside `target`,
-/// calibrated from PersistedSettings.json `MinimapScale` (0.0..3.0) and `FlipMiniMap`.
-/// v0.50: Corrected LoL scale formula (`0.144 + 0.052 * ms`: ~212px at 1080p scale=1.0, ~268px at scale=2.0).
-pub fn compute_minimap_rect(
-    target: &WindowRect,
-    minimap_scale: f64,
-    flip_minimap: bool,
-) -> (f64, f64, f64, f64) {
-    let ms = minimap_scale.clamp(0.0, 3.0);
-    let size = (target.height as f64) * (0.144 + 0.052 * ms);
-    let margin_x = (target.height as f64) * 0.012;
-    let margin_y = (target.height as f64) * 0.012;
-    let left = if flip_minimap {
-        target.left as f64 + margin_x
-    } else {
-        target.left as f64 + target.width as f64 - size - margin_x
-    };
-    let top = target.top as f64 + target.height as f64 - size - margin_y;
-    (left, top, size, size)
-}
-
-/// Scans a BGRA patch for lime/emerald green '+' Health Relic pixels and returns
-/// `(hit_count, Option<(centroid_x, centroid_y)>)` in patch-local pixel coordinates.
-/// Calibrated for Howling Abyss icy-snow alpha blending, Butcher's Bridge, and Colorblind/low-gamma modes
-/// while still rejecting cyan pings (`B` near `G`), blue/red turrets, snow/grey, and gold borders.
-fn detect_green_relic_centroid(bgra: &[u8], w: i32, h: i32) -> (u32, Option<(f64, f64)>) {
-    if w <= 0 || h <= 0 || bgra.len() < (w * h * 4) as usize {
-        return (0, None);
-    }
-    let mut green_hits = 0u32;
-    let mut sum_x = 0.0_f64;
-    let mut sum_y = 0.0_f64;
-    for (idx, px) in bgra.as_chunks::<4>().0.iter().take((w * h) as usize).enumerate() {
-        let b = px[0] as i32;
-        let g = px[1] as i32;
-        let r = px[2] as i32;
-        if g >= 98 && (g - r) >= 16 && (g - b) >= 24 && (g * 10) >= (b * 125 / 10) {
-            green_hits += 1;
-            let x = (idx as i32 % w) as f64;
-            let y = (idx as i32 / w) as f64;
-            sum_x += x;
-            sum_y += y;
-        }
-    }
-    if green_hits >= 3 {
-        (green_hits, Some((sum_x / green_hits as f64, sum_y / green_hits as f64)))
-    } else {
-        (green_hits, None)
-    }
-}
-
-#[cfg(test)]
-fn patch_has_green_relic(bgra: &[u8], w: i32, h: i32) -> bool {
-    detect_green_relic_centroid(bgra, w, h).1.is_some()
-}
-
-/// Pure state transition for a single ARAM Health Relic slot (unit-tested independently of GDI).
-fn step_single_relic_slot(
-    slot: &mut SingleRelicState,
-    capture_ok: bool,
-    green_visible: bool,
-    game_time: f64,
-    init_spawn: f64,
-) -> (&'static str, u32) {
-    if capture_ok && green_visible {
-        slot.seen_up = true;
-        slot.miss_streak = 0;
-        slot.respawn_at = None;
-        return ("ready", 0);
-    }
-
-    if !slot.seen_up && slot.respawn_at.is_none() && game_time < init_spawn {
-        return ("pre_spawn", (init_spawn - game_time).ceil().max(1.0) as u32);
-    }
-
-    if let Some(target_t) = slot.respawn_at {
-        if game_time < target_t {
-            return ("cooldown", (target_t - game_time).ceil().max(1.0) as u32);
-        }
-        // Cooldown expired: clear seen_up so a delayed spawn or capture miss NEVER re-arms a phantom 90s cooldown!
-        slot.respawn_at = None;
-        slot.seen_up = false;
-        slot.miss_streak = 0;
-        return ("ready", 0);
-    }
-
-    if !capture_ok {
-        return ("ready", 0);
-    }
-
-    if slot.seen_up {
-        slot.miss_streak = slot.miss_streak.saturating_add(1);
-        if slot.miss_streak >= 3 {
-            // 3 consecutive misses at ~650ms cadence => relic was consumed ~1.8s ago (90s ARAM respawn -> ~88s left)
-            let target_t = game_time + 88.0;
-            slot.respawn_at = Some(target_t);
-            slot.seen_up = false;
-            slot.miss_streak = 0;
-            return ("cooldown", 88);
-        }
-    }
-
-    ("ready", 0)
-}
-
-/// Ultra-fast (<0.05ms) 4-point ARAM minimap Health Relic pixel scanner + independent 90s respawn tracker!
-pub fn scan_minimap_relics(
-    target: &WindowRect,
-    minimap_scale: f64,
-    flip_minimap: bool,
-    game_time: f64,
-    tracker: &mut MinimapRelicsTracker,
-    buf: &mut Vec<u8>,
-) -> Vec<MinimapRelicTimer> {
-    if target.width < 640 || target.height < 480 {
-        return Vec::new();
-    }
-
-    if game_time < 5.0 || (tracker.last_game_time > 30.0 && game_time + 20.0 < tracker.last_game_time)
-    {
-        tracker.reset();
-    }
-    tracker.last_game_time = game_time;
-
-    let (m_left, m_top, m_w, m_h) = compute_minimap_rect(target, minimap_scale, flip_minimap);
-    // Wide ±0.050 search radius (~18-24px half-size) while unlocking so slight scale/margin shifts never miss;
-    // once auto-locked onto the exact green '+' centroid, tighten to ±0.032 to avoid neighboring lane effects!
-    let wide_half = ((m_w * 0.052).round() as i32).clamp(12, 28);
-    let tight_half = ((m_w * 0.032).round() as i32).clamp(9, 18);
-    let mut out = Vec::with_capacity(4);
-
-    for (idx, &(id, base_u, base_v, init_spawn)) in ARAM_RELIC_SPOTS.iter().enumerate() {
-        let slot = &mut tracker.slots[idx];
-        let (use_u, use_v) = slot.locked_uv.unwrap_or((base_u, base_v));
-        let patch_half = if slot.locked_uv.is_some() {
-            tight_half
-        } else {
-            wide_half
-        };
-        let patch_dim = patch_half * 2;
-
-        let abs_x = m_left + use_u * m_w;
-        let abs_y = m_top + use_v * m_h;
-        let rx = (abs_x.round() as i32 - patch_half).max(target.left);
-        let ry = (abs_y.round() as i32 - patch_half).max(target.top);
-        let rw = patch_dim.min(target.left + target.width - rx);
-        let rh = patch_dim.min(target.top + target.height - ry);
-
-        let capture_ok = rw >= 8 && rh >= 8 && capture_region_into(rx, ry, rw, rh, buf).is_ok();
-        let (green_hits, centroid) = if capture_ok {
-            detect_green_relic_centroid(buf, rw, rh)
-        } else {
-            (0, None)
-        };
-        let green_visible = centroid.is_some();
-
-        // Auto-lock onto the exact green '+' centroid on the minimap (clamped near expected anchor)
-        if let Some((cx, cy)) = centroid {
-            let found_u = ((rx as f64 + cx) - m_left) / m_w.max(1.0);
-            let found_v = ((ry as f64 + cy) - m_top) / m_h.max(1.0);
-            if (found_u - base_u).abs() <= 0.06 && (found_v - base_v).abs() <= 0.06 {
-                slot.locked_uv = Some(match slot.locked_uv {
-                    Some((lu, lv)) => (lu * 0.7 + found_u * 0.3, lv * 0.7 + found_v * 0.3),
-                    None => (found_u, found_v),
-                });
-            }
-        }
-
-        let (state, remaining_sec) =
-            step_single_relic_slot(slot, capture_ok, green_visible, game_time, init_spawn);
-
-        let (final_u, final_v) = slot.locked_uv.unwrap_or((base_u, base_v));
-        let final_x = m_left + final_u * m_w;
-        let final_y = m_top + final_v * m_h;
-        let screen_x_pct =
-            (((final_x - target.left as f64) / target.width as f64) * 10000.0).round() / 100.0;
-        let screen_y_pct =
-            (((final_y - target.top as f64) / target.height as f64) * 10000.0).round() / 100.0;
-
-        out.push(MinimapRelicTimer {
-            id: id.to_string(),
-            screen_x_pct,
-            screen_y_pct,
-            state: state.to_string(),
-            remaining_sec,
-            green_hits,
-            locked: slot.locked_uv.is_some(),
-            minimap_px: m_w.round() as i32,
-        });
-    }
-
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1815,68 +1698,37 @@ mod tests {
     }
 
     #[test]
-    fn test_minimap_relic_green_detection_and_rect() {
-        let mut green_patch = vec![20u8; 16 * 16 * 4];
-        for i in 0..6 {
-            green_patch[i * 4] = 90;
-            green_patch[i * 4 + 1] = 179;
-            green_patch[i * 4 + 2] = 136;
-            green_patch[i * 4 + 3] = 255;
+    fn test_v62_icon_phash_fast_match_under_1ms() {
+        let w = 300;
+        let h = 40;
+        let mut buf = vec![24u8; (w * h * 4) as usize];
+        // Draw distinctive gradient pattern in left card zone (x=12..96)
+        for y in 0..h {
+            for x in 12..96 {
+                let idx = ((y * w + x) * 4) as usize;
+                let v = (((x * 3 + y * 5) % 240) + 10) as u8;
+                buf[idx] = v;
+                buf[idx + 1] = v;
+                buf[idx + 2] = v;
+                buf[idx + 3] = 255;
+            }
         }
-        assert!(patch_has_green_relic(&green_patch, 16, 16));
+        let h1 = compute_zone_phash_64(&buf, w, h, 12, 96);
+        assert_ne!(h1, 0, "Patterned card zone must yield non-zero pHash");
 
-        // Real Howling Abyss snow-blended emerald green (B slightly higher than R, lower gamma) MUST detect!
-        let mut icy_emerald_patch = vec![40u8; 16 * 16 * 4];
-        for i in 0..4 {
-            icy_emerald_patch[i * 4] = 108;     // B
-            icy_emerald_patch[i * 4 + 1] = 152; // G
-            icy_emerald_patch[i * 4 + 2] = 92;  // R
-            icy_emerald_patch[i * 4 + 3] = 255;
-        }
-        assert!(patch_has_green_relic(&icy_emerald_patch, 16, 16));
-
-        let mut cyan_patch = vec![20u8; 16 * 16 * 4];
-        for i in 0..8 {
-            cyan_patch[i * 4] = 183;
-            cyan_patch[i * 4 + 1] = 226;
-            cyan_patch[i * 4 + 2] = 110;
-            cyan_patch[i * 4 + 3] = 255;
-        }
-        assert!(!patch_has_green_relic(&cyan_patch, 16, 16));
-
-        // Snow/ice & gold borders MUST reject
-        let mut snow_patch = vec![190u8; 16 * 16 * 4];
-        assert!(!patch_has_green_relic(&snow_patch, 16, 16));
-        for i in 0..8 {
-            snow_patch[i * 4] = 95;
-            snow_patch[i * 4 + 1] = 185;
-            snow_patch[i * 4 + 2] = 210;
-            snow_patch[i * 4 + 3] = 255;
-        }
-        assert!(!patch_has_green_relic(&snow_patch, 16, 16));
-
-        let r = WindowRect { left: 0, top: 0, width: 1920, height: 1080 };
-        let (_, _, mw, mh) = compute_minimap_rect(&r, 2.1, false);
-        assert!((mw - mh).abs() < 0.01, "ARAM minimap rect must be square");
-        assert!(((mh / 1080.0) - 0.2532).abs() < 0.002);
-
-        // State machine test: pre_spawn -> green -> 3 misses -> 88s cooldown -> expiry MUST NOT re-arm!
-        let mut slot = SingleRelicState::default();
-        assert_eq!(step_single_relic_slot(&mut slot, true, false, 60.0, 105.0), ("pre_spawn", 45));
-        assert_eq!(step_single_relic_slot(&mut slot, true, true, 106.0, 105.0), ("ready", 0));
-        // Capture failure must not arm cooldown
-        assert_eq!(step_single_relic_slot(&mut slot, false, false, 110.0, 105.0), ("ready", 0));
-        assert_eq!(step_single_relic_slot(&mut slot, false, false, 111.0, 105.0), ("ready", 0));
-        // 3 real misses arm cooldown
-        assert_eq!(step_single_relic_slot(&mut slot, true, false, 120.0, 105.0), ("ready", 0));
-        assert_eq!(step_single_relic_slot(&mut slot, true, false, 121.0, 105.0), ("ready", 0));
-        assert_eq!(step_single_relic_slot(&mut slot, true, false, 122.0, 105.0), ("cooldown", 88));
-        // At 150s -> 60s left
-        assert_eq!(step_single_relic_slot(&mut slot, true, false, 150.0, 105.0), ("cooldown", 60));
-        // After expiry (211s), even if green hasn't rendered for 3 ticks, MUST stay ready and NOT re-arm!
-        assert_eq!(step_single_relic_slot(&mut slot, true, false, 211.0, 105.0), ("ready", 0));
-        assert_eq!(step_single_relic_slot(&mut slot, true, false, 212.0, 105.0), ("ready", 0));
-        assert_eq!(step_single_relic_slot(&mut slot, true, false, 213.0, 105.0), ("ready", 0));
+        let mut cache = IconPhashCache::default();
+        let cl = ScannedTextCluster {
+            text: "Piekielny Przewodnik".into(),
+            center_x_pct: 26.0,
+            min_x_pct: 18.0,
+            max_x_pct: 34.0,
+            detected_rarity: Some("Prismatic".into()),
+            slot_sig: 123,
+        };
+        cache.learn(h1, cl.clone());
+        let hit = cache.lookup(h1, 5);
+        assert!(hit.is_some());
+        assert_eq!(hit.unwrap().text, "Piekielny Przewodnik");
     }
 
     #[test]

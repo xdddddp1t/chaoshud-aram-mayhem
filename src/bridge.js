@@ -571,6 +571,5 @@ export const rustBridge = {
   onHoverSyncStatus: (cb) => safeListen('hover_sync:status', cb),
   onHoverSyncLines: (cb) => safeListen('hover_sync:lines', cb),
   onLiveXpPct: (cb) => safeListen('hud:xp_pct', cb),
-  onMinimapRelics: (cb) => safeListen('hud:minimap_relics', cb),
   onUpdaterProgress: (cb) => safeListen('updater:progress', cb)
 };

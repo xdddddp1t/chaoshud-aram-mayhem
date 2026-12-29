@@ -1,8 +1,37 @@
 {
   "patch": "16.24.1",
-  "appRelease": "v0.61.0",
+  "appRelease": "v0.62.0",
   "riotUrl": "https://www.leagueoflegends.com/en-us/news/tags/patch-notes/",
   "sections": [
+    {
+      "id": "chaoshub_v062",
+      "title": "ChaosHub v0.62.0 — Hextech Arcane HUD & ChaosHub.exe",
+      "icon": "sparkles",
+      "items": [
+        {
+          "name": "Nowa nakładka HUD Hextech Arcane + pHash (< 50 ms)",
+          "kind": "buff",
+          "badge": "Nowość v0.62",
+          "diffs": [
+            { "label": "Styl Hextech #e6c88a", "tone": "buff" },
+            { "label": "pHash < 1 ms + burst 40 ms", "tone": "buff" },
+            { "label": "Akcent użytkownika na QWER", "tone": "buff" }
+          ],
+          "detail": "Karty na nakładce pokazują wyłącznie 3 konkrety: Tier, punkty 1-100 oraz krótki opis synergii (lub dyskretny REROLL). Usunięto górny lewy pasek, timery heali na minimapie i resztki Headlinerów."
+        },
+        {
+          "name": "ChaosHub.exe + natychmiastowy ekran startowy + fix Kombosów",
+          "kind": "adj",
+          "badge": "Stabilność",
+          "diffs": [
+            { "label": "Fix crasha w Kombosach", "tone": "buff" },
+            { "label": "Wyśrodkowane okno + pre-boot logo", "tone": "buff" },
+            { "label": "Binarka ChaosHub.exe", "tone": "adj" }
+          ],
+          "detail": "Naprawiono crash w BAZA → Karty → Kombosy, przycisk Dopasuj (undefined%), wyśrodkowano okno przy starcie z natychmiastowym ekranem ładowania oraz zmieniono nazwę binarki na ChaosHub.exe (z pełną kompatybilnością aktualizacji)."
+        }
+      ]
+    },
     {
       "id": "chaoshub_v061",
       "title": "ChaosHub v0.61.0 — Szybki start i wydajność w grze",

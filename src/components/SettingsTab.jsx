@@ -616,12 +616,19 @@ function SettingsTab({
                 <Monitor size={15} /> Nakładka HUD w grze
               </span>
               <div className="v31-row">
-                {onAutoCalibrateSkillHud && (
-                  <button type="button" className="v31-btn" onClick={onAutoCalibrateSkillHud}>
-                    <Crosshair size={12} />
-                    {lolHudInfo?.found ? `Dopasuj (${lolHudInfo.globalScalePct}%)` : 'Dopasuj do LoL'}
-                  </button>
-                )}
+                {onAutoCalibrateSkillHud && (() => {
+                  const scalePct = Number.isFinite(lolHudInfo?.globalScalePct)
+                    ? Math.round(lolHudInfo.globalScalePct)
+                    : Number.isFinite(lolHudInfo?.globalScale)
+                    ? Math.round(lolHudInfo.globalScale * 100)
+                    : null;
+                  return (
+                    <button type="button" className="v31-btn" onClick={onAutoCalibrateSkillHud}>
+                      <Crosshair size={12} />
+                      {lolHudInfo?.found && scalePct != null ? `Dopasuj (${scalePct}%)` : 'Dopasuj do LoL'}
+                    </button>
+                  );
+                })()}
                 {(settings.developerMode || previewActive) && (
                   <button
                     type="button"
@@ -658,76 +665,45 @@ function SettingsTab({
             <div className="v31-hud-grid">
               <div className="hud-sim-monitor">
                 <div className="hud-sim-lane-glow" aria-hidden="true" />
-                {[
-                  ['top-left', 'Lewy górny'],
-                  ['top-center', 'Środek góra'],
-                  ['top-right', 'Prawy górny'],
-                  ['bottom-left', 'Lewy dolny']
-                ].map(([posKey, posLabel]) => {
-                  const here = (settings.capsulePos || 'top-left') === posKey;
-                  return (
-                    <button
-                      key={posKey}
-                      type="button"
-                      className={`hud-sim-corner pos-${posKey} ${here ? 'active' : ''}`}
-                      onClick={() => set('capsulePos', posKey)}
-                    >
-                      {here ? (
-                        <span className="hud-sim-capsule-live">
-                          <span className="hud-sim-cap-dot" />
-                          <strong>Morgana</strong>
-                          <span style={{ color: '#f3c48f' }}>1390g</span>
-                          <span style={{ color: '#6ee7b7' }}>Poz.14</span>
-                        </span>
-                      ) : (
-                        <span className="hud-sim-corner-hint">+ {posLabel}</span>
-                      )}
-                    </button>
-                  );
-                })}
-
                 <div
                   className="hud-sim-cards-row"
                   style={{ transform: `translate(-50%, -50%) scale(${(settings.hudScale || 100) / 100})` }}
                 >
                   {[
-                    { name: 'Piekielny', tier: 'S+', badge: '#1 TOP', rarity: 'prismatic', best: true },
-                    { name: 'Erozja', tier: 'S', badge: '84', rarity: 'gold', best: false },
-                    { name: 'Brylant', tier: 'B', badge: '⚡ HACK → PRISM', rarity: 'gold', hacked: true }
+                    { name: 'Piekielny Przewodnik', tier: 'S+', score: '94/100', sub: 'Pasywka + Erozja', rarity: 'prismatic', best: true },
+                    { name: 'Erozja', tier: 'S', score: '86/100', sub: 'Combo: Podpalenie', rarity: 'gold', best: false },
+                    { name: 'Brylant', tier: 'C', score: '51/100', sub: '↻ REROLL', rarity: 'gold', reroll: true }
                   ].map((c) => (
-                    <div key={c.name} className={`hud-sim-aug-card rarity-${c.rarity} ${c.best ? 'best' : ''}`}>
-                      <span className={`hud-sim-tier ${c.best ? 'must' : ''}`}>{c.tier}</span>
-                      <span className="hud-sim-aug-name">{c.name}</span>
+                    <div
+                      key={c.name}
+                      className={`hud-sim-aug-card rarity-${c.rarity} ${c.best ? 'best' : ''}`}
+                      style={{
+                        borderColor: c.best ? 'rgba(230, 200, 138, 0.78)' : c.reroll ? 'rgba(244, 63, 94, 0.45)' : 'rgba(200, 170, 110, 0.35)',
+                        background: c.best ? 'linear-gradient(180deg, rgba(32, 26, 17, 0.96), rgba(16, 14, 11, 0.96))' : 'rgba(18, 16, 14, 0.92)'
+                      }}
+                    >
+                      <span
+                        className={`hud-sim-tier ${c.best ? 'must' : ''}`}
+                        style={{
+                          color: c.best ? '#16120c' : c.reroll ? '#fda4af' : '#e6c88a',
+                          background: c.best ? '#e6c88a' : 'rgba(230, 200, 138, 0.14)'
+                        }}
+                      >
+                        {c.tier} · {c.score}
+                      </span>
+                      <span className="hud-sim-aug-name" style={{ color: '#f0e6d2' }}>{c.name}</span>
                       <span
                         style={{
                           fontSize: 8.5,
-                          fontWeight: 800,
+                          fontWeight: 700,
                           marginTop: 2,
-                          color: c.hacked ? '#67e8f9' : c.best ? '#fde68a' : '#a1a1aa'
+                          color: c.reroll ? '#fda4af' : '#e6c88a'
                         }}
                       >
-                        {c.badge}
+                        {c.sub}
                       </span>
                     </div>
                   ))}
-                </div>
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: 34,
-                    left: '50%',
-                    transform: 'translateX(-50%)',
-                    fontSize: 9.5,
-                    fontWeight: 800,
-                    padding: '2px 8px',
-                    borderRadius: 99,
-                    background: 'rgba(6, 182, 212, 0.2)',
-                    border: '1px solid rgba(34, 211, 238, 0.5)',
-                    color: '#67e8f9',
-                    pointerEvents: 'none'
-                  }}
-                >
-                  COMMAND LINE · 3/4 KARTY · EV v0.42
                 </div>
 
                 <div className="hud-sim-qwer-dock">
@@ -747,23 +723,6 @@ function SettingsTab({
                     ))}
                   </div>
                 </div>
-
-                <button
-                  type="button"
-                  className={`hud-sim-minimap ${settings.showHealthRelicTimer !== false ? 'on' : ''}`}
-                  onClick={() => set('showHealthRelicTimer', settings.showHealthRelicTimer === false)}
-                  title="Kliknij minimapę, aby włączyć/wyłączyć timery heali"
-                >
-                  <span className="hud-sim-bridge-line" />
-                  {settings.showHealthRelicTimer !== false && (
-                    <>
-                      <span className="hud-sim-relic r1">1:14</span>
-                      <span className="hud-sim-relic r2">✓</span>
-                      <span className="hud-sim-relic r3 soon">0:09</span>
-                      <span className="hud-sim-relic r4">0:42</span>
-                    </>
-                  )}
-                </button>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>

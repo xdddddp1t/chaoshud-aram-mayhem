@@ -203,29 +203,38 @@ export function getChampionDeepProfile(champion, rankedAugments = [], selectedBu
 }
 
 export function getExploreCombos(rankedAugments = [], pickedAugmentIds = []) {
-  const byEn = new Map((rankedAugments || []).map((a) => [a.name.toLowerCase(), a]));
+  const byEn = new Map((rankedAugments || []).map((a) => [String(a.name || '').toLowerCase(), a]));
   const pickedSet = new Set(pickedAugmentIds || []);
   const out = [];
   for (const c of combosData || []) {
-    const aCards = (c.a || []).map((n) => byEn.get(n.toLowerCase())).filter(Boolean);
-    const bCards = (c.b || []).map((n) => byEn.get(n.toLowerCase())).filter(Boolean);
-    if (!aCards.length || !bCards.length) continue;
-    const hasA = aCards.some((x) => pickedSet.has(x.id));
-    const hasB = bCards.some((x) => pickedSet.has(x.id));
-    const avgScore = Math.round(((aCards[0].score || 60) + (bCards[0].score || 60)) / 2 + (c.bonus || 15) * 0.4);
+    const aAugs = (c.a || []).map((n) => byEn.get(String(n).toLowerCase())).filter(Boolean);
+    const bAugs = (c.b || []).map((n) => byEn.get(String(n).toLowerCase())).filter(Boolean);
+    if (!aAugs.length || !bAugs.length) continue;
+    const hasA = aAugs.some((x) => pickedSet.has(x.id));
+    const hasB = bAugs.some((x) => pickedSet.has(x.id));
+    const completed = hasA && hasB;
+    const partial = (hasA && !hasB) || (!hasA && hasB);
+    const status = completed ? 'completed' : partial ? 'ready' : 'available';
+    const topAScore = Math.max(...aAugs.map((x) => Number(x.score || 60)));
+    const topBScore = Math.max(...bAugs.map((x) => Number(x.score || 60)));
+    const champFitScore = Math.min(99, Math.round((topAScore + topBScore) / 2 + (c.bonus || 15) * 0.25));
     out.push({
-      id: `${aCards[0].id}__${bCards[0].id}`,
-      label: c.label || `${aCards[0].namePl || aCards[0].name} + ${bCards[0].namePl || bCards[0].name}`,
+      id: `${aAugs[0].id}__${bAugs[0].id}`,
+      label: c.label || `${aAugs[0].namePl || aAugs[0].name} + ${bAugs[0].namePl || bAugs[0].name}`,
       whyPl: c.whyPl || '',
       bonus: c.bonus || 20,
-      cardA: aCards[0],
-      cardB: bCards[0],
-      completed: hasA && hasB,
-      partial: (hasA && !hasB) || (!hasA && hasB),
-      score: avgScore
+      aAugs,
+      bAugs,
+      cardA: aAugs[0],
+      cardB: bAugs[0],
+      status,
+      completed,
+      partial,
+      champFitScore,
+      score: champFitScore
     });
   }
-  return out.sort((a, b) => Number(b.completed) - Number(a.completed) || Number(b.partial) - Number(a.partial) || b.score - a.score);
+  return out.sort((a, b) => Number(b.completed) - Number(a.completed) || Number(b.partial) - Number(a.partial) || b.champFitScore - a.champFitScore);
 }
 
 export function getRerollVerdict(slotAugment, allSlots = [], rankedAugments = [], options = {}) {

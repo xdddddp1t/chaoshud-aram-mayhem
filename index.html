@@ -10,15 +10,87 @@
       }
     </script>
     <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: #111214;
+        color: #f0e6d2;
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      }
       html.overlay-mode,
       html.overlay-mode body,
       html.overlay-mode #root {
         background: transparent !important;
         background-color: rgba(0, 0, 0, 0) !important;
       }
+      html.overlay-mode #pre-boot-loader {
+        display: none !important;
+      }
+      #pre-boot-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        background: radial-gradient(circle at 50% 42%, #1d1a14 0%, #111214 68%);
+        transition: opacity 0.16s ease;
+      }
+      #pre-boot-loader.is-done {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .pbl-ring {
+        width: 56px;
+        height: 56px;
+        border-radius: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(145deg, rgba(230, 200, 138, 0.16), rgba(18, 16, 13, 0.92));
+        border: 1px solid rgba(230, 200, 138, 0.42);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      }
+      .pbl-title {
+        font-size: 16px;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        color: #f0e6d2;
+      }
+      .pbl-track {
+        width: 164px;
+        height: 3px;
+        border-radius: 99px;
+        background: rgba(230, 200, 138, 0.14);
+        overflow: hidden;
+      }
+      .pbl-bar {
+        width: 48%;
+        height: 100%;
+        border-radius: 99px;
+        background: linear-gradient(90deg, #b89452, #e6c88a, #f5dfa8);
+        animation: pblSlide 0.9s ease-in-out infinite;
+      }
+      @keyframes pblSlide {
+        0% { transform: translateX(-110%); }
+        100% { transform: translateX(260%); }
+      }
     </style>
   </head>
   <body>
+    <div id="pre-boot-loader" aria-label="Ładowanie ChaosHub">
+      <div class="pbl-ring">
+        <svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <polygon points="16,2 28,9 28,23 16,30 4,23 4,9" stroke="#e6c88a" stroke-width="2" fill="rgba(230,200,138,0.12)" />
+          <polygon points="16,8 22,16 16,24 10,16" fill="#e6c88a" />
+        </svg>
+      </div>
+      <div class="pbl-title">CHAOSHUB</div>
+      <div class="pbl-track"><div class="pbl-bar"></div></div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

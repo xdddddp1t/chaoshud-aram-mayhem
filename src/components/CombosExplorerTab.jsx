@@ -33,10 +33,12 @@ export default function CombosExplorerTab({
       if (c.label.toLowerCase().includes(q) || (c.whyPl || '').toLowerCase().includes(q)) {
         return true;
       }
-      return [...c.aAugs, ...c.bAugs].some(
+      const aList = Array.isArray(c.aAugs) ? c.aAugs : [];
+      const bList = Array.isArray(c.bAugs) ? c.bAugs : [];
+      return [...aList, ...bList].some(
         (a) =>
-          a.name.toLowerCase().includes(q) ||
-          (a.namePl || '').toLowerCase().includes(q)
+          (a?.name || '').toLowerCase().includes(q) ||
+          (a?.namePl || '').toLowerCase().includes(q)
       );
     });
   }, [combos, search, filterMode]);
@@ -132,8 +134,10 @@ export default function CombosExplorerTab({
       ) : (
         <div className="v31-combo-grid">
           {filtered.map((c) => {
-            const topA = c.aAugs[0];
-            const topB = c.bAugs[0];
+            const aList = Array.isArray(c.aAugs) ? c.aAugs : [];
+            const bList = Array.isArray(c.bAugs) ? c.bAugs : [];
+            const topA = aList[0] || null;
+            const topB = bList[0] || null;
             const isHunting = Boolean(topA?.isFavorite && topB?.isFavorite);
             return (
               <div
@@ -190,12 +194,12 @@ export default function CombosExplorerTab({
                 <div className="combo-pair-row">
                   <div className="combo-side">
                     <span className="combo-side-label">Karta A</span>
-                    <div className="combo-side-list">{c.aAugs.map(renderAugChip)}</div>
+                    <div className="combo-side-list">{aList.map(renderAugChip)}</div>
                   </div>
                   <span className="combo-plus-sep">+</span>
                   <div className="combo-side">
                     <span className="combo-side-label">Karta B</span>
-                    <div className="combo-side-list">{c.bAugs.map(renderAugChip)}</div>
+                    <div className="combo-side-list">{bList.map(renderAugChip)}</div>
                   </div>
                 </div>
               </div>

@@ -96,8 +96,6 @@ export default function OverlayView({
   const [clockTick, setClockTick] = useState(0);
   const [activeSpikeAlert, setActiveSpikeAlert] = useState(null);
   const [liveXpPct, setLiveXpPct] = useState(null);
-  const [minimapRelics, setMinimapRelics] = useState([]);
-  const relicSyncMsRef = useRef(0);
   const [hoverSync, setHoverSync] = useState({ active: false, remainingSec: 0 });
   const [lastHoverAdded, setLastHoverAdded] = useState(null);
   const prevPickedCountRef = useRef((pickedAugmentIds || []).length);
@@ -262,14 +260,6 @@ export default function OverlayView({
     const id = setInterval(() => setClockTick((t) => (t + 1) % 100000), 1000);
     return () => clearInterval(id);
   }, [inGame, overlayStatus?.visible]);
-
-  // Clear stale minimap Health Relic timers immediately when exiting a match
-  useEffect(() => {
-    if (!inGame) {
-      setMinimapRelics([]);
-      relicSyncMsRef.current = 0;
-    }
-  }, [inGame]);
 
   const elapsedSinceSync = inGame
     ? Math.max(0, (Date.now() - syncAnchorRef.current.wallMs) / 1000)
@@ -635,10 +625,6 @@ export default function OverlayView({
     const offXpPct = rustBridge.onLiveXpPct((pct) => {
       setLiveXpPct(typeof pct === 'number' ? pct : null);
     });
-    const offMinimapRelics = rustBridge.onMinimapRelics((arr) => {
-      relicSyncMsRef.current = Date.now();
-      setMinimapRelics(Array.isArray(arr) ? arr : []);
-    });
     return () => {
       offScan && offScan();
       offPicked && offPicked();
@@ -646,7 +632,6 @@ export default function OverlayView({
       offTactical && offTactical();
       offHoverSync && offHoverSync();
       offXpPct && offXpPct();
-      offMinimapRelics && offMinimapRelics();
       rustBridge.setCardHoverActive(false);
       if (clearTimerRef.current) clearTimeout(clearTimerRef.current);
       if (watchdogRef.current) clearTimeout(watchdogRef.current);
@@ -838,40 +823,6 @@ export default function OverlayView({
   const slotScale = effectiveScalePct / 100;
   const slotCenterX = Number(((cfg.skillSlotCenterXPct ?? 46.3) + nudgeX).toFixed(2));
   const slotBottom = Number(((cfg.skillSlotBottomPct ?? 5.2) + nudgeY).toFixed(2));
-
-  // 4 independent Health Relic timers directly over the ARAM minimap (smooth 1s countdown between Rust ticks)
-  const visibleMinimapRelics = useMemo(() => {
-    void clockTick;
-    if (cfg.showHealthRelicTimer === false) return [];
-    if (inGame && minimapRelics.length > 0) {
-      const elapsedSec =
-        relicSyncMsRef.current > 0
-          ? Math.min(4, Math.max(0, Math.floor((Date.now() - relicSyncMsRef.current) / 1000)))
-          : 0;
-      return minimapRelics
-        .map((r) => ({
-          ...r,
-          remainingSec: Math.max(0, Math.round(Number(r.remainingSec || 0)) - elapsedSec)
-        }))
-        .filter((r) => r.state !== 'ready' && r.remainingSec > 0);
-    }
-    if (isPreview) {
-      return [
-        { id: 'sw_inner', screenXPct: 87.2, screenYPct: 90.4, state: 'cooldown', remainingSec: 78 },
-        { id: 'sw_outer', screenXPct: 88.7, screenYPct: 87.6, state: 'cooldown', remainingSec: 42 },
-        { id: 'ne_outer', screenXPct: 93.6, screenYPct: 78.7, state: 'cooldown', remainingSec: 9 },
-        { id: 'ne_inner', screenXPct: 95.1, screenYPct: 75.8, state: 'pre_spawn', remainingSec: 55 }
-      ];
-    }
-    return [];
-  }, [cfg.showHealthRelicTimer, inGame, minimapRelics, isPreview, clockTick]);
-
-  const formatRelicClock = (sec) => {
-    const s = Math.max(0, Math.floor(Number(sec || 0)));
-    const m = Math.floor(s / 60);
-    const rem = s % 60;
-    return m > 0 ? `${m}:${rem < 10 ? '0' : ''}${rem}` : `${rem}s`;
-  };
 
   // Show green inline badge inside Hover-Sync HUD pill whenever a card gets detected!
   useEffect(() => {
@@ -1076,214 +1027,7 @@ export default function OverlayView({
         </div>
       )}
 
-      {/* 1. CUSTOMIZABLE CORNER CAPSULE (DRAGGABLE IN PREVIEW MODE!) */}
-      {cfg.capsulePos !== 'hidden' && (
-        <div
-          className={`hud-capsule ${cfg.capsuleCompact ? 'mini' : ''} ${isPreview ? 'draggable-hud' : ''}`}
-          data-hit="true"
-          onMouseDown={(e) => {
-            if (!isPreview || e.button !== 0 || e.target.closest('button')) return;
-            e.preventDefault();
-            dragRef.current = {
-              target: 'capsule',
-              startX: e.clientX,
-              startY: e.clientY,
-              origOx: Number(cfg.capsuleOffsetX || 0),
-              origOy: Number(cfg.capsuleOffsetY || 0),
-              latestPatch: null
-            };
-          }}
-          style={{
-            ...capsulePositionStyle,
-            background: `rgba(17, 17, 19, ${Math.max(0.82, (cfg.crestOpacity || 94) / 100)})`
-          }}
-        >
-          {isPreview && (
-            <span
-              title="Złap i przeciągnij pasek w dowolne miejsce"
-              style={{ display: 'inline-flex', color: '#fde68a', cursor: 'grab', paddingLeft: 2 }}
-            >
-              <Move size={12} />
-            </span>
-          )}
-          <img src={champion.icon} alt={champion.name} className="hud-champ-icon" />
-
-          <button
-            className={`hud-btn ${openMenu === 'build' ? 'active' : ''}`}
-            onClick={() => {
-              playSoftTap(cfg.soundEffects, cfg.soundVolume);
-              setOpenMenu(openMenu === 'build' ? null : 'build');
-            }}
-            title={`${champion.name} · ${selectedBuild.name} (Alt+B)`}
-          >
-            {!cfg.capsuleCompact && cfg.capsulePos !== 'bottom-left' && (
-              <>
-                <span style={{ color: '#fafafa', fontWeight: 700 }}>{champion.name}</span>
-                <span style={{ color: '#52525b' }}>·</span>
-              </>
-            )}
-            <span style={{ color: '#fafafa', fontWeight: 600 }}>{selectedBuild.name}</span>
-            <ChevronDown size={11} />
-          </button>
-
-          {!cfg.capsuleCompact && pickedAugObjects.length > 0 && (
-            <>
-              <div className="hud-divider" />
-              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                {pickedAugObjects.map((p) => (
-                  <div
-                    key={p.id}
-                    className={`hud-picked-chip rarity-${p.tier}`}
-                    onClick={() => {
-                      try {
-                        playSoftTap(cfg.soundEffects, cfg.soundVolume);
-                        if (typeof onTogglePick === 'function') onTogglePick(p.id);
-                      } catch (err) {
-                        console.error('[ChaosHub] overlay chip click error', err);
-                      }
-                    }}
-                    title={`W meczu: ${p.namePl || p.name} (kliknij, aby usunąć)`}
-                  >
-                    {p.icon && (
-                      <img
-                        src={p.icon}
-                        alt=""
-                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                      />
-                    )}
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-
-          {!cfg.capsuleCompact && cfg.showLevelProgressHud !== false && levelProgress && levelProgress.nextLevel && (
-            <>
-              <div className="hud-divider" />
-              <div
-                className={`hud-xp-pill ${
-                  levelProgress.waitForMilestone
-                    ? 'wait-card'
-                    : levelProgress.isApproachingMilestone
-                    ? 'near-card'
-                    : ''
-                }`}
-                title={`${
-                  levelProgress.isExactPixel ? 'Dokładny pasek XP z gry' : 'Szacowany postęp'
-                } do Poz. ${levelProgress.nextLevel}: ${levelProgress.isExactPixel ? '' : '~'}${levelProgress.pct}%${
-                  levelProgress.isApproachingMilestone ? ' — na tym poziomie dostajesz nową kartę!' : ''
-                }`}
-              >
-                <div className="hud-xp-text">
-                  <span>
-                    {levelProgress.isExactPixel ? '' : '~'}
-                    {levelProgress.pct}% do Poz. {levelProgress.nextLevel}
-                  </span>
-                </div>
-                <div className="hud-xp-bar">
-                  <div className="hud-xp-fill" style={{ width: `${levelProgress.pct}%` }} />
-                </div>
-              </div>
-            </>
-          )}
-
-          {!cfg.capsuleCompact && cfg.showBuyInHud !== false && inGame && nextBuy && nextBuy.nextItem && (
-            <>
-              <div className="hud-divider" />
-              <button
-                className={`hud-btn hud-next-buy-btn ${nextBuy.canAffordNow ? 'buy-ready' : ''}`}
-                onClick={() => {
-                  playSoftTap(cfg.soundEffects, cfg.soundVolume);
-                  setDrawerTab('items');
-                  setOpenMenu(openMenu === 'drawer' && drawerTab === 'items' ? null : 'drawer');
-                }}
-                title={`${nextBuy.nextItem.namePl || nextBuy.nextItem.name} (${nextBuy.nextItem.gold || 0}g)`}
-              >
-                <span className="hud-gold-now">{nextBuy.gold}g</span>
-                <img
-                  src={nextBuy.nextItem.icon}
-                  alt=""
-                  style={{ width: 18, height: 18, borderRadius: 5 }}
-                />
-                <span
-                  style={{
-                    color: nextBuy.canAffordNow ? '#6ee7b7' : '#fca5a5',
-                    fontWeight: 700,
-                    fontVariantNumeric: 'tabular-nums'
-                  }}
-                >
-                  {nextBuy.canAffordNow ? 'Kup teraz ✓' : `brakuje ${nextBuy.goldMissing}g`}
-                </span>
-              </button>
-            </>
-          )}
-
-          <div className="hud-divider" />
-
-          <button
-            className={`hud-btn ${openMenu === 'drawer' ? 'active' : ''}`}
-            onClick={() => {
-              playSoftTap(cfg.soundEffects, cfg.soundVolume);
-              setOpenMenu(openMenu === 'drawer' ? null : 'drawer');
-            }}
-            title="Kontry i Build"
-          >
-            <span>{counters.length > 0 ? `Kontry (${counters.length})` : 'Build'}</span>
-          </button>
-
-          {!cfg.capsuleCompact && (
-            <button
-              className={`hud-btn ${tacticalOpen ? 'active' : ''}`}
-              style={{ padding: '0 6px' }}
-              onClick={() => {
-                playSoftTap(cfg.soundEffects, cfg.soundVolume);
-                setTacticalOpen((v) => !v);
-              }}
-              title="Szybka tabela słabości wrogów (Alt+T)"
-            >
-              <Swords size={12} />
-            </button>
-          )}
-
-          {!cfg.capsuleCompact && (
-            <button
-              className={`hud-btn ${hoverSync.active ? 'active' : ''}`}
-              style={{ padding: '0 5px' }}
-              onClick={() => {
-                playSoftTap(cfg.soundEffects, cfg.soundVolume);
-                rustBridge.setHoverSyncMode(!hoverSync.active, 15);
-              }}
-              title="Wczytaj posiadane karty (najedź kursorem na swoje ikonki · Alt+A)"
-            >
-              <Target size={11.5} />
-            </button>
-          )}
-
-          {!cfg.capsuleCompact && (
-            <button
-              className="hud-btn"
-              style={{ padding: '0 5px' }}
-              onClick={() => {
-                clearDisplayedCards();
-                rustBridge.scanScreenCards();
-              }}
-              title="Odśwież skan kart na ekranie (Lewy Alt+S)"
-            >
-              <ScanLine size={11.5} />
-            </button>
-          )}
-
-          {isPreview && (
-            <button
-              className="hud-btn"
-              style={{ background: 'rgba(239, 68, 68, 0.18)', color: '#fca5a5' }}
-              onClick={() => rustBridge.setPreviewMode(false)}
-            >
-              <X size={11} /> Zamknij
-            </button>
-          )}
-        </div>
-      )}
+      {/* v0.62.0: Removed top-left info capsule (Morgana 1390g Poz.14) for clean distraction-free HUD */}
 
       {/* BUILD SWITCHER POPOVER */}
       {openMenu === 'build' && cfg.capsulePos !== 'hidden' && (
@@ -1840,15 +1584,10 @@ export default function OverlayView({
             <div
               className={[
                 'card-crest',
+                'hextech-arcane',
                 'crest-stagger-in',
-                tierVfxClass,
-                `rarity-accent-${aug.tier || 'Silver'}`,
-                cfg.crestCompact ? 'compact-crest' : '',
                 aug.isFavorite ? 'favorite' : isBest ? 'best' : '',
-                favVfxActive ? `fav-vfx-wow vfx-${favVfxStyle}` : '',
-                showLaserBorder ? `laser-crest rarity-${aug.tier}` : '',
-                aug.isMustHave ? 'must-vfx' : '',
-                hasPrevCardSynergy ? 'combo-vfx' : '',
+                !aug.isFavorite && !isBest && aug.score < 58 ? 'reroll-weak' : '',
                 isHovered ? 'expanded' : ''
               ]
                 .filter(Boolean)
@@ -1857,159 +1596,53 @@ export default function OverlayView({
               onMouseEnter={() => enterCardHover(aug.id)}
               onMouseLeave={() => scheduleLeaveCardHover(aug.id)}
               style={{
-                '--stagger-delay': `${slotIdx * 48}ms`,
+                '--stagger-delay': `${slotIdx * 36}ms`,
                 '--crest-scale': scale,
                 left: `${Math.max(12.5, Math.min(87.5, slot.centerXPct)).toFixed(2)}%`,
                 bottom: `${Math.min(86.5, cfg.crestBottomPct || 82.6)}%`,
                 width: crestWidth,
                 zIndex: isHovered ? 65 : aug.isFavorite ? 45 : isBest ? 35 : 30,
                 transform: `translateX(-50%) scale(${scale})`,
-                transformOrigin: 'bottom center',
-                backgroundColor: `rgba(19, 22, 29, ${alpha})`
+                transformOrigin: 'bottom center'
               }}
             >
-              {/* GPU-COMPOSITED TIER SHIMMER & SPARKS STRICTLY FOR S+ / MUST / FAVORITE CARDS */}
-              {fxEnabled && tierVfxClass === 'tier-vfx-must' && (
-                <div className="crest-tier-fx-layer" aria-hidden="true">
-                  <span className="crest-shimmer-beam" />
-                  <span className="crest-must-spark sp-a">✦</span>
-                  <span className="crest-must-spark sp-b">✦</span>
-                </div>
-              )}
-              {favVfxActive && favVfxStyle !== 'minimal_glow' && (
-                <div className={`fav-shimmer-banner vfx-${favVfxStyle}`}>
-                  <Star size={10} fill="#111113" color="#111113" />
-                  <span>TWOJA ULUBIONA KARTA!</span>
-                  <Star size={10} fill="#111113" color="#111113" />
-                </div>
-              )}
+              {/* v0.62.0 Hextech Arcane: ONLY 3 concrete items (Tier, Score 1-100, Synergy/Why or discreet REROLL) */}
+              <div className="crest-inner" style={{ padding: '8px 10px' }}>
+                {(() => {
+                  const verdict = getRerollVerdict(aug, activeSlots, rankedAugments, {
+                    pickedAugmentIds
+                  });
+                  const tierLabel = aug.dynamicTier === 'MUST HAVE' ? 'S+' : aug.dynamicTier || 'B';
+                  const synObj = Array.isArray(aug.activeSynergies) && aug.activeSynergies.length > 0
+                    ? aug.activeSynergies[0]
+                    : null;
+                  const synText = synObj
+                    ? typeof synObj === 'string'
+                      ? synObj
+                      : synObj.label || ''
+                    : '';
+                  const isReroll = verdict?.code === 'REROLL';
 
-              {!favVfxActive && hasPrevCardSynergy && aug.activeSynergies?.[0] && (
-                <div className="combo-complete-banner">
-                  <Sparkles size={10} />
-                  <span>
-                    DOMYKA COMBO ·{' '}
-                    {typeof aug.activeSynergies[0] === 'string'
-                      ? aug.activeSynergies[0]
-                      : aug.activeSynergies[0]?.label || aug.activeSynergies[0]?.name || 'Synergia'}
-                  </span>
-                </div>
-              )}
+                  return (
+                    <>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                          <span className={`hextech-tier-pill ${isBest || aug.isFavorite ? 'is-best' : ''}`}>
+                            {aug.isFavorite || isBest ? `★ ${tierLabel}` : tierLabel}
+                          </span>
+                          <span className="hextech-score-num">{aug.score}/100</span>
+                        </div>
+                        {isReroll && <span className="hextech-reroll-tag">↻ REROLL</span>}
+                      </div>
 
-              <div className="crest-inner">
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 7 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0, flex: 1 }}>
-                    {aug.icon && (
-                      <img
-                        src={aug.icon}
-                        alt=""
-                        className="crest-aug-ico"
-                      />
-                    )}
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                        <span className={`tier-badge tier-${tierCssKey}`} style={{ flexShrink: 0 }}>
-                          {aug.dynamicTier === 'MUST HAVE' || aug.dynamicTier === 'S+'
-                            ? isBest
-                              ? '★ S+ · WYBIERZ'
-                              : 'S+'
-                            : aug.dynamicTier}
-                        </span>
-                      </div>
-                      <div
-                        style={{
-                          fontSize: 12.5,
-                          fontWeight: 700,
-                          color: '#f2f3f5',
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          marginTop: 2
-                        }}
-                      >
-                        {dispName}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
-                    {(() => {
-                      const verdict = getRerollVerdict(aug, activeSlots, rankedAugments, {
-                        pickedAugmentIds
-                      });
-                      if (!verdict) return null;
-                      if (verdict.tone === 'fav') {
-                        return <span className="crest-tag fav">{verdict.label}</span>;
-                      }
-                      if (verdict.tone === 'combo') {
-                        return <span className="crest-tag combo">{verdict.label}</span>;
-                      }
-                      if (verdict.tone === 'best') {
-                        return <span className="crest-tag best">{verdict.label}</span>;
-                      }
-                      if (verdict.tone === 'reroll') {
-                        return <span className="crest-tag reroll">{verdict.label}</span>;
-                      }
-                      return (
-                        <span
-                          style={{
-                            fontSize: 11,
-                            fontWeight: 600,
-                            color: '#a1a1aa',
-                            fontVariantNumeric: 'tabular-nums'
-                          }}
-                        >
-                          {verdict.label}
-                        </span>
-                      );
-                    })()}
-                  </div>
-                </div>
-
-                {(!cfg.crestCompact || isHovered) && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    {hasPrevCardSynergy ? (
-                      <div
-                        style={{
-                          fontSize: 11,
-                          fontWeight: 600,
-                          color: '#6ee7b7',
-                          display: 'flex',
-                          alignItems: isHovered ? 'flex-start' : 'center',
-                          gap: 4,
-                          minWidth: 0,
-                          flex: 1,
-                          whiteSpace: isHovered ? 'normal' : 'nowrap',
-                          overflow: isHovered ? 'visible' : 'hidden',
-                          textOverflow: isHovered ? 'clip' : 'ellipsis',
-                          lineHeight: 1.35
-                        }}
-                      >
-                        <Sparkles size={10.5} style={{ flexShrink: 0, color: '#34d399', marginTop: isHovered ? 2 : 0 }} />
-                        <span style={{ overflow: isHovered ? 'visible' : 'hidden', textOverflow: isHovered ? 'clip' : 'ellipsis' }}>
-                          {typeof aug.activeSynergies?.[0] === 'string'
-                            ? aug.activeSynergies[0]
-                            : `${aug.activeSynergies?.[0]?.label || 'Synergia'}${aug.activeSynergies?.[0]?.partners ? `: ${aug.activeSynergies[0].partners}` : ''}`}
-                        </span>
-                      </div>
-                    ) : (
-                      <div
-                        style={{
-                          fontSize: 11,
-                          color: !aug.isFavorite && aug.score < 54 ? '#fca5a5' : '#d4d4d8',
-                          minWidth: 0,
-                          flex: 1,
-                          whiteSpace: isHovered ? 'normal' : 'nowrap',
-                          overflow: isHovered ? 'visible' : 'hidden',
-                          textOverflow: isHovered ? 'clip' : 'ellipsis',
-                          lineHeight: 1.35
-                        }}
-                      >
-                        {aug.reasons && aug.reasons[0]}
-                      </div>
-                    )}
-                  </div>
-                )}
+                      {synText && (
+                        <div className="hextech-synergy-line">
+                          {synText}
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
 
               {/* DOWNWARD-OPENING FULL HOVER PANEL — FLUSH ATTACHED (ZERO GAP, ZERO OCR FLICKER!) */}
@@ -2259,50 +1892,6 @@ export default function OverlayView({
               );
             })}
           </div>
-        </div>
-      )}
-      {/* 4. INDEPENDENT 4-HEALTH-RELIC MINIMAP TIMERS (100% CLICK-THROUGH, OFFSET ABOVE '+' SO IT NEVER OCCLUDES PIXEL SCAN!) */}
-      {(visibleMinimapRelics.length > 0 || (cfg.developerMode && inGame && minimapRelics.length > 0)) && (
-        <div className="minimap-relics-layer">
-          {visibleMinimapRelics.map((rel) => (
-            <div
-              key={rel.id}
-              className={`minimap-heal-timer ${rel.remainingSec <= 12 ? 'soon' : ''}`}
-              style={{
-                left: `${rel.screenXPct}%`,
-                top: `${rel.screenYPct}%`,
-                transform: 'translate(-50%, -125%)'
-              }}
-            >
-              {formatRelicClock(rel.remainingSec)}
-            </div>
-          ))}
-          {cfg.developerMode && inGame && minimapRelics.length > 0 && (
-            <div
-              style={{
-                position: 'fixed',
-                right: 12,
-                bottom: '36.5%',
-                padding: '2px 7px',
-                borderRadius: 6,
-                background: 'rgba(11, 12, 16, 0.85)',
-                border: '1px solid rgba(110, 231, 183, 0.35)',
-                color: '#a7f3d0',
-                fontSize: 10,
-                fontFamily: 'monospace',
-                pointerEvents: 'none',
-                zIndex: 90
-              }}
-            >
-              Relics ({minimapRelics[0]?.minimapPx || 0}px):{' '}
-              {minimapRelics
-                .map(
-                  (r) =>
-                    `${r.id.replace('sw_', 'SW').replace('ne_', 'NE').slice(0, 3)}:${r.greenHits ?? 0}${r.locked ? '✓' : ''}(${r.state === 'ready' ? 'OK' : `${r.remainingSec}s`})`
-                )
-                .join(' · ')}
-            </div>
-          )}
         </div>
       )}
     </div>

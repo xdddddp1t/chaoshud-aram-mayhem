@@ -73,7 +73,8 @@ pub struct UpdateInstallResult {
     pub message: String,
 }
 
-const EXPECTED_ASSET_NAME: &str = "mayhem-overlay.exe";
+const EXPECTED_ASSET_NAME: &str = "ChaosHub.exe";
+const LEGACY_ASSET_NAME: &str = "mayhem-overlay.exe";
 
 fn is_allowed_github_url(raw: &str) -> bool {
     let Ok(parsed) = reqwest::Url::parse(raw) else {
@@ -482,7 +483,8 @@ pub async fn check_for_github_update(
         })
         .collect();
 
-    // Prefer exact `mayhem-overlay.exe`; only fall back to another `.exe` if it's the sole exe asset
+    // Prefer exact `ChaosHub.exe`, then legacy `mayhem-overlay.exe` (for seamless rollbacks),
+    // and fall back to a sole `.exe` asset if present
     let exe_asset = exe_candidates
         .iter()
         .copied()
@@ -491,6 +493,14 @@ pub async fn check_for_github_update(
                 .and_then(|v| v.as_str())
                 .map(|n| n.eq_ignore_ascii_case(EXPECTED_ASSET_NAME))
                 .unwrap_or(false)
+        })
+        .or_else(|| {
+            exe_candidates.iter().copied().find(|a| {
+                a.get("name")
+                    .and_then(|v| v.as_str())
+                    .map(|n| n.eq_ignore_ascii_case(LEGACY_ASSET_NAME))
+                    .unwrap_or(false)
+            })
         })
         .or_else(|| {
             if exe_candidates.len() == 1 {
@@ -1043,7 +1053,7 @@ pub async fn download_and_apply_update(
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || *c == '.')
         .collect();
-    let staged_exe = update_dir.join(format!("mayhem-overlay-{}.exe", safe_ver));
+    let staged_exe = update_dir.join(format!("ChaosHub-{}.exe", safe_ver));
     if let Err(e) = fs::write(&staged_exe, &bytes) {
         let msg = format!("Nie można zapisać pliku aktualizacji: {}", e);
         emit_progress(app, "error", 0, 0, 0, &msg);

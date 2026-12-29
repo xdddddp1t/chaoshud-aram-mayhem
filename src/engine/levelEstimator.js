@@ -108,7 +108,7 @@ export function computeSkillHudCalibration(lolHudConfig) {
   const ref = 0.825; // gs = 0.50 CSS baseline
   const ratio = m / ref;
   const centerX = Number(Math.max(38, Math.min(52, 50 - 4.396 * aspectFactor * ratio)).toFixed(2));
-  const bottomPct = Number(Math.max(2.6, Math.min(9.5, 5.30 * ratio)).toFixed(2));
+  const bottomPct = Number(Math.max(2.6, Math.min(9.5, 5.64 * ratio)).toFixed(2));
   const scalePct = Number(Math.max(70, Math.min(145, 100 * ratio)).toFixed(1));
   return {
     // Primary keys consumed by App.jsx / OverlayView.jsx / defaultSettings.js
@@ -119,7 +119,7 @@ export function computeSkillHudCalibration(lolHudConfig) {
     skillHudCenterXPct: centerX,
     skillHudBottomPct: bottomPct,
     skillHudScale: scalePct,
-    skillHudGapPct: Number((0.75 * ratio).toFixed(2)),
+    skillHudGapPct: Number((0.51 * ratio).toFixed(2)),
     globalScalePct: Math.round(gs * 100),
     width: Math.round(effW),
     height: Math.round(effH)

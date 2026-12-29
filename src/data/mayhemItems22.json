@@ -6,7 +6,7 @@
     "namePl": "Poro-Chrupki",
     "gold": 0,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2052.png",
-    "plainDesc": "Użycie — Zużyj: · Serwuje przepyszną porcję pobliskiemu Poro, zwiększając jego rozmiary. · Ta pyszna mieszanka avarosańskich kur i organicznych ziół freljordzkich, które po zebraniu są od razu mrożone, zawiera wszystkie składniki potrzebne, by Poro pozostał sp"
+    "plainDesc": "Użycie — Zużyj: Serwuje przepyszną porcję pobliskiemu Poro, zwiększając jego rozmiary."
   },
   "220000": {
     "id": "220000",
@@ -15,7 +15,7 @@
     "namePl": "Premia do statystyk",
     "gold": 750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/220000.png",
-    "plainDesc": "Użycie — Zużyj: · Automatycznie otwiera częściowo losowy wybór stałej premii statystyk."
+    "plainDesc": "Użycie — Zużyj: Automatycznie otwiera częściowo losowy wybór stałej premii statystyk."
   },
   "220001": {
     "id": "220001",
@@ -24,7 +24,7 @@
     "namePl": "Legendarny przedmiot dla wojowników",
     "gold": 2250,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/220001.png",
-    "plainDesc": "Użycie — Zużyj: · Automatycznie otwiera częściowo losowy wybór legendarnego przedmiotu dla wojowników."
+    "plainDesc": "Użycie — Zużyj: Automatycznie otwiera częściowo losowy wybór legendarnego przedmiotu dla wojowników."
   },
   "220002": {
     "id": "220002",
@@ -33,7 +33,7 @@
     "namePl": "Legendarny przedmiot dla strzelców",
     "gold": 2250,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/220002.png",
-    "plainDesc": "Użycie — Zużyj: · Automatycznie otwiera częściowo losowy wybór legendarnego przedmiotu dla strzelców."
+    "plainDesc": "Użycie — Zużyj: Automatycznie otwiera częściowo losowy wybór legendarnego przedmiotu dla strzelców."
   },
   "220003": {
     "id": "220003",
@@ -42,7 +42,7 @@
     "namePl": "Legendarny przedmiot dla zabójców",
     "gold": 2250,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/220003.png",
-    "plainDesc": "Użycie — Zużyj: · Automatycznie otwiera częściowo losowy wybór legendarnego przedmiotu dla zabójców."
+    "plainDesc": "Użycie — Zużyj: Automatycznie otwiera częściowo losowy wybór legendarnego przedmiotu dla zabójców."
   },
   "220004": {
     "id": "220004",
@@ -51,7 +51,7 @@
     "namePl": "Legendarny przedmiot dla magów",
     "gold": 2250,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/220004.png",
-    "plainDesc": "Użycie — Zużyj: · Automatycznie otwiera częściowo losowy wybór legendarnego przedmiotu dla magów."
+    "plainDesc": "Użycie — Zużyj: Automatycznie otwiera częściowo losowy wybór legendarnego przedmiotu dla magów."
   },
   "220005": {
     "id": "220005",
@@ -60,7 +60,7 @@
     "namePl": "Legendarny przedmiot dla obrońców",
     "gold": 2250,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/220005.png",
-    "plainDesc": "Użycie — Zużyj: · Automatycznie otwiera częściowo losowy wybór legendarnego przedmiotu dla obrońców."
+    "plainDesc": "Użycie — Zużyj: Automatycznie otwiera częściowo losowy wybór legendarnego przedmiotu dla obrońców."
   },
   "220006": {
     "id": "220006",
@@ -69,7 +69,7 @@
     "namePl": "Legendarny przedmiot dla wspierających",
     "gold": 2250,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/220006.png",
-    "plainDesc": "Użycie — Zużyj: · Automatycznie otwiera częściowo losowy wybór legendarnego przedmiotu dla wspierających."
+    "plainDesc": "Użycie — Zużyj: Automatycznie otwiera częściowo losowy wybór legendarnego przedmiotu dla wspierających."
   },
   "220007": {
     "id": "220007",
@@ -78,7 +78,7 @@
     "namePl": "Pryzmatyczny przedmiot",
     "gold": 4000,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/220007.png",
-    "plainDesc": "Użycie — Zużyj: · Automatycznie otwiera częściowo losowy wybór przedmiotu pryzmatycznego."
+    "plainDesc": "Użycie — Zużyj: Automatycznie otwiera częściowo losowy wybór przedmiotu pryzmatycznego."
   },
   "220008": {
     "id": "220008",
@@ -132,7 +132,7 @@
     "namePl": "Poro-Chrupki",
     "gold": 0,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/220013.png",
-    "plainDesc": "Użycie — Zużyj: · Serwuje przepyszną porcję pobliskiemu Poro, zwiększając jego rozmiary. · Ten olśniewający, posypany cukrem smakołyk zawiera wszystkie niezbędne składniki, dzięki którym Poro będzie lśnić. Najlepiej smakuje w blasku reflektorów. Efekty uboczne"
+    "plainDesc": "Użycie — Zużyj: Serwuje przepyszną porcję pobliskiemu Poro, zwiększając jego rozmiary."
   },
   "222022": {
     "id": "222022",
@@ -150,7 +150,7 @@
     "namePl": "Sok Cappa",
     "gold": 500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/222141.png",
-    "plainDesc": "Pomaga znaleźć nakrycie głowy. · Użycie — Zużyj: · Ten sok nic nie robi."
+    "plainDesc": "Pomaga znaleźć nakrycie głowy.Użycie — Zużyj: Ten sok nic nie robi."
   },
   "222530": {
     "id": "222530",
@@ -159,7 +159,7 @@
     "namePl": "Diadem Pieśni",
     "gold": 2500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/222530.png",
-    "plainDesc": "200 pkt. zdrowia · 8% siły leczenia i tarcz · 1000 pkt. many · 100% podstawowej regeneracji many · Harmonia · Zyskujesz 0% siły leczenia i tarcz. · Konsonans · Gdy ty lub sojusznik, który został przez ciebie uleczony lub osłonięty tarczą w ostatnich 3 sek., zn"
+    "plainDesc": "200 pkt. zdrowia · 8% siły leczenia i tarcz · 1000 pkt. many · 100% podstawowej regeneracji many · Biernie — Harmonia: Zyskujesz 0% siły leczenia i tarcz. · Biernie — Konsonans: Gdy ty lub sojusznik, który został przez ciebie uleczony lub osłonięty tarczą w ostatnich 3 sek., znajdujecie się w walce z bohaterami, pobliski sojusznik o najniższym poziomie zdrowia zostaje uleczony o 0 pkt. co sek."
   },
   "223001": {
     "id": "223001",
@@ -168,7 +168,7 @@
     "namePl": "Zasłona Równości",
     "gold": 2500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223001.png",
-    "plainDesc": "200 pkt. zdrowia · 30 pkt. pancerza · 30 pkt. odporności na magię · 20 jedn. przyspieszenia umiejętności · Iskrzenie: · Po unieruchomieniu bohaterów lub gdy bohater sam zostanie unieruchomiony , zwiększa obrażenia otrzymywane przez cel i wszystkich pobliskich "
+    "plainDesc": "200 pkt. zdrowia · 30 pkt. pancerza · 30 pkt. odporności na magię · 20 jedn. przyspieszenia umiejętności · Iskrzenie: Po unieruchomieniu bohaterów lub gdy bohater sam zostanie unieruchomiony, zwiększa obrażenia otrzymywane przez cel i wszystkich pobliskich wrogich bohaterów o 7% na 5 sek. Mityczne bierne: Zapewnia wszystkim pozostałym legendarnym przedmiotom 5 pkt. pancerza i pkt. odporności na magię."
   },
   "223002": {
     "id": "223002",
@@ -177,7 +177,7 @@
     "namePl": "Przecieracz Szlaków",
     "gold": 2500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223002.png",
-    "plainDesc": "300 pkt. zdrowia · 45 pkt. pancerza · 6% prędkości ruchu · Prowadź Naprzód · Poruszając się, zyskujesz do 20 jedn. dodatkowej prędkości ruchu . · Przy maksymalnej prędkości :Tworzysz za sobą ścieżkę, która zapewnia sojuszniczym bohaterom prędkość ruchu równą 1"
+    "plainDesc": "300 pkt. zdrowia · 45 pkt. pancerza · 6% prędkości ruchu · Biernie — Prowadź Naprzód: Poruszając się, zyskujesz do 20 jedn. dodatkowej prędkości ruchu. Przy maksymalnej prędkości:Tworzysz za sobą ścieżkę, która zapewnia sojuszniczym bohaterom prędkość ruchu równą 15% twojej. Jeśli grasz bohaterem walczącym w zwarciu, twój kolejny atak spowalnia cel o 50% na 1 sek."
   },
   "223005": {
     "id": "223005",
@@ -186,7 +186,7 @@
     "namePl": "Ghostcrawlers",
     "gold": 500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223005.png",
-    "plainDesc": "70 jedn. prędkości ruchu · Spacer przez Ścianę · (0 sek.) · Zyskujesz zdolność do przechodzenia przez ściany na 6 sek. Będąc wewnątrz ścian, zyskujesz 300 jedn. prędkości ruchu . Atak lub rzucenie zaklęcia zakończy ten efekt."
+    "plainDesc": "70 jedn. prędkości ruchu · Użycie — Spacer przez Ścianę: Zyskujesz zdolność do przechodzenia przez ściany na 6 sek. Będąc wewnątrz ścian, zyskujesz 300 jedn. prędkości ruchu. Atak lub rzucenie zaklęcia zakończy ten efekt."
   },
   "223011": {
     "id": "223011",
@@ -195,7 +195,7 @@
     "namePl": "Chemtechowy Skaziciel",
     "gold": 1900,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223011.png",
-    "plainDesc": "35 pkt. mocy umiejętności · 10% siły leczenia i tarcz · 75% podstawowej regeneracji many · 15 jedn. przyspieszenia umiejętności · Gnijąca Toksyna · Zadawanie wrogim bohaterom obrażeń nakłada na nich Głębokie Rany o wartości 40% na 3 sek. · Jeśli wróg uleczy si"
+    "plainDesc": "35 pkt. mocy umiejętności · 10% siły leczenia i tarcz · 75% podstawowej regeneracji many · 15 jedn. przyspieszenia umiejętności · Biernie — Gnijąca Toksyna: Zadawanie wrogim bohaterom obrażeń nakłada na nich Głębokie Rany o wartości 40% na 3 sek. Jeśli wróg uleczy się o więcej niż 80% swojego maksymalnego zdrowia będąc pod ciągłym wpływem Głębokich Ran, ich wartość zostaje zwiększona do 60% Głębokich Ran. Głębokie Rany osłabiają efektywność leczenia i regeneracji."
   },
   "223026": {
     "id": "223026",
@@ -204,7 +204,7 @@
     "namePl": "Anioł Stróż",
     "gold": 2500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223026.png",
-    "plainDesc": "55 pkt. obrażeń od ataku · 45 pkt. pancerza · Zbawienie: · Po otrzymaniu śmiertelnych obrażeń przywraca 50% podstawowego zdrowia i 100% maksymalnej many po 4 sek. inercji. Ten efekt odnawia się przez jedną rundę."
+    "plainDesc": "55 pkt. obrażeń od ataku · 45 pkt. pancerza · Biernie — Zbawienie: Po otrzymaniu śmiertelnych obrażeń przywraca 50% podstawowego zdrowia i 100% maksymalnej many po 4 sek. inercji. Ten efekt odnawia się przez jedną rundę."
   },
   "223039": {
     "id": "223039",
@@ -213,7 +213,7 @@
     "namePl": "Osąd Atmy",
     "gold": 2500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223039.png",
-    "plainDesc": "700 pkt. zdrowia · 20% szansy na trafienie krytyczne · Wielkie Dłonie · Zyskujesz 0-30% szansy na trafienie krytyczne. Wartość skaluje się z twoim dodatkowym zdrowiem ."
+    "plainDesc": "700 pkt. zdrowia · 20% szansy na trafienie krytyczne · Biernie — Wielkie Dłonie: Zyskujesz 0-30% szansy na trafienie krytyczne. Wartość skaluje się z twoim dodatkowym zdrowiem."
   },
   "223040": {
     "id": "223040",
@@ -222,7 +222,7 @@
     "namePl": "Uścisk Serafina",
     "gold": 2500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223040.png",
-    "plainDesc": "60 pkt. mocy umiejętności · 1200 pkt. many · 25 jedn. przyspieszenia umiejętności · Podziw · Zyskujesz moc umiejętności równą 4% twojej dodatkowej many (0 pkt.). · Linia Życia · Po otrzymaniu obrażeń, które zmniejszyłyby twoje zdrowie do poziomu niższego niż 3"
+    "plainDesc": "60 pkt. mocy umiejętności · 1200 pkt. many · 25 jedn. przyspieszenia umiejętności · Biernie — Podziw: Zyskujesz moc umiejętności równą 4% twojej dodatkowej many (0 pkt.). · Biernie — Linia Życia: Po otrzymaniu obrażeń, które zmniejszyłyby twoje zdrowie do poziomu niższego niż 30%, na 3 sek. zyskujesz Tarczę Many o wytrzymałości równej 350 pkt. + 0% aktualnej many ."
   },
   "223042": {
     "id": "223042",
@@ -231,7 +231,7 @@
     "namePl": "Muramana",
     "gold": 2500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223042.png",
-    "plainDesc": "40 pkt. obrażeń od ataku · 1000 pkt. many · 15 jedn. przyspieszenia umiejętności · Podziw · Zyskujesz dodatkowe obrażenia od ataku w zależności od many. · Szok · Ataki wymierzone w bohaterów zadają dodatkowe obrażenia fizyczne."
+    "plainDesc": "40 pkt. obrażeń od ataku · 1000 pkt. many · 15 jedn. przyspieszenia umiejętności · Biernie — Podziw: Zyskujesz dodatkowe obrażenia od ataku w zależności od many. · Biernie — Szok: Ataki wymierzone w bohaterów zadają dodatkowe obrażenia fizyczne."
   },
   "223069": {
     "id": "223069",
@@ -240,7 +240,7 @@
     "namePl": "Ofiarowanie Pustki",
     "gold": 6000,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223069.png",
-    "plainDesc": "1000 pkt. zdrowia · 100 pkt. pancerza · 80 pkt. odporności na magię · 25 jedn. przyspieszenia umiejętności · 200% podstawowej regeneracji zdrowia · Pożoga · Po otrzymaniu lub zadaniu obrażeń zadaje 0 pkt. obrażeń magicznych na sekundę pobliskim wrogom przez 5 "
+    "plainDesc": "100zdrowia · 10pancerza · 8odporności na magię · 25 jedn. przyspieszenia umiejętności · 200% podstawowej regeneracji zdrowia · Biernie — Pożoga: Po otrzymaniu lub zadaniu obrażeń zadaje obrażeń magicznych na sekundę pobliskim wrogom przez 5 sek. · Biernie — Odosobnienie: Zabicie wroga zadaje obrażenia magiczne wokół niego."
   },
   "223105": {
     "id": "223105",
@@ -258,7 +258,7 @@
     "namePl": "Wielka Zima",
     "gold": 2500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223121.png",
-    "plainDesc": "400 pkt. zdrowia · 1000 pkt. many · 15 jedn. przyspieszenia umiejętności · Podziw: · Zyskujesz dodatkowe zdrowie w zależności od many. Nieprzemijalność: · Unieruchomienie lub spowolnienie wrogiego bohatera zapewnia tarczę. Tarcza zostaje wzmocniona, jeśli w po"
+    "plainDesc": "400 pkt. zdrowia · 1000 pkt. many · 15 jedn. przyspieszenia umiejętności · Podziw: Zyskujesz dodatkowe zdrowie w zależności od many.Nieprzemijalność: Unieruchomienie lub spowolnienie wrogiego bohatera zapewnia tarczę. Tarcza zostaje wzmocniona, jeśli w pobliżu znajduje się więcej niż jeden wróg."
   },
   "223172": {
     "id": "223172",
@@ -267,7 +267,7 @@
     "namePl": "Zefir",
     "gold": 2500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223172.png",
-    "plainDesc": "50% prędkości ataku · 10% prędkości ruchu · 30 jedn. przyspieszenia umiejętności · 20% nieustępliwości · Jak Wiatr · Zyskujesz 5% prędkości ruchu przy trafieniu na 6 sek., kumulującej się do 25% prędkości ruchu."
+    "plainDesc": "50% prędkości ataku · 10% prędkości ruchu · 30 jedn. przyspieszenia umiejętności · 20% nieustępliwości · Biernie — Jak Wiatr: Zyskujesz 5% prędkości ruchu przy trafieniu na 6 sek., kumulującej się do 25% prędkości ruchu."
   },
   "223181": {
     "id": "223181",
@@ -276,7 +276,7 @@
     "namePl": "Kadłubołamacz",
     "gold": 2500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223181.png",
-    "plainDesc": "40 pkt. obrażeń od ataku · 500 pkt. zdrowia · 4% prędkości ruchu · Szyper · Każdy co piąty atak przeciwko bohaterom i potężnym potworom zadaje 0 pkt. dodatkowych obrażeń fizycznych , zwiększonych do 0 pkt. przeciwko budowlom. · Solówka · Jeśli w odległości 150"
+    "plainDesc": "4obrażeń od ataku · 50zdrowia · 4% prędkości ruchu · Biernie — Szyper: Każdy co piąty atak przeciwko bohaterom i potężnym potworom zadaje dodatkowych obrażeń fizycznych, zwiększonych do przeciwko budowlom. · Biernie — Solówka: Jeśli w odległości 1500 jedn. od ciebie nie ma żadnych sojuszniczych bohaterów, zyskujesz pancerza i odporności na magię."
   },
   "223185": {
     "id": "223185",
@@ -285,7 +285,7 @@
     "namePl": "Sztylet Strażnika",
     "gold": 500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223185.png",
-    "plainDesc": "25 pkt. obrażeń od ataku · 11 pkt. destrukcji · 10 jedn. przyspieszenia umiejętności · Rolny Żniwiarz · Wzmacnia efekty Kwiatu Mocy o 20% . Zyskujesz 100 jedn. prędkości ruchu przez 3 sek. po zaatakowaniu rośliny."
+    "plainDesc": "25 pkt. obrażeń od ataku · 11 pkt. destrukcji · 10 jedn. przyspieszenia umiejętności · Biernie — Rolny Żniwiarz: Wzmacnia efekty Kwiatu Mocy o 20%. Zyskujesz 100 jedn. prędkości ruchu przez 3 sek. po zaatakowaniu rośliny."
   },
   "223193": {
     "id": "223193",
@@ -294,7 +294,7 @@
     "namePl": "Kamienna Płyta Gargulca",
     "gold": 2500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223193.png",
-    "plainDesc": "60 pkt. pancerza · 60 pkt. odporności na magię · 15 jedn. przyspieszenia umiejętności · Umocnienie: · Otrzymywanie obrażeń od bohaterów zapewnia ładunek 0 pkt. pancerza i 0 pkt. odporności na magię na 6 sek. · Maks. 5 ładunków, 1 ładunek na bohatera. · Użycie "
+    "plainDesc": "60 pkt. pancerza · 60 pkt. odporności na magię · 15 jedn. przyspieszenia umiejętności · Umocnienie: Otrzymywanie obrażeń od bohaterów zapewnia ładunek 0 pkt. pancerza i 0 pkt. odporności na magię na 6 sek. Maks. 5 ładunków, 1 ładunek na bohatera.Użycie — Niezłomność: Zyskujesz zanikającą tarczę i zwiększasz swój rozmiar."
   },
   "224403": {
     "id": "224403",
@@ -303,7 +303,7 @@
     "namePl": "Złota Szpatułka",
     "gold": 2500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/224403.png",
-    "plainDesc": "90 pkt. obrażeń od ataku · 125 pkt. mocy umiejętności · 60% prędkości ataku · 25% szansy na trafienie krytyczne · 250 pkt. zdrowia · 30 pkt. pancerza · 30 pkt. odporności na magię · 250 pkt. many · 20 jedn. przyspieszenia umiejętności · 10% prędkości ruchu · 1"
+    "plainDesc": "90 pkt. obrażeń od ataku · 125 pkt. mocy umiejętności · 60% prędkości ataku · 25% szansy na trafienie krytyczne · 250 pkt. zdrowia · 30 pkt. pancerza · 30 pkt. odporności na magię · 250 pkt. many · 20 jedn. przyspieszenia umiejętności · 10% prędkości ruchu · 10% wszechwampiryzmu · 100% podstawowej regeneracji zdrowia · 100% podstawowej regeneracji many · Biernie — Robi Coś: Stale igrasz z ogniem!"
   },
   "224636": {
     "id": "224636",
@@ -312,7 +312,7 @@
     "namePl": "Nocny Żniwiarz",
     "gold": 2500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/224636.png",
-    "plainDesc": "90 pkt. mocy umiejętności · 300 pkt. zdrowia · 25 jedn. przyspieszenia umiejętności · Rozerwanie Duszy · Zadanie bohaterowi obrażeń atakami lub umiejętnościami zadaje dodatkowo 0 pkt. obrażeń magicznych i zapewnia ci 25% prędkości ruchu na 1.5 sek. (30(0 sek.)"
+    "plainDesc": "90 pkt. mocy umiejętności · 300 pkt. zdrowia · 25 jedn. przyspieszenia umiejętności · Biernie — Rozerwanie Duszy: Zadanie bohaterowi obrażeń atakami lub umiejętnościami zadaje dodatkowo 0 pkt. obrażeń magicznych i zapewnia ci 25% prędkości ruchu na 1.5 sek. (30 na bohatera). Zadanie obrażeń nowemu bohaterowi wydłuży czas działania premii do prędkości ruchu."
   },
   "224637": {
     "id": "224637",
@@ -321,7 +321,7 @@
     "namePl": "Demoniczny Uścisk",
     "gold": 2500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/224637.png",
-    "plainDesc": "75 pkt. mocy umiejętności · 350 pkt. zdrowia · Spojrzenie Azakana · Zadawanie bohaterom obrażeń za pomocą umiejętności podpala ich, przez co otrzymują oni dodatkowo obrażenia magiczne równe {{ Item_Melee_Ranged_Split }} ich maksymalnego zdrowia co sekundę prze"
+    "plainDesc": "75 pkt. mocy umiejętności · 350 pkt. zdrowia · Biernie — Spojrzenie Azakana: Zadawanie bohaterom obrażeń za pomocą umiejętności podpala ich, przez co otrzymują oni dodatkowo obrażenia magiczne równe {{ Item_Melee_Ranged_Split }} ich maksymalnego zdrowia co sekundę przez 4 sek. · Biernie — Mroczny Pakt: Zyskaj 2% swojego dodatkowego zdrowia jako moc umiejętności. Spojrzenie Azakana zadaje maks. 40 pkt. obrażeń potworom."
   },
   "224644": {
     "id": "224644",
@@ -330,7 +330,7 @@
     "namePl": "Korona Roztrzaskanej Królowej",
     "gold": 2500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/224644.png",
-    "plainDesc": "85 pkt. mocy umiejętności · 250 pkt. zdrowia · 600 pkt. many · 20 jedn. przyspieszenia umiejętności · Osłona · Masz Osłonę , która zmniejsza obrażenia otrzymywane od bohaterów o 40%. Osłona utrzymuje się przez 2.5 sek. po otrzymaniu obrażeń od bohaterów. ((0 s"
+    "plainDesc": "85 pkt. mocy umiejętności · 250 pkt. zdrowia · 600 pkt. many · 20 jedn. przyspieszenia umiejętności · Biernie — Osłona: Masz Osłonę, która zmniejsza obrażenia otrzymywane od bohaterów o 40%. Osłona utrzymuje się przez 2.5 sek. po otrzymaniu obrażeń od bohaterów. (). Otrzymanie obrażeń od bohaterów resetuje czas odnowienia tego przedmiotu."
   },
   "226035": {
     "id": "226035",
@@ -339,7 +339,7 @@
     "namePl": "Świt Srebrzystej",
     "gold": 2500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/226035.png",
-    "plainDesc": "40 pkt. obrażeń od ataku · 300 pkt. zdrowia · 40 pkt. odporności na magię · Użycie — · Żywe Srebro: · Usuwa wszystkie efekty kontroli tłumu; zyskujesz nieustępliwość i odporność na spowolnienia."
+    "plainDesc": "40 pkt. obrażeń od ataku · 300 pkt. zdrowia · 40 pkt. odporności na magię · Użycie —: Żywe Srebro: Usuwa wszystkie efekty kontroli tłumu; zyskujesz nieustępliwość i odporność na spowolnienia."
   },
   "226630": {
     "id": "226630",
@@ -348,7 +348,7 @@
     "namePl": "Chłeptacz Posoki",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/226630.png",
-    "plainDesc": "55 pkt. obrażeń od ataku · 400 pkt. zdrowia · 20 jedn. przyspieszenia umiejętności · 10% wszechwampiryzmu · Użycie — · Spragnione Cięcie: · Zadaje obrażenia pobliskim wrogom. Przywracasz sobie zdrowie za każdego trafionego bohatera."
+    "plainDesc": "55 pkt. obrażeń od ataku · 400 pkt. zdrowia · 20 jedn. przyspieszenia umiejętności · 10% wszechwampiryzmu · Użycie —: Spragnione Cięcie: Zadaje obrażenia pobliskim wrogom. Przywracasz sobie zdrowie za każdego trafionego bohatera."
   },
   "226632": {
     "id": "226632",
@@ -357,7 +357,7 @@
     "namePl": "Boski Łamacz",
     "gold": 2500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/226632.png",
-    "plainDesc": "40 pkt. obrażeń od ataku · 300 pkt. zdrowia · 20 jedn. przyspieszenia umiejętności · Czaroostrze: · Twój następny atak po użyciu umiejętności jest wzmocniony i zadaje dodatkowe obrażenia fizyczne równe 0 + {{ Item_Melee_Ranged_Split_B }} maks. zdrowia celu {{ "
+    "plainDesc": "40 pkt. obrażeń od ataku · 300 pkt. zdrowia · 20 jedn. przyspieszenia umiejętności · Czaroostrze: Twój następny atak po użyciu umiejętności jest wzmocniony i zadaje dodatkowe obrażenia fizyczne równe 0 + {{ Item_Melee_Ranged_Split_B }} maks. zdrowia celu{{ Item_Cooldown }}. Jeśli celem jest bohater, leczysz się o 55% czystych obrażeń. {{ Item_Mythic_Passive }} 3% przebicia pancerza i 3% przebicia odporności na magię. Czaroostrze zada co najmniej 0 pkt. obrażeń jednostkom, ale nie więcej niż 0 pkt. obrażeń potworom. {{ Item_Melee_Ranged_Rules }}"
   },
   "226656": {
     "id": "226656",
@@ -366,7 +366,7 @@
     "namePl": "Wieczna Zmarzlina",
     "gold": 2500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/226656.png",
-    "plainDesc": "70 pkt. mocy umiejętności · 250 pkt. zdrowia · 600 pkt. many · 20 jedn. przyspieszenia umiejętności · UŻYCIE · (0 sek.) · Oblodzenie · Zadaje obrażenia w stożku, spowalniając trafionych wrogów. Wrogowie znajdujący się w centrum stożka zostają unieruchomieni ."
+    "plainDesc": "70 pkt. mocy umiejętności · 250 pkt. zdrowia · 600 pkt. many · 20 jedn. przyspieszenia umiejętności · UŻYCIE · Użycie — Oblodzenie: Zadaje obrażenia w stożku, spowalniając trafionych wrogów. Wrogowie znajdujący się w centrum stożka zostają unieruchomieni."
   },
   "226667": {
     "id": "226667",
@@ -375,7 +375,7 @@
     "namePl": "Świetlista Cnota",
     "gold": 2500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/226667.png",
-    "plainDesc": "350 pkt. zdrowia · 30 pkt. pancerza · 30 pkt. odporności na magię · 10 jedn. przyspieszenia umiejętności · Przewodnie Światło: · Po użyciu superumiejętności zyskujesz Transcendencję, zwiększając swoje maks. zdrowie o 12.5% na 9 sek. Podczas Transcendencji ty i"
+    "plainDesc": "350 pkt. zdrowia · 30 pkt. pancerza · 30 pkt. odporności na magię · 10 jedn. przyspieszenia umiejętności · Przewodnie Światło: Po użyciu superumiejętności zyskujesz Transcendencję, zwiększając swoje maks. zdrowie o 12.5% na 9 sek. Podczas Transcendencji ty i twoi sojusznicy znajdujący się w zasięgu 1200 jedn. leczycie się o 10% twojego maks. zdrowia przez czas trwania efektu (90). Mityczne bierne: Zapewnia wszystkim pozostałym legendarnym przedmiotom 75 pkt. zdrowia."
   },
   "226668": {
     "id": "226668",
@@ -384,7 +384,7 @@
     "namePl": "Ultra Hydra",
     "gold": 6000,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/226668.png",
-    "plainDesc": "200 pkt. obrażeń od ataku · 25 jedn. przyspieszenia umiejętności · 25 pkt. destrukcji · 1000 pkt. zdrowia · 15% wszechwampiryzmu · Ultra Hydra · (0 sek.) · Przy użyciu wzmacnia następny atak podstawowy, który zada obrażenia fizyczne wrogom wokół ciebie i wrogo"
+    "plainDesc": "200 pkt. obrażeń od ataku · 25 jedn. przyspieszenia umiejętności · 25 pkt. destrukcji · 1000 pkt. zdrowia · 15% wszechwampiryzmu · Ultra Hydra Przy użyciu wzmacnia następny atak podstawowy, który zada obrażenia fizyczne wrogom wokół ciebie i wrogom za celem.Ultra Hydra Przy użyciu wzmacnia następny atak podstawowy, który zada obrażenia fizyczne wrogom wokół ciebie i wrogom za celem."
   },
   "226671": {
     "id": "226671",
@@ -393,7 +393,7 @@
     "namePl": "Potęga Wichury",
     "gold": 2500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/226671.png",
-    "plainDesc": "50 pkt. obrażeń od ataku · 15% prędkości ataku · 20% szansy na trafienie krytyczne · 7% prędkości ruchu · Mityczne bierne: Zapewnia wszystkim pozostałym legendarnym przedmiotom 5 pkt. obrażeń od ataku. · Pocisk zadaje maksymalne obrażenia, gdy wróg ma mniej ni"
+    "plainDesc": "50 pkt. obrażeń od ataku · 15% prędkości ataku · 20% szansy na trafienie krytyczne · 7% prędkości ruchu · Mityczne bierne: Zapewnia wszystkim pozostałym legendarnym przedmiotom 5 pkt. obrażeń od ataku. Pocisk zadaje maksymalne obrażenia, gdy wróg ma mniej niż 25% zdrowia. Doskok Urwania Chmury nie pozwala na przekraczanie terenu. · Użycie —: Urwanie Chmury: Doskakujesz w wybranym kierunku, wystrzeliwując 3 pociski w stronę wroga o najniższym poziomie zdrowia w pobliżu miejsca docelowego. Zadaje obrażenia fizyczne, które zostają zwiększone przeciwko celom o niskim poziomie zdrowia."
   },
   "226691": {
     "id": "226691",
@@ -402,7 +402,7 @@
     "namePl": "Mroczne Ostrze Draktharru",
     "gold": 2500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/226691.png",
-    "plainDesc": "60 pkt. obrażeń od ataku · 22 pkt. destrukcji · 15 jedn. przyspieszenia umiejętności · Nocny Drapieżca: · Twoje umiejętności zadają maksymalnie do 16% dodatkowych obrażeń zależnie od brakującego zdrowia celu. Gdy zginie bohater, który otrzymał od ciebie obraże"
+    "plainDesc": "60 pkt. obrażeń od ataku · 22 pkt. destrukcji · 15 jedn. przyspieszenia umiejętności · Nocny Drapieżca: Twoje umiejętności zadają maksymalnie do 16% dodatkowych obrażeń zależnie od brakującego zdrowia celu. Gdy zginie bohater, który otrzymał od ciebie obrażenia w ciągu ostatnich 3 sek., jednostki niebędące budowlami nie mogą obrać cię za cel przez 1.5 sek. (30) do czasu podjęcia przez ciebie kolejnego działania. Mityczne bierne: Zapewnia wszystkim pozostałym legendarnym przedmiotom 5 jedn. przyspieszenia umiejętności i 5 jedn. prędkości ruchu."
   },
   "226693": {
     "id": "226693",
@@ -411,7 +411,7 @@
     "namePl": "Szpon Ciemnego Typa",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/226693.png",
-    "plainDesc": "55 pkt. obrażeń od ataku · 22 pkt. destrukcji · 15 jedn. przyspieszenia umiejętności · Piaskowe Machnięcie · Doskakujesz przez wybranego wroga, zadając mu dodatkowe obrażenia fizyczne równe procentowi jego maksymalnego zdrowia . Przez następne 3 sek. zadajesz "
+    "plainDesc": "55 pkt. obrażeń od ataku · 22 pkt. destrukcji · 15 jedn. przyspieszenia umiejętności · Użycie — Piaskowe Machnięcie: Doskakujesz przez wybranego wroga, zadając mu dodatkowe obrażenia fizyczne równe procentowi jego maksymalnego zdrowia. Przez następne 3 sek. zadajesz temu celowi więcej obrażeń."
   },
   "226697": {
     "id": "226697",
@@ -420,7 +420,7 @@
     "namePl": "Pycha",
     "gold": 2500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/226697.png",
-    "plainDesc": "50 pkt. obrażeń od ataku · 18 pkt. destrukcji · 10 jedn. przyspieszenia umiejętności · Eminencja · Gdy zginie bohater, który otrzymał od ciebie obrażenia w ciągu ostatnich 3 sek., zyskujesz 0 pkt. obrażeń od ataku do końca rundy lub do momentu śmierci. Obrażen"
+    "plainDesc": "50 pkt. obrażeń od ataku · 18 pkt. destrukcji · 10 jedn. przyspieszenia umiejętności · Biernie — Eminencja: Gdy zginie bohater, który otrzymał od ciebie obrażenia w ciągu ostatnich 3 sek., zyskujesz 0 pkt. obrażeń od ataku do końca rundy lub do momentu śmierci. Obrażenia od ataku przyznawane przez Eminencję na stałe wzrastają o 0 pkt. po każdej aktywacji tego efektu."
   },
   "226701": {
     "id": "226701",
@@ -429,7 +429,7 @@
     "namePl": "Okazja",
     "gold": 2500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/226701.png",
-    "plainDesc": "50 pkt. obrażeń od ataku · 15 pkt. destrukcji · Przygotowanie · Gdy pozostaniesz poza walką z bohaterami przez 8 sek., zyskujesz destrukcję . Destrukcja działa przez 3 sek. po zadaniu bohaterom obrażeń. · Ekstrakcja · Gdy bohater zginie w ciągu 3 sek. po zadan"
+    "plainDesc": "50 pkt. obrażeń od ataku · 15 pkt. destrukcji · Biernie — Przygotowanie: Gdy pozostaniesz poza walką z bohaterami przez 8 sek., zyskujesz destrukcję. Destrukcja działa przez 3 sek. po zadaniu bohaterom obrażeń. · Biernie — Ekstrakcja: Gdy bohater zginie w ciągu 3 sek. po zadaniu mu przez ciebie obrażeń, zyskujesz 200 jedn. zanikającej prędkości ruchu na 1.5 sek."
   },
   "228001": {
     "id": "228001",
@@ -438,7 +438,7 @@
     "namePl": "Łańcuchy Zguby",
     "gold": 2500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/228001.png",
-    "plainDesc": "650 pkt. zdrowia · 20 jedn. przyspieszenia umiejętności · Wendeta: · Otrzymujesz mniejsze obrażenia od swojego arcywroga. Twój arcywróg ma mniej nieustępliwości, gdy znajduje się w pobliżu ciebie. · Efekt użycia ma globalny zasięg. · „Przysięgła, że poświęci s"
+    "plainDesc": "650 pkt. zdrowia · 20 jedn. przyspieszenia umiejętności · Biernie — Wendeta: Otrzymujesz mniejsze obrażenia od swojego arcywroga. Twój arcywróg ma mniej nieustępliwości, gdy znajduje się w pobliżu ciebie. Efekt użycia ma globalny zasięg. · Użycie —: Przysięga: Wybierz arcywroga (90 sek.)."
   },
   "228002": {
     "id": "228002",
@@ -447,7 +447,7 @@
     "namePl": "Wiedźmi Kapelusz Woogleta",
     "gold": 6000,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/228002.png",
-    "plainDesc": "300 pkt. mocy umiejętności · 50 pkt. pancerza · 20 jedn. przyspieszenia umiejętności · Magiczne Dzieło: · Zwiększa twoją całkowitą moc umiejętności o 50% (0 pkt.) . · Zatrzymanie Czasu · Wchodzisz w stan inercji na 2.5 sek."
+    "plainDesc": "300 pkt. mocy umiejętności · 50 pkt. pancerza · 20 jedn. przyspieszenia umiejętności · Biernie — Magiczne Dzieło: Zwiększa twoją całkowitą moc umiejętności o 50% (0 pkt.). · Użycie — Zatrzymanie Czasu: Wchodzisz w stan inercji na 2.5 sek."
   },
   "228003": {
     "id": "228003",
@@ -456,7 +456,7 @@
     "namePl": "Ostrze Śmierci",
     "gold": 9000,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/228003.png",
-    "plainDesc": "150 pkt. obrażeń od ataku · 20% szansy na trafienie krytyczne · 45% obrażeń trafienia krytycznego · 20 pkt. destrukcji · Śmierć i Podatki: · Zadawanie obrażeń, które pozostawiają wrogich bohaterów z mniejszym poziomem zdrowia niż 7%, zabija ich. Zabójstwa boha"
+    "plainDesc": "150 pkt. obrażeń od ataku · 20% szansy na trafienie krytyczne · 45% obrażeń trafienia krytycznego · 20 pkt. destrukcji · Śmierć i Podatki: Zadawanie obrażeń, które pozostawiają wrogich bohaterów z mniejszym poziomem zdrowia niż 7%, zabija ich. Zabójstwa bohaterów zapewniają 250 szt. dodatkowego złota i leczą cię o 30% maksymalnego zdrowia celu."
   },
   "228004": {
     "id": "228004",
@@ -465,7 +465,7 @@
     "namePl": "Specjalistyczny Hełm",
     "gold": 6000,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/228004.png",
-    "plainDesc": "800 pkt. zdrowia · 50 pkt. pancerza · 100 pkt. odporności na magię · Wytrzymałość Dzieci Pustki: · Za każdą sekundę w walce z bohaterami zyskujesz ładunek zapewniający 2 pkt. pancerza i odporności na magię . Maksymalna liczba ładunków: 8. Po osiągnięciu maksym"
+    "plainDesc": "800 pkt. zdrowia · 50 pkt. pancerza · 100 pkt. odporności na magię · Wytrzymałość Dzieci Pustki: Za każdą sekundę w walce z bohaterami zyskujesz ładunek zapewniający 2 pkt. pancerza i odporności na magię. Maksymalna liczba ładunków: 8. Po osiągnięciu maksymalnej liczby ładunków przedmiot zostaje wzmocniony, natychmiast czerpiąc zdrowie od pobliskich wrogów, zadając im obrażenia magiczne i lecząc cię o taką samą wartość, oraz zwiększa twój dodatkowy pancerz i odporność na magię o 20% do końca walki. Czerpanie powtarza się co 4 sek. dopóki pozostajesz w walce.Pochłonięcie: Otrzymanie obrażeń magicznych od wrogiego bohatera zapewnia ładunek Niewzruszenia (maks. 8) na 7 sek. Wrogie efekty unieruchamiające zapewniają następującą liczbę dodatkowych ładunków: 2.Rozproszenie: Mając następującą liczbę ładunków: 8 Niewzruszenia, zyskujesz 50 pkt. odporności na magię i 14% prędkości ruchu. Jedno zaklęcie może dodać nowy ładunek Niewzruszenia co 1 sek."
   },
   "228005": {
     "id": "228005",
@@ -474,7 +474,7 @@
     "namePl": "Obsydianowy Tasak",
     "gold": 3000,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/228005.png",
-    "plainDesc": "70 pkt. obrażeń od ataku · 700 pkt. zdrowia · 40 jedn. przyspieszenia umiejętności · Drążenie · Zadawanie obrażeń fizycznych bohaterom zmniejsza pancerz celu o 6% na 6 sek. (kumuluje się 5 razy). · Ferwor · Zadawanie obrażeń fizycznych zapewnia 0 jedn. prędkoś"
+    "plainDesc": "70 pkt. obrażeń od ataku · 700 pkt. zdrowia · 40 jedn. przyspieszenia umiejętności · Biernie — Drążenie: Zadawanie obrażeń fizycznych bohaterom zmniejsza pancerz celu o 6% na 6 sek. (kumuluje się 5 razy). · Biernie — Ferwor: Zadawanie obrażeń fizycznych zapewnia 0 jedn. prędkości ruchu na 2 sek."
   },
   "228006": {
     "id": "228006",
@@ -483,7 +483,7 @@
     "namePl": "Krwawe Ostrze",
     "gold": 3000,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/228006.png",
-    "plainDesc": "130 pkt. obrażeń od ataku · 40% prędkości ataku · 15 jedn. przyspieszenia umiejętności · 30% kradzieży życia · Rozpłatanie · Ataki zadają obrażenia fizyczne pobliskim wrogom. Krwiożerczy Półksiężyc · Zadaje obrażenia fizyczne wrogom dookoła ciebie. · Twoja kra"
+    "plainDesc": "130 pkt. obrażeń od ataku · 40% prędkości ataku · 15 jedn. przyspieszenia umiejętności · 30% kradzieży życia · Biernie — Rozpłatanie: Ataki zadają obrażenia fizyczne pobliskim wrogom.Krwiożerczy Półksiężyc Zadaje obrażenia fizyczne wrogom dookoła ciebie. Twoja kradzież życia ma zastosowanie dla tych obrażeń."
   },
   "228008": {
     "id": "228008",
@@ -510,7 +510,7 @@
     "namePl": "Szpony z Ciemnostali",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443054.png",
-    "plainDesc": "50% prędkości ataku · 55 pkt. pancerza · 5% prędkości ruchu · Szrama · Ataki nakładają obrażenia nieuchronne przy trafieniu."
+    "plainDesc": "50% prędkości ataku · 55 pkt. pancerza · 5% prędkości ruchu · Biernie — Szrama: Ataki nakładają obrażenia nieuchronne przy trafieniu."
   },
   "443055": {
     "id": "443055",
@@ -519,7 +519,7 @@
     "namePl": "Zagrzmienie",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443055.png",
-    "plainDesc": "55 pkt. obrażeń od ataku · 45% prędkości ataku · 15% prędkości ruchu · Biegunowość · Przy ataku, jeśli cel jest inny niż cel, który otrzymał twój poprzedni Naładowany atak , przygotuj Naładowanie. · Dynamo · Naładowane ataki zadają dodatkowe obrażenia magiczne"
+    "plainDesc": "55 pkt. obrażeń od ataku · 45% prędkości ataku · 15% prędkości ruchu · Biernie — Biegunowość: Przy ataku, jeśli cel jest inny niż cel, który otrzymał twój poprzedni Naładowany atak, przygotuj Naładowanie. · Biernie — Dynamo: Naładowane ataki zadają dodatkowe obrażenia magiczne zależne od bieżącego zdrowia celu."
   },
   "443056": {
     "id": "443056",
@@ -528,7 +528,7 @@
     "namePl": "Korona Demonicznego Króla",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443056.png",
-    "plainDesc": "Supremacja · Zwiększa twoje zdrowie , pancerz , odporność na magię , obrażenia od ataku , moc umiejętności i prędkość ataku o %. Wartość wzrasta o 0% za każdą wygraną rundę oraz o -3% za każdą przegraną rundę, licząc od momentu zakupienia tego przedmiotu."
+    "plainDesc": "Biernie — Supremacja: Zwiększa twoje zdrowie, pancerz, odporność na magię, obrażenia od ataku, moc umiejętności i prędkość ataku o %. Wartość wzrasta o 0% za każdą wygraną rundę oraz o -3% za każdą przegraną rundę, licząc od momentu zakupienia tego przedmiotu."
   },
   "443058": {
     "id": "443058",
@@ -537,7 +537,7 @@
     "namePl": "Tarcza Płynnego Kamienia",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443058.png",
-    "plainDesc": "300 pkt. zdrowia · 100 pkt. pancerza · Niewzruszoność Ziemi · Zwiększa twój pancerz o 20%. Zyskujesz szansę na zablokowanie zależną od twojego pancerza."
+    "plainDesc": "300 pkt. zdrowia · 100 pkt. pancerza · Biernie — Niewzruszoność Ziemi: Zwiększa twój pancerz o 20%. Zyskujesz szansę na zablokowanie zależną od twojego pancerza."
   },
   "443059": {
     "id": "443059",
@@ -546,7 +546,7 @@
     "namePl": "Peleryna Gwieździstej Nocy",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443059.png",
-    "plainDesc": "300 pkt. zdrowia · 100 pkt. odporności na magię · Bezkresność Gwiazd · Zwiększa twoją odporność na magię o 20%. Zmniejsza wszystkie obrażenia pochodzące ze źródeł innych niż ataki podstawowe o pewną wartość procentową. Wartość skaluje się z twoją odpornością n"
+    "plainDesc": "300 pkt. zdrowia · 100 pkt. odporności na magię · Biernie — Bezkresność Gwiazd: Zwiększa twoją odporność na magię o 20%. Zmniejsza wszystkie obrażenia pochodzące ze źródeł innych niż ataki podstawowe o pewną wartość procentową. Wartość skaluje się z twoją odpornością na magię, do maks. 50%."
   },
   "443060": {
     "id": "443060",
@@ -555,7 +555,7 @@
     "namePl": "Boski Miecz",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443060.png",
-    "plainDesc": "110 pkt. siły adaptacyjnej · 50% szansy na trafienie krytyczne · Obdarcie ze Skóry · Każde trafienie krytyczne zadaje losowe dodatkowe obrażenia trafienia krytycznego , które skalują się do 50% twojej szansy na trafienie krytyczne."
+    "plainDesc": "110 pkt. siły adaptacyjnej · 50% szansy na trafienie krytyczne · Biernie — Obdarcie ze Skóry: Każde trafienie krytyczne zadaje losowe dodatkowe obrażenia trafienia krytycznego, które skalują się do 50% twojej szansy na trafienie krytyczne."
   },
   "443061": {
     "id": "443061",
@@ -564,7 +564,7 @@
     "namePl": "Siła Entropii",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443061.png",
-    "plainDesc": "900 pkt. zdrowia · 30 jedn. przyspieszenia umiejętności · 25% szansy na trafienie krytyczne · Atrofia · Gdy unieruchamiasz cel, wykonujesz rzut na szansę na trafienie krytyczne , aby wydłużyć czas działania efektu o 0.25 + 33% sek."
+    "plainDesc": "900 pkt. zdrowia · 30 jedn. przyspieszenia umiejętności · 25% szansy na trafienie krytyczne · Biernie — Atrofia: Gdy unieruchamiasz cel, wykonujesz rzut na szansę na trafienie krytyczne, aby wydłużyć czas działania efektu o 0.25 + 33% sek."
   },
   "443062": {
     "id": "443062",
@@ -573,7 +573,7 @@
     "namePl": "Krwisty Prezent",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443062.png",
-    "plainDesc": "80 pkt. mocy umiejętności · 20 jedn. przyspieszenia umiejętności · 15% siły leczenia i tarcz · Patronat · Przechowuje 15% całkowitych obrażeń zadanych wrogom. Za każdym razem, gdy wartość ta przekroczy 333, jest ona zużywana, aby uleczyć ciebie i twojego najbl"
+    "plainDesc": "80 pkt. mocy umiejętności · 20 jedn. przyspieszenia umiejętności · 15% siły leczenia i tarcz · Biernie — Patronat: Przechowuje 15% całkowitych obrażeń zadanych wrogom. Za każdym razem, gdy wartość ta przekroczy 333, jest ona zużywana, aby uleczyć ciebie i twojego najbliższego sojusznika o tę wartość."
   },
   "443063": {
     "id": "443063",
@@ -582,7 +582,7 @@
     "namePl": "Cud Eleisy",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443063.png",
-    "plainDesc": "50 pkt. pancerza · 50 pkt. odporności na magię · 25 jedn. przyspieszenia umiejętności · Zahartowana Żywotność · Zyskujesz +2.5% siły leczenia i tarcz za każde 100 pkt. brakującego zdrowia , maksymalnie 60%."
+    "plainDesc": "50 pkt. pancerza · 50 pkt. odporności na magię · 25 jedn. przyspieszenia umiejętności · Biernie — Zahartowana Żywotność: Zyskujesz +2.5% siły leczenia i tarcz za każde 100 pkt. brakującego zdrowia, maksymalnie 60%."
   },
   "443064": {
     "id": "443064",
@@ -591,7 +591,7 @@
     "namePl": "Talizman Wstąpienia",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443064.png",
-    "plainDesc": "? Obrażenia od ataku · ? Prędkość ataku · ? Szansa na trafienie krytyczne · ? Obrażenia trafienia krytycznego · ? Moc umiejętności · ? Przyspieszenie umiejętności · ? Zdrowie · ?% Podstawowa regeneracja zdrowia · ? Mana · ?% Podstawowa regeneracja many · ? Pan"
+    "plainDesc": "? Obrażenia od ataku? Prędkość ataku? Szansa na trafienie krytyczne? Obrażenia trafienia krytycznego? Moc umiejętności? Przyspieszenie umiejętności? Zdrowie?% Podstawowa regeneracja zdrowia? Mana?% Podstawowa regeneracja many? Pancerz? Odporność na magię? ||?% Destrukcja i przebicie pancerza? ||?% Przebicie odporności na magię?% Kradzież życia?% Wszechwampiryzm? ||?% Prędkość ruchu?% Siła leczenia i tarcz · UŻYCIE: Na Zakładkę Wymień statystyki Talizmanu Wstąpienia. Z każdą wymianą statystyki stają się silniejsze. Dwa razy na rundę (trzy razy w przypadku posiadania Genialnego Wynalazcy)."
   },
   "443069": {
     "id": "443069",
@@ -600,7 +600,7 @@
     "namePl": "Ścięgnopruj",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443069.png",
-    "plainDesc": "45 pkt. obrażeń od ataku · 40% prędkości ataku · 25% szansy na trafienie krytyczne · Przeczesanie · Przy trafieniu krytycznym: Nakłada krwawienie, które zadaje 25% zadanych obrażeń + 0 pkt. obrażeń fizycznych przy trafieniu w ciągu 2 sek. Efekt może się kumulo"
+    "plainDesc": "45 pkt. obrażeń od ataku · 40% prędkości ataku · 25% szansy na trafienie krytyczne · Biernie — Przeczesanie: Przy trafieniu krytycznym:Nakłada krwawienie, które zadaje 25% zadanych obrażeń + 0 pkt. obrażeń fizycznych przy trafieniu w ciągu 2 sek. Efekt może się kumulować dowolną liczbę razy.Nakłada 7% spowolnienia na 2 sek. Efekt kumuluje się do 35%."
   },
   "443079": {
     "id": "443079",
@@ -609,7 +609,7 @@
     "namePl": "Turbochemiczny Pojemnik",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443079.png",
-    "plainDesc": "600 pkt. zdrowia · 80 pkt. siły adaptacyjnej · Zignoruj następne unieruchomienie , upuszczając w pobliżu pojemnik z chemikaliami (czas odnowienia: 0 sek.). Podniesienie kanistra skraca czas odnowienia o 15 sek. i przywraca 16% maks. zdrowia . Wrogowie, którzy "
+    "plainDesc": "600 pkt. zdrowia · 80 pkt. siły adaptacyjnej · Zignoruj następne unieruchomienie, upuszczając w pobliżu pojemnik z chemikaliami (czas odnowienia: 0 sek.). Podniesienie kanistra skraca czas odnowienia o 15 sek. i przywraca 16% maks. zdrowia. Wrogowie, którzy nadepną na kanister, niszczą go."
   },
   "443080": {
     "id": "443080",
@@ -618,7 +618,7 @@
     "namePl": "Bliźniacza Maska",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443080.png",
-    "plainDesc": "Jednomyślność · Zyskujesz określony procent zdrowia , pancerza , odporności na magię , obrażeń od ataku , mocy umiejętności , prędkości ataku i przyspieszenia umiejętności swojego współgracza. Efekt znacząco wzrasta, jeśli współgracz również posiada Bliźniaczą"
+    "plainDesc": "Biernie — Jednomyślność: Zyskujesz określony procent zdrowia, pancerza, odporności na magię, obrażeń od ataku, mocy umiejętności, prędkości ataku i przyspieszenia umiejętności swojego współgracza. Efekt znacząco wzrasta, jeśli współgracz również posiada Bliźniaczą Maskę i żyje."
   },
   "443081": {
     "id": "443081",
@@ -627,7 +627,7 @@
     "namePl": "Hexpiorunujący Towarzysz",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443081.png",
-    "plainDesc": "70 pkt. obrażeń od ataku · 50% prędkości ataku · 6% prędkości ruchu · Ogień Osłonowy · Co 10 sek. automatycznie wystrzeliwuje pocisk w kierunku pobliskiego celu, zadając 0 pkt. obrażeń fizycznych i nakładając efekty przy trafieniu . · Naładowanie · Poruszanie "
+    "plainDesc": "70 pkt. obrażeń od ataku · 50% prędkości ataku · 6% prędkości ruchu · Biernie — Ogień Osłonowy: Co 10 sek. automatycznie wystrzeliwuje pocisk w kierunku pobliskiego celu, zadając 0 pkt. obrażeń fizycznych i nakładając efekty przy trafieniu. · Biernie — Naładowanie: Poruszanie się i trafianie atakami generuje naładowany atak. · Biernie — Rozładowanie: Twoje naładowane ataki aktywują efekty automatycznego użycia."
   },
   "443083": {
     "id": "443083",
@@ -636,7 +636,7 @@
     "namePl": "Plemienna Zbroja",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443083.png",
-    "plainDesc": "1100 pkt. zdrowia · 4% prędkości ruchu · Serce Plemienia · Wymaga 1350 pkt. dodatkowego zdrowia . · Przywraca 0 pkt. zdrowia co sekundę. Jeśli przez 4 sek. nie zadano ci obrażeń, odzyskujesz dodatkowo 0 pkt. zdrowia co sekundę."
+    "plainDesc": "1100 pkt. zdrowia · 4% prędkości ruchu · Biernie — Serce Plemienia: Wymaga 1350 pkt. dodatkowego zdrowia. Przywraca 0 pkt. zdrowia co sekundę. Jeśli przez 4 sek. nie zadano ci obrażeń, odzyskujesz dodatkowo 0 pkt. zdrowia co sekundę."
   },
   "443090": {
     "id": "443090",
@@ -645,7 +645,7 @@
     "namePl": "Zapłata Żniwiarza",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443090.png",
-    "plainDesc": "40 pkt. siły adaptacyjnej · 50% prędkości ataku · 5% prędkości ruchu · Wysiew · Zwiększa twoją prędkość ataku ze wszystkich źródeł o 15%. · Skoszenie · przy trafieniu zadaje obrażenia nieuchronne zależne od maksymalnego zdrowia i do końca rundy zmniejsza maksy"
+    "plainDesc": "40 pkt. siły adaptacyjnej · 50% prędkości ataku · 5% prędkości ruchu · Biernie — Wysiew: Zwiększa twoją prędkość ataku ze wszystkich źródeł o 15%. · Biernie — Skoszenie: przy trafieniu zadaje obrażenia nieuchronne zależne od maksymalnego zdrowia i do końca rundy zmniejsza maksymalne zdrowie celu o wartość zadanych obrażeń. Następujące po sobie trafienia w tego samego wroga zwiększają tę wartość o 0.1%."
   },
   "443193": {
     "id": "443193",
@@ -654,7 +654,7 @@
     "namePl": "Kamienna Płyta Gargulca",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/443193.png",
-    "plainDesc": "65 pkt. pancerza · 65 pkt. odporności na magię · 15 jedn. przyspieszenia umiejętności · 10% prędkości ruchu · Użycie — · Niezłomność: · Zyskujesz zanikającą tarczę i zwiększasz swój rozmiar."
+    "plainDesc": "65 pkt. pancerza · 65 pkt. odporności na magię · 15 jedn. przyspieszenia umiejętności · 10% prędkości ruchu · Użycie —: Niezłomność: Zyskujesz zanikającą tarczę i zwiększasz swój rozmiar."
   },
   "444636": {
     "id": "444636",
@@ -663,7 +663,7 @@
     "namePl": "Nocny Żniwiarz",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/444636.png",
-    "plainDesc": "90 pkt. mocy umiejętności · 300 pkt. zdrowia · 25 jedn. przyspieszenia umiejętności · Rozerwanie Duszy · (0 sek.) na bohatera · Zadanie bohaterowi obrażeń atakami lub umiejętnościami zadaje dodatkowo 0 pkt. obrażeń magicznych i zapewnia ci 60% prędkości ruchu "
+    "plainDesc": "90 pkt. mocy umiejętności · 300 pkt. zdrowia · 25 jedn. przyspieszenia umiejętności · Biernie — Rozerwanie Duszy: na bohatera Zadanie bohaterowi obrażeń atakami lub umiejętnościami zadaje dodatkowo 0 pkt. obrażeń magicznych i zapewnia ci 60% prędkości ruchu na 1 sek. Zadanie obrażeń nowemu bohaterowi wydłuży czas działania premii do prędkości ruchu."
   },
   "444637": {
     "id": "444637",
@@ -672,7 +672,7 @@
     "namePl": "Demoniczny Uścisk",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/444637.png",
-    "plainDesc": "80 pkt. mocy umiejętności · 700 pkt. zdrowia · Złowrogi Pakt · Zyskujesz +1.5% mocy umiejętności i 1.5% prędkości ruchu za każde 100 pkt. brakującego zdrowia , maks. 45%."
+    "plainDesc": "80 pkt. mocy umiejętności · 700 pkt. zdrowia · Biernie — Złowrogi Pakt: Zyskujesz +1.5% mocy umiejętności i 1.5% prędkości ruchu za każde 100 pkt. brakującego zdrowia, maks. 45%."
   },
   "444644": {
     "id": "444644",
@@ -681,7 +681,7 @@
     "namePl": "Korona Roztrzaskanej Królowej",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/444644.png",
-    "plainDesc": "85 pkt. mocy umiejętności · 350 pkt. zdrowia · 600 pkt. many · 25 jedn. przyspieszenia umiejętności · Osłona · Masz Osłonę , która zmniejsza obrażenia otrzymywane od bohaterów o 90%. Osłona utrzymuje się przez 1.25 sek. po otrzymaniu obrażeń od bohaterów. (0 s"
+    "plainDesc": "85 pkt. mocy umiejętności · 350 pkt. zdrowia · 600 pkt. many · 25 jedn. przyspieszenia umiejętności · Biernie — Osłona: Masz Osłonę, która zmniejsza obrażenia otrzymywane od bohaterów o 90%. Osłona utrzymuje się przez 1.25 sek. po otrzymaniu obrażeń od bohaterów. . Otrzymanie obrażeń od bohaterów resetuje czas odnowienia tego przedmiotu."
   },
   "446632": {
     "id": "446632",
@@ -690,7 +690,7 @@
     "namePl": "Boski Łamacz",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/446632.png",
-    "plainDesc": "55 pkt. obrażeń od ataku · 350 pkt. zdrowia · 20 jedn. przyspieszenia umiejętności · Czaroostrze · Twój następny atak po użyciu umiejętności jest wzmocniony i zadaje dodatkowe obrażenia. Jeśli cel jest bohaterem, uleczysz się ."
+    "plainDesc": "55 pkt. obrażeń od ataku · 350 pkt. zdrowia · 20 jedn. przyspieszenia umiejętności · Biernie — Czaroostrze: Twój następny atak po użyciu umiejętności jest wzmocniony i zadaje dodatkowe obrażenia. Jeśli cel jest bohaterem, uleczysz się."
   },
   "446656": {
     "id": "446656",
@@ -699,7 +699,7 @@
     "namePl": "Wieczna Zmarzlina",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/446656.png",
-    "plainDesc": "100 pkt. mocy umiejętności · 250 pkt. zdrowia · 600 pkt. many · 25 jedn. przyspieszenia umiejętności · UŻYCIE · (0 sek.) · Oblodzenie · Zadaje obrażenia w stożku, spowalniając trafionych wrogów. Wrogowie znajdujący się w centrum stożka zostają unieruchomieni ."
+    "plainDesc": "100 pkt. mocy umiejętności · 250 pkt. zdrowia · 600 pkt. many · 25 jedn. przyspieszenia umiejętności · UŻYCIE · Użycie — Oblodzenie: Zadaje obrażenia w stożku, spowalniając trafionych wrogów. Wrogowie znajdujący się w centrum stożka zostają unieruchomieni."
   },
   "446667": {
     "id": "446667",
@@ -708,7 +708,7 @@
     "namePl": "Świetlista Cnota",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/446667.png",
-    "plainDesc": "400 pkt. zdrowia · 35 pkt. pancerza · 35 pkt. odporności na magię · 12% siły leczenia i tarcz · Osąd · Zyskujesz 30 jedn. przyspieszenia superumiejętności. · Przewodnie Światło · Po użyciu superumiejętności zyskujesz Transcendencję , zwiększając swoje maksymal"
+    "plainDesc": "400 pkt. zdrowia · 35 pkt. pancerza · 35 pkt. odporności na magię · 12% siły leczenia i tarcz · Biernie — Osąd: Zyskujesz 30 jedn. przyspieszenia superumiejętności. · Biernie — Przewodnie Światło: Po użyciu superumiejętności zyskujesz Transcendencję, zwiększając swoje maksymalne zdrowie o 0 pkt. na 9 sek. Podczas trwania Transcendencji ty i twoi sojusznicy znajdujący się w zasięgu 5000 jedn. leczycie się o 0 pkt. () ."
   },
   "446671": {
     "id": "446671",
@@ -717,7 +717,7 @@
     "namePl": "Potęga Wichury",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/446671.png",
-    "plainDesc": "65 pkt. obrażeń od ataku · 30% prędkości ataku · 25% szansy na trafienie krytyczne · 6% prędkości ruchu · Urwanie Chmury II · Doskakujesz w wybranym kierunku nad przeszkodami terenowymi, wystrzeliwując 3 pociski w stronę wroga o najniższym poziomie zdrowia w p"
+    "plainDesc": "65 pkt. obrażeń od ataku · 30% prędkości ataku · 25% szansy na trafienie krytyczne · 6% prędkości ruchu · Użycie — Urwanie Chmury II: Doskakujesz w wybranym kierunku nad przeszkodami terenowymi, wystrzeliwując 3 pociski w stronę wroga o najniższym poziomie zdrowia w pobliżu miejsca docelowego. Zadaje obrażenia fizyczne, które zostają zwiększone przeciwko celom o niskim poziomie zdrowia."
   },
   "446691": {
     "id": "446691",
@@ -726,7 +726,7 @@
     "namePl": "Mroczne Ostrze Draktharru",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/446691.png",
-    "plainDesc": "50 pkt. obrażeń od ataku · 20 pkt. destrukcji · 20 jedn. przyspieszenia umiejętności · Nocny Drapieżca · Twoje umiejętności zadają dodatkową wartość procentową obrażeń zależną od brakującego zdrowia celu. Gdy zginie bohater, który otrzymał od ciebie obrażenia "
+    "plainDesc": "50 pkt. obrażeń od ataku · 20 pkt. destrukcji · 20 jedn. przyspieszenia umiejętności · Biernie — Nocny Drapieżca: Twoje umiejętności zadają dodatkową wartość procentową obrażeń zależną od brakującego zdrowia celu. Gdy zginie bohater, który otrzymał od ciebie obrażenia w ciągu ostatnich 3 sek., jednostki niebędące budowlami nie mogą obrać cię za cel przez 1,5 sek. ."
   },
   "446693": {
     "id": "446693",
@@ -735,7 +735,7 @@
     "namePl": "Szpon Ciemnego Typa",
     "gold": 1000,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/446693.png",
-    "plainDesc": "60 pkt. obrażeń od ataku · 20 pkt. destrukcji · 20 jedn. przyspieszenia umiejętności · Piaskowe Machnięcie · Doskakujesz przez wybranego wroga, zadając mu dodatkowe obrażenia fizyczne równe procentowi jego maksymalnego zdrowia . Przez następne 3 sek. zadajesz "
+    "plainDesc": "60 pkt. obrażeń od ataku · 20 pkt. destrukcji · 20 jedn. przyspieszenia umiejętności · Użycie — Piaskowe Machnięcie: Doskakujesz przez wybranego wroga, zadając mu dodatkowe obrażenia fizyczne równe procentowi jego maksymalnego zdrowia. Przez następne 3 sek. zadajesz temu celowi więcej obrażeń."
   },
   "447100": {
     "id": "447100",
@@ -744,7 +744,7 @@
     "namePl": "Ostrze Mirażu",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447100.png",
-    "plainDesc": "65 pkt. siły adaptacyjnej · 60% prędkości ataku · 6% prędkości ruchu · Rozmycie · przy trafieniu skraca pozostały czas odnowienia umiejętności z doskokiem i mignięciem o 15% (do 5% w przypadku superumiejętności)."
+    "plainDesc": "65 pkt. siły adaptacyjnej · 60% prędkości ataku · 6% prędkości ruchu · Biernie — Rozmycie: przy trafieniu skraca pozostały czas odnowienia umiejętności z doskokiem i mignięciem o 15% (do 5% w przypadku superumiejętności)."
   },
   "447101": {
     "id": "447101",
@@ -753,7 +753,7 @@
     "namePl": "Ostrze Hazardzisty",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447101.png",
-    "plainDesc": "70% prędkości ataku · 40 jedn. przyspieszenia umiejętności · 8% prędkości ruchu · Kasa na Koncie · Twoje ataki i umiejętności przy każdym trafieniu wroga mają 12% szansy na zachowanie od 30 do 245 szt. złota . Po wygranej rundzie złoto jest wypłacane. Po przeg"
+    "plainDesc": "70% prędkości ataku · 40 jedn. przyspieszenia umiejętności · 8% prędkości ruchu · Biernie — Kasa na Koncie: Twoje ataki i umiejętności przy każdym trafieniu wroga mają 12% szansy na zachowanie od 30 do 245 szt. złota. Po wygranej rundzie złoto jest wypłacane. Po przegranej rundzie tracisz 25% zgromadzonej sumy."
   },
   "447102": {
     "id": "447102",
@@ -762,7 +762,7 @@
     "namePl": "Rozłam Rzeczywistości",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447102.png",
-    "plainDesc": "80 pkt. mocy umiejętności · 40% prędkości ataku · 300 pkt. zdrowia · Zz'Rot · (0 sek.) · Przy ataku lub zadaniu wrogowi obrażeń za pomocą umiejętności przywołuje następującą liczbę Czerwi Pustki: 8, które atakują cel. Czerwie Pustki zadają 0 pkt. obrażeń magic"
+    "plainDesc": "80 pkt. mocy umiejętności · 40% prędkości ataku · 300 pkt. zdrowia · Biernie — Zz'Rot: Przy ataku lub zadaniu wrogowi obrażeń za pomocą umiejętności przywołuje następującą liczbę Czerwi Pustki: 8, które atakują cel. Czerwie Pustki zadają 0 pkt. obrażeń magicznych i żyją maksymalnie 3 sek. Po śmierci przywołujesz następująca liczbę Czerwi Pustki: 6."
   },
   "447103": {
     "id": "447103",
@@ -771,7 +771,7 @@
     "namePl": "Hełm Hemomanty",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447103.png",
-    "plainDesc": "70 pkt. obrażeń od ataku · 30 jedn. przyspieszenia umiejętności · 15% wszechwampiryzmu · Szkarłatny Hołd · Próg 30% kradzieży życia / wszechwampiryzmu : Zyskujesz 500 pkt. maksymalnego zdrowia . Czerpiesz 10% wszystkich obrażeń otrzymywanych przez pobliskich w"
+    "plainDesc": "70 pkt. obrażeń od ataku · 30 jedn. przyspieszenia umiejętności · 15% wszechwampiryzmu · Biernie — Szkarłatny Hołd: Próg 30% kradzieży życia / wszechwampiryzmu: Zyskujesz 500 pkt. maksymalnego zdrowia. Czerpiesz 10% wszystkich obrażeń otrzymywanych przez pobliskich wrogów."
   },
   "447104": {
     "id": "447104",
@@ -780,7 +780,7 @@
     "namePl": "Wzmacniający Medalion",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447104.png",
-    "plainDesc": "70 pkt. mocy umiejętności · 20 jedn. przyspieszenia umiejętności · 200 pkt. zdrowia · Napełnienie Duszy · Każda umiejętność użyta w obrębie 800 jedn. zapewnia ładunek. · Przy 30 ładunkach zyskujesz tarczę o wytrzymałości 0 pkt. , 0 pkt. mocy umiejętności i 0 j"
+    "plainDesc": "70 pkt. mocy umiejętności · 20 jedn. przyspieszenia umiejętności · 200 pkt. zdrowia · Biernie — Napełnienie Duszy: Każda umiejętność użyta w obrębie 800 jedn. zapewnia ładunek. Przy 30 ładunkach zyskujesz tarczę o wytrzymałości 0 pkt., 0 pkt. mocy umiejętności i 0 jedn. prędkości ruchu do końca rundy."
   },
   "447105": {
     "id": "447105",
@@ -789,7 +789,7 @@
     "namePl": "Empirejska Obietnica",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447105.png",
-    "plainDesc": "70 pkt. mocy umiejętności · 18% siły leczenia i tarcz · 30 jedn. przyspieszenia umiejętności · 125% podstawowej regeneracji many · UŻYCIE · (0 sek.) · Czujność · Teleportujesz się do sojusznika i przyznajesz mu tarczę o wytrzymałości 0 pkt. na 5 sek. przy lądo"
+    "plainDesc": "70 pkt. mocy umiejętności · 18% siły leczenia i tarcz · 30 jedn. przyspieszenia umiejętności · 125% podstawowej regeneracji many · UŻYCIE: · Użycie — Czujność: Teleportujesz się do sojusznika i przyznajesz mu tarczę o wytrzymałości 0 pkt. na 5 sek. przy lądowaniu. Można użyć, gdy sojusznik jest powalony."
   },
   "447106": {
     "id": "447106",
@@ -798,7 +798,7 @@
     "namePl": "Smocze Serce",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447106.png",
-    "plainDesc": "Wewnętrzny Płomień · Zwiększa twoje zdrowie , pancerz , odporność na magię , obrażenia od ataku , moc umiejętności , prędkość ataku i przyspieszenie umiejętności o 4% za każdą posiadaną Duszę Smoka. · Co 2 rundy zyskujesz Duszę Smoka. · Jeśli posiadasz już dus"
+    "plainDesc": "Biernie — Wewnętrzny Płomień: Zwiększa twoje zdrowie, pancerz, odporność na magię, obrażenia od ataku, moc umiejętności, prędkość ataku i przyspieszenie umiejętności o 4% za każdą posiadaną Duszę Smoka. Co 2 rundy zyskujesz Duszę Smoka. Jeśli posiadasz już duszę każdego żywiołu, w twoim wnętrzu budzi się pradawna moc… W przypadku zakupienia po rundzie 5. natychmiast zyskujesz 1 Duszę plus 1 Duszę za każde 2 rundy liczone po rundzie 5."
   },
   "447107": {
     "id": "447107",
@@ -816,7 +816,7 @@
     "namePl": "Strugacz Run",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447108.png",
-    "plainDesc": "80 pkt. mocy umiejętności · 20 jedn. przyspieszenia umiejętności · 4% prędkości ruchu · Helisa · Poruszanie się, atakowanie i zadawanie obrażeń za pomocą umiejętności zapewnia następującą liczbę ładunków naładowania: 30 i aktywuje naładowane działania , jeśli "
+    "plainDesc": "80 pkt. mocy umiejętności · 20 jedn. przyspieszenia umiejętności · 4% prędkości ruchu · Biernie — Helisa: Poruszanie się, atakowanie i zadawanie obrażeń za pomocą umiejętności zapewnia następującą liczbę ładunków naładowania: 30 i aktywuje naładowane działania, jeśli są one gotowe. · Biernie — Spirala: Przy naładowanym działaniu zyskujesz ładunek Runy do końca rundy. Następnie wystrzeliwujesz w cel pocisk za każdy ładunek Runy, zadając 0 pkt. obrażeń magicznych."
   },
   "447109": {
     "id": "447109",
@@ -825,7 +825,7 @@
     "namePl": "Okrucieństwo",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447109.png",
-    "plainDesc": "80 pkt. mocy umiejętności · 30 pkt. pancerza · 30 pkt. odporności na magię · Podziwiaj Ich Upadek · Przy unieruchomieniu lub uziemieniu wrogiego bohatera przywołujesz nad nim kometę. Kometa ląduje po 1 sek., zadając dodatkowo 0 pkt. obrażeń magicznych na danym"
+    "plainDesc": "80 pkt. mocy umiejętności · 30 pkt. pancerza · 30 pkt. odporności na magię · Biernie — Podziwiaj Ich Upadek: Przy unieruchomieniu lub uziemieniu wrogiego bohatera przywołujesz nad nim kometę. Kometa ląduje po 1 sek., zadając dodatkowo 0 pkt. obrażeń magicznych na danym obszarze. Czas odnowienia tego efektu wynosi 6 sek. dla każdego użytego zaklęcia."
   },
   "447110": {
     "id": "447110",
@@ -834,7 +834,7 @@
     "namePl": "Księżycowe Czaroostrze",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447110.png",
-    "plainDesc": "85 pkt. mocy umiejętności · 400 pkt. zdrowia · 30% nieustępliwości · Bezwzględność · : Użycie umiejętności resetuje czas ataku podstawowego i przyznaje ci 90% prędkości ataku na kolejne ataki (3). · Gdy atakujesz, skróć czasy odnowienia swoich umiejętności, kt"
+    "plainDesc": "85 pkt. mocy umiejętności · 400 pkt. zdrowia · 30% nieustępliwości · Biernie — Bezwzględność: Użycie umiejętności resetuje czas ataku podstawowego i przyznaje ci 90% prędkości ataku na kolejne ataki (3). Gdy atakujesz, skróć czasy odnowienia swoich umiejętności, które nie są doskokami ani mignięciami, o 0.3 sek."
   },
   "447111": {
     "id": "447111",
@@ -843,7 +843,7 @@
     "namePl": "Krwawa Kolczuga Władcy",
     "gold": 2500,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447111.png",
-    "plainDesc": "40 pkt. obrażeń od ataku · 400 pkt. zdrowia · Tyrania · Zyskujesz 0 pkt. obrażeń od ataku , co równa się 3% dodatkowego zdrowia . · Odkupienie · Zyskujesz do 17.5% zwiększonych obrażeń od ataku w zależności od procenta brakującego zdrowia."
+    "plainDesc": "40 pkt. obrażeń od ataku · 400 pkt. zdrowia · Biernie — Tyrania: Zyskujesz dodatkowe obrażenia od ataku równe 3% dodatkowego zdrowia. · Biernie — Odkupienie: Zyskujesz do 17.5% zwiększonych obrażeń od ataku w zależności od procenta brakującego zdrowia."
   },
   "447112": {
     "id": "447112",
@@ -852,7 +852,7 @@
     "namePl": "Mięsożerca",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447112.png",
-    "plainDesc": "70 pkt. siły adaptacyjnej · 500 pkt. zdrowia · 20 jedn. przyspieszenia umiejętności · Siekać Mięso · Zadawanie obrażeń osłabia pancerz i odporność na magię o 3 pkt. na 5 sek. Efekt kumuluje się do 10 razy. Nakładanie ładunków ma 1 sek. czasu odnowienia na każd"
+    "plainDesc": "70 pkt. siły adaptacyjnej · 500 pkt. zdrowia · 20 jedn. przyspieszenia umiejętności · Biernie — Siekać Mięso: Zadawanie obrażeń osłabia pancerz i odporność na magię o 3 pkt. na 5 sek. Efekt kumuluje się do 10 razy. Nakładanie ładunków ma 1 sek. czasu odnowienia na każdą umiejętność. · Biernie — Kanibalizm: Po udziale w zabójstwie bohatera ukradnij 10% jego statystyk i rozmiaru do końca rundy."
   },
   "447113": {
     "id": "447113",
@@ -861,7 +861,7 @@
     "namePl": "Kula Detonacji",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447113.png",
-    "plainDesc": "90 pkt. mocy umiejętności · 12 pkt. przebicia odporności na magię · 600 pkt. many · 20 jedn. przyspieszenia umiejętności · Bomba · Obrażenia od umiejętności oznaczają cel. Oznaczenie przechowuje 20% zadanych obrażeń (zwiększone do 25% w przypadku unieruchomion"
+    "plainDesc": "90 pkt. mocy umiejętności · 12 pkt. przebicia odporności na magię · 600 pkt. many · 20 jedn. przyspieszenia umiejętności · Biernie — Bomba: Obrażenia od umiejętności oznaczają cel. Oznaczenie przechowuje 20% zadanych obrażeń (zwiększone do 25% w przypadku unieruchomionych wrogów). Po 3 sek. od ostatniego zadania celowi obrażeń za pomocą umiejętności bomba wybucha, zadając mu obrażenia równe przechowywanej wartości. Jeśli przechowywane obrażenia w którejkolwiek chwili osiągną wartość wystarczającą, by zabić cel, bomba wybucha natychmiastowo."
   },
   "447114": {
     "id": "447114",
@@ -870,7 +870,7 @@
     "namePl": "Pogłos",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447114.png",
-    "plainDesc": "35 pkt. pancerza · 35 pkt. odporności na magię · 40% prędkości ataku · Pogłos · Na początku walki zyskujesz 50 pkt. maksymalnego zdrowia za każde 10% dodatkowej prędkości ataku . · Rezonans · Ataki zadają 0 pkt. obrażeń magicznych przy trafieniu . · Grzmot · U"
+    "plainDesc": "35 pkt. pancerza · 35 pkt. odporności na magię · 40% prędkości ataku · Biernie — Pogłos: Na początku walki zyskujesz 50 pkt. maksymalnego zdrowia za każde 10% dodatkowej prędkości ataku. · Biernie — Rezonans: Ataki zadają 0 pkt. obrażeń magicznych przy trafieniu. · Biernie — Grzmot: Unieruchomienie lub uziemienie wrogiego bohatera nakłada przy trafieniu 3 razy."
   },
   "447115": {
     "id": "447115",
@@ -879,7 +879,7 @@
     "namePl": "Królobójstwo",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447115.png",
-    "plainDesc": "60 pkt. obrażeń od ataku · 15 pkt. destrukcji · 8% prędkości ruchu · Ostatni z Rodu · Na początku każdej rundy mianuj Regentem wroga o najniższym poziomie zdrowia. Udział w zabójstwie Regenta na stałe zapewnia ci 15 pkt. obrażeń od ataku i odświeża czas odnowi"
+    "plainDesc": "60 pkt. obrażeń od ataku · 15 pkt. destrukcji · 8% prędkości ruchu · Biernie — Ostatni z Rodu: Na początku każdej rundy mianuj Regentem wroga o najniższym poziomie zdrowia. Udział w zabójstwie Regenta na stałe zapewnia ci 15 pkt. obrażeń od ataku i odświeża czas odnowienia twojej superumiejętności."
   },
   "447116": {
     "id": "447116",
@@ -888,7 +888,7 @@
     "namePl": "Kinkou Jitte",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447116.png",
-    "plainDesc": "85 pkt. siły adaptacyjnej · 400 pkt. zdrowia · 30 jedn. przyspieszenia umiejętności · Między Żebra · Widzisz słabe punkty pobliskich wrogich bohaterów. Zadanie obrażeń poprzez trafienie słabych punktów zadaje dodatkowe obrażenia nieuchronne równe 0 pkt. maksym"
+    "plainDesc": "85 pkt. siły adaptacyjnej · 400 pkt. zdrowia · 30 jedn. przyspieszenia umiejętności · Biernie — Między Żebra: Widzisz słabe punkty pobliskich wrogich bohaterów. Zadanie obrażeń poprzez trafienie słabych punktów zadaje dodatkowe obrażenia nieuchronne równe 0 pkt. maksymalnego zdrowia i zapewnia 0 jedn. prędkości ruchu na 1.5 sek."
   },
   "447118": {
     "id": "447118",
@@ -897,7 +897,7 @@
     "namePl": "Płaszcz Piromanty",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447118.png",
-    "plainDesc": "85 pkt. siły adaptacyjnej · 400 pkt. zdrowia · 15 jedn. przyspieszenia umiejętności · Iskra · (5 sek.) czasu odnowienia · Trafienie wrogiego bohatera atakiem lub umiejętnością podpala go, zadając 0 pkt. obrażeń magicznych w ciągu 3 sek. · Oczyszczający Płomień"
+    "plainDesc": "85 pkt. siły adaptacyjnej · 400 pkt. zdrowia · 15 jedn. przyspieszenia umiejętności · Biernie — Iskra: (5 sek.) czasu odnowienia Trafienie wrogiego bohatera atakiem lub umiejętnością podpala go, zadając 0 pkt. obrażeń magicznych w ciągu 3 sek. · Biernie — Oczyszczający Płomień: na bohatera Nałożenie podpalenia na wrogiego bohatera stawia pobliski obszar w Płomieniach na 5 sek. Stojąc w obszarze objętym Płomieniami, zyskujesz 0 jedn. prędkości ruchu i przywracasz 0 pkt. zdrowia na sekundę, podczas gdy wrogowie otrzymują 0 pkt. obrażeń magicznych na sekundę. Rozmiar i siła Płomieni zależą od liczby twoich unikalnych źródeł podpalenia."
   },
   "447119": {
     "id": "447119",
@@ -906,7 +906,7 @@
     "namePl": "Piorunochron",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447119.png",
-    "plainDesc": "500 pkt. zdrowia · 30 pkt. pancerza · 30 pkt. odporności na magię · 20 jedn. przyspieszenia umiejętności · Wezwanie Błyskawicy · Co 16 sek. automatycznie przywołujesz nad sobą burzową chmurę, która po krótkim czasie uderza błyskawicą, zadając obrażenia magiczn"
+    "plainDesc": "500 pkt. zdrowia · 30 pkt. pancerza · 30 pkt. odporności na magię · 20 jedn. przyspieszenia umiejętności · Biernie — Wezwanie Błyskawicy: Co 16 sek. automatycznie przywołujesz nad sobą burzową chmurę, która po krótkim czasie uderza błyskawicą, zadając obrażenia magiczne równe 0 pkt. plus 10% maksymalnego zdrowia i spowalnia o 30% na 2 sek. Jeśli błyskawica trafi ciebie, nakłada na ciebie tarczę o wytrzymałości 0 pkt. na 2 sek. · Biernie — Pełna Automatyzacja: Czas odnowienia twoich automatycznie używanych umiejętności skaluje się z przyspieszeniem umiejętności. Minimalny czas odnowienia Wezwania Błyskawicy wynosi 5 sek."
   },
   "447120": {
     "id": "447120",
@@ -915,7 +915,7 @@
     "namePl": "Włócznia o Diamentowym Grocie",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447120.png",
-    "plainDesc": "75 pkt. siły adaptacyjnej · 40% prędkości ataku · Broń Zasięgowa · Zwiększ swój zasięg ataku o 75 jedn. · Złoty Środek · Zadawaj do 30% obrażeń więcej za pomocą ataków oraz 50% za pomocą umiejętności w zależności od dystansu, który dzieli cię od celu. Maksymal"
+    "plainDesc": "75 pkt. siły adaptacyjnej · 40% prędkości ataku · Biernie — Broń Zasięgowa: Zwiększ swój zasięg ataku o 75 jedn. · Biernie — Złoty Środek: Zadawaj do 30% obrażeń więcej za pomocą ataków oraz 50% za pomocą umiejętności w zależności od dystansu, który dzieli cię od celu. Maksymalną premię osiągniesz, atakując z odległości 700 jedn."
   },
   "447121": {
     "id": "447121",
@@ -924,7 +924,7 @@
     "namePl": "Krawędź Zmierzchu",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447121.png",
-    "plainDesc": "70 pkt. obrażeń od ataku · 100 pkt. mocy umiejętności · Ścieżka Pomiędzy · Próg 100 pkt. dodatkowych obrażeń od ataku i 140 pkt. mocy umiejętności: Wokół ciebie orbitują Czakramy, które zadają ciągłe obrażenia wrogom, których trafią. · Świat Duchów : Zyskujesz"
+    "plainDesc": "70 pkt. obrażeń od ataku · 100 pkt. mocy umiejętności · Biernie — Ścieżka Pomiędzy: Próg 100 pkt. dodatkowych obrażeń od ataku i 140 pkt. mocy umiejętności: Wokół ciebie orbitują Czakramy, które zadają ciągłe obrażenia wrogom, których trafią. Świat Duchów: Zyskujesz moc umiejętności i przyspieszenie umiejętności. Świat Materialny: Zyskujesz obrażenia od ataku i prędkość ataku."
   },
   "447122": {
     "id": "447122",
@@ -933,7 +933,7 @@
     "namePl": "Rękawica Czarnej Dziury",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447122.png",
-    "plainDesc": "900 pkt. zdrowia · 25 jedn. przyspieszenia umiejętności · Narastanie · Zyskujesz 1 ładunek Narastania przy trafieniu oraz następującą liczbę ładunków: 5 za unieruchomienie wrogiego bohatera. Ładunki utrzymują się do końca rundy. Maksymalnie można zgromadzić ic"
+    "plainDesc": "900 pkt. zdrowia · 25 jedn. przyspieszenia umiejętności · Biernie — Narastanie: Zyskujesz 1 ładunek Narastania przy trafieniu oraz następującą liczbę ładunków: 5 za unieruchomienie wrogiego bohatera. Ładunki utrzymują się do końca rundy. Maksymalnie można zgromadzić ich 50. Każdy ładunek zwiększa twój rozmiar o 2%. · UŻYCIE: · Użycie — Mroczna Gwiazda: Przywołujesz czarną dziurę, która skaluje się z twoim rozmiarem. Czarna dziura spowalnia pobliskich wrogów o 30%, a wrogowie w jej centrum zostają wciągnięci bliżej i otrzymują 0 pkt. obrażeń magicznych co sekundę, przyznając ci 1 ładunek Narastania. Czarna dziura utrzymuje się przez 0 sek. Rozmiar czarnej dziury zwiększa się z każdym co 10. ładunkiem."
   },
   "447123": {
     "id": "447123",
@@ -942,6 +942,6 @@
     "namePl": "Władca Marionetek",
     "gold": 2750,
     "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/447123.png",
-    "plainDesc": "30% prędkości ataku · 15% siły leczenia i tarcz · 40 jedn. przyspieszenia umiejętności · 150% podstawowej regeneracji many · Manipulacja · (0 sek.) · Atakowanie bohatera dodaje ładunek trwający 15 sek. Po zgromadzeniu 4 ładunków nakładasz na niego stan Berserk"
+    "plainDesc": "30% prędkości ataku · 15% siły leczenia i tarcz · 40 jedn. przyspieszenia umiejętności · 150% podstawowej regeneracji many · Biernie — Manipulacja: Atakowanie bohatera dodaje ładunek trwający 15 sek. Po zgromadzeniu 4 ładunków nakładasz na niego stan Berserka na 2 sek. Wrogom z nałożonym Berserkiem zapewniasz dodatkowe 0 jedn. prędkości ataku i 40% prędkości ruchu. Leczenie, nakładanie tarcz lub wzmacnianie sojuszników za pomocą umiejętności skraca ten czas odnowienia o 5 sek. Jeśli żyje tylko jeden wróg, przestraszysz go na ten sam czas."
   }
 }

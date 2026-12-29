@@ -863,15 +863,16 @@ export default function App() {
           }
         }
 
-        // v0.68.1 one-time QWER universal calibration migration (anchors CSS baseline to gs = 0.50 & clears drifted nudges)
-        if (!payload?.config?.qwerCalV681) {
+        // v0.69.0 one-time QWER macro-calibration migration (4.58vh x 0.51vh gap, bottom 5.64% @ gs=0.50 -> exact 41x41px @ gs=0.10)
+        if (!payload?.config?.qwerCalV69) {
           merged = {
             ...merged,
             qwerCalV68: true,
             qwerCalV681: true,
+            qwerCalV69: true,
             autoCalibrateSkillHud: true,
             skillSlotCenterXPct: 45.60,
-            skillSlotBottomPct: 5.30,
+            skillSlotBottomPct: 5.64,
             skillSlotScale: 100,
             skillNudgeXPct: 0,
             skillNudgeYPct: 0,
@@ -2149,6 +2150,9 @@ export default function App() {
   const [lastRoomPing, setLastRoomPing] = useState(null);
   const lastRoomPingTimerRef = useRef(null);
   const [availableUpdateVersion, setAvailableUpdateVersion] = useState(null);
+  const [pendingAutoUpdateInfo, setPendingAutoUpdateInfo] = useState(null);
+  const autoUpdateAttemptedVerRef = useRef('');
+  const autoUpdateDeferredToastVerRef = useRef('');
   const sharedRoomGenRef = useRef(0);
   const sharedRoomSeqRef = useRef(0);
   const sharedRoomLastBtnRef = useRef(0);
@@ -2157,28 +2161,56 @@ export default function App() {
   const sharedRoomAutoHashRef = useRef('');
   const autoSyncAttemptedHashRef = useRef('');
 
-  // Discrete one-shot background update check (12s after desktop boot -> 0 ongoing overhead)
+  // Background update check (12s after boot + every 30 min while desktop app runs)
   useEffect(() => {
     if (!rustBridge.isDesktop) return;
     let alive = true;
-    const t = setTimeout(() => {
+    const runCheck = () => {
       const includeBeta = Boolean(
         settingsRef.current?.developerMode && settingsRef.current?.betaUpdateChannel
       );
       rustBridge
         .checkForUpdate(includeBeta)
         .then((res) => {
-          if (alive && res?.ok && res?.updateAvailable && res?.latestVersion) {
-            setAvailableUpdateVersion(res.latestVersion);
-          }
+          if (!alive || !res?.ok || !res?.updateAvailable || !res?.latestVersion) return;
+          setAvailableUpdateVersion(res.latestVersion);
+          setPendingAutoUpdateInfo(res);
         })
         .catch(() => {});
-    }, 12000);
+    };
+    const t = setTimeout(runCheck, 12000);
+    const iv = setInterval(runCheck, 30 * 60 * 1000);
     return () => {
       alive = false;
       clearTimeout(t);
+      clearInterval(iv);
     };
   }, []);
+
+  // Safe Auto-Update executor:
+  // - Hard requirement: `hasVerifiedChecksum === true` (never installs without SHA256SUMS!)
+  // - Never interrupts `in_game` or `champ_select`; waits safely until returning to Lobby/idle.
+  // - Max 1 automatic attempt per `latestVersion` to avoid retry loops on network error.
+  useEffect(() => {
+    if (!rustBridge.isDesktop || !settings.autoUpdate) return;
+    if (!pendingAutoUpdateInfo?.updateAvailable || !pendingAutoUpdateInfo?.hasVerifiedChecksum) return;
+    const ver = pendingAutoUpdateInfo.latestVersion;
+    if (!ver || autoUpdateAttemptedVerRef.current === ver) return;
+
+    const matchBusy =
+      leagueStatus.phase === 'in_game' || leagueStatus.phase === 'champ_select';
+    if (matchBusy) {
+      if (autoUpdateDeferredToastVerRef.current !== ver) {
+        autoUpdateDeferredToastVerRef.current = ver;
+        showToast(`Nowa wersja v${ver} gotowa — zainstaluje się automatycznie po meczu.`);
+      }
+      return;
+    }
+
+    autoUpdateAttemptedVerRef.current = ver;
+    showToast(`Auto-Update: pobieram zweryfikowaną wersję v${ver}...`);
+    rustBridge.installUpdate(false).catch(() => {});
+  }, [settings.autoUpdate, pendingAutoUpdateInfo, leagueStatus.phase, showToast]);
 
   // Pause decorative Lobby CSS animations ONLY when window is actually hidden/minimized/in tray (~0% idle CPU!)
   // Do NOT freeze animations merely when window loses focus on a 2nd monitor!

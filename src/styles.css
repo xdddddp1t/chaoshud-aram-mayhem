@@ -1865,21 +1865,21 @@ body.overlay-mode #root {
   }
 }
 
-/* Universal vh square dimensions anchored at gs = 0.50 (--qwer-k = 1.0 -> 4.34vh slot, 0.75vh gap).
-   At gs = 0.10 (--qwer-k = 0.8303) -> 3.60vh slot (38.9px @ 1080p), 0.62vh gap (6.7px @ 1080p). */
+/* Universal vh square dimensions anchored at gs = 0.50 (--qwer-k = 1.0 -> 4.58vh slot, 0.51vh gap, pitch = 5.09vh).
+   At gs = 0.10 (--qwer-k = 0.8303) -> 3.80vh slot (41.0px @ 1080p, y=35..75), 0.42vh gap, bottom = 4.68%. */
 .skill-slot-overlay-row {
   position: absolute;
   display: flex;
   align-items: center;
-  gap: calc(0.75vh * var(--qwer-k, 1));
+  gap: calc(0.51vh * var(--qwer-k, 1));
   pointer-events: none;
   z-index: 42;
 }
 
 .skill-slot-box {
   position: relative;
-  width: calc(4.34vh * var(--qwer-k, 1));
-  height: calc(4.34vh * var(--qwer-k, 1));
+  width: calc(4.58vh * var(--qwer-k, 1));
+  height: calc(4.58vh * var(--qwer-k, 1));
   border-radius: 3px;
   display: flex;
   align-items: center;
@@ -1899,10 +1899,10 @@ body.overlay-mode #root {
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
 }
 
-/* Precision obsidian-gold/accent QWER frame flush on the 3.60vh x 3.60vh icon */
+/* Precision obsidian-gold/accent QWER frame flush on the 4.58vh x 4.58vh icon (zero bleed onto dots!) */
 .skill-border-frame {
   position: absolute;
-  inset: -1px;
+  inset: 0;
   border-radius: 4px;
   border: 2px solid var(--accent, #e6c88a);
   background: rgba(var(--accent-rgb, 230, 200, 138), 0.10);

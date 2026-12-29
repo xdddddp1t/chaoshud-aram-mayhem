@@ -13,7 +13,7 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3112.png",
-      "plainDesc": "50 pkt. mocy umiejętności · 150 pkt. zdrowia · Biernie — Regeneracja: · Przywraca 10 pkt. many co 5 sek. Jeśli nie możesz zyskać many, przywraca 15 pkt. zdrowia."
+      "plainDesc": "50 pkt. mocy umiejętności · 150 pkt. zdrowia · Regeneracja: Przywraca 10 pkt. many co 5 sek. Jeśli nie możesz zyskać many, przywraca 15 pkt. zdrowia."
     },
     "guardian_s_hammer": {
       "id": "3184",
@@ -37,7 +37,7 @@
       "mechanicTags": [],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2051.png",
-      "plainDesc": "150 pkt. zdrowia · Biernie — Regeneracja: · Przywraca 20 pkt. zdrowia co 5 sek. Biernie — Niewzruszenie: · Blokuje 15 pkt. obrażeń od ataków i zaklęć bohaterów (efektywne w 25% w przypadku umiejętności zadających obrażenia w czasie)."
+      "plainDesc": "150 pkt. zdrowia · Regeneracja: Przywraca 20 pkt. zdrowia co 5 sek.Niewzruszenie: Blokuje 15 pkt. obrażeń od ataków i zaklęć bohaterów (efektywne w 25% w przypadku umiejętności zadających obrażenia w czasie)."
     },
     "guardian_s_blade": {
       "id": "3177",
@@ -64,7 +64,7 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3070.png",
-      "plainDesc": "240 pkt. many · Biernie — Przepływ Many · (8 sek., maks. liczba ładunków: 4) · Trafianie umiejętnościami zapewnia 3 pkt. maksymalnej many (podwojone przeciwko bohaterom), maks. 360 pkt. · Biernie — Pomocna Dłoń · Ataki zadają dodatkowo 5 pkt. obrażeń fizycznych stworom."
+      "plainDesc": "240 pkt. many · Biernie — Przepływ Many: (8 sek., maks. liczba ładunków: 4) Trafianie umiejętnościami zapewnia 3 pkt. maksymalnej many (podwojone przeciwko bohaterom), maks. 360 pkt. · Biernie — Pomocna Dłoń: Ataki zadają dodatkowo 5 pkt. obrażeń fizycznych stworom."
     },
     "sorcerer_s_shoes": {
       "id": "3020",
@@ -81,7 +81,10 @@
         "winRate": 49.5,
         "pickRate": 9.2
       },
-      "plainDesc": "12 pkt. przebicia odporności na magię · 45 jedn. prędkości ruchu"
+      "plainDesc": "12 pkt. przebicia odporności na magię · 45 jedn. prędkości ruchu",
+      "from": [
+        "1001"
+      ]
     },
     "berserker_s_greaves": {
       "id": "3006",
@@ -100,7 +103,12 @@
         "winRate": 50.1,
         "pickRate": 7.4
       },
-      "plainDesc": "30% prędkości ataku · 45 jedn. prędkości ruchu"
+      "plainDesc": "30% prędkości ataku · 45 jedn. prędkości ruchu",
+      "from": [
+        "1001",
+        "1042",
+        "1042"
+      ]
     },
     "plated_steelcaps": {
       "id": "3047",
@@ -117,7 +125,11 @@
         "winRate": 49.8,
         "pickRate": 2.9
       },
-      "plainDesc": "25 pkt. pancerza · 45 jedn. prędkości ruchu · Biernie — Opancerzenie · Zmniejsza obrażenia otrzymywane od ataków o 10%."
+      "plainDesc": "25 pkt. pancerza · 45 jedn. prędkości ruchu · Biernie — Opancerzenie: Zmniejsza obrażenia otrzymywane od ataków o 10%.",
+      "from": [
+        "1001",
+        "1029"
+      ]
     },
     "mercury_s_treads": {
       "id": "3111",
@@ -134,7 +146,11 @@
         "winRate": 50.1,
         "pickRate": 10.8
       },
-      "plainDesc": "20 pkt. odporności na magię · 45 jedn. prędkości ruchu · 30% nieustępliwości"
+      "plainDesc": "20 pkt. odporności na magię · 45 jedn. prędkości ruchu · 30% nieustępliwości",
+      "from": [
+        "1001",
+        "1033"
+      ]
     },
     "ionian_boots_of_lucidity": {
       "id": "3158",
@@ -153,7 +169,11 @@
         "winRate": 48.6,
         "pickRate": 5.1
       },
-      "plainDesc": "10 jedn. przyspieszenia umiejętności · 45 jedn. prędkości ruchu · Biernie — Ioniańska Przenikliwość · Zyskujesz 10 jedn. przyspieszenia czarów przywoływacza."
+      "plainDesc": "10 jedn. przyspieszenia umiejętności · 45 jedn. prędkości ruchu · Biernie — Ioniańska Przenikliwość: Zyskujesz 10 jedn. przyspieszenia czarów przywoływacza.",
+      "from": [
+        "1001",
+        "2022"
+      ]
     },
     "boots_of_swiftness": {
       "id": "3009",
@@ -170,7 +190,10 @@
         "winRate": 50.7,
         "pickRate": 1.6
       },
-      "plainDesc": "55 jedn. prędkości ruchu · Biernie — Zwinne Kroki · Zmniejsza skuteczność spowolnień o 25%."
+      "plainDesc": "55 jedn. prędkości ruchu · Biernie — Zwinne Kroki: Zmniejsza skuteczność spowolnień o 25%.",
+      "from": [
+        "1001"
+      ]
     },
     "luden_s_echo": {
       "id": "6655",
@@ -191,7 +214,11 @@
         "winRate": 49.7,
         "pickRate": 9.7
       },
-      "plainDesc": "100 pkt. mocy umiejętności · 600 pkt. many · 10 jedn. przyspieszenia umiejętności · Biernie — Echo · Umiejętności zadające obrażenia wystrzeliwują następującą liczbę Ech: 6, które zadają dodatkowe obrażenia magiczne celowi i pobliskim wrogom. Pozostałe Echa zostają wystrzelone w kierunku głównego celu, zadając mu obrażenia w wysokości 20%."
+      "plainDesc": "100 pkt. mocy umiejętności · 600 pkt. many · 10 jedn. przyspieszenia umiejętności · Biernie — Echo: Umiejętności zadające obrażenia wystrzeliwują następującą liczbę Ech: 6, które zadają dodatkowe obrażenia magiczne celowi i pobliskim wrogom. Pozostałe Echa zostają wystrzelone w kierunku głównego celu, zadając mu obrażenia w wysokości 20%.",
+      "from": [
+        "3802",
+        "3145"
+      ]
     },
     "malignance": {
       "id": "3118",
@@ -203,7 +230,8 @@
         "mana_scaling",
         "ap_amp",
         "burn_dot",
-        "ability_haste"
+        "ability_haste",
+        "ult_haste"
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3118.png",
@@ -213,7 +241,11 @@
         "winRate": 47.5,
         "pickRate": 9.9
       },
-      "plainDesc": "90 pkt. mocy umiejętności · 600 pkt. many · 15 jedn. przyspieszenia umiejętności · Biernie — Pogarda · Otrzymujesz 20 jedn. przyspieszenia superumiejętności. · Biernie — Mgła Nienawiści · Zadanie bohaterowi obrażeń za pomocą superumiejętności podpala ziemię pod nim na 3 sek., zadając obrażenia magiczne na sekundę i zmniejszając jego odporność na magię."
+      "plainDesc": "90 pkt. mocy umiejętności · 600 pkt. many · 15 jedn. przyspieszenia umiejętności · Biernie — Pogarda: Otrzymujesz 20 jedn. przyspieszenia superumiejętności (Ultimate Ability Haste). · Biernie — Mgła Nienawiści: Zadanie bohaterowi obrażeń za pomocą superumiejętności podpala ziemię pod nim na 3 sek., zadając 60 (+5% AP) pkt. obrażeń magicznych na sekundę i zmniejszając jego odporność na magię o 10 pkt.",
+      "from": [
+        "3802",
+        "1026"
+      ]
     },
     "blackfire_torch": {
       "id": "2503",
@@ -235,7 +267,11 @@
         "winRate": 51.3,
         "pickRate": 11.3
       },
-      "plainDesc": "80 pkt. mocy umiejętności · 600 pkt. many · 20 jedn. przyspieszenia umiejętności · Biernie — Złowrogi Płomień · Umiejętności zadające obrażenia zadają dodatkowe obrażenia magiczne przez 3 sek. · Biernie — Mroczny Ogień · Za każdego wrogiego bohatera oraz epickiego lub dużego potwora będącego pod wpływem twojego Biernie — Złowrogiego Płomienia · zyskujesz…"
+      "plainDesc": "80 pkt. mocy umiejętności · 600 pkt. many · 20 jedn. przyspieszenia umiejętności · Biernie — Złowrogi Płomień: Umiejętności zadające obrażenia zadają dodatkowe obrażenia magiczne przez 3 sek. · Biernie — Mroczny Ogień: Za każdego wrogiego bohatera oraz epickiego lub dużego potwora będącego pod wpływem twojego Złowrogiego Płomienia zyskujesz 4% mocy umiejętności.",
+      "from": [
+        "3802",
+        "2508"
+      ]
     },
     "liandry_s_torment": {
       "id": "6653",
@@ -256,7 +292,11 @@
         "winRate": 50.5,
         "pickRate": 14.1
       },
-      "plainDesc": "60 pkt. mocy umiejętności · 300 pkt. zdrowia · Biernie — Udręka · Umiejętności zadające obrażenia podpalają wrogów, przez co otrzymują oni obrażenia magiczne równe 2% maksymalnego zdrowia co sekundę przez 3 sek. · Biernie — Cierpienie · Za każdą sekundę spędzoną w walce z wrogimi bohaterami zyskujesz 2% premii do obrażeń (maks. 6%)."
+      "plainDesc": "60 pkt. mocy umiejętności · 300 pkt. zdrowia · Biernie — Udręka: Umiejętności zadające obrażenia podpalają wrogów, przez co otrzymują oni obrażenia magiczne równe 2% maksymalnego zdrowia co sekundę przez 3 sek. · Biernie — Cierpienie: Za każdą sekundę spędzoną w walce z wrogimi bohaterami zyskujesz 2% premii do obrażeń (maks. 6%).",
+      "from": [
+        "3147",
+        "2508"
+      ]
     },
     "rabadon_s_deathcap": {
       "id": "3089",
@@ -275,7 +315,11 @@
         "winRate": 50.1,
         "pickRate": 21
       },
-      "plainDesc": "130 pkt. mocy umiejętności · Biernie — Magiczne Dzieło · Zwiększa twoją całkowitą moc umiejętności o 30%."
+      "plainDesc": "130 pkt. mocy umiejętności · Biernie — Magiczne Dzieło: Zwiększa twoją całkowitą moc umiejętności o 30%.",
+      "from": [
+        "1058",
+        "1058"
+      ]
     },
     "shadowflame": {
       "id": "4645",
@@ -284,7 +328,9 @@
       "namePl": "Płomień Cienia",
       "gold": 3200,
       "mechanicTags": [
-        "ap_amp"
+        "ap_amp",
+        "magic_pen",
+        "crit_spell"
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/4645.png",
@@ -294,7 +340,11 @@
         "winRate": 49.1,
         "pickRate": 23.3
       },
-      "plainDesc": "110 pkt. mocy umiejętności · 15 pkt. przebicia odporności na magię · Biernie — Rozkwit Żaru · Obrażenia magiczne i obrażenia nieuchronne trafiają krytycznie wrogów, którzy mają mniej niż 40% zdrowia, zadając obrażenia zwiększone o 20%."
+      "plainDesc": "110 pkt. mocy umiejętności · 15 pkt. przebicia odporności na magię · Biernie — Rozkwit Żaru: Obrażenia magiczne i obrażenia nieuchronne trafiają krytycznie wrogów, którzy mają mniej niż 40% zdrowia, zadając obrażenia zwiększone o 20%.",
+      "from": [
+        "3145",
+        "1058"
+      ]
     },
     "zhonya_s_hourglass": {
       "id": "3157",
@@ -313,7 +363,11 @@
         "winRate": 47.7,
         "pickRate": 5.2
       },
-      "plainDesc": "105 pkt. mocy umiejętności · 50 pkt. pancerza · Aktywnie — Zatrzymanie Czasu · Wchodzisz w stan inercji na 2.5 sek."
+      "plainDesc": "105 pkt. mocy umiejętności · 50 pkt. pancerza · Użycie — Zatrzymanie Czasu: Wchodzisz w stan inercji na 2.5 sek.",
+      "from": [
+        "1058",
+        "2420"
+      ]
     },
     "banshee_s_veil": {
       "id": "3102",
@@ -332,7 +386,11 @@
         "winRate": 50.1,
         "pickRate": 0.9
       },
-      "plainDesc": "105 pkt. mocy umiejętności · 40 pkt. odporności na magię · Biernie — Uchylenie · Zapewnia tarczę magii, która blokuje kolejną umiejętność wroga."
+      "plainDesc": "105 pkt. mocy umiejętności · 40 pkt. odporności na magię · Biernie — Uchylenie: Zapewnia tarczę magii, która blokuje kolejną umiejętność wroga.",
+      "from": [
+        "1058",
+        "4632"
+      ]
     },
     "void_staff": {
       "id": "3135",
@@ -341,7 +399,8 @@
       "namePl": "Kostur Pustki",
       "gold": 3000,
       "mechanicTags": [
-        "ap_amp"
+        "ap_amp",
+        "magic_pen"
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3135.png",
@@ -351,7 +410,11 @@
         "winRate": 48.8,
         "pickRate": 8.5
       },
-      "plainDesc": "95 pkt. mocy umiejętności · 40% przebicia odporności na magię"
+      "plainDesc": "95 pkt. mocy umiejętności · 40% przebicia odporności na magię",
+      "from": [
+        "4630",
+        "1026"
+      ]
     },
     "cryptbloom": {
       "id": "3137",
@@ -361,6 +424,7 @@
       "gold": 3000,
       "mechanicTags": [
         "ap_amp",
+        "magic_pen",
         "ability_haste"
       ],
       "isMayhemExclusive": false,
@@ -371,7 +435,12 @@
         "winRate": 47.9,
         "pickRate": 2.9
       },
-      "plainDesc": "75 pkt. mocy umiejętności · 30% przebicia odporności na magię · 20 jedn. przyspieszenia umiejętności · Biernie — Życie ze Śmierci · Po śmierci bohatera, który otrzymał od ciebie obrażenia w ciągu ostatnich 3 sek., jego ciało wybucha, lecząc."
+      "plainDesc": "75 pkt. mocy umiejętności · 30% przebicia odporności na magię · 20 jedn. przyspieszenia umiejętności · Biernie — Życie ze Śmierci: Po śmierci bohatera, który otrzymał od ciebie obrażenia w ciągu ostatnich 3 sek., jego ciało wybucha, lecząc.",
+      "from": [
+        "4630",
+        "3108",
+        "3108"
+      ]
     },
     "morellonomicon": {
       "id": "3165",
@@ -379,7 +448,12 @@
       "name": "Morellonomicon",
       "namePl": "Morellonomicon",
       "gold": 2850,
-      "mechanicTags": [],
+      "mechanicTags": [
+        "ap_amp",
+        "hp_stack",
+        "ability_haste",
+        "anti_heal"
+      ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3165.png",
       "aramkit": {
@@ -388,7 +462,12 @@
         "winRate": 44.1,
         "pickRate": 3.2
       },
-      "plainDesc": "75 pkt. mocy umiejętności · 350 pkt. zdrowia · 15 jedn. przyspieszenia umiejętności · Biernie — Głębokie Rany · Zadawanie bohaterom obrażeń magicznych nakłada na nich Głębokie Rany o wartości 40% na 3 sek."
+      "plainDesc": "75 pkt. mocy umiejętności · 350 pkt. zdrowia · 15 jedn. przyspieszenia umiejętności · Biernie — Głębokie Rany: Zadawanie bohaterom obrażeń magicznych nakłada na nich Głębokie Rany o wartości 40% na 3 sek.",
+      "from": [
+        "3916",
+        "1026",
+        "3067"
+      ]
     },
     "rylai_s_crystal_scepter": {
       "id": "3116",
@@ -408,7 +487,12 @@
         "winRate": 49.8,
         "pickRate": 6
       },
-      "plainDesc": "65 pkt. mocy umiejętności · 400 pkt. zdrowia · Biernie — Zmarzlina · Umiejętności zadające obrażenia spowalniają wrogów o 30% na 1 sek."
+      "plainDesc": "65 pkt. mocy umiejętności · 400 pkt. zdrowia · Biernie — Zmarzlina: Umiejętności zadające obrażenia spowalniają wrogów o 30% na 1 sek.",
+      "from": [
+        "1026",
+        "1011",
+        "1052"
+      ]
     },
     "stormsurge": {
       "id": "4646",
@@ -417,7 +501,10 @@
       "namePl": "Przepływ Burzy",
       "gold": 2800,
       "mechanicTags": [
-        "ap_amp"
+        "ap_amp",
+        "magic_pen",
+        "burst_proc",
+        "move_speed"
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/4646.png",
@@ -427,7 +514,11 @@
         "winRate": 49.1,
         "pickRate": 9.8
       },
-      "plainDesc": "90 pkt. mocy umiejętności · 15 pkt. przebicia odporności na magię · 6% prędkości ruchu · Biernie — Siewca Burzy · Zadanie obrażeń równych 25% maksymalnego zdrowia bohatera w ciągu 2.5 sek. nakłada na niego Biernie — Nawałnicę ·. · Biernie — Nawałnica · Po 2 sek. zadaje pkt. obrażeń magicznych. Jeśli cel zginie przed aktywacją Biernie — Nawałnicy ·, zada o…"
+      "plainDesc": "90 pkt. mocy umiejętności · 15 pkt. przebicia odporności na magię · 6% prędkości ruchu · Biernie — Siewca Burzy: Zadanie obrażeń równych 25% maksymalnego zdrowia bohatera w ciągu 2.5 sek. nakłada na niego Nawałnicę i zapewnia 25% prędkości ruchu na 1.5 sek. (30 sek. odnowienia). · Biernie — Nawałnica: Po 2 sek. zadaje 125 (+10% AP) pkt. obrażeń magicznych. Jeśli cel zginie przed aktywacją Nawałnicy, natychmiast wybucha wokół niego i przyznaje +30 szt. złota.",
+      "from": [
+        "3145",
+        "3113"
+      ]
     },
     "horizon_focus": {
       "id": "4628",
@@ -447,7 +538,12 @@
         "winRate": 46.3,
         "pickRate": 3.3
       },
-      "plainDesc": "75 pkt. mocy umiejętności · 25 jedn. przyspieszenia umiejętności · Biernie — Hiperstrzał · Zadawanie bohaterom obrażeń za pomocą umiejętności w zasięgu co najmniej 600 jedn. ujawnia ich na 6 sek. · Biernie — Skupienie · Gdy Biernie — Hiperstrzał · jest aktywny, ujawniasz wszystkich innych wrogich bohaterów w zasięgu 1400 jedn. na 3 sek."
+      "plainDesc": "75 pkt. mocy umiejętności · 25 jedn. przyspieszenia umiejętności · Biernie — Hiperstrzał: Zadawanie bohaterom obrażeń za pomocą umiejętności w zasięgu co najmniej 600 jedn. ujawnia ich na 6 sek. · Biernie — Skupienie: Gdy Hiperstrzał jest aktywny, ujawniasz wszystkich innych wrogich bohaterów w zasięgu 1400 jedn. na 3 sek.",
+      "from": [
+        "3108",
+        "3108",
+        "1052"
+      ]
     },
     "cosmic_drive": {
       "id": "4629",
@@ -468,7 +564,12 @@
         "winRate": 48.6,
         "pickRate": 1.2
       },
-      "plainDesc": "70 pkt. mocy umiejętności · 350 pkt. zdrowia · 25 jedn. przyspieszenia umiejętności · 4% prędkości ruchu · Biernie — Czarowny Pląs · Zadawanie bohaterom obrażeń magicznych lub nieuchronnych zapewnia prędkość ruchu na 4 sek."
+      "plainDesc": "70 pkt. mocy umiejętności · 350 pkt. zdrowia · 25 jedn. przyspieszenia umiejętności · 4% prędkości ruchu · Biernie — Czarowny Pląs: Zadawanie bohaterom obrażeń magicznych lub nieuchronnych zapewnia prędkość ruchu na 4 sek.",
+      "from": [
+        "3067",
+        "3113",
+        "3108"
+      ]
     },
     "nashor_s_tooth": {
       "id": "3115",
@@ -490,7 +591,12 @@
         "winRate": 50.4,
         "pickRate": 3.7
       },
-      "plainDesc": "80 pkt. mocy umiejętności · 50% prędkości ataku · 15 jedn. przyspieszenia umiejętności · Biernie — Icathiańskie Ukąszenie · Ataki zadają dodatkowe obrażenia magiczne przy trafieniu."
+      "plainDesc": "80 pkt. mocy umiejętności · 50% prędkości ataku · 15 jedn. przyspieszenia umiejętności · Biernie — Icathiańskie Ukąszenie: Ataki zadają dodatkowe obrażenia magiczne przy trafieniu.",
+      "from": [
+        "1043",
+        "1026",
+        "3108"
+      ]
     },
     "lich_bane": {
       "id": "3100",
@@ -511,7 +617,12 @@
         "winRate": 49.9,
         "pickRate": 3.9
       },
-      "plainDesc": "100 pkt. mocy umiejętności · 6% prędkości ruchu · 10 jedn. przyspieszenia umiejętności · Biernie — Czaroostrze · Po użyciu umiejętności twój następny atak zada dodatkowe obrażenia magiczne przy trafieniu."
+      "plainDesc": "100 pkt. mocy umiejętności · 6% prędkości ruchu · 10 jedn. przyspieszenia umiejętności · Biernie — Czaroostrze: Po użyciu umiejętności twój następny atak zada dodatkowe obrażenia magiczne przy trafieniu.",
+      "from": [
+        "3057",
+        "3113",
+        "1026"
+      ]
     },
     "riftmaker": {
       "id": "4633",
@@ -532,7 +643,11 @@
         "winRate": 51.5,
         "pickRate": 5.6
       },
-      "plainDesc": "70 pkt. mocy umiejętności · 350 pkt. zdrowia · 15 jedn. przyspieszenia umiejętności · Biernie — Spaczenie Pustki · Za każdą sekundę spędzoną w walce przeciwko wrogim bohaterom zadajesz 2% dodatkowych obrażeń (maks. 8%). Przy maksymalnej wartości zyskaj wszechwampiryzm. · Biernie — Infuzja Pustki · Zyskaj 2% swojego dodatkowego zdrowia jako moc umiejętności."
+      "plainDesc": "70 pkt. mocy umiejętności · 350 pkt. zdrowia · 15 jedn. przyspieszenia umiejętności · Biernie — Spaczenie Pustki: Za każdą sekundę spędzoną w walce przeciwko wrogim bohaterom zadajesz 2% dodatkowych obrażeń (maks. 8%). Przy maksymalnej wartości zyskaj wszechwampiryzm. · Biernie — Infuzja Pustki: Zyskaj 2% swojego dodatkowego zdrowia jako moc umiejętności.",
+      "from": [
+        "3147",
+        "3108"
+      ]
     },
     "rod_of_ages": {
       "id": "6657",
@@ -553,7 +668,11 @@
         "winRate": 50.9,
         "pickRate": 4
       },
-      "plainDesc": "45 pkt. mocy umiejętności · 350 pkt. zdrowia · 500 pkt. many · Biernie — Wiekuistość · Przedmiot co 60 sek. zyskuje 10 pkt. zdrowia, 30 pkt. many i 3 pkt. mocy umiejętności, do 10 razy. Po osiągnięciu maksymalnej liczby ładunków zyskujesz poziom. · Biernie — Wieczność · Otrzymanie obrażeń od bohaterów przywraca manę równą 10% obrażeń. · Rzucenie umiejętno…"
+      "plainDesc": "45 pkt. mocy umiejętności · 350 pkt. zdrowia · 500 pkt. many · Biernie — Wiekuistość: Przedmiot co 60 sek. zyskuje 10 pkt. zdrowia, 30 pkt. many i 3 pkt. mocy umiejętności, do 10 razy. Po osiągnięciu maksymalnej liczby ładunków zyskujesz poziom. · Biernie — Wieczność: Otrzymanie obrażeń od bohaterów przywraca manę równą 10% obrażeń. Rzucenie umiejętności leczy o 25% wydanej many.",
+      "from": [
+        "1026",
+        "3803"
+      ]
     },
     "archangel_s_staff": {
       "id": "3003",
@@ -570,7 +689,12 @@
         "winRate": 50.6,
         "pickRate": 5.8
       },
-      "plainDesc": "70 pkt. mocy umiejętności · 600 pkt. many · 25 jedn. przyspieszenia umiejętności · Biernie — Podziw · Zyskujesz moc umiejętności równą 1% twojej dodatkowej many. · Biernie — Przepływ Many · (8 sek., maks. liczba ładunków: 5) · Trafianie umiejętnościami zapewnia 5 pkt. maksymalnej many (podwojone przeciwko bohaterom). · Zmienia się w Uścisk Serafina przy 3…"
+      "plainDesc": "70 pkt. mocy umiejętności · 600 pkt. many · 25 jedn. przyspieszenia umiejętności · Biernie — Podziw: Zyskujesz moc umiejętności równą 1% twojej dodatkowej many. · Biernie — Przepływ Many: (8 sek., maks. liczba ładunków: 5) Trafianie umiejętnościami zapewnia 5 pkt. maksymalnej many (podwojone przeciwko bohaterom). Zmienia się w Uścisk Serafina przy 360 pkt. maksymalnej many.",
+      "from": [
+        "3070",
+        "3802",
+        "3108"
+      ]
     },
     "hextech_rocketbelt": {
       "id": "3152",
@@ -591,7 +715,12 @@
         "winRate": 46.3,
         "pickRate": 0.5
       },
-      "plainDesc": "60 pkt. mocy umiejętności · 350 pkt. zdrowia · 10 jedn. przyspieszenia umiejętności · Aktywnie — Ponaddźwiękowość · Doskakujesz w wybranym kierunku, wystrzeliwując pociski, które zadają obrażenia magiczne."
+      "plainDesc": "60 pkt. mocy umiejętności · 350 pkt. zdrowia · 10 jedn. przyspieszenia umiejętności · Użycie — Ponaddźwiękowość: Doskakujesz w wybranym kierunku, wystrzeliwując pociski, które zadają obrażenia magiczne.",
+      "from": [
+        "3145",
+        "3067",
+        "1028"
+      ]
     },
     "infinity_edge": {
       "id": "3031",
@@ -611,7 +740,12 @@
         "winRate": 50.4,
         "pickRate": 21.1
       },
-      "plainDesc": "75 pkt. obrażeń od ataku · 25% szansy na trafienie krytyczne · 30% obrażeń trafienia krytycznego"
+      "plainDesc": "75 pkt. obrażeń od ataku · 25% szansy na trafienie krytyczne · 30% obrażeń trafienia krytycznego",
+      "from": [
+        "1038",
+        "1037",
+        "1018"
+      ]
     },
     "kraken_slayer": {
       "id": "6672",
@@ -632,7 +766,12 @@
         "winRate": 50.7,
         "pickRate": 2.9
       },
-      "plainDesc": "45 pkt. obrażeń od ataku · 40% prędkości ataku · 4% prędkości ruchu · Biernie — Powalenie · Każdy co trzeci atak zadaje pkt. dodatkowych obrażeń fizycznych przy trafieniu, zwiększonych w zależności od brakującego zdrowia."
+      "plainDesc": "45 pkt. obrażeń od ataku · 40% prędkości ataku · 4% prędkości ruchu · Biernie — Powalenie: Każdy co trzeci atak zadaje 150–200 pkt. (w zwarciu) / 120–160 pkt. (z dystansu) dodatkowych obrażeń fizycznych przy trafieniu (zależnie od poziomu), zwiększonych do +75% w oparciu o brakujące zdrowie celu.",
+      "from": [
+        "6690",
+        "3051",
+        "1043"
+      ]
     },
     "blade_of_the_ruined_king": {
       "id": "3153",
@@ -653,7 +792,12 @@
         "winRate": 50.3,
         "pickRate": 11
       },
-      "plainDesc": "40 pkt. obrażeń od ataku · 25% prędkości ataku · 10% kradzieży życia · Biernie — Ostrze Mgły · Ataki zadają dodatkowe obrażenia fizyczne przy trafieniu równe procentowi aktualnego zdrowia celu. · Biernie — Chwytające Cienie · Zaatakowanie bohatera 3 razy spowalnia go o 30% na 1 sek."
+      "plainDesc": "40 pkt. obrażeń od ataku · 25% prędkości ataku · 10% kradzieży życia · Biernie — Ostrze Mgły: Ataki zadają dodatkowe obrażenia fizyczne przy trafieniu równe procentowi aktualnego zdrowia celu. · Biernie — Chwytające Cienie: Zaatakowanie bohatera 3 razy spowalnia go o 30% na 1 sek.",
+      "from": [
+        "1053",
+        "1043",
+        "1037"
+      ]
     },
     "guinsoo_s_rageblade": {
       "id": "3124",
@@ -674,7 +818,12 @@
         "winRate": 51.5,
         "pickRate": 2
       },
-      "plainDesc": "30 pkt. obrażeń od ataku · 30 pkt. mocy umiejętności · 25% prędkości ataku · Biernie — Gniew · Ataki zadają 30 pkt. dodatkowych obrażeń magicznych przy trafieniu. · Biernie — Wrzące Uderzenie · Ataki zapewniają 8% prędkości ataku na 4 sek. (kumuluje się 4 razy). · Przy maksymalnej liczbie ładunków każdy co trzeci atak nakłada efekty przy trafieniu podwójnie."
+      "plainDesc": "30 pkt. obrażeń od ataku · 30 pkt. mocy umiejętności · 25% prędkości ataku · Biernie — Gniew: Ataki zadają 30 pkt. dodatkowych obrażeń magicznych przy trafieniu. · Biernie — Wrzące Uderzenie: Ataki zapewniają 8% prędkości ataku na 4 sek. (kumuluje się 4 razy). Przy maksymalnej liczbie ładunków każdy co trzeci atak nakłada efekty przy trafieniu podwójnie.",
+      "from": [
+        "1052",
+        "1043",
+        "1037"
+      ]
     },
     "terminus": {
       "id": "3302",
@@ -695,7 +844,11 @@
         "winRate": 52.3,
         "pickRate": 2
       },
-      "plainDesc": "30 pkt. obrażeń od ataku · 35% prędkości ataku · Biernie — Cień · Ataki zadają 0 pkt. dodatkowych obrażeń magicznych przy trafieniu. · Biernie — Zestawienie · Atakowanie bohaterów na przemian aktywuje efekty Światła i Mroku: Ataki Światła zapewniają pancerz i odporność na magię na 5 sek. Ataki Mroku zapewniają 10% przebicia pancerza oraz przebicie odporno…"
+      "plainDesc": "30 pkt. obrażeń od ataku · 35% prędkości ataku · Biernie — Cień: Ataki zadają 30 (+10% dod. AD, +10% AP) pkt. dodatkowych obrażeń magicznych przy trafieniu. · Biernie — Zestawienie: Atakowanie bohaterów na przemian aktywuje efekty Światła i Mroku (maks. 3 ładunki każdego): Ataki Światła zapewniają 6/7/8 pkt. pancerza i odporności na magię na 5 sek. (maks. 18/21/24 zależnie od poziomu). Ataki Mroku zapewniają 10% przebicia pancerza oraz przebicia odporności na magię (maks. 30%).",
+      "from": [
+        "3051",
+        "1043"
+      ]
     },
     "wit_s_end": {
       "id": "3091",
@@ -715,7 +868,12 @@
         "winRate": 51.5,
         "pickRate": 1.5
       },
-      "plainDesc": "50% prędkości ataku · 45 pkt. odporności na magię · 20% nieustępliwości · Biernie — Bitwa · Ataki zadają dodatkowe obrażenia magiczne przy trafieniu."
+      "plainDesc": "50% prędkości ataku · 45 pkt. odporności na magię · 20% nieustępliwości · Biernie — Bitwa: Ataki zadają dodatkowe obrażenia magiczne przy trafieniu.",
+      "from": [
+        "1043",
+        "1057",
+        "1043"
+      ]
     },
     "phantom_dancer": {
       "id": "3046",
@@ -735,7 +893,12 @@
         "winRate": 50.9,
         "pickRate": 1.7
       },
-      "plainDesc": "65% prędkości ataku · 25% szansy na trafienie krytyczne · 10% prędkości ruchu · Biernie — Widmowy Walc · Zyskujesz przenikanie."
+      "plainDesc": "65% prędkości ataku · 25% szansy na trafienie krytyczne · 10% prędkości ruchu · Biernie — Widmowy Walc: Zyskujesz przenikanie.",
+      "from": [
+        "1042",
+        "3086",
+        "1042"
+      ]
     },
     "runaan_s_hurricane": {
       "id": "3085",
@@ -756,7 +919,11 @@
         "winRate": 49,
         "pickRate": 3.1
       },
-      "plainDesc": "40% prędkości ataku · 25% szansy na trafienie krytyczne · 5% prędkości ruchu · Biernie — Furia Wiatru · Ataki wystrzeliwują pociski w dodatkowych wrogów (2) w pobliżu celu. · Każdy pocisk zadaje obrażenia fizyczne i nakłada efekty przy trafieniu."
+      "plainDesc": "40% prędkości ataku · 25% szansy na trafienie krytyczne · 5% prędkości ruchu · Biernie — Furia Wiatru: Ataki wystrzeliwują pociski w dodatkowych wrogów (2) w pobliżu celu. Każdy pocisk zadaje obrażenia fizyczne i nakłada efekty przy trafieniu.",
+      "from": [
+        "3086",
+        "3144"
+      ]
     },
     "rapid_firecannon": {
       "id": "3094",
@@ -776,7 +943,11 @@
         "winRate": 47.2,
         "pickRate": 2.1
       },
-      "plainDesc": "35% prędkości ataku · 25% szansy na trafienie krytyczne · 4% prędkości ruchu · Biernie — Strzelec Wyborowy · Twoje naładowane ataki zadają 40 pkt. dodatkowych obrażeń magicznych i zyskują 35% dodatkowego zasięgu ataku."
+      "plainDesc": "35% prędkości ataku · 25% szansy na trafienie krytyczne · 4% prędkości ruchu · Biernie — Strzelec Wyborowy: Twoje naładowane ataki zadają 40 pkt. dodatkowych obrażeń magicznych i zyskują 35% dodatkowego zasięgu ataku.",
+      "from": [
+        "3086",
+        "3144"
+      ]
     },
     "yun_tal_wildarrows": {
       "id": "3032",
@@ -797,7 +968,12 @@
         "winRate": 52,
         "pickRate": 4.5
       },
-      "plainDesc": "50 pkt. obrażeń od ataku · 45% prędkości ataku · 0% szansy na trafienie krytyczne · Biernie — Trening Czyni Zabójcę · Przy ataku na stałe zyskujesz szansę na trafienie krytyczne, maks. 25%. · Biernie — Grad Ciosów · Przy ataku wrogiego bohatera zyskujesz 30% prędkości ataku na 6 sek. (30 sek. czasu odnowienia). · Ataki skracają czas odnowienia o 1 sek. lu…"
+      "plainDesc": "50 pkt. obrażeń od ataku · 45% prędkości ataku · Biernie — Trening Czyni Zabójcę: Przy ataku na stałe zyskujesz 0.4% (w zwarciu) / 0.2% (z dystansu) szansy na trafienie krytyczne, maksymalnie do 25%. · Biernie — Grad Ciosów: Przy ataku wrogiego bohatera zyskujesz 30% prędkości ataku na 6 sek. (30 sek. odnowienia). Ataki skracają czas odnowienia o 1 sek. (2 sek. przy trafieniu krytycznym).",
+      "from": [
+        "1038",
+        "3144",
+        "1036"
+      ]
     },
     "the_collector": {
       "id": "6676",
@@ -817,7 +993,12 @@
         "winRate": 49.2,
         "pickRate": 21.2
       },
-      "plainDesc": "50 pkt. obrażeń od ataku · 10 pkt. destrukcji · 25% szansy na trafienie krytyczne · Biernie — Śmierć · Twoje obrażenia wykańczają bohaterów, którzy mają poniżej 5% zdrowia. · Biernie — Podatki · Zabójstwa bohaterów zapewniają dodatkowo 25 szt. złota."
+      "plainDesc": "50 pkt. obrażeń od ataku · 10 pkt. destrukcji · 25% szansy na trafienie krytyczne · Biernie — Śmierć: Twoje obrażenia wykańczają bohaterów, którzy mają poniżej 5% zdrowia. · Biernie — Podatki: Zabójstwa bohaterów zapewniają dodatkowo 25 szt. złota.",
+      "from": [
+        "1037",
+        "3134",
+        "1018"
+      ]
     },
     "lord_dominik_s_regards": {
       "id": "3036",
@@ -837,7 +1018,11 @@
         "winRate": 50.9,
         "pickRate": 14.7
       },
-      "plainDesc": "35 pkt. obrażeń od ataku · 35% przebicia pancerza · 25% szansy na trafienie krytyczne · Biernie — Pogromca Olbrzymów · Zadajesz do 15% dodatkowych obrażeń bohaterom w oparciu o ich dodatkowe zdrowie. Maksymalna premia obrażeń zostaje osiągnięta przy 1500 pkt. dodatkowego zdrowia."
+      "plainDesc": "35 pkt. obrażeń od ataku · 35% przebicia pancerza · 25% szansy na trafienie krytyczne · Biernie — Pogromca Olbrzymów: Zadajesz do 15% dodatkowych obrażeń bohaterom w oparciu o ich dodatkowe zdrowie. Maksymalna premia obrażeń zostaje osiągnięta przy 1500 pkt. dodatkowego zdrowia.",
+      "from": [
+        "3035",
+        "6670"
+      ]
     },
     "mortal_reminder": {
       "id": "3033",
@@ -857,7 +1042,12 @@
         "winRate": 46.9,
         "pickRate": 3.6
       },
-      "plainDesc": "35 pkt. obrażeń od ataku · 30% przebicia pancerza · 25% szansy na trafienie krytyczne · Biernie — Głębokie Rany · Zadawanie wrogim bohaterom obrażeń fizycznych nakłada na nich zranienie o wartości 40% na 3 sek."
+      "plainDesc": "35 pkt. obrażeń od ataku · 30% przebicia pancerza · 25% szansy na trafienie krytyczne · Biernie — Głębokie Rany: Zadawanie wrogim bohaterom obrażeń fizycznych nakłada na nich zranienie o wartości 40% na 3 sek.",
+      "from": [
+        "3123",
+        "3035",
+        "1018"
+      ]
     },
     "bloodthirster": {
       "id": "3072",
@@ -876,7 +1066,12 @@
         "winRate": 50.9,
         "pickRate": 3.8
       },
-      "plainDesc": "80 pkt. obrażeń od ataku · 15% kradzieży życia · Biernie — Tarcza Boskiej Krwi · Przekształca nadwyżkę zdrowia pochodzącego z kradzieży życia w tarczę."
+      "plainDesc": "80 pkt. obrażeń od ataku · 15% kradzieży życia · Biernie — Tarcza Boskiej Krwi: Przekształca nadwyżkę zdrowia pochodzącego z kradzieży życia w tarczę.",
+      "from": [
+        "1038",
+        "1037",
+        "1053"
+      ]
     },
     "immortal_shieldbow": {
       "id": "6673",
@@ -896,7 +1091,11 @@
         "winRate": 50.5,
         "pickRate": 0.9
       },
-      "plainDesc": "55 pkt. obrażeń od ataku · 25% szansy na trafienie krytyczne · Biernie — Linia Życia · Przy otrzymaniu obrażeń, które zmniejszyłyby twoje zdrowie do poziomu mniejszego niż 30%, zyskujesz tarczę na 3 sek."
+      "plainDesc": "55 pkt. obrażeń od ataku · 25% szansy na trafienie krytyczne · Biernie — Linia Życia: Przy otrzymaniu obrażeń, które zmniejszyłyby twoje zdrowie do poziomu mniejszego niż 30%, zyskujesz tarczę na 3 sek.",
+      "from": [
+        "1037",
+        "6670"
+      ]
     },
     "mercurial_scimitar": {
       "id": "3139",
@@ -915,13 +1114,18 @@
         "winRate": 51.1,
         "pickRate": 0.3
       },
-      "plainDesc": "50 pkt. obrażeń od ataku · 35 pkt. odporności na magię · 10% kradzieży życia · Aktywnie — UŻYCIE · Aktywnie — Żywe Srebro · Usuwa wszystkie efekty kontroli tłumu działające na twojego bohatera (z wyjątkiem wyrzucenia w powietrze ) oraz zwiększa prędkość ruchu."
+      "plainDesc": "50 pkt. obrażeń od ataku · 35 pkt. odporności na magię · 10% kradzieży życia · UŻYCIE: Żywe Srebro Usuwa wszystkie efekty kontroli tłumu działające na twojego bohatera (z wyjątkiem wyrzucenia w powietrze) oraz zwiększa prędkość ruchu.",
+      "from": [
+        "3140",
+        "1037",
+        "1053"
+      ]
     },
     "youmuu_s_ghostblade": {
       "id": "3142",
       "key": "youmuu_s_ghostblade",
       "name": "Youmuu's Ghostblade",
-      "namePl": "Opportunity",
+      "namePl": "Widmowe Ostrze Youmuu",
       "gold": 2800,
       "mechanicTags": [],
       "isMayhemExclusive": false,
@@ -932,7 +1136,12 @@
         "winRate": 50.1,
         "pickRate": 0.6
       },
-      "plainDesc": "55 pkt. obrażeń od ataku · 18 pkt. destrukcji · 4% prędkości ruchu · Biernie — Nawiedzenie · Zyskujesz 0 jedn. prędkości ruchu poza walką. · Aktywnie — Upiorny Krok · Zyskujesz premię do prędkości ruchu i przenikanie na 0 sek."
+      "plainDesc": "55 pkt. obrażeń od ataku · 18 pkt. destrukcji · 4% prędkości ruchu · Biernie — Nawiedzenie: Zyskujesz 20 jedn. (w zwarciu) / 10 jedn. (z dystansu) prędkości ruchu poza walką. · Użycie — Upiorny Krok: Zyskujesz 20% prędkości ruchu i przenikanie przez jednostki na 6 sek.",
+      "from": [
+        "3134",
+        "6690",
+        "1036"
+      ]
     },
     "hubris": {
       "id": "126697",
@@ -949,7 +1158,11 @@
         "winRate": 50,
         "pickRate": 12.2
       },
-      "plainDesc": "55 pkt. obrażeń od ataku · 18 pkt. destrukcji · 10 jedn. przyspieszenia umiejętności · Biernie — Eminencja · Zyskujesz tymczasowe obrażenia od ataku przy zabójstwie bohaterów."
+      "plainDesc": "55 pkt. obrażeń od ataku · 18 pkt. destrukcji · 10 jedn. przyspieszenia umiejętności · Biernie — Eminencja: Zyskujesz tymczasowe obrażenia od ataku przy zabójstwie bohaterów.",
+      "from": [
+        "3134",
+        "3133"
+      ]
     },
     "axiom_arc": {
       "id": "6696",
@@ -959,7 +1172,9 @@
       "gold": 2750,
       "mechanicTags": [
         "ad_amp",
-        "ability_haste"
+        "lethality",
+        "ability_haste",
+        "ult_haste"
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6696.png",
@@ -969,7 +1184,11 @@
         "winRate": 49.8,
         "pickRate": 7.2
       },
-      "plainDesc": "55 pkt. obrażeń od ataku · 18 pkt. destrukcji · 20 jedn. przyspieszenia umiejętności · Biernie — Fluktuacja · Za każdym razem, gdy wrogi bohater zginie w ciągu 3 sek. od zadania mu obrażeń, przywraca część całkowitego czasu odnowienia twojej superumiejętności."
+      "plainDesc": "55 pkt. obrażeń od ataku · 18 pkt. destrukcji · 20 jedn. przyspieszenia umiejętności · Biernie — Fluktuacja: Za każdym razem, gdy wrogi bohater zginie w ciągu 3 sek. od zadania mu obrażeń, przywraca 10% (+30% destrukcji) całkowitego czasu odnowienia twojej superumiejętności.",
+      "from": [
+        "2020",
+        "3133"
+      ]
     },
     "serpent_s_fang": {
       "id": "6695",
@@ -978,7 +1197,9 @@
       "namePl": "Wężowy Kieł",
       "gold": 2500,
       "mechanicTags": [
-        "ad_amp"
+        "ad_amp",
+        "lethality",
+        "anti_shield"
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6695.png",
@@ -988,7 +1209,11 @@
         "winRate": 45.8,
         "pickRate": 2.7
       },
-      "plainDesc": "55 pkt. obrażeń od ataku · 15 pkt. destrukcji · Biernie — Łupieżca Tarcz · Zadawanie obrażeń wrogim bohaterom obniża wartość nakładanych na nich tarcz o 0% na 3 sek. · Jeśli cel nie był dotknięty efektem Biernie — Łupieżcy Tarcz ·, obniżasz wytrzymałość nałożonych na niego tarcz o 0%."
+      "plainDesc": "55 pkt. obrażeń od ataku · 15 pkt. destrukcji · Biernie — Łupieżca Tarcz: Zadawanie obrażeń wrogim bohaterom obniża wartość nakładanych na nich tarcz o 50% (w zwarciu) / 35% (z dystansu) na 3 sek. Jeśli cel nie był dotknięty tym efektem, natychmiast obniża wytrzymałość jego aktywnych tarcz o tę samą wartość.",
+      "from": [
+        "3134",
+        "1037"
+      ]
     },
     "edge_of_night": {
       "id": "3814",
@@ -1008,7 +1233,11 @@
         "winRate": 49.4,
         "pickRate": 1.4
       },
-      "plainDesc": "50 pkt. obrażeń od ataku · 15 pkt. destrukcji · 250 pkt. zdrowia · Biernie — Uchylenie · Zapewnia tarczę magii, która blokuje kolejną umiejętność wroga."
+      "plainDesc": "50 pkt. obrażeń od ataku · 15 pkt. destrukcji · 250 pkt. zdrowia · Biernie — Uchylenie: Zapewnia tarczę magii, która blokuje kolejną umiejętność wroga.",
+      "from": [
+        "3134",
+        "2021"
+      ]
     },
     "serylda_s_grudge": {
       "id": "6694",
@@ -1028,7 +1257,11 @@
         "winRate": 48.6,
         "pickRate": 2
       },
-      "plainDesc": "45 pkt. obrażeń od ataku · 35% przebicia pancerza · 15 jedn. przyspieszenia umiejętności · Biernie — Przenikliwe Zimno · Umiejętności zadające obrażenia spowalniają wrogów poniżej 50% zdrowia o 30% na 1 sek."
+      "plainDesc": "45 pkt. obrażeń od ataku · 35% przebicia pancerza · 15 jedn. przyspieszenia umiejętności · Biernie — Przenikliwe Zimno: Umiejętności zadające obrażenia spowalniają wrogów poniżej 50% zdrowia o 30% na 1 sek.",
+      "from": [
+        "3133",
+        "3035"
+      ]
     },
     "profane_hydra": {
       "id": "6698",
@@ -1048,7 +1281,11 @@
         "winRate": 49.3,
         "pickRate": 0.6
       },
-      "plainDesc": "55 pkt. obrażeń od ataku · 18 pkt. destrukcji · 10 jedn. przyspieszenia umiejętności · Biernie — Rozpłatanie · Ataki zadają obrażenia fizyczne pobliskim wrogom. · Aktywnie — Heretyczne Rozpłatanie · Zadajesz obrażenia fizyczne wokół siebie."
+      "plainDesc": "55 pkt. obrażeń od ataku · 18 pkt. destrukcji · 10 jedn. przyspieszenia umiejętności · Biernie — Rozpłatanie: Ataki zadają obrażenia fizyczne pobliskim wrogom. · Użycie — Heretyczne Rozpłatanie: Zadajesz obrażenia fizyczne wokół siebie.",
+      "from": [
+        "3077",
+        "2020"
+      ]
     },
     "voltaic_cyclosword": {
       "id": "6699",
@@ -1068,7 +1305,12 @@
         "winRate": 49.7,
         "pickRate": 3.4
       },
-      "plainDesc": "55 pkt. obrażeń od ataku · 10 pkt. destrukcji · 10 jedn. przyspieszenia umiejętności · Biernie — Galwanizacja · Zadanie obrażeń wrogim bohaterom za pomocą umiejętności aktywuje Naładowanie, jeśli jest ono gotowe. · Biernie — Sklepienie · Twoje naładowane ataki zadają dodatkowe obrażenia fizyczne równe % bieżącego zdrowia celu i zapewniają ci dodatkową des…"
+      "plainDesc": "55 pkt. obrażeń od ataku · 10 pkt. destrukcji · 10 jedn. przyspieszenia umiejętności · Biernie — Galwanizacja: Zadanie obrażeń wrogim bohaterom za pomocą umiejętności aktywuje Naładowanie, jeśli jest ono gotowe. · Biernie — Sklepienie: Twoje naładowane ataki zadają dodatkowe obrażenia fizyczne równe % bieżącego zdrowia celu i zapewniają ci dodatkową destrukcję na 4 sek.",
+      "from": [
+        "2020",
+        "1036",
+        "1036"
+      ]
     },
     "manamune": {
       "id": "3004",
@@ -1085,7 +1327,12 @@
         "winRate": 48.7,
         "pickRate": 4.9
       },
-      "plainDesc": "35 pkt. obrażeń od ataku · 500 pkt. many · 15 jedn. przyspieszenia umiejętności · Biernie — Podziw · Zyskujesz 0 pkt. premii do obrażeń od ataku. · Biernie — Przepływ Many · (8 sek., maks. liczba ładunków: 4) · Trafianie atakami i umiejętnościami zapewnia 3 pkt. maksymalnej many (podwojone przeciwko bohaterom). · Zmienia się w Muramanę przy 360 pkt. maksy…"
+      "plainDesc": "35 pkt. obrażeń od ataku · 500 pkt. many · 15 jedn. przyspieszenia umiejętności · Biernie — Podziw: Zyskujesz dodatkowe obrażenia od ataku równe 2.5% maksymalnej many. · Biernie — Przepływ Many: Co 8 sek. zyskujesz ładunek (maks. 4). Trafianie atakami i umiejętnościami zapewnia 3 pkt. maksymalnej many (6 pkt. przeciwko bohaterom). Zmienia się w Muramanę przy 360 pkt. dodatkowej many.",
+      "from": [
+        "3070",
+        "3133",
+        "1036"
+      ]
     },
     "trinity_force": {
       "id": "3078",
@@ -1108,7 +1355,12 @@
         "winRate": 51.1,
         "pickRate": 2.2
       },
-      "plainDesc": "36 pkt. obrażeń od ataku · 30% prędkości ataku · 333 pkt. zdrowia · 15 jedn. przyspieszenia umiejętności · Biernie — Czaroostrze · Po użyciu umiejętności twój następny atak zada dodatkowe obrażenia fizyczne przy trafieniu. · Biernie — Żwawość · Ataki zapewniają 20 jedn. prędkości ruchu na 2 sek."
+      "plainDesc": "36 pkt. obrażeń od ataku · 30% prędkości ataku · 333 pkt. zdrowia · 15 jedn. przyspieszenia umiejętności · Biernie — Czaroostrze: Po użyciu umiejętności twój następny atak zada dodatkowe obrażenia fizyczne przy trafieniu. · Biernie — Żwawość: Ataki zapewniają 20 jedn. prędkości ruchu na 2 sek.",
+      "from": [
+        "3057",
+        "3044",
+        "3051"
+      ]
     },
     "eclipse": {
       "id": "6692",
@@ -1128,7 +1380,12 @@
         "winRate": 47.8,
         "pickRate": 1.7
       },
-      "plainDesc": "60 pkt. obrażeń od ataku · 15 jedn. przyspieszenia umiejętności · Biernie — Wiecznie Wschodzący Księżyc · Trafienie bohatera 2 różnymi atakami lub umiejętnościami w ciągu 2 sek. zapewnia tarczę na 2 sek."
+      "plainDesc": "60 pkt. obrażeń od ataku · 15 jedn. przyspieszenia umiejętności · Biernie — Wiecznie Wschodzący Księżyc: Trafienie bohatera 2 różnymi atakami lub umiejętnościami w ciągu 2 sek. zapewnia tarczę na 2 sek.",
+      "from": [
+        "3133",
+        "1037",
+        "1036"
+      ]
     },
     "sundered_sky": {
       "id": "6610",
@@ -1149,7 +1406,11 @@
         "winRate": 47.8,
         "pickRate": 2.2
       },
-      "plainDesc": "40 pkt. obrażeń od ataku · 400 pkt. zdrowia · 10 jedn. przyspieszenia umiejętności · Biernie — Uderzenie Promiennej Tarczy · Twój pierwszy atak przeciwko bohaterowi trafia krytycznie i przywraca zdrowie."
+      "plainDesc": "40 pkt. obrażeń od ataku · 400 pkt. zdrowia · 10 jedn. przyspieszenia umiejętności · Biernie — Uderzenie Promiennej Tarczy: Twój pierwszy atak przeciwko bohaterowi trafia krytycznie i przywraca zdrowie.",
+      "from": [
+        "2021",
+        "3133"
+      ]
     },
     "black_cleaver": {
       "id": "3071",
@@ -1170,7 +1431,12 @@
         "winRate": 48.4,
         "pickRate": 1.1
       },
-      "plainDesc": "45 pkt. obrażeń od ataku · 400 pkt. zdrowia · 20 jedn. przyspieszenia umiejętności · Biernie — Drążenie · Zadawanie obrażeń fizycznych bohaterom zmniejsza pancerz celu o 6% na 6 sek. (kumuluje się 5 razy). · Biernie — Ferwor · Zadawanie obrażeń fizycznych zapewnia 0 jedn. prędkości ruchu na 2 sek."
+      "plainDesc": "45 pkt. obrażeń od ataku · 400 pkt. zdrowia · 20 jedn. przyspieszenia umiejętności · Biernie — Drążenie: Zadawanie obrażeń fizycznych bohaterom zmniejsza pancerz celu o 6% na 6 sek. (kumuluje się do 5 razy, maks. 30%). · Biernie — Ferwor: Zadawanie obrażeń fizycznych zapewnia 20 jedn. (w zwarciu) / 10 jedn. (z dystansu) prędkości ruchu na 2 sek.",
+      "from": [
+        "3044",
+        "3067",
+        "1037"
+      ]
     },
     "spear_of_shojin": {
       "id": "3161",
@@ -1191,7 +1457,12 @@
         "winRate": 50.6,
         "pickRate": 3
       },
-      "plainDesc": "45 pkt. obrażeń od ataku · 450 pkt. zdrowia · Biernie — Siła Smoka · Zyskujesz 25 jedn. przyspieszenia umiejętności podstawowych. · Biernie — Skupiona Wola · Zadawanie obrażeń umiejętnościami zwiększa obrażenia od umiejętności (również biernej) twojego bohatera o 3% na 6 sek. (kumuluje się 4 razy)."
+      "plainDesc": "45 pkt. obrażeń od ataku · 450 pkt. zdrowia · Biernie — Siła Smoka: Zyskujesz 25 jedn. przyspieszenia umiejętności podstawowych. · Biernie — Skupiona Wola: Zadawanie obrażeń umiejętnościami zwiększa obrażenia od umiejętności (również biernej) twojego bohatera o 3% na 6 sek. (kumuluje się 4 razy).",
+      "from": [
+        "1037",
+        "2021",
+        "1028"
+      ]
     },
     "sterak_s_gage": {
       "id": "3053",
@@ -1211,7 +1482,12 @@
         "winRate": 50.1,
         "pickRate": 1
       },
-      "plainDesc": "400 pkt. zdrowia · 20% nieustępliwości · Biernie — Pazury do Chwytania · Zyskujesz dodatkowe obrażenia od ataku. · Biernie — Linia Życia · Przy otrzymaniu obrażeń, które zmniejszyłyby twoje zdrowie do poziomu niższego niż 30%, na 4.5 sek. zyskujesz zanikającą tarczę."
+      "plainDesc": "400 pkt. zdrowia · 20% nieustępliwości · Biernie — Pazury do Chwytania: Zyskujesz dodatkowe obrażenia od ataku. · Biernie — Linia Życia: Przy otrzymaniu obrażeń, które zmniejszyłyby twoje zdrowie do poziomu niższego niż 30%, na 4.5 sek. zyskujesz zanikającą tarczę.",
+      "from": [
+        "1037",
+        "2021",
+        "1028"
+      ]
     },
     "death_s_dance": {
       "id": "6333",
@@ -1231,7 +1507,12 @@
         "winRate": 53.3,
         "pickRate": 12
       },
-      "plainDesc": "60 pkt. obrażeń od ataku · 50 pkt. pancerza · 15 jedn. przyspieszenia umiejętności · Biernie — Ignorowany Ból · Procent otrzymywanych obrażeń jest ci zadawany w ciągu 3 sek. · Biernie — Przeciwstawienie · Jeżeli bohater, któremu udało ci się zadać obrażenia w ciągu 3 sek., zginie, pozostałe obrażenia Biernie — Ignorowanego Bólu · zostaną usunięte i przywr…"
+      "plainDesc": "60 pkt. obrażeń od ataku · 50 pkt. pancerza · 15 jedn. przyspieszenia umiejętności · Biernie — Ignorowany Ból: Procent otrzymywanych obrażeń jest ci zadawany w ciągu 3 sek. · Biernie — Przeciwstawienie: Jeżeli bohater, któremu udało ci się zadać obrażenia w ciągu 3 sek., zginie, pozostałe obrażenia Ignorowanego Bólu zostaną usunięte i przywrócisz sobie zdrowie w przeciągu 2 sek.",
+      "from": [
+        "2019",
+        "1037",
+        "3133"
+      ]
     },
     "maw_of_malmortius": {
       "id": "3156",
@@ -1251,7 +1532,11 @@
         "winRate": 51.5,
         "pickRate": 0.7
       },
-      "plainDesc": "60 pkt. obrażeń od ataku · 15 jedn. przyspieszenia umiejętności · 40 pkt. odporności na magię · Biernie — Linia Życia · Przy otrzymaniu obrażeń magicznych, które zmniejszyłyby twoje zdrowie do poziomu mniejszego niż 30%, zyskujesz tarczę pochłaniającą obrażenia magiczne na 3 sek. i 10% wszechwampiryzmu do końca walki."
+      "plainDesc": "60 pkt. obrażeń od ataku · 15 jedn. przyspieszenia umiejętności · 40 pkt. odporności na magię · Biernie — Linia Życia: Przy otrzymaniu obrażeń magicznych, które zmniejszyłyby twoje zdrowie do poziomu mniejszego niż 30%, zyskujesz tarczę pochłaniającą obrażenia magiczne na 3 sek. i 10% wszechwampiryzmu do końca walki.",
+      "from": [
+        "3155",
+        "3133"
+      ]
     },
     "chempunk_chainsword": {
       "id": "6609",
@@ -1272,7 +1557,12 @@
         "winRate": 40.3,
         "pickRate": 0.3
       },
-      "plainDesc": "45 pkt. obrażeń od ataku · 450 pkt. zdrowia · 15 jedn. przyspieszenia umiejętności · Biernie — Złamany Róg · Zadawanie wrogim bohaterom obrażeń fizycznych nakłada na nich zranienie o wartości 40% na 3 sek."
+      "plainDesc": "45 pkt. obrażeń od ataku · 450 pkt. zdrowia · 15 jedn. przyspieszenia umiejętności · Biernie — Złamany Róg: Zadawanie wrogim bohaterom obrażeń fizycznych nakłada na nich zranienie o wartości 40% na 3 sek.",
+      "from": [
+        "3123",
+        "1011",
+        "3133"
+      ]
     },
     "titanic_hydra": {
       "id": "3748",
@@ -1293,7 +1583,12 @@
         "winRate": 50.3,
         "pickRate": 1.6
       },
-      "plainDesc": "40 pkt. obrażeń od ataku · 600 pkt. zdrowia · Biernie — Rozpłatanie · Ataki zadają obrażenia fizyczne przy trafieniu wrogom znajdującym się za celem. · Aktywnie — Kolosalny Półksiężyc · Wzmacniasz twoje następne Biernie — Rozpłatanie ·, aby zadało dodatkowe obrażenia fizyczne przy trafieniu oraz dodatkowe obrażenia fizyczne wrogom znajdującym się za celem."
+      "plainDesc": "40 pkt. obrażeń od ataku · 600 pkt. zdrowia · Biernie — Rozpłatanie: Ataki zadają obrażenia fizyczne przy trafieniu wrogom znajdującym się za celem. · Użycie — Kolosalny Półksiężyc: Wzmacniasz twoje następne Rozpłatanie, aby zadało dodatkowe obrażenia fizyczne przy trafieniu oraz dodatkowe obrażenia fizyczne wrogom znajdującym się za celem.",
+      "from": [
+        "3077",
+        "2021",
+        "1011"
+      ]
     },
     "ravenous_hydra": {
       "id": "3074",
@@ -1313,7 +1608,12 @@
         "winRate": 51.8,
         "pickRate": 1.8
       },
-      "plainDesc": "65 pkt. obrażeń od ataku · 15 jedn. przyspieszenia umiejętności · 12% kradzieży życia · Biernie — Rozpłatanie · Ataki zadają obrażenia fizyczne pobliskim wrogom.Aktywnie — Krwiożerczy Półksiężyc · Zadaje obrażenia fizyczne wrogom dookoła ciebie. · Twoja kradzież życia ma zastosowanie dla tych obrażeń."
+      "plainDesc": "65 pkt. obrażeń od ataku · 15 jedn. przyspieszenia umiejętności · 12% kradzieży życia · Biernie — Rozpłatanie: Ataki zadają obrażenia fizyczne pobliskim wrogom.Krwiożerczy Półksiężyc Zadaje obrażenia fizyczne wrogom dookoła ciebie. Twoja kradzież życia ma zastosowanie dla tych obrażeń.",
+      "from": [
+        "3077",
+        "1053",
+        "3133"
+      ]
     },
     "stridebreaker": {
       "id": "6631",
@@ -1334,7 +1634,12 @@
         "winRate": 48,
         "pickRate": 0.8
       },
-      "plainDesc": "40 pkt. obrażeń od ataku · 25% prędkości ataku · 450 pkt. zdrowia · Biernie — Rozpłatanie · Ataki zadają obrażenia fizyczne pobliskim wrogom. · Aktywnie — Niszczycielska Fala · Zadajesz obrażenia fizyczne i spowalniasz pobliskich wrogów o 35%. · Za każdego trafionego bohatera otrzymasz 35% prędkości ruchu, która zanika przez 3 sek."
+      "plainDesc": "40 pkt. obrażeń od ataku · 25% prędkości ataku · 450 pkt. zdrowia · Biernie — Rozpłatanie: Ataki zadają obrażenia fizyczne pobliskim wrogom. · Użycie — Niszczycielska Fala: Zadajesz obrażenia fizyczne i spowalniasz pobliskich wrogów o 35%. Za każdego trafionego bohatera otrzymasz 35% prędkości ruchu, która zanika przez 3 sek.",
+      "from": [
+        "3077",
+        "3044",
+        "1042"
+      ]
     },
     "experimental_hexplate": {
       "id": "3073",
@@ -1346,7 +1651,8 @@
         "ad_amp",
         "hp_stack",
         "attack_speed_convert",
-        "ability_haste"
+        "ability_haste",
+        "ult_haste"
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3073.png",
@@ -1356,7 +1662,12 @@
         "winRate": 50.3,
         "pickRate": 1
       },
-      "plainDesc": "40 pkt. obrażeń od ataku · 20% prędkości ataku · 450 pkt. zdrowia · Biernie — Hexnaładowanie · Zyskujesz 30 jedn. przyspieszenia superumiejętności. · Biernie — Nadbieg · Po rzuceniu superumiejętności zyskujesz 0% prędkości ataku i 0% prędkości ruchu na 8 sek."
+      "plainDesc": "40 pkt. obrażeń od ataku · 20% prędkości ataku · 450 pkt. zdrowia · Biernie — Hexnaładowanie: Zyskujesz 30 jedn. przyspieszenia superumiejętności (Ultimate Ability Haste). · Biernie — Nadbieg: Po rzuceniu superumiejętności zyskujesz 35% prędkości ataku i 15% prędkości ruchu na 8 sek. (30 sek. odnowienia).",
+      "from": [
+        "2021",
+        "1042",
+        "3044"
+      ]
     },
     "heartsteel": {
       "id": "3084",
@@ -1376,7 +1687,12 @@
         "winRate": 50.4,
         "pickRate": 18.6
       },
-      "plainDesc": "900 pkt. zdrowia · 100% podstawowej regeneracji zdrowia · Biernie — Kolosalna Konsumpcja · (0 sek.) na cel · Jeśli wrogi bohater jest w pobliżu przez kilka sekund, twój kolejny atak przeciwko niemu zadaje dodatkowe obrażenia fizyczne równe 70 pkt. + 6% maksymalnego zdrowia i zapewnia maksymalne zdrowie równe 10% tej wartości. · Biernie — Goliat · Za każde…"
+      "plainDesc": "900 pkt. zdrowia · 100% podstawowej regeneracji zdrowia · Biernie — Kolosalna Konsumpcja: (30 sek. na cel) Jeśli wrogi bohater jest w pobliżu przez kilka sekund, twój kolejny atak przeciwko niemu zadaje dodatkowe obrażenia fizyczne równe 70 pkt. + 6% maksymalnego zdrowia i zapewnia maksymalne zdrowie równe 10% tej wartości. · Biernie — Goliat: Za każde 1000 pkt. maksymalnego zdrowia zyskujesz 3% rozmiaru, maks. 30%.",
+      "from": [
+        "1011",
+        "3801",
+        "1011"
+      ]
     },
     "warmog_s_armor": {
       "id": "3083",
@@ -1395,7 +1711,12 @@
         "winRate": 51.4,
         "pickRate": 11.5
       },
-      "plainDesc": "1000 pkt. zdrowia · 100% podstawowej regeneracji zdrowia · Biernie — Serce Plemienia · Gdy masz 2000 pkt. dodatkowego zdrowia i nie zadano ci obrażeń w ciągu 8 sek., odzyskujesz 0 pkt. zdrowia na sekundę. · Biernie — Witalność Plemienia · Zapewnia dodatkowe zdrowie równe 12% zdrowia z przedmiotów ( 0 pkt. )."
+      "plainDesc": "1000 pkt. zdrowia · 100% podstawowej regeneracji zdrowia · Biernie — Serce Plemienia: Gdy masz min. 2000 pkt. dodatkowego zdrowia i nie otrzymano obrażeń przez 8 sek., regenerujesz 3% maksymalnego zdrowia na sekundę (1.5% co 0.5 sek.). · Biernie — Witalność Plemienia: Zapewnia dodatkowe zdrowie równe 12% dodatkowego zdrowia z przedmiotów.",
+      "from": [
+        "1011",
+        "1011",
+        "3801"
+      ]
     },
     "sunfire_aegis": {
       "id": "3068",
@@ -1416,7 +1737,12 @@
         "winRate": 51.3,
         "pickRate": 1
       },
-      "plainDesc": "350 pkt. zdrowia · 50 pkt. pancerza · 10 jedn. przyspieszenia umiejętności · Biernie — Pożoga · Po otrzymaniu lub zadaniu obrażeń zadaje obrażenia magiczne na sekundę pobliskim wrogom przez 3 sek."
+      "plainDesc": "350 pkt. zdrowia · 50 pkt. pancerza · 10 jedn. przyspieszenia umiejętności · Biernie — Pożoga: Po otrzymaniu lub zadaniu obrażeń zadaje obrażenia magiczne na sekundę pobliskim wrogom przez 3 sek.",
+      "from": [
+        "6660",
+        "1031",
+        "1028"
+      ]
     },
     "hollow_radiance": {
       "id": "6664",
@@ -1436,7 +1762,11 @@
         "winRate": 50.6,
         "pickRate": 1.6
       },
-      "plainDesc": "400 pkt. zdrowia · 40 pkt. odporności na magię · 10 jedn. przyspieszenia umiejętności · 100% podstawowej regeneracji zdrowia · Biernie — Pożoga · Po otrzymaniu lub zadaniu obrażeń zadaje obrażenia magiczne na sekundę pobliskim wrogom przez 3 sek. · Biernie — Odosobnienie · Zabicie wroga zadaje obrażenia magiczne wokół niego."
+      "plainDesc": "400 pkt. zdrowia · 40 pkt. odporności na magię · 10 jedn. przyspieszenia umiejętności · 100% podstawowej regeneracji zdrowia · Biernie — Pożoga: Po otrzymaniu lub zadaniu obrażeń zadaje obrażenia magiczne na sekundę pobliskim wrogom przez 3 sek. · Biernie — Odosobnienie: Zabicie wroga zadaje obrażenia magiczne wokół niego.",
+      "from": [
+        "6660",
+        "3211"
+      ]
     },
     "unending_despair": {
       "id": "2502",
@@ -1457,7 +1787,12 @@
         "winRate": 50.9,
         "pickRate": 8.3
       },
-      "plainDesc": "400 pkt. zdrowia · 50 pkt. pancerza · 15 jedn. przyspieszenia umiejętności · Biernie — Cierpienie · Co każde 4 sek. podczas walki z bohaterami zadajesz obrażenia magiczne pobliskim wrogom i leczysz się o 250% zadanych obrażeń."
+      "plainDesc": "400 pkt. zdrowia · 50 pkt. pancerza · 15 jedn. przyspieszenia umiejętności · Biernie — Cierpienie: Co każde 4 sek. podczas walki z bohaterami zadajesz obrażenia magiczne pobliskim wrogom i leczysz się o 250% zadanych obrażeń.",
+      "from": [
+        "1031",
+        "3067",
+        "1028"
+      ]
     },
     "jak_sho_the_protean": {
       "id": "6665",
@@ -1476,7 +1811,12 @@
         "winRate": 50.3,
         "pickRate": 6.1
       },
-      "plainDesc": "350 pkt. zdrowia · 45 pkt. pancerza · 45 pkt. odporności na magię · Biernie — Wytrzymałość Dzieci Pustki · Po upływie 5 sek. w walce z bohaterami twój dodatkowy pancerz i odporność na magię zwiększają się o 30% do końca walki."
+      "plainDesc": "350 pkt. zdrowia · 45 pkt. pancerza · 45 pkt. odporności na magię · Biernie — Wytrzymałość Dzieci Pustki: Po upływie 5 sek. w walce z bohaterami twój dodatkowy pancerz i odporność na magię zwiększają się o 30% do końca walki.",
+      "from": [
+        "1011",
+        "1031",
+        "1057"
+      ]
     },
     "thornmail": {
       "id": "3075",
@@ -1493,7 +1833,12 @@
         "winRate": 47.5,
         "pickRate": 5.8
       },
-      "plainDesc": "150 pkt. zdrowia · 75 pkt. pancerza · Biernie — Kolce · Gdy trafia cię atak, zadajesz obrażenia magiczne napastnikowi i nakładasz na niego zranienie o wartości 40% na 3 sek., jeżeli jest bohaterem."
+      "plainDesc": "150 pkt. zdrowia · 75 pkt. pancerza · Biernie — Kolce: Gdy trafia cię atak, zadajesz obrażenia magiczne napastnikowi i nakładasz na niego zranienie o wartości 40% na 3 sek., jeżeli jest bohaterem.",
+      "from": [
+        "3076",
+        "1031",
+        "1028"
+      ]
     },
     "frozen_heart": {
       "id": "3110",
@@ -1513,7 +1858,11 @@
         "winRate": 50.9,
         "pickRate": 1.1
       },
-      "plainDesc": "75 pkt. pancerza · 400 pkt. many · 20 jedn. przyspieszenia umiejętności · Biernie — Pieszczoty Zimy · Zmniejsza prędkość ataku pobliskich bohaterów o 20%."
+      "plainDesc": "75 pkt. pancerza · 400 pkt. many · 20 jedn. przyspieszenia umiejętności · Biernie — Pieszczoty Zimy: Zmniejsza prędkość ataku pobliskich bohaterów o 20%.",
+      "from": [
+        "3082",
+        "3024"
+      ]
     },
     "randuin_s_omen": {
       "id": "3143",
@@ -1532,7 +1881,11 @@
         "winRate": 47.5,
         "pickRate": 4
       },
-      "plainDesc": "350 pkt. zdrowia · 75 pkt. pancerza · Biernie — Wytrzymałość · Trafienia krytyczne zadają ci o 30% obrażeń mniej. · Aktywnie — Pokora · Spowalnia pobliskich wrogów o 70% na 2 sek."
+      "plainDesc": "350 pkt. zdrowia · 75 pkt. pancerza · Biernie — Wytrzymałość: Trafienia krytyczne zadają ci o 30% obrażeń mniej. · Użycie — Pokora: Spowalnia pobliskich wrogów o 70% na 2 sek.",
+      "from": [
+        "3082",
+        "1011"
+      ]
     },
     "kaenic_rookern": {
       "id": "2504",
@@ -1551,7 +1904,11 @@
         "winRate": 49,
         "pickRate": 2.7
       },
-      "plainDesc": "400 pkt. zdrowia · 80 pkt. odporności na magię · 100% podstawowej regeneracji zdrowia · Biernie — Zmora Maga · Jeśli przez 15 sek. nie otrzymasz obrażeń magicznych od bohaterów, zyskasz magiczną tarczę."
+      "plainDesc": "400 pkt. zdrowia · 80 pkt. odporności na magię · 100% podstawowej regeneracji zdrowia · Biernie — Zmora Maga: Jeśli przez 15 sek. nie otrzymasz obrażeń magicznych od bohaterów, zyskasz magiczną tarczę.",
+      "from": [
+        "3211",
+        "1057"
+      ]
     },
     "force_of_nature": {
       "id": "4401",
@@ -1570,7 +1927,12 @@
         "winRate": 50.1,
         "pickRate": 1
       },
-      "plainDesc": "400 pkt. zdrowia · 55 pkt. odporności na magię · 4% prędkości ruchu · Biernie — Niewzruszenie · Zyskujesz 70 pkt. odporności na magię i 6% premii do prędkości ruchu po otrzymaniu obrażeń magicznych od bohaterów następującą liczbę razy: 8."
+      "plainDesc": "400 pkt. zdrowia · 55 pkt. odporności na magię · 4% prędkości ruchu · Biernie — Niewzruszenie: Zyskujesz 70 pkt. odporności na magię i 6% premii do prędkości ruchu po otrzymaniu obrażeń magicznych od bohaterów następującą liczbę razy: 8.",
+      "from": [
+        "1057",
+        "1028",
+        "3066"
+      ]
     },
     "spirit_visage": {
       "id": "3065",
@@ -1590,7 +1952,11 @@
         "winRate": 50.3,
         "pickRate": 7.2
       },
-      "plainDesc": "400 pkt. zdrowia · 50 pkt. odporności na magię · 10 jedn. przyspieszenia umiejętności · 100% podstawowej regeneracji zdrowia · Biernie — Nieograniczona Żywotność · Otrzymywane leczenie i tarcze zwiększone są o 25%."
+      "plainDesc": "400 pkt. zdrowia · 50 pkt. odporności na magię · 10 jedn. przyspieszenia umiejętności · 100% podstawowej regeneracji zdrowia · Biernie — Nieograniczona Żywotność: Otrzymywane leczenie i tarcze zwiększone są o 25%.",
+      "from": [
+        "3211",
+        "3067"
+      ]
     },
     "abyssal_mask": {
       "id": "8020",
@@ -1610,7 +1976,11 @@
         "winRate": 50.9,
         "pickRate": 0.2
       },
-      "plainDesc": "350 pkt. zdrowia · 45 pkt. odporności na magię · 15 jedn. przyspieszenia umiejętności · Biernie — Unicestwienie · Pobliscy wrodzy bohaterowie otrzymują o 12% więcej obrażeń magicznych."
+      "plainDesc": "350 pkt. zdrowia · 45 pkt. odporności na magię · 15 jedn. przyspieszenia umiejętności · Biernie — Unicestwienie: Pobliscy wrodzy bohaterowie otrzymują o 12% więcej obrażeń magicznych.",
+      "from": [
+        "3067",
+        "1057"
+      ]
     },
     "iceborn_gauntlet": {
       "id": "6662",
@@ -1631,7 +2001,12 @@
         "winRate": 51.5,
         "pickRate": 0.7
       },
-      "plainDesc": "300 pkt. zdrowia · 50 pkt. pancerza · 20 jedn. przyspieszenia umiejętności · Biernie — Czaroostrze · Po użyciu umiejętności następny atak zadaje dodatkowe obrażenia fizyczne przy trafieniu oraz na 2 sek. tworzy pole lodowe, które spowalnia."
+      "plainDesc": "300 pkt. zdrowia · 50 pkt. pancerza · 20 jedn. przyspieszenia umiejętności · Biernie — Czaroostrze: Po użyciu umiejętności następny atak zadaje dodatkowe obrażenia fizyczne przy trafieniu oraz na 2 sek. tworzy pole lodowe, które spowalnia.",
+      "from": [
+        "3057",
+        "1028",
+        "1031"
+      ]
     },
     "dead_man_s_plate": {
       "id": "3742",
@@ -1650,7 +2025,12 @@
         "winRate": 50.5,
         "pickRate": 0.5
       },
-      "plainDesc": "350 pkt. zdrowia · 55 pkt. pancerza · 4% prędkości ruchu · Biernie — Niszczyciel Statków · Poruszając się, zyskujesz do 20 jedn. dodatkowej prędkości ruchu. Twój następny atak rozładuje skumulowaną prędkość ruchu, by zadać dodatkowe obrażenia fizyczne. · Biernie — Niezatapialny · Zmniejsza skuteczność spowolnień o 15%."
+      "plainDesc": "350 pkt. zdrowia · 55 pkt. pancerza · 4% prędkości ruchu · Biernie — Niszczyciel Statków: Poruszając się, zyskujesz do 20 jedn. dodatkowej prędkości ruchu. Twój następny atak rozładuje skumulowaną prędkość ruchu, by zadać dodatkowe obrażenia fizyczne. · Biernie — Niezatapialny: Zmniejsza skuteczność spowolnień o 15%.",
+      "from": [
+        "3066",
+        "1028",
+        "1031"
+      ]
     },
     "winter_s_approach": {
       "id": "3119",
@@ -1667,7 +2047,12 @@
         "winRate": 50.7,
         "pickRate": 2.4
       },
-      "plainDesc": "550 pkt. zdrowia · 500 pkt. many · 15 jedn. przyspieszenia umiejętności · Biernie — Podziw · Zyskujesz 0 pkt. zdrowia. · Biernie — Przepływ Many · (8 sek., maks. liczba ładunków: 4) · Trafianie atakami i umiejętnościami zapewnia 3 pkt. maksymalnej many (podwojone przeciwko bohaterom). · Zmienia się w Wielką Zimę przy 360 pkt. maksymalnej many."
+      "plainDesc": "550 pkt. zdrowia · 500 pkt. many · 15 jedn. przyspieszenia umiejętności · Biernie — Podziw: Zyskujesz dodatkowe zdrowie równe 15% dodatkowej many. · Biernie — Przepływ Many: Co 8 sek. zyskujesz ładunek (maks. 4). Trafianie atakami i umiejętnościami zapewnia 3 pkt. maksymalnej many (6 pkt. przeciwko bohaterom). Zmienia się w Wielką Zimę przy 360 pkt. dodatkowej many.",
+      "from": [
+        "3070",
+        "1011",
+        "3067"
+      ]
     },
     "locket_of_the_iron_solari": {
       "id": "3190",
@@ -1686,7 +2071,12 @@
         "winRate": 50.7,
         "pickRate": 0.2
       },
-      "plainDesc": "200 pkt. zdrowia · 30 pkt. pancerza · 30 pkt. odporności na magię · 10 jedn. przyspieszenia umiejętności · Aktywnie — Oddanie · Zapewniasz pobliskim sojusznikom 290-360 pkt. tarczy zanikającej w ciągu 2.5 sek."
+      "plainDesc": "200 pkt. zdrowia · 30 pkt. pancerza · 30 pkt. odporności na magię · 10 jedn. przyspieszenia umiejętności · Użycie — Oddanie: Zapewniasz pobliskim sojusznikom 290-360 pkt. tarczy zanikającej w ciągu 2.5 sek.",
+      "from": [
+        "3067",
+        "1029",
+        "1033"
+      ]
     },
     "knight_s_vow": {
       "id": "3109",
@@ -1705,7 +2095,12 @@
         "winRate": 54.2,
         "pickRate": 0.2
       },
-      "plainDesc": "200 pkt. zdrowia · 40 pkt. pancerza · 10 jedn. przyspieszenia umiejętności · 100% podstawowej regeneracji zdrowia · Biernie — Poświęcenie · Gdy w pobliżu znajduje się twój Godzien sojusznik, przyjmujesz 14% otrzymywanych przez niego obrażeń na siebie i leczysz się o 12% obrażeń zadawanych przez niego bohaterom.Aktywnie — Ślubowanie · (0 sek.) · Wyznacz Go…"
+      "plainDesc": "200 pkt. zdrowia · 40 pkt. pancerza · 10 jedn. przyspieszenia umiejętności · 100% podstawowej regeneracji zdrowia · Biernie — Poświęcenie: Gdy w pobliżu znajduje się twój Godzien sojusznik, przyjmujesz 14% otrzymywanych przez niego obrażeń na siebie i leczysz się o 12% obrażeń zadawanych przez niego bohaterom.Ślubowanie Wyznacz Godnego sojusznika.",
+      "from": [
+        "3067",
+        "1031",
+        "1006"
+      ]
     },
     "zeke_s_convergence": {
       "id": "3050",
@@ -1725,7 +2120,12 @@
         "winRate": 52,
         "pickRate": 0.1
       },
-      "plainDesc": "300 pkt. zdrowia · 25 pkt. pancerza · 25 pkt. odporności na magię · 10 jedn. przyspieszenia umiejętności · Biernie — Nawałnica Mroźnego Ognia · Rzucenie superumiejętności przywołuje wokół ciebie burzę na 5 sek. Burza zadaje wrogim bohaterom 30 pkt. obrażeń magicznych na sekundę i spowalnia ich o 30%."
+      "plainDesc": "300 pkt. zdrowia · 25 pkt. pancerza · 25 pkt. odporności na magię · 10 jedn. przyspieszenia umiejętności · Biernie — Nawałnica Mroźnego Ognia: Rzucenie superumiejętności przywołuje wokół ciebie burzę na 5 sek. Burza zadaje wrogim bohaterom 30 pkt. obrażeń magicznych na sekundę i spowalnia ich o 30%.",
+      "from": [
+        "3067",
+        "1029",
+        "1033"
+      ]
     },
     "moonstone_renewer": {
       "id": "6617",
@@ -1746,7 +2146,11 @@
         "winRate": 53.7,
         "pickRate": 1.9
       },
-      "plainDesc": "25 pkt. mocy umiejętności · 200 pkt. zdrowia · 20 jedn. przyspieszenia umiejętności · 125% podstawowej regeneracji many · Biernie — Łaska Gwiazd · Leczenie lub osłonięcie sojusznika tarczą przenoszą się łańcuchowo na innego sojusznika (z wyjątkiem ciebie), zapewniając mu leczenie w wysokości 30% lub tarczę w wysokości 35% pierwotnej wartości."
+      "plainDesc": "25 pkt. mocy umiejętności · 200 pkt. zdrowia · 20 jedn. przyspieszenia umiejętności · 125% podstawowej regeneracji many · Biernie — Łaska Gwiazd: Leczenie lub osłonięcie sojusznika tarczą przenoszą się łańcuchowo na innego sojusznika (z wyjątkiem ciebie), zapewniając mu leczenie w wysokości 30% lub tarczę w wysokości 35% pierwotnej wartości.",
+      "from": [
+        "3067",
+        "4642"
+      ]
     },
     "echoes_of_helia": {
       "id": "6620",
@@ -1766,7 +2170,11 @@
         "winRate": 53.7,
         "pickRate": 0.2
       },
-      "plainDesc": "35 pkt. mocy umiejętności · 200 pkt. zdrowia · 20 jedn. przyspieszenia umiejętności · 125% podstawowej regeneracji many · Biernie — Pochłanianie Dusz · Zyskujesz 30% czystych obrażeń zadanych bohaterom jako Naładowanie Duszy. Leczenie lub osłonięcie sojusznika tarczą zużywa wszystkie ładunki Biernie — Naładowania Duszy ·, by przywrócić zdrowie."
+      "plainDesc": "35 pkt. mocy umiejętności · 200 pkt. zdrowia · 20 jedn. przyspieszenia umiejętności · 125% podstawowej regeneracji many · Biernie — Pochłanianie Dusz: Zyskujesz 30% czystych obrażeń zadanych bohaterom jako Naładowanie Duszy. Leczenie lub osłonięcie sojusznika tarczą zużywa wszystkie ładunki Naładowania Duszy, by przywrócić zdrowie.",
+      "from": [
+        "3067",
+        "4642"
+      ]
     },
     "shurelya_s_battlesong": {
       "id": "2065",
@@ -1787,7 +2195,11 @@
         "winRate": 50.9,
         "pickRate": 0.2
       },
-      "plainDesc": "50 pkt. mocy umiejętności · 15 jedn. przyspieszenia umiejętności · 4% prędkości ruchu · 125% podstawowej regeneracji many · Aktywnie — Inspirująca Przemowa · Zapewnia pobliskim sojusznikom 30% prędkości ruchu na 4 sek."
+      "plainDesc": "50 pkt. mocy umiejętności · 15 jedn. przyspieszenia umiejętności · 4% prędkości ruchu · 125% podstawowej regeneracji many · Użycie — Inspirująca Przemowa: Zapewnia pobliskim sojusznikom 30% prędkości ruchu na 4 sek.",
+      "from": [
+        "3113",
+        "4642"
+      ]
     },
     "ardent_censer": {
       "id": "3504",
@@ -1809,7 +2221,11 @@
         "winRate": 54.1,
         "pickRate": 1.2
       },
-      "plainDesc": "45 pkt. mocy umiejętności · 10% siły leczenia i tarcz · 125% podstawowej regeneracji many · 4% prędkości ruchu · Biernie — Uświęcenie · Uleczenie lub osłonięcie sojusznika tarczą wzmacnia was na 6 sek. i zapewnia 25% prędkości ataku i 20 pkt. obrażeń magicznych przy trafieniu."
+      "plainDesc": "45 pkt. mocy umiejętności · 10% siły leczenia i tarcz · 125% podstawowej regeneracji many · 4% prędkości ruchu · Biernie — Uświęcenie: Uleczenie lub osłonięcie sojusznika tarczą wzmacnia was na 6 sek. i zapewnia 25% prędkości ataku i 20 pkt. obrażeń magicznych przy trafieniu.",
+      "from": [
+        "3113",
+        "3114"
+      ]
     },
     "staff_of_flowing_water": {
       "id": "6616",
@@ -1830,7 +2246,11 @@
         "winRate": 56.3,
         "pickRate": 0.8
       },
-      "plainDesc": "35 pkt. mocy umiejętności · 10% siły leczenia i tarcz · 125% podstawowej regeneracji many · 10 jedn. przyspieszenia umiejętności · Biernie — Fale · Uleczenie lub osłonięcie sojusznika tarczą zapewnia wam 40 pkt. mocy umiejętności i 15 jedn. przyspieszenia umiejętności na 6 sek."
+      "plainDesc": "35 pkt. mocy umiejętności · 10% siły leczenia i tarcz · 125% podstawowej regeneracji many · 10 jedn. przyspieszenia umiejętności · Biernie — Fale: Uleczenie lub osłonięcie sojusznika tarczą zapewnia wam 40 pkt. mocy umiejętności i 15 jedn. przyspieszenia umiejętności na 6 sek.",
+      "from": [
+        "3108",
+        "3114"
+      ]
     },
     "redemption": {
       "id": "3107",
@@ -1851,7 +2271,11 @@
         "winRate": 51.5,
         "pickRate": 0.6
       },
-      "plainDesc": "30 pkt. mocy umiejętności · 15 jedn. przyspieszenia umiejętności · 100% podstawowej regeneracji many · 10% siły leczenia i tarcz · Aktywnie — Interwencja · Po 2,5 sek. przywracasz 150-350 pkt. zdrowia sojuszniczym jednostkom, a wrogim bohaterom zadajesz obrażenia nieuchronne równe 10% ich maksymalnego zdrowia."
+      "plainDesc": "30 pkt. mocy umiejętności · 15 jedn. przyspieszenia umiejętności · 100% podstawowej regeneracji many · 10% siły leczenia i tarcz · Użycie — Interwencja: Po 2,5 sek. przywracasz 150-350 pkt. zdrowia sojuszniczym jednostkom, a wrogim bohaterom zadajesz obrażenia nieuchronne równe 10% ich maksymalnego zdrowia.",
+      "from": [
+        "3108",
+        "3114"
+      ]
     },
     "mikael_s_blessing": {
       "id": "3222",
@@ -1873,7 +2297,11 @@
         "winRate": 52.5,
         "pickRate": 0.3
       },
-      "plainDesc": "250 pkt. zdrowia · 100% podstawowej regeneracji many · 12% siły leczenia i tarcz · 15 jedn. przyspieszenia umiejętności · Aktywnie — Oczyszczenie · Usuwa wszystkie efekty kontroli tłumu z sojuszniczego bohatera (poza podrzuceniem oraz przygwożdżeniem ) i przywraca mu 100-250 pkt. zdrowia."
+      "plainDesc": "250 pkt. zdrowia · 100% podstawowej regeneracji many · 12% siły leczenia i tarcz · 15 jedn. przyspieszenia umiejętności · Użycie — Oczyszczenie: Usuwa wszystkie efekty kontroli tłumu z sojuszniczego bohatera (poza podrzuceniem oraz przygwożdżeniem) i przywraca mu 100-250 pkt. zdrowia.",
+      "from": [
+        "3067",
+        "3114"
+      ]
     },
     "dawncore": {
       "id": "6621",
@@ -1894,7 +2322,12 @@
         "winRate": 54.9,
         "pickRate": 1.3
       },
-      "plainDesc": "45 pkt. mocy umiejętności · 16% siły leczenia i tarcz · 100% podstawowej regeneracji many · Biernie — Pierwsze Światło · Zyskujesz 2% siły leczenia i tarcz oraz 15 pkt. mocy umiejętności za każde 100% podstawowej regeneracji many."
+      "plainDesc": "45 pkt. mocy umiejętności · 16% siły leczenia i tarcz · 100% podstawowej regeneracji many · Biernie — Pierwsze Światło: Zyskujesz 2% siły leczenia i tarcz oraz 15 pkt. mocy umiejętności za każde 100% podstawowej regeneracji many.",
+      "from": [
+        "1026",
+        "3114",
+        "3114"
+      ]
     },
     "imperial_mandate": {
       "id": "4005",
@@ -1915,7 +2348,12 @@
         "winRate": 47,
         "pickRate": 2.2
       },
-      "plainDesc": "60 pkt. mocy umiejętności · 15 jedn. przyspieszenia umiejętności · 150% podstawowej regeneracji many · Biernie — Kontrola · Zyskujesz 20 jedn. przyspieszenia umiejętności dla swoich umiejętności z efektami unieruchamiającymi. · Biernie — Rozkaz · Przy unieruchomieniu wrogiego bohatera oznacz go statusem 7% wrażliwości na 4 sek."
+      "plainDesc": "60 pkt. mocy umiejętności · 15 jedn. przyspieszenia umiejętności · 150% podstawowej regeneracji many · Biernie — Kontrola: Zyskujesz 20 jedn. przyspieszenia umiejętności dla swoich umiejętności z efektami unieruchamiającymi. · Biernie — Rozkaz: Przy unieruchomieniu wrogiego bohatera oznacz go statusem 7% wrażliwości na 4 sek.",
+      "from": [
+        "1052",
+        "4642",
+        "1052"
+      ]
     },
     "oblivion_orb": {
       "id": "3916",
@@ -1926,7 +2364,10 @@
       "mechanicTags": [],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3916.png",
-      "plainDesc": "25 pkt. mocy umiejętności · Biernie — Głębokie Rany · Zadawanie bohaterom obrażeń magicznych nakłada na nich Głębokie Rany o wartości 40% na 3 sek."
+      "plainDesc": "25 pkt. mocy umiejętności · Biernie — Głębokie Rany: Zadawanie bohaterom obrażeń magicznych nakłada na nich Głębokie Rany o wartości 40% na 3 sek.",
+      "from": [
+        "1052"
+      ]
     },
     "executioner_s_calling": {
       "id": "3123",
@@ -1937,7 +2378,10 @@
       "mechanicTags": [],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3123.png",
-      "plainDesc": "15 pkt. obrażeń od ataku · Biernie — Głębokie Rany · Zadawanie bohaterom obrażeń fizycznych nakłada na nich Głębokie Rany o wartości 40% na 3 sek."
+      "plainDesc": "15 pkt. obrażeń od ataku · Biernie — Głębokie Rany: Zadawanie bohaterom obrażeń fizycznych nakłada na nich Głębokie Rany o wartości 40% na 3 sek.",
+      "from": [
+        "1036"
+      ]
     },
     "bramble_vest": {
       "id": "3076",
@@ -1948,7 +2392,11 @@
       "mechanicTags": [],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3076.png",
-      "plainDesc": "30 pkt. pancerza · Biernie — Kolce · Gdy trafia cię atak, zadajesz 0 pkt. obrażeń magicznych napastnikowi i nakładasz na niego Głebokie Rany o wartości 40% na 3 sek., jeżeli jest bohaterem."
+      "plainDesc": "30 pkt. pancerza · Biernie — Kolce: Gdy trafia cię atak podstawowy, zadajesz 10 pkt. obrażeń magicznych napastnikowi i nakładasz na niego Głębokie Rany o wartości 40% na 3 sek., jeżeli jest bohaterem.",
+      "from": [
+        "1029",
+        "1029"
+      ]
     },
     "quicksilver_sash": {
       "id": "3140",
@@ -1959,7 +2407,10 @@
       "mechanicTags": [],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3140.png",
-      "plainDesc": "30 pkt. odporności na magię · Aktywnie — Żywe Srebro · Usuwa wszystkie efekty kontroli tłumu (z wyjątkiem wyrzucenia w powietrze )."
+      "plainDesc": "30 pkt. odporności na magię · Użycie — Żywe Srebro: Usuwa wszystkie efekty kontroli tłumu (z wyjątkiem wyrzucenia w powietrze).",
+      "from": [
+        "1033"
+      ]
     },
     "giant_s_belt": {
       "id": "1011",
@@ -1972,7 +2423,10 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/1011.png",
-      "plainDesc": "350 pkt. zdrowia"
+      "plainDesc": "350 pkt. zdrowia",
+      "from": [
+        "1028"
+      ]
     },
     "cloak_of_agility": {
       "id": "1018",
@@ -2020,7 +2474,10 @@
       "mechanicTags": [],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/1031.png",
-      "plainDesc": "40 pkt. pancerza"
+      "plainDesc": "40 pkt. pancerza",
+      "from": [
+        "1029"
+      ]
     },
     "null_magic_mantle": {
       "id": "1033",
@@ -2082,7 +2539,10 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/1043.png",
-      "plainDesc": "15% prędkości ataku · Biernie — Żądełko · Ataki zadają 15 pkt. dodatkowych obrażeń fizycznych przy trafieniu."
+      "plainDesc": "15% prędkości ataku · Biernie — Żądełko: Ataki zadają 15 pkt. dodatkowych obrażeń fizycznych przy trafieniu.",
+      "from": [
+        "1042"
+      ]
     },
     "amplifying_tome": {
       "id": "1052",
@@ -2104,7 +2564,10 @@
       "mechanicTags": [],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/1053.png",
-      "plainDesc": "15 pkt. obrażeń od ataku · 7% kradzieży życia"
+      "plainDesc": "15 pkt. obrażeń od ataku · 7% kradzieży życia",
+      "from": [
+        "1036"
+      ]
     },
     "negatron_cloak": {
       "id": "1057",
@@ -2115,7 +2578,10 @@
       "mechanicTags": [],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/1057.png",
-      "plainDesc": "45 pkt. odporności na magię"
+      "plainDesc": "45 pkt. odporności na magię",
+      "from": [
+        "1033"
+      ]
     },
     "needlessly_large_rod": {
       "id": "1058",
@@ -2139,7 +2605,12 @@
       "mechanicTags": [],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2019.png",
-      "plainDesc": "15 pkt. obrażeń od ataku · 30 pkt. pancerza"
+      "plainDesc": "15 pkt. obrażeń od ataku · 30 pkt. pancerza",
+      "from": [
+        "1029",
+        "1036",
+        "1029"
+      ]
     },
     "the_brutalizer": {
       "id": "2020",
@@ -2153,7 +2624,11 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2020.png",
-      "plainDesc": "25 pkt. obrażeń od ataku · 10 jedn. przyspieszenia umiejętności · 5 pkt. destrukcji"
+      "plainDesc": "25 pkt. obrażeń od ataku · 10 jedn. przyspieszenia umiejętności · 5 pkt. destrukcji",
+      "from": [
+        "2022",
+        "1037"
+      ]
     },
     "tunneler": {
       "id": "2021",
@@ -2166,7 +2641,11 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2021.png",
-      "plainDesc": "15 pkt. obrażeń od ataku · 250 pkt. zdrowia"
+      "plainDesc": "15 pkt. obrażeń od ataku · 250 pkt. zdrowia",
+      "from": [
+        "1036",
+        "1028"
+      ]
     },
     "seeker_s_armguard": {
       "id": "2420",
@@ -2179,7 +2658,12 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2420.png",
-      "plainDesc": "40 pkt. mocy umiejętności · 25 pkt. pancerza · Aktywnie — Zatrzymanie Czasu · (jednorazowe) · Wchodzisz w stan inercji na 2.5 sek."
+      "plainDesc": "40 pkt. mocy umiejętności · 25 pkt. pancerza · Użycie — Zatrzymanie Czasu: (jednorazowe) Wchodzisz w stan inercji na 2.5 sek.",
+      "from": [
+        "1052",
+        "1029",
+        "1052"
+      ]
     },
     "shattered_armguard": {
       "id": "2421",
@@ -2192,7 +2676,12 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2421.png",
-      "plainDesc": "40 pkt. mocy umiejętności · 25 pkt. pancerza · Biernie — Ujarzmiony Czas · Naramiennik jest zepsuty, ale wciąż może zostać ulepszony. · Po zepsuciu jednego Naramiennika handlarz sprzeda ci jedynie Strzaskane Naramienniki."
+      "plainDesc": "40 pkt. mocy umiejętności · 25 pkt. pancerza · Biernie — Ujarzmiony Czas: Naramiennik jest zepsuty, ale wciąż może zostać ulepszony. Po zepsuciu jednego Naramiennika handlarz sprzeda ci jedynie Strzaskane Naramienniki.",
+      "from": [
+        "1052",
+        "1029",
+        "1052"
+      ]
     },
     "overlord_s_bloodmail": {
       "id": "2501",
@@ -2209,7 +2698,11 @@
         "winRate": 51.9,
         "pickRate": 3.7
       },
-      "plainDesc": "40 pkt. obrażeń od ataku · 550 pkt. zdrowia · Biernie — Tyrania · Zyskujesz 2.5% swojego dodatkowego zdrowia jako obrażenia od ataku. · Biernie — Odkupienie · Zyskujesz do 10% zwiększonych obrażeń od ataku w zależności od procenta brakującego zdrowia."
+      "plainDesc": "40 pkt. obrażeń od ataku · 550 pkt. zdrowia · Biernie — Tyrania: Zyskujesz 2.5% swojego dodatkowego zdrowia jako obrażenia od ataku. · Biernie — Odkupienie: Zyskujesz do 10% zwiększonych obrażeń od ataku w zależności od procenta brakującego zdrowia.",
+      "from": [
+        "2021",
+        "2021"
+      ]
     },
     "fated_ashes": {
       "id": "2508",
@@ -2222,7 +2715,10 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2508.png",
-      "plainDesc": "30 pkt. mocy umiejętności · Biernie — Zaognienie · Umiejętności zadające obrażenia zadają 15 pkt. dodatkowych obrażeń magicznych przez 3 sek. · Zadaje dodatkowo 45 pkt. obrażeń magicznych potworom."
+      "plainDesc": "30 pkt. mocy umiejętności · Biernie — Zaognienie: Umiejętności zadające obrażenia zadają 15 pkt. dodatkowych obrażeń magicznych przez 3 sek. Zadaje dodatkowo 45 pkt. obrażeń magicznych potworom.",
+      "from": [
+        "1052"
+      ]
     },
     "dusk_and_dawn": {
       "id": "2510",
@@ -2245,7 +2741,13 @@
         "winRate": 53.9,
         "pickRate": 4.8
       },
-      "plainDesc": "300 pkt. zdrowia · 60 pkt. mocy umiejętności · 20 jedn. przyspieszenia umiejętności · 20% prędkości ataku · Biernie — Czaroostrze · (0 sek.) · Po użyciu umiejętności twój następny atak zada 0 pkt. dodatkowych obrażeń magicznych i leczy cię o 0 pkt. przy trafieniu i dodatkowy raz nałoży efekty przy trafieniu."
+      "plainDesc": "300 pkt. zdrowia · 60 pkt. mocy umiejętności · 20 jedn. przyspieszenia umiejętności · 20% prędkości ataku · Biernie — Czaroostrze (1.5 sek.): Po użyciu umiejętności twój następny atak zadaje 100% baz. AD (+10% AP) dodatkowych obrażeń magicznych i dodatkowo raz nakłada efekty przy trafieniu.",
+      "from": [
+        "3057",
+        "1026",
+        "3067",
+        "1042"
+      ]
     },
     "fiendhunter_bolts": {
       "id": "2512",
@@ -2257,7 +2759,8 @@
         "attack_speed_convert",
         "crit_spell",
         "on_hit",
-        "ability_haste"
+        "ability_haste",
+        "ult_haste"
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/2512.png",
@@ -2267,7 +2770,11 @@
         "winRate": 49.9,
         "pickRate": 1.7
       },
-      "plainDesc": "45% prędkości ataku · 25% szansy na trafienie krytyczne · 4% prędkości ruchu · Biernie — Nocne Czuwanie · Zyskujesz 30 jedn. przyspieszenia superumiejętności. · Biernie — Otwierająca Salwa · Po użyciu superumiejętności twoje kolejne ataki podstawowe (3) na 8 sek. zyskują 50% prędkości ataku i trafiają krytycznie, zadając 80% normalnych obrażeń krytycznych…"
+      "plainDesc": "45% prędkości ataku · 25% szansy na trafienie krytyczne · 4% prędkości ruchu · Biernie — Nocne Czuwanie: Zyskujesz 30 jedn. przyspieszenia superumiejętności. · Biernie — Otwierająca Salwa: Po użyciu superumiejętności twoje kolejne ataki podstawowe (3) na 8 sek. zyskują 50% prędkości ataku i trafiają krytycznie, zadając 80% normalnych obrażeń krytycznych. Jeśli dany atak trafiłby krytycznie bez tego efektu, zadaje 15% dodatkowych obrażeń nieuchronnych.",
+      "from": [
+        "3086",
+        "3144"
+      ]
     },
     "endless_hunger": {
       "id": "2517",
@@ -2287,7 +2794,12 @@
         "winRate": 53.6,
         "pickRate": 9.4
       },
-      "plainDesc": "65 pkt. obrażeń od ataku · 5% wszechwampiryzmu · 20% nieustępliwości · Biernie — Głód · Zyskujesz przyspieszenie umiejętności zależne od twoich dodatkowych obrażeń od ataku. · Biernie — Uczta · Gdy zginie bohater, który otrzymał od ciebie niedawno obrażenia, na chwilę zyskujesz premię do wszechwampiryzmu."
+      "plainDesc": "65 pkt. obrażeń od ataku · 5% wszechwampiryzmu · 20% nieustępliwości · Biernie — Głód: Zyskujesz przyspieszenie umiejętności zależne od twoich dodatkowych obrażeń od ataku. · Biernie — Uczta: Gdy zginie bohater, który otrzymał od ciebie niedawno obrażenia, na chwilę zyskujesz premię do wszechwampiryzmu.",
+      "from": [
+        "3133",
+        "1037",
+        "1036"
+      ]
     },
     "actualizer": {
       "id": "2522",
@@ -2308,7 +2820,11 @@
         "winRate": 54.2,
         "pickRate": 0.4
       },
-      "plainDesc": "90 pkt. mocy umiejętności · 300 pkt. many · 10 jedn. przyspieszenia umiejętności · Aktywnie — Ucieleśnienie Many · (0 sek.) · Twoja mana zostaje wzmocniona na 8 sek. W czasie tego wzmocnienia twoje zaklęcia kosztują o 100% więcej many, ale zyskujesz 0 do obrażeń od umiejętności, tarcz i leczenia, a twoje odnawianie umiejętności podstawowych upływa o 30% s…"
+      "plainDesc": "90 pkt. mocy umiejętności · 300 pkt. many · 10 jedn. przyspieszenia umiejętności · Użycie — Ucieleśnienie Many: Twoja mana zostaje wzmocniona na 8 sek. W czasie tego wzmocnienia twoje zaklęcia kosztują o 100% więcej many, ale zyskujesz premię (skalującą się z maną) do obrażeń od umiejętności, tarcz i leczenia, a twoje odnawianie umiejętności podstawowych upływa o 30% szybciej.",
+      "from": [
+        "3802",
+        "1026"
+      ]
     },
     "hexoptics_c44": {
       "id": "2523",
@@ -2328,7 +2844,12 @@
         "winRate": 50.5,
         "pickRate": 0.8
       },
-      "plainDesc": "55 pkt. obrażeń od ataku · 25% szansy na trafienie krytyczne · Biernie — Powiększenie · Zadajesz do 10% więcej obrażeń atakami w oparciu o dystans do wroga (maksymalne obrażenia przy dystansie 500 jedn.). · Biernie — Celność Arkanów · Gdy bohater, który otrzymał od ciebie obrażenia, zginie w ciągu 3 sek., zyskujesz 100 jedn. dodatkowego zasięgu ataku na 8…"
+      "plainDesc": "55 pkt. obrażeń od ataku · 25% szansy na trafienie krytyczne · Biernie — Powiększenie: Zadajesz do 10% więcej obrażeń atakami w oparciu o dystans do wroga (maksymalne obrażenia przy dystansie 500 jedn.). · Biernie — Celność Arkanów: Gdy bohater, który otrzymał od ciebie obrażenia, zginie w ciągu 3 sek., zyskujesz 100 jedn. dodatkowego zasięgu ataku na 8 sek.",
+      "from": [
+        "1037",
+        "6670",
+        "1036"
+      ]
     },
     "bandlepipes": {
       "id": "2524",
@@ -2347,7 +2868,12 @@
         "winRate": 52.7,
         "pickRate": 0.1
       },
-      "plainDesc": "200 pkt. zdrowia · 15 jedn. przyspieszenia umiejętności · 20 pkt. pancerza · 20 pkt. odporności na magię · Biernie — Fanfara · Spowolnienie lub unieruchomienie wrogiego bohatera zapewnia Fanfarę na 0 sek. Fanfara zapewnia 20 jedn. prędkości ruchu. Póki masz Fanfarę, zarówno ty, jak i pobliscy sojusznicy zyskujecie 0 jedn. prędkości ataku."
+      "plainDesc": "200 pkt. zdrowia · 15 jedn. przyspieszenia umiejętności · 20 pkt. pancerza · 20 pkt. odporności na magię · Biernie — Fanfara: Spowolnienie lub unieruchomienie wrogiego bohatera zapewnia Fanfarę na 8 sek. (w zwarciu) / 4 sek. (z dystansu). Fanfara zapewnia 20 jedn. prędkości ruchu, a pobliskim sojusznikom i tobie 30% (w zwarciu) / 20% (z dystansu) prędkości ataku.",
+      "from": [
+        "3067",
+        "1029",
+        "1033"
+      ]
     },
     "protoplasm_harness": {
       "id": "2525",
@@ -2367,7 +2893,11 @@
         "winRate": 51.8,
         "pickRate": 0.1
       },
-      "plainDesc": "600 pkt. zdrowia · 20 jedn. przyspieszenia umiejętności · Biernie — Linia Życia · (0 sek.) · Przy otrzymaniu obrażeń, które zmniejszyłyby twoje zdrowie do poziomu mniejszego niż 30%, zyskujesz 0 pkt. maksymalnego zdrowia na 5 sek., a następnie leczysz 0 pkt. zdrowia w czasie. Regenerując zdrowie, zyskujesz 15% rozmiaru, 10% prędkości ruchu i 25% nieustępl…"
+      "plainDesc": "600 pkt. zdrowia · 20 jedn. przyspieszenia umiejętności · Biernie — Linia Życia (90 sek.): Przy otrzymaniu obrażeń obniżających zdrowie poniżej 30% zyskujesz 100–300 pkt. maksymalnego zdrowia (zależnie od poziomu) na 5 sek., a następnie leczysz 100–400 (+175% dod. pancerza, +175% dod. MR) pkt. zdrowia. Podczas regeneracji zyskujesz 15% rozmiaru, 10% prędkości ruchu i 25% nieustępliwości.",
+      "from": [
+        "3067",
+        "1011"
+      ]
     },
     "whispering_circlet": {
       "id": "2526",
@@ -2387,7 +2917,12 @@
         "winRate": 53.8,
         "pickRate": 2
       },
-      "plainDesc": "200 pkt. zdrowia · 8% siły leczenia i tarcz · 75% podstawowej regeneracji many · 300 pkt. many · Biernie — Harmonia · Zyskujesz 0% siły leczenia i tarcz. · Biernie — Przepływ Many · (8 sek., maks. liczba ładunków: 5) · Trafianie umiejętnościami zapewnia 4 pkt. maksymalnej many (podwojone przeciwko bohaterom). · Zmienia się w Diadem Pieśni przy 360 pkt. ma…"
+      "plainDesc": "200 pkt. zdrowia · 8% siły leczenia i tarcz · 75% podstawowej regeneracji many · 300 pkt. many · Biernie — Harmonia: Zyskujesz dodatkową siłę leczenia i tarcz równą 0.5% dodatkowej many. · Biernie — Przepływ Many: Co 8 sek. zyskujesz ładunek (maks. 5). Trafianie umiejętnościami zapewnia 4 pkt. maksymalnej many (8 pkt. przeciwko bohaterom). Zmienia się w Diadem Pieśni przy 360 pkt. dodatkowej many.",
+      "from": [
+        "3114",
+        "1028",
+        "3070"
+      ]
     },
     "gluttonous_greaves": {
       "id": "3008",
@@ -2404,7 +2939,10 @@
         "winRate": 53,
         "pickRate": 10.8
       },
-      "plainDesc": "45 jedn. prędkości ruchu · 4% wszechwampiryzmu · Biernie — Zgładzenie · Zyskujesz 0.6% wszechwampiryzmu przy udziale w zabójstwie bohatera. Efekt kumuluje się do 10 razy."
+      "plainDesc": "45 jedn. prędkości ruchu · 4% wszechwampiryzmu · Biernie — Zgładzenie: Zyskujesz 0.6% wszechwampiryzmu przy udziale w zabójstwie bohatera. Efekt kumuluje się do 10 razy.",
+      "from": [
+        "1001"
+      ]
     },
     "glacial_buckler": {
       "id": "3024",
@@ -2418,7 +2956,12 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3024.png",
-      "plainDesc": "25 pkt. pancerza · 300 pkt. many · 10 jedn. przyspieszenia umiejętności"
+      "plainDesc": "25 pkt. pancerza · 300 pkt. many · 10 jedn. przyspieszenia umiejętności",
+      "from": [
+        "1029",
+        "1027",
+        "2022"
+      ]
     },
     "last_whisper": {
       "id": "3035",
@@ -2429,13 +2972,17 @@
       "mechanicTags": [],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3035.png",
-      "plainDesc": "20 pkt. obrażeń od ataku · 18% przebicia pancerza"
+      "plainDesc": "20 pkt. obrażeń od ataku · 18% przebicia pancerza",
+      "from": [
+        "1036",
+        "1036"
+      ]
     },
     "atma_s_reckoning": {
       "id": "223039",
       "key": "atma_s_reckoning",
       "name": "Atma's Reckoning",
-      "namePl": "Rozliczenie Atmy",
+      "namePl": "Osąd Atmy",
       "gold": 2500,
       "mechanicTags": [
         "hp_stack",
@@ -2443,7 +2990,7 @@
       ],
       "isMayhemExclusive": true,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/223039.png",
-      "plainDesc": "700 pkt. zdrowia · 20% szansy na trafienie krytyczne · Biernie — Wielkie Dłonie · Zyskujesz 0-30% szansy na trafienie krytyczne. Wartość skaluje się z twoim dodatkowym zdrowiem."
+      "plainDesc": "700 pkt. zdrowia · 20% szansy na trafienie krytyczne · Biernie — Wielkie Dłonie: Zyskujesz do 30% dodatkowej szansy na trafienie krytyczne, skalującej się z twoim dodatkowym zdrowiem."
     },
     "phage": {
       "id": "3044",
@@ -2454,7 +3001,11 @@
       "mechanicTags": [],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3044.png",
-      "plainDesc": "15 pkt. obrażeń od ataku · 200 pkt. zdrowia · Biernie — Szał · Ataki zapewniają prędkość ruchu na 2 sek."
+      "plainDesc": "15 pkt. obrażeń od ataku · 200 pkt. zdrowia · Biernie — Szał: Ataki zapewniają prędkość ruchu na 2 sek.",
+      "from": [
+        "1028",
+        "1036"
+      ]
     },
     "hearthbound_axe": {
       "id": "3051",
@@ -2467,7 +3018,12 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3051.png",
-      "plainDesc": "20 pkt. obrażeń od ataku · 20% prędkości ataku"
+      "plainDesc": "20 pkt. obrażeń od ataku · 20% prędkości ataku",
+      "from": [
+        "1036",
+        "1042",
+        "1036"
+      ]
     },
     "sheen": {
       "id": "3057",
@@ -2481,7 +3037,10 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3057.png",
-      "plainDesc": "10 jedn. przyspieszenia umiejętności · Biernie — Czaroostrze · Po użyciu umiejętności twój następny atak zada dodatkowe obrażenia fizyczne przy trafieniu."
+      "plainDesc": "10 jedn. przyspieszenia umiejętności · Biernie — Czaroostrze: Po użyciu umiejętności twój następny atak zada dodatkowe obrażenia fizyczne przy trafieniu.",
+      "from": [
+        "2022"
+      ]
     },
     "winged_moonplate": {
       "id": "3066",
@@ -2492,7 +3051,10 @@
       "mechanicTags": [],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3066.png",
-      "plainDesc": "200 pkt. zdrowia · 4% prędkości ruchu"
+      "plainDesc": "200 pkt. zdrowia · 4% prędkości ruchu",
+      "from": [
+        "1028"
+      ]
     },
     "kindlegem": {
       "id": "3067",
@@ -2505,7 +3067,11 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3067.png",
-      "plainDesc": "200 pkt. zdrowia · 10 jedn. przyspieszenia umiejętności"
+      "plainDesc": "200 pkt. zdrowia · 10 jedn. przyspieszenia umiejętności",
+      "from": [
+        "1028",
+        "2022"
+      ]
     },
     "tiamat": {
       "id": "3077",
@@ -2518,7 +3084,11 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3077.png",
-      "plainDesc": "25 pkt. obrażeń od ataku · Biernie — Rozpłatanie · Ataki zadają obrażenia fizyczne pobliskim wrogom. · Aktywnie — Półksiężyc · Zadaje obrażenia fizyczne wrogom dookoła ciebie."
+      "plainDesc": "25 pkt. obrażeń od ataku · Biernie — Rozpłatanie: Ataki zadają obrażenia fizyczne pobliskim wrogom. · Użycie — Półksiężyc: Zadaje obrażenia fizyczne wrogom dookoła ciebie.",
+      "from": [
+        "1036",
+        "1036"
+      ]
     },
     "warden_s_mail": {
       "id": "3082",
@@ -2529,7 +3099,11 @@
       "mechanicTags": [],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3082.png",
-      "plainDesc": "40 pkt. pancerza · Biernie — Twardy jak Skała · Zmniejsza obrażenia otrzymywane od ataków."
+      "plainDesc": "40 pkt. pancerza · Biernie — Twardy jak Skała: Zmniejsza obrażenia otrzymywane od ataków.",
+      "from": [
+        "1029",
+        "1029"
+      ]
     },
     "zeal": {
       "id": "3086",
@@ -2543,7 +3117,11 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3086.png",
-      "plainDesc": "15% prędkości ataku · 15% szansy na trafienie krytyczne · 4% prędkości ruchu"
+      "plainDesc": "15% prędkości ataku · 15% szansy na trafienie krytyczne · 4% prędkości ruchu",
+      "from": [
+        "1018",
+        "1042"
+      ]
     },
     "statikk_shiv": {
       "id": "3087",
@@ -2565,7 +3143,12 @@
         "winRate": 52.6,
         "pickRate": 3.6
       },
-      "plainDesc": "45 pkt. obrażeń od ataku · 45 pkt. mocy umiejętności · 30% prędkości ataku · 4% prędkości ruchu · Biernie — Elektryczna Iskra · Twoje naładowane ataki wystrzeliwują łańcuch piorunów, nakładając efekty przy trafieniu i zadając obrażenia magiczne pobliskim celom. · Biernie — Rażenie Prądem · Ataki podstawowe zapewniają dodatkowe ładunki Naładowania."
+      "plainDesc": "45 pkt. obrażeń od ataku · 45 pkt. mocy umiejętności · 30% prędkości ataku · 4% prędkości ruchu · Biernie — Elektryczna Iskra: Twoje naładowane ataki wystrzeliwują łańcuch piorunów, nakładając efekty przy trafieniu i zadając obrażenia magiczne pobliskim celom. · Biernie — Rażenie Prądem: Ataki podstawowe zapewniają dodatkowe ładunki Naładowania.",
+      "from": [
+        "3144",
+        "3113",
+        "1037"
+      ]
     },
     "stormrazor": {
       "id": "3095",
@@ -2586,7 +3169,12 @@
         "winRate": 50.1,
         "pickRate": 0.3
       },
-      "plainDesc": "50 pkt. obrażeń od ataku · 25% prędkości ataku · 25% szansy na trafienie krytyczne · Biernie — Naładowanie · Poruszanie się i trafianie atakami generuje naładowany atak. · Biernie — Grom · Twoje naładowane ataki zadają 0 pkt. dodatkowych obrażeń magicznych i zapewniają 45% prędkości ruchu na 1.5 sek."
+      "plainDesc": "50 pkt. obrażeń od ataku · 25% prędkości ataku · 25% szansy na trafienie krytyczne · Biernie — Naładowanie: Poruszanie się i trafianie atakami generuje naładowany atak. · Biernie — Grom: Naładowane ataki zadają 100 pkt. dodatkowych obrażeń magicznych i zapewniają 45% prędkości ruchu na 1.5 sek.",
+      "from": [
+        "1038",
+        "1018",
+        "3144"
+      ]
     },
     "fiendish_codex": {
       "id": "3108",
@@ -2599,7 +3187,11 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3108.png",
-      "plainDesc": "25 pkt. mocy umiejętności · 10 jedn. przyspieszenia umiejętności"
+      "plainDesc": "25 pkt. mocy umiejętności · 10 jedn. przyspieszenia umiejętności",
+      "from": [
+        "1052",
+        "2022"
+      ]
     },
     "aether_wisp": {
       "id": "3113",
@@ -2610,7 +3202,10 @@
       "mechanicTags": [],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3113.png",
-      "plainDesc": "30 pkt. mocy umiejętności · 4% prędkości ruchu"
+      "plainDesc": "30 pkt. mocy umiejętności · 4% prędkości ruchu",
+      "from": [
+        "1052"
+      ]
     },
     "forbidden_idol": {
       "id": "3114",
@@ -2624,7 +3219,10 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3114.png",
-      "plainDesc": "50% podstawowej regeneracji many · 8% siły leczenia i tarcz"
+      "plainDesc": "50% podstawowej regeneracji many · 8% siły leczenia i tarcz",
+      "from": [
+        "1004"
+      ]
     },
     "caulfield_s_warhammer": {
       "id": "3133",
@@ -2637,7 +3235,12 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3133.png",
-      "plainDesc": "20 pkt. obrażeń od ataku · 10 jedn. przyspieszenia umiejętności"
+      "plainDesc": "20 pkt. obrażeń od ataku · 10 jedn. przyspieszenia umiejętności",
+      "from": [
+        "1036",
+        "2022",
+        "1036"
+      ]
     },
     "serrated_dirk": {
       "id": "3134",
@@ -2648,7 +3251,11 @@
       "mechanicTags": [],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3134.png",
-      "plainDesc": "20 pkt. obrażeń od ataku · 10 pkt. destrukcji"
+      "plainDesc": "20 pkt. obrażeń od ataku · 10 pkt. destrukcji",
+      "from": [
+        "1036",
+        "1036"
+      ]
     },
     "scout_s_slingshot": {
       "id": "3144",
@@ -2662,7 +3269,11 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3144.png",
-      "plainDesc": "20% prędkości ataku · Biernie — W Dziesiątkę · Trafienie bohatera zadaje dodatkowe obrażenia magiczne. · Ataki skracają czas odnowienia tej umiejętności o 1 sek."
+      "plainDesc": "20% prędkości ataku · Biernie — W Dziesiątkę: Trafienie bohatera zadaje dodatkowe obrażenia magiczne. Ataki skracają czas odnowienia tej umiejętności o 1 sek.",
+      "from": [
+        "1042",
+        "1042"
+      ]
     },
     "hextech_alternator": {
       "id": "3145",
@@ -2675,7 +3286,11 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3145.png",
-      "plainDesc": "45 pkt. mocy umiejętności · Biernie — Wysokie Obroty · Trafienie bohatera zadaje dodatkowe obrażenia magiczne."
+      "plainDesc": "45 pkt. mocy umiejętności · Biernie — Wysokie Obroty: Trafienie bohatera zadaje dodatkowe obrażenia magiczne.",
+      "from": [
+        "1052",
+        "1052"
+      ]
     },
     "hextech_gunblade": {
       "id": "3146",
@@ -2695,7 +3310,12 @@
         "winRate": 48.9,
         "pickRate": 0.9
       },
-      "plainDesc": "80 pkt. mocy umiejętności · 40 pkt. obrażeń od ataku · 10% wszechwampiryzmu · Aktywnie — UŻYCIE · (0 sek.) · Aktywnie — Piorun · Razi wrogiego bohatera obranego za cel, zadając 0 pkt. obrażeń magicznych i spowalniając go o 25% na 1.5 sek."
+      "plainDesc": "80 pkt. mocy umiejętności · 40 pkt. obrażeń od ataku · 10% wszechwampiryzmu · Użycie — Piorun (60 sek.): Razi wybranego wrogiego bohatera, zadając 175–253 (+30% AP) pkt. obrażeń magicznych (zależnie od poziomu) i spowalniając go o 25% na 1.5 sek.",
+      "from": [
+        "1053",
+        "3145",
+        "1052"
+      ]
     },
     "haunting_guise": {
       "id": "3147",
@@ -2706,7 +3326,11 @@
       "mechanicTags": [],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3147.png",
-      "plainDesc": "30 pkt. mocy umiejętności · 200 pkt. zdrowia · Biernie — Szaleństwo · Za każdą sekundę spędzoną w walce przeciwko wrogim bohaterom zadajesz 2% dodatkowych obrażeń (maks. 6%)."
+      "plainDesc": "30 pkt. mocy umiejętności · 200 pkt. zdrowia · Biernie — Szaleństwo: Za każdą sekundę spędzoną w walce przeciwko wrogim bohaterom zadajesz 2% dodatkowych obrażeń (maks. 6%).",
+      "from": [
+        "1052",
+        "1028"
+      ]
     },
     "hexdrinker": {
       "id": "3155",
@@ -2719,7 +3343,12 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3155.png",
-      "plainDesc": "25 pkt. obrażeń od ataku · 25 pkt. odporności na magię · Biernie — Linia Życia · Przy otrzymaniu obrażeń magicznych, które zmniejszyłyby twoje zdrowie do poziomu mniejszego niż 30%, zyskujesz tarczę pochłaniającą obrażenia magiczne na 2.5 sek."
+      "plainDesc": "25 pkt. obrażeń od ataku · 25 pkt. odporności na magię · Biernie — Linia Życia: Przy otrzymaniu obrażeń magicznych, które zmniejszyłyby twoje zdrowie do poziomu mniejszego niż 30%, zyskujesz tarczę pochłaniającą obrażenia magiczne na 2.5 sek.",
+      "from": [
+        "1036",
+        "1033",
+        "1036"
+      ]
     },
     "umbral_glaive": {
       "id": "3179",
@@ -2733,7 +3362,11 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3179.png",
-      "plainDesc": "60 pkt. obrażeń od ataku · 18 pkt. destrukcji · 15 jedn. przyspieszenia umiejętności · Biernie — Nocny Drapieżca · Gdy wrogowie nie widzieli cię od jakiegoś czasu, twój następny atak przeciwko bohaterom zada dodatkowo obrażenia nieuchronne. · Biernie — Zaciemnienie · Gdy znajdziesz się w pobliżu wrogich Totemów Ukrycia i pułapek, chwilowo je ujawnisz. Gdy…"
+      "plainDesc": "60 pkt. obrażeń od ataku · 18 pkt. destrukcji · 15 jedn. przyspieszenia umiejętności · Biernie — Nocny Drapieżca: Gdy wrogowie nie widzieli cię od jakiegoś czasu, twój następny atak przeciwko bohaterom zada dodatkowo obrażenia nieuchronne. · Biernie — Zaciemnienie: Gdy znajdziesz się w pobliżu wrogich Totemów Ukrycia i pułapek, chwilowo je ujawnisz. Gdy ujawniasz totemy, twoje ataki zadają im dodatkowe obrażenia.",
+      "from": [
+        "3134",
+        "3133"
+      ]
     },
     "spectre_s_cowl": {
       "id": "3211",
@@ -2744,18 +3377,27 @@
       "mechanicTags": [],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3211.png",
-      "plainDesc": "200 pkt. zdrowia · 35 pkt. odporności na magię · 100% podstawowej regeneracji zdrowia"
+      "plainDesc": "200 pkt. zdrowia · 35 pkt. odporności na magię · 100% podstawowej regeneracji zdrowia",
+      "from": [
+        "1028",
+        "1033",
+        "1006"
+      ]
     },
     "rite_of_ruin": {
       "id": "3430",
       "key": "rite_of_ruin",
       "name": "Rite Of Ruin",
-      "namePl": "Rite Of Ruin",
+      "namePl": "Rytuał Ruiny",
       "gold": 2500,
-      "mechanicTags": [],
+      "mechanicTags": [
+        "ap_amp",
+        "ability_haste",
+        "crit_spell"
+      ],
       "isMayhemExclusive": true,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3430.png",
-      "plainDesc": "50 pkt. mocy umiejętności · 15 jedn. przyspieszenia umiejętności · 25% szansy na trafienie krytyczne · Biernie — Gniew i Ruina · Podczas rzucania zaklęć zyskujesz 2.5% szansy na trafienie krytyczne na 6 sek. Efekt kumuluje się maksymalnie do 20%. · Biernie — Zgliszcza · Twoje zaklęcia mają szansę równą szansie na trafienie krytyczne na przyznanie tarczy o…"
+      "plainDesc": "50 pkt. mocy umiejętności · 15 jedn. przyspieszenia umiejętności · 25% szansy na trafienie krytyczne · Biernie — Gniew i Ruina: Podczas rzucania zaklęć zyskujesz 2.5% szansy na trafienie krytyczne na 6 sek. (kumuluje się maks. do 20%). · Biernie — Zgliszcza: Twoje zaklęcia mają szansę równą szansie na trafienie krytyczne na przyznanie tobie i sojusznikowi tarczy o wytrzymałości 70–210 (+15% AP, +25% dod. AD) pkt. na 3 sek."
     },
     "essence_reaver": {
       "id": "3508",
@@ -2778,7 +3420,12 @@
         "winRate": 50.6,
         "pickRate": 3.4
       },
-      "plainDesc": "50 pkt. obrażeń od ataku · 20 jedn. przyspieszenia umiejętności · 25% szansy na trafienie krytyczne · Biernie — Czaroostrze · Po użyciu umiejętności twój następny atak zadaje dodatkowe obrażenia fizyczne i zapewnia manę przy trafieniu."
+      "plainDesc": "50 pkt. obrażeń od ataku · 20 jedn. przyspieszenia umiejętności · 25% szansy na trafienie krytyczne · Biernie — Czaroostrze: Po użyciu umiejętności twój następny atak zadaje dodatkowe obrażenia fizyczne i zapewnia manę przy trafieniu.",
+      "from": [
+        "3057",
+        "3133",
+        "1018"
+      ]
     },
     "crystalline_bracer": {
       "id": "3801",
@@ -2789,7 +3436,11 @@
       "mechanicTags": [],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3801.png",
-      "plainDesc": "200 pkt. zdrowia · 100% podstawowej regeneracji zdrowia"
+      "plainDesc": "200 pkt. zdrowia · 100% podstawowej regeneracji zdrowia",
+      "from": [
+        "1028",
+        "1006"
+      ]
     },
     "lost_chapter": {
       "id": "3802",
@@ -2804,7 +3455,12 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3802.png",
-      "plainDesc": "40 pkt. mocy umiejętności · 300 pkt. many · 10 jedn. przyspieszenia umiejętności · Biernie — Oświecenie · Ilekroć zdobywasz poziom, odzyskujesz 20% maksymalnej many w ciągu 3 sek."
+      "plainDesc": "40 pkt. mocy umiejętności · 300 pkt. many · 10 jedn. przyspieszenia umiejętności · Biernie — Oświecenie: Ilekroć zdobywasz poziom, odzyskujesz 20% maksymalnej many w ciągu 3 sek.",
+      "from": [
+        "1052",
+        "1027",
+        "2022"
+      ]
     },
     "catalyst_of_aeons": {
       "id": "3803",
@@ -2818,7 +3474,12 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/3803.png",
-      "plainDesc": "300 pkt. zdrowia · 375 pkt. many · Biernie — Wieczność · Przywraca manę równą 10% obrażeń otrzymanych od bohaterów. · Rzucenie umiejętności leczy o 25% wydanej many."
+      "plainDesc": "300 pkt. zdrowia · 375 pkt. many · Biernie — Wieczność: Przywraca manę równą 10% obrażeń otrzymanych od bohaterów. Rzucenie umiejętności leczy o 25% wydanej many.",
+      "from": [
+        "1028",
+        "1028",
+        "1027"
+      ]
     },
     "lifeline": {
       "id": "4003",
@@ -2831,7 +3492,11 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/4003.png",
-      "plainDesc": "25 pkt. obrażeń od ataku · 5 pkt. destrukcji · 4% prędkości ruchu · Aktywnie — Użycie — · Aktywnie — Przywiązanie Duszy · (0 sek.) · Oznacz miejsce, w którym się obecnie znajdujesz. Po 4 sek. powróć do tego miejsca. W czasie trwania Aktywnie — Przywiązania Duszy · możesz w dowolnej chwili użyć go ponownie, aby powrócić do oznaczonego miejsca wcześniej."
+      "plainDesc": "25 pkt. obrażeń od ataku · 5 pkt. destrukcji · 4% prędkości ruchu · Użycie — Przywiązanie Duszy: Oznacz miejsce, w którym się obecnie znajdujesz. Po 4 sek. powróć do tego miejsca. W czasie trwania Przywiązania Duszy możesz w dowolnej chwili użyć go ponownie, aby powrócić do oznaczonego miejsca wcześniej.",
+      "from": [
+        "6690",
+        "1036"
+      ]
     },
     "spectral_cutlass": {
       "id": "4004",
@@ -2850,7 +3515,11 @@
         "winRate": 48.1,
         "pickRate": 0
       },
-      "plainDesc": "50 pkt. obrażeń od ataku · 15 pkt. destrukcji · 4% prędkości ruchu · Aktywnie — Użycie — · Aktywnie — Przywiązanie Duszy · (0 sek.) · Oznacz miejsce, w którym się obecnie znajdujesz. Po 4 sek. powróć do tego miejsca. W czasie trwania Aktywnie — Przywiązania Duszy · możesz w dowolnej chwili użyć go ponownie, aby powrócić do oznaczonego miejsca wcześniej."
+      "plainDesc": "50 pkt. obrażeń od ataku · 15 pkt. destrukcji · 4% prędkości ruchu · Użycie — Przywiązanie Duszy: Oznacz miejsce, w którym się obecnie znajdujesz. Po 4 sek. powróć do tego miejsca. W czasie trwania Przywiązania Duszy możesz w dowolnej chwili użyć go ponownie, aby powrócić do oznaczonego miejsca wcześniej.",
+      "from": [
+        "4003",
+        "3134"
+      ]
     },
     "sword_of_blossoming_dawn": {
       "id": "4011",
@@ -2858,10 +3527,16 @@
       "name": "Sword of Blossoming Dawn",
       "namePl": "Miecz Kwitnącego Świtu",
       "gold": 2500,
-      "mechanicTags": [],
+      "mechanicTags": [
+        "ap_amp",
+        "hp_stack",
+        "shield_heal_amp",
+        "ability_haste",
+        "on_hit"
+      ],
       "isMayhemExclusive": true,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/4011.png",
-      "plainDesc": "45 pkt. mocy umiejętności · 200 pkt. zdrowia · 12% siły leczenia i tarcz · 15 jedn. przyspieszenia umiejętności · Biernie — Ożywienie · Zyskujesz + 1.2% prędkości ataku za każdy 1% posiadanej siły leczenia i tarcz. · Biernie — Miętówka · przy trafieniu leczy sojuszniczego pobliskiego bohatera z najniższym poziomem zdrowia o 0 pkt. Priorytetowo traktuje so…"
+      "plainDesc": "45 pkt. mocy umiejętności · 200 pkt. zdrowia · 12% siły leczenia i tarcz · 15 jedn. przyspieszenia umiejętności · Biernie — Ożywienie: Zyskujesz +1.2% prędkości ataku za każdy 1% posiadanej siły leczenia i tarcz. · Biernie — Miętówka: Przy trafieniu leczy pobliskiego sojuszniczego bohatera z najniższym poziomem zdrowia o 15–45 (+10% dod. AD, +7% AP) pkt. (zależnie od poziomu)."
     },
     "blighting_jewel": {
       "id": "4630",
@@ -2872,7 +3547,10 @@
       "mechanicTags": [],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/4630.png",
-      "plainDesc": "25 pkt. mocy umiejętności · 13% przebicia odporności na magię"
+      "plainDesc": "25 pkt. mocy umiejętności · 13% przebicia odporności na magię",
+      "from": [
+        "1052"
+      ]
     },
     "verdant_barrier": {
       "id": "4632",
@@ -2885,7 +3563,12 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/4632.png",
-      "plainDesc": "40 pkt. mocy umiejętności · 25 pkt. odporności na magię · Biernie — Uchylenie · Zapewnia tarczę magii, która blokuje kolejną umiejętność wroga."
+      "plainDesc": "40 pkt. mocy umiejętności · 25 pkt. odporności na magię · Biernie — Uchylenie: Zapewnia tarczę magii, która blokuje kolejną umiejętność wroga.",
+      "from": [
+        "1052",
+        "1033",
+        "1052"
+      ]
     },
     "bandleglass_mirror": {
       "id": "4642",
@@ -2899,7 +3582,12 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/4642.png",
-      "plainDesc": "20 pkt. mocy umiejętności · 100% podstawowej regeneracji many · 10 jedn. przyspieszenia umiejętności"
+      "plainDesc": "20 pkt. mocy umiejętności · 100% podstawowej regeneracji many · 10 jedn. przyspieszenia umiejętności",
+      "from": [
+        "1004",
+        "1052",
+        "2022"
+      ]
     },
     "stat_bonus": {
       "id": "6032",
@@ -2910,7 +3598,7 @@
       "mechanicTags": [],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6032.png",
-      "plainDesc": "Aktywnie — Użycie — Zużyj: · Automatycznie otwiera częściowo losowy wybór stałej premii statystyk. No i kapelusz!"
+      "plainDesc": "Użycie — Zużyj: Automatycznie otwiera częściowo losowy wybór stałej premii statystyk. No i kapelusz!"
     },
     "bami_s_cinder": {
       "id": "6660",
@@ -2923,7 +3611,11 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6660.png",
-      "plainDesc": "150 pkt. zdrowia · 5 jedn. przyspieszenia umiejętności · Biernie — Pożoga · Po otrzymaniu lub zadaniu obrażeń zadaje obrażenia magiczne pobliskim wrogom przez 3 sek."
+      "plainDesc": "150 pkt. zdrowia · 5 jedn. przyspieszenia umiejętności · Biernie — Pożoga: Po otrzymaniu lub zadaniu obrażeń zadaje obrażenia magiczne pobliskim wrogom przez 3 sek.",
+      "from": [
+        "1028",
+        "2022"
+      ]
     },
     "noonquiver": {
       "id": "6670",
@@ -2936,7 +3628,11 @@
       ],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6670.png",
-      "plainDesc": "15 pkt. obrażeń od ataku · 20% szansy na trafienie krytyczne"
+      "plainDesc": "15 pkt. obrażeń od ataku · 20% szansy na trafienie krytyczne",
+      "from": [
+        "1036",
+        "1018"
+      ]
     },
     "navori_flickerblade": {
       "id": "6675",
@@ -2957,7 +3653,12 @@
         "winRate": 49.9,
         "pickRate": 1.9
       },
-      "plainDesc": "40% prędkości ataku · 25% szansy na trafienie krytyczne · 4% prędkości ruchu · Biernie — Transcendencja · Twoje ataki skracają czasy odnowienia podstawowych umiejętności o 15% pozostałego czasu odnowienia."
+      "plainDesc": "40% prędkości ataku · 25% szansy na trafienie krytyczne · 4% prędkości ruchu · Biernie — Transcendencja: Twoje ataki skracają czasy odnowienia podstawowych umiejętności o 15% pozostałego czasu odnowienia.",
+      "from": [
+        "1042",
+        "3086",
+        "1042"
+      ]
     },
     "rectrix": {
       "id": "6690",
@@ -2968,7 +3669,10 @@
       "mechanicTags": [],
       "isMayhemExclusive": false,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/6690.png",
-      "plainDesc": "15 pkt. obrażeń od ataku · 4% prędkości ruchu"
+      "plainDesc": "15 pkt. obrażeń od ataku · 4% prędkości ruchu",
+      "from": [
+        "1036"
+      ]
     },
     "bloodletter_s_curse": {
       "id": "8010",
@@ -2978,6 +3682,7 @@
       "gold": 2900,
       "mechanicTags": [
         "ap_amp",
+        "magic_pen",
         "hp_stack",
         "ability_haste"
       ],
@@ -2989,13 +3694,17 @@
         "winRate": 51,
         "pickRate": 1.2
       },
-      "plainDesc": "65 pkt. mocy umiejętności · 400 pkt. zdrowia · 15 jedn. przyspieszenia umiejętności · Biernie — Niecny Rozkład · Zadawanie bohaterom obrażeń magicznych za pomocą umiejętności do użycia oraz umiejętności biernych zmniejsza ich odporność na magię o 7.5% na 6 sek. (Kumuluje się 4 razy)."
+      "plainDesc": "65 pkt. mocy umiejętności · 400 pkt. zdrowia · 15 jedn. przyspieszenia umiejętności · Biernie — Niecny Rozkład: Zadawanie bohaterom obrażeń magicznych za pomocą umiejętności do użycia oraz umiejętności biernych zmniejsza ich odporność na magię o 7.5% na 6 sek. (Kumuluje się 4 razy).",
+      "from": [
+        "3147",
+        "3108"
+      ]
     },
     "perplexity": {
       "id": "224646",
       "key": "perplexity",
       "name": "Perplexity",
-      "namePl": "Zaskoczenie",
+      "namePl": "Konsternacja",
       "gold": 2800,
       "mechanicTags": [
         "ap_amp",
@@ -3005,7 +3714,7 @@
       ],
       "isMayhemExclusive": true,
       "icon": "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item/224646.png",
-      "plainDesc": "60 pkt. mocy umiejętności · 30% przebicia odporności na magię · 5% prędkości ruchu · Biernie — Zabójca Olbrzymów: Zadaje do 15% dodatkowych obrażeń celom z większym maksymalnym zdrowiem."
+      "plainDesc": "60 pkt. mocy umiejętności · 5% prędkości ruchu · 22% przebicia pancerza · 30% przebicia odporności na magię · Biernie — Zabójca Olbrzymów: Zadaje do 15% dodatkowych obrażeń bohaterom z większym maksymalnym zdrowiem."
     }
   },
   "counterRules": [

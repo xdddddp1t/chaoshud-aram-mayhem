@@ -737,7 +737,7 @@ function SettingsTab({
                       capsulePos: 'top-left',
                       skillOverlayStyle: 'slot_border',
                       skillSlotCenterXPct: 45.60,
-                      skillSlotBottomPct: 5.30,
+                      skillSlotBottomPct: 5.64,
                       skillSlotScale: 100,
                       skillNudgeXPct: 0,
                       skillNudgeYPct: 0,
@@ -1146,6 +1146,23 @@ function SettingsTab({
                     </button>
                   )}
                 </div>
+              </div>
+
+              <div
+                className="v31-row-between"
+                style={{ paddingTop: 10, borderTop: '1px solid var(--border-1)', gap: 14, flexWrap: 'nowrap' }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
+                  <span className="v31-setting-title">Automatyczne aktualizacje (Auto-Update)</span>
+                  <span className="v31-muted" style={{ fontSize: 12, lineHeight: 1.4 }}>
+                    Automatycznie pobiera i instaluje nowe zweryfikowane wersje ChaosHub (SHA-256) poza meczem — nigdy nie przerywa gry ani Champ Select.
+                  </span>
+                </div>
+                <SwitchBtn
+                  on={Boolean(settings.autoUpdate)}
+                  onToggle={() => set('autoUpdate', !settings.autoUpdate)}
+                  label="Automatyczne aktualizacje (Auto-Update)"
+                />
               </div>
 
               <div

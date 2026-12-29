@@ -17,13 +17,14 @@ export const DEFAULT_SETTINGS = {
   skillOverlayMode: 'on_levelup', // 'on_levelup' | 'always' | 'hidden'
   skillOverlayStyle: 'slot_border', // 'slot_border' | 'arrow_glow' | 'bar'
   skillSlotCenterXPct: 45.60,
-  skillSlotBottomPct: 5.30,
+  skillSlotBottomPct: 5.64,
   skillSlotScale: 100,
   skillNudgeXPct: 0,
   skillNudgeYPct: 0,
   skillNudgeScale: 0,
   qwerCalV68: true,
   qwerCalV681: true,
+  qwerCalV69: true,
   skillHudBottomPct: 12.2,
   showLevelProgressHud: true,
   showHealthRelicTimer: true,
@@ -67,6 +68,7 @@ export const DEFAULT_SETTINGS = {
   championNotes: {},
   // Hidden Developer Mode (unlocked via 5x click on status dot)
   developerMode: false,
+  autoUpdate: false,
   allowUpdateInMatch: false,
   betaUpdateChannel: false,
   // v0.41 Owner / Host Party Room Settings

@@ -847,7 +847,7 @@ export default function OverlayView({
   const crestOffsetX = Number(cfg.crestOffsetXPct ?? 0);
   const crestBottomVal = Number(cfg.crestBottomPct ?? 82.6);
   const slotCenterX = Number(((cfg.skillSlotCenterXPct ?? 45.60) + nudgeX).toFixed(2));
-  const slotBottom = Number(((cfg.skillSlotBottomPct ?? 5.30) + nudgeY).toFixed(2));
+  const slotBottom = Number(((cfg.skillSlotBottomPct ?? 5.64) + nudgeY).toFixed(2));
 
   // Allow exiting Tryb Edycji HUD immediately via Escape key
   useEffect(() => {

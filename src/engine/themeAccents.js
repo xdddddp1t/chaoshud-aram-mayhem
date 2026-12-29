@@ -7,6 +7,7 @@ import presets from '../data/themePresets.json';
 export const SURFACE_PRESETS = presets.surfacePresets || [];
 export const SURFACE_STYLES = presets.surfaceStyles || [];
 export const ACCENT_PRESETS = presets.accentPresets || [];
+export const THEME_BUNDLES = presets.themeBundles || [];
 export const ARGB_PALETTE = ['#a855f7', '#38bdf8', '#10b981', '#f59e0b', '#f43f5e'];
 
 const PALETTE_HEX = presets.paletteHex || {};
@@ -49,7 +50,7 @@ export function resolveSurfaceTokens(settings = {}) {
   const preset = SURFACE_PRESETS.find((p) => p.id === presetId) || SURFACE_PRESETS[0];
   const br = Number(settings.toneBrightness ?? 100);
   const ct = Number(settings.toneContrast ?? 100);
-  const bs = settings.borderStyle || 'hairline';
+  const bs = 'hairline';
 
   let canvas = presetId === 'custom' && isHex6(settings.customCanvasHex) ? settings.customCanvasHex.trim() : preset.canvas;
   let card = presetId === 'custom' ? (isHex6(settings.customCardHex) ? settings.customCardHex.trim() : mixHex(canvas, '#ffffff', 0.055)) : preset.card;
@@ -138,14 +139,13 @@ export function applyThemeToDocument(settings = {}, champion = null) {
     '--text-primary': t.text1, '--text-secondary': t.text2, '--text-muted': t.text3
   };
   for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
-  root.dataset.borderStyle = settings.borderStyle || 'hairline';
-  root.dataset.radius = settings.uiRadius || 'balanced';
-  root.dataset.density = settings.uiDensity || 'comfortable';
+  root.dataset.borderStyle = 'hairline';
+  root.dataset.radius = 'balanced';
+  root.dataset.density = 'comfortable';
   root.dataset.anim = settings.enableUiAnimations === false ? 'eco' : settings.animationLevel || 'full';
-  const sc = [90, 100, 110].includes(Number(settings.uiScale || 100)) ? Number(settings.uiScale || 100) : 100;
-  root.dataset.uiScale = String(sc);
-  root.style.setProperty('--ui-scale', String(sc / 100));
-  root.style.setProperty('--radius-card', settings.uiRadius === 'sharp' ? '6px' : settings.uiRadius === 'soft' ? '16px' : '12px');
-  root.style.setProperty('--radius-ctrl', settings.uiRadius === 'sharp' ? '4px' : settings.uiRadius === 'soft' ? '12px' : '8px');
+  root.dataset.uiScale = '100';
+  root.style.setProperty('--ui-scale', '1');
+  root.style.setProperty('--radius-card', '12px');
+  root.style.setProperty('--radius-ctrl', '8px');
   return applyAccentThemeToDocument(settings.accentTheme || 'white', champion, false, 'obsidian', settings.customAccentHex || '');
 }

@@ -38,6 +38,8 @@ import PartyLobbyStage from './PartyLobbyStage';
 import ChampionBuildsModal from './ChampionBuildsModal';
 import AugmentCard from './AugmentCard';
 import LolStatIcon from './LolStatIcon';
+import { Tooltip, TooltipTrigger } from './ui';
+import { ItemTooltipContent } from './ItemTooltipCard';
 import { getItemIconUrl, getSpellIconUrl, onIconError } from '../utils/ddragon';
 import { rustBridge } from '../bridge';
 
@@ -1428,27 +1430,29 @@ const GameTab = React.memo(function GameTab({
                   </div>
 
                   <div className="v65-core-grid">
-                    {coreIconItems.map((it) => {
+                    {coreIconItems.map((it, idx) => {
                       const isBoot = TIER2_BOOTS_IDS.has(String(it.id));
                       const owned = ownedSet.has(String(it.id)) || (isBoot && hasAnyTier2Boots);
                       const isNext = !owned && nextBuyInfo?.nextItem?.key === it.key;
                       const nm = settings.languageMode === 'en_only' ? it.name : it.namePl || it.name;
+                      const tagLabel = owned ? 'Kupiony' : isNext ? 'Następny zakup' : `Core #${idx + 1}`;
                       return (
-                        <div
-                          key={it.key}
-                          className={`v65-core-slot ${owned ? 'owned' : isNext ? 'next' : ''}`}
-                          title={`${nm} (${it.gold || 0}g)${owned ? ' · Kupiony' : isNext ? ' · Następny zakup' : ''}`}
-                        >
-                          <div className="v65-core-ico-wrap">
-                            <img src={it.icon} alt={nm} onError={onIconError} />
-                            {owned && (
-                              <span className="live-slot-check">
-                                <Check size={9} />
-                              </span>
-                            )}
-                          </div>
-                          <span className="v65-core-slot-name">{nm}</span>
-                        </div>
+                        <Tooltip key={it.key}>
+                          <TooltipTrigger asChild>
+                            <div className={`v65-core-slot ${owned ? 'owned' : isNext ? 'next' : ''}`}>
+                              <div className="v65-core-ico-wrap">
+                                <img src={it.icon} alt={nm} onError={onIconError} />
+                                {owned && (
+                                  <span className="live-slot-check">
+                                    <Check size={9} />
+                                  </span>
+                                )}
+                              </div>
+                              <span className="v65-core-slot-name">{nm}</span>
+                            </div>
+                          </TooltipTrigger>
+                          <ItemTooltipContent item={it} name={nm} tagLabel={tagLabel} />
+                        </Tooltip>
                       );
                     })}
                   </div>
@@ -1463,14 +1467,19 @@ const GameTab = React.memo(function GameTab({
                         const owned = ownedSet.has(String(it.id));
                         const nm = settings.languageMode === 'en_only' ? it.name : it.namePl || it.name;
                         return (
-                          <div
-                            key={it.key}
-                            className={`v65-sit-chip ${owned ? 'owned' : ''}`}
-                            title={`${nm} (${it.gold || 0}g)`}
-                          >
-                            <img src={it.icon} alt={nm} onError={onIconError} />
-                            <span>{nm}</span>
-                          </div>
+                          <Tooltip key={it.key}>
+                            <TooltipTrigger asChild>
+                              <div className={`v65-sit-chip ${owned ? 'owned' : ''}`}>
+                                <img src={it.icon} alt={nm} onError={onIconError} />
+                                <span>{nm}</span>
+                              </div>
+                            </TooltipTrigger>
+                            <ItemTooltipContent
+                              item={it}
+                              name={nm}
+                              tagLabel={owned ? 'Sytuacyjny · Kupiony' : 'Sytuacyjny'}
+                            />
+                          </Tooltip>
                         );
                       })}
                     </div>
@@ -1723,46 +1732,51 @@ const GameTab = React.memo(function GameTab({
                   const owned = ownedSet.has(String(item.id));
                   const nm = settings.languageMode === 'en_only' ? item.name : item.namePl || item.name;
                   return (
-                    <div key={item.key} className={`v31-counter-item-card ${owned ? 'owned' : ''}`}>
-                      <div className="v31-row" style={{ gap: 10, flexWrap: 'nowrap' }}>
-                        <img src={item.icon} alt={nm} className="v31-counter-item-ico" onError={onIconError} />
-                        <div style={{ minWidth: 0, flex: 1 }}>
-                          <div className="v31-row-between" style={{ gap: 6 }}>
-                            <strong style={{ fontSize: 13, color: 'var(--text-1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              {nm}
-                            </strong>
-                            {owned ? (
-                              <span className="v31-counter-owned-pill">
-                                <Check size={10} /> Kupiony
-                              </span>
-                            ) : (
-                              <span className="v31-counter-gold">
-                                <LolStatIcon stat="gold" size={11} /> {item.gold || 0}g
-                              </span>
-                            )}
-                          </div>
-                          <div className="v31-counter-reasons">
-                            {reasons.slice(0, 2).map((r, ri) => (
-                              <span key={ri} className="v31-counter-reason-pill">{r}</span>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-
-                      {targets.length > 0 && (
-                        <div className="v31-counter-targets">
-                          <span className="v31-muted" style={{ fontSize: 11 }}>Kontruje:</span>
-                          <div className="v31-counter-target-avas">
-                            {targets.slice(0, 5).map((ch) => (
-                              <div key={ch.id} className="v31-counter-target-chip" title={ch.name}>
-                                <img src={ch.icon} alt={ch.name} onError={onIconError} />
-                                <span>{ch.name}</span>
+                    <Tooltip key={item.key}>
+                      <TooltipTrigger asChild>
+                        <div className={`v31-counter-item-card ${owned ? 'owned' : ''}`}>
+                          <div className="v31-row" style={{ gap: 10, flexWrap: 'nowrap' }}>
+                            <img src={item.icon} alt={nm} className="v31-counter-item-ico" onError={onIconError} />
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div className="v31-row-between" style={{ gap: 6 }}>
+                                <strong style={{ fontSize: 13, color: 'var(--text-1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                  {nm}
+                                </strong>
+                                {owned ? (
+                                  <span className="v31-counter-owned-pill">
+                                    <Check size={10} /> Kupiony
+                                  </span>
+                                ) : (
+                                  <span className="v31-counter-gold">
+                                    <LolStatIcon stat="gold" size={11} /> {item.gold || 0}g
+                                  </span>
+                                )}
                               </div>
-                            ))}
+                              <div className="v31-counter-reasons">
+                                {reasons.slice(0, 2).map((r, ri) => (
+                                  <span key={ri} className="v31-counter-reason-pill">{r}</span>
+                                ))}
+                              </div>
+                            </div>
                           </div>
+
+                          {targets.length > 0 && (
+                            <div className="v31-counter-targets">
+                              <span className="v31-muted" style={{ fontSize: 11 }}>Kontruje:</span>
+                              <div className="v31-counter-target-avas">
+                                {targets.slice(0, 5).map((ch) => (
+                                  <div key={ch.id} className="v31-counter-target-chip" title={ch.name}>
+                                    <img src={ch.icon} alt={ch.name} onError={onIconError} />
+                                    <span>{ch.name}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </div>
+                      </TooltipTrigger>
+                      <ItemTooltipContent item={item} name={nm} tagLabel={owned ? 'Kontra · Kupiony' : 'Kontra'} />
+                    </Tooltip>
                   );
                 })}
               </div>

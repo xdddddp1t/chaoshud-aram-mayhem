@@ -19,9 +19,13 @@ import {
   getItemCategories
 } from '../engine/itemCatalog';
 import { onIconError } from '../utils/ddragon';
+import { parseItemDescription } from '../utils/itemFormat';
 import LolStatIcon from './LolStatIcon';
-import { Card, Badge, Button, Input, Tooltip, TooltipTrigger, TooltipContent } from './ui';
+import { HighlightedEffectText, ItemTooltipContent } from './ItemTooltipCard';
+import { Card, Badge, Button, Input, Tooltip, TooltipTrigger } from './ui';
 import { cn } from '../lib/utils';
+
+export { parseItemDescription };
 
 const CAT_ICON = {
   ap: 'ap',
@@ -63,80 +67,6 @@ const SORT_OPTIONS = [
   ['price_asc', 'Cena ↑'],
   ['name', 'Nazwa A–Z']
 ];
-
-const STAT_MATCHERS = [
-  { re: /^(\d+%?)\s*(?:pkt\.\s*)?(?:obrażeń od ataku|attack damage)/i, stat: 'ad', short: 'AD' },
-  { re: /^(\d+%?)\s*(?:pkt\.\s*)?(?:mocy umiejętności|ability power)/i, stat: 'ap', short: 'AP' },
-  { re: /^(\d+%?)\s*(?:pkt\.\s*)?(?:zdrowia|health)(?!\s*(?:bazowej|regen))/i, stat: 'hp', short: 'HP' },
-  { re: /^(\d+%?)\s*(?:prędkości ataku|attack speed)/i, stat: 'as', short: 'AS' },
-  { re: /^(\d+%?)\s*(?:jedn\.\s*)?(?:przyspieszenia umiejętności|ability haste)/i, stat: 'ah', short: 'AH' },
-  { re: /^(\d+%?)\s*(?:pkt\.\s*)?(?:pancerza|armor)(?!\s*pen)/i, stat: 'armor', short: 'Pancerz' },
-  { re: /^(\d+%?)\s*(?:pkt\.\s*)?(?:odporności na magię|magic resist)/i, stat: 'mr', short: 'MR' },
-  { re: /^(\d+%?)\s*(?:szansy na trafienie krytyczne|critical strike)/i, stat: 'crit', short: 'Krytyk' },
-  { re: /^(\d+%?)\s*(?:pkt\.\s*)?(?:prędkości ruchu|move(?:ment)? speed)/i, stat: 'ms', short: 'MS' },
-  { re: /^(\d+%?)\s*(?:pkt\.\s*)?(?:destrukcji|lethality)/i, stat: 'lethality', short: 'Lethality' },
-  { re: /^(\d+%?)\s*(?:przebicia pancerza|armor pen)/i, stat: 'lethality', short: 'Armor Pen' },
-  { re: /^(\d+%?)\s*(?:pkt\.\s*)?(?:przebicia odporności na magię|magic pen)/i, stat: 'mpen', short: 'Magic Pen' },
-  { re: /^(\d+%?)\s*(?:kradzieży życia|life steal)/i, stat: 'lifesteal', short: 'Kradzież życia' },
-  { re: /^(\d+%?)\s*(?:wszechwampiryzmu|omnivamp)/i, stat: 'omnivamp', short: 'Omnivamp' },
-  { re: /^(\d+%?)\s*(?:pkt\.\s*)?(?:many|mana)/i, stat: 'mana', short: 'Mana' },
-  { re: /^(\d+%?)\s*(?:podstawowej|bazowej)\s*regeneracji\s*many/i, stat: 'mana', short: 'Regen many' },
-  { re: /^(\d+%?)\s*(?:siły leczenia i tarcz|heal and shield)/i, stat: 'heal', short: 'Lecz./Tarcze' },
-  { re: /^(\d+%?)\s*(?:podstawowej|bazowej)\s*regeneracji\s*zdrowia/i, stat: 'heal', short: 'Regen HP' },
-  { re: /^(\d+%?)\s*(?:nieustępliwości|tenacity)/i, stat: 'tenacity', short: 'Tenacity' }
-];
-
-/**
- * Bulletproof parser aligned with v0.69.0 repaired `items.json`:
- * splits ONLY on top-level ` · ` blocks (`Biernie — Title: body` / `Użycie — Title: body`),
- * NEVER on inline words inside a sentence!
- */
-export function parseItemDescription(plainDesc) {
-  const raw = String(plainDesc || '').trim();
-  if (!raw) return { stats: [], effects: [], fallbackText: '' };
-
-  const tokens = raw.split(/\s*·\s*/).map((t) => t.trim()).filter(Boolean);
-  const stats = [];
-  const effects = [];
-
-  for (const tok of tokens) {
-    const effMatch = tok.match(/^(Biernie|Użycie|Passive|Active)(?:\s*[—–-]\s*([^:]+?))?\s*:\s*(.+)$/i);
-    if (effMatch) {
-      const kind = /użycie|active/i.test(effMatch[1]) ? 'Użycie' : 'Biernie';
-      const title = (effMatch[2] || '').trim();
-      const body = (effMatch[3] || '').trim();
-      if (body && body !== '.') {
-        effects.push({ kind, title, body });
-      }
-      continue;
-    }
-
-    if (effects.length === 0) {
-      let matched = null;
-      for (const m of STAT_MATCHERS) {
-        const hit = tok.match(m.re);
-        if (hit) {
-          matched = { stat: m.stat, value: hit[1], label: m.short };
-          break;
-        }
-      }
-      if (matched) {
-        stats.push(matched);
-        continue;
-      }
-    }
-
-    if (tok.length >= 4 && tok !== '.') {
-      effects.push({ kind: 'Efekt', title: '', body: tok });
-    }
-  }
-
-  return {
-    stats,
-    effects,
-    fallbackText: stats.length === 0 && effects.length === 0 ? raw : ''
-  };
-}
 
 function catBadgeVariant(cid) {
   if (cid === 'ult_haste') return 'splus';
@@ -613,7 +543,7 @@ function ItemsCatalogTab({
                         )}
                       </div>
                       <p className="m-0 text-[12px] leading-[1.48] text-[var(--ch-secondary)]">
-                        {ef.body}
+                        <HighlightedEffectText text={ef.body} />
                       </p>
                     </div>
                   ))}
@@ -658,11 +588,7 @@ function ItemsCatalogTab({
                             )}
                           </button>
                         </TooltipTrigger>
-                        <TooltipContent>
-                          <span>
-                            {labelFor(comp)} ({comp.gold || 0}g) — kliknij, aby otworzyć
-                          </span>
-                        </TooltipContent>
+                        <ItemTooltipContent item={comp} name={labelFor(comp)} tagLabel="Składnik · kliknij, aby otworzyć" />
                       </Tooltip>
                     ))}
                   </div>

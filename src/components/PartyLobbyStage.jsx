@@ -839,22 +839,51 @@ export default function PartyLobbyStage({
   };
 
   const myPlayUrl = buildPlayAramUrl(myRiotId, region.toLowerCase());
+  const lobbyBgMode = settings?.lobbyBgMode || 'spirit_blossom';
+  const lobbyBgOpacity = Math.max(40, Math.min(100, Number(settings?.lobbyBgOpacity ?? 78))) / 100;
+  const customBgUrl =
+    lobbyBgMode === 'custom' &&
+    /^data:image\/(webp|jpeg|png);base64,/i.test(String(settings?.customLobbyBgDataUrl || ''))
+      ? settings.customLobbyBgDataUrl
+      : '';
+  const activeBgImage =
+    lobbyBgMode === 'custom' && customBgUrl
+      ? customBgUrl
+      : lobbyBgMode === 'theme_gradient'
+      ? ''
+      : spiritBlossomBg;
 
   return (
-    <div className="party-lobby-layout">
-      {/* LEFT / CENTER: OPEN CINEMATIC 5-SLOT PARTY FORMATION WITH LIVING SPIRIT BLOSSOM ARAM BACKDROP */}
-      <div className="party-stage-panel party-stage-open">
-        <div className="v31-lobby-ambient" aria-hidden="true">
+    <div className="party-lobby-layout v693-fullbleed-lobby">
+      {/* EDGE-TO-EDGE BACKDROP SPANNING 100% OF THE GRA / LOBBY TAB (INCLUDING BEHIND ONLINE PANEL!) */}
+      <div className="v31-lobby-ambient v693-lobby-bg-full" aria-hidden="true">
+        {activeBgImage ? (
           <div
             className="v63-spirit-bg"
-            style={{ backgroundImage: `url(${spiritBlossomBg})` }}
+            style={{
+              backgroundImage: `url(${activeBgImage})`,
+              opacity: lobbyBgOpacity
+            }}
           />
-          <div className="v63-spirit-vignette" />
-          <LobbyAmbientCanvas
-            enabled={settings?.enableUiAnimations !== false && settings?.animationLevel !== 'eco'}
-            subtle={settings?.animationLevel === 'subtle'}
+        ) : (
+          <div
+            className="v693-theme-gradient-bg"
+            style={{ opacity: lobbyBgOpacity }}
           />
-        </div>
+        )}
+        <div className="v63-spirit-vignette" />
+        <LobbyAmbientCanvas
+          enabled={
+            lobbyBgMode !== 'theme_gradient' &&
+            settings?.enableUiAnimations !== false &&
+            settings?.animationLevel !== 'eco'
+          }
+          subtle={settings?.animationLevel === 'subtle'}
+        />
+      </div>
+
+      {/* LEFT / CENTER: OPEN CINEMATIC 5-SLOT PARTY FORMATION */}
+      <div className="party-stage-panel party-stage-open">
         {/* Top Lobby Meta Strip + Ghost Pill for Pokój · Kod + 1-click Ping */}
         <div className="party-stage-top" style={{ position: 'relative' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

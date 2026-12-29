@@ -24,7 +24,11 @@ import {
   X
 } from 'lucide-react';
 import { DEFAULT_SETTINGS } from '../data/defaultSettings';
-import { ACCENT_PRESETS, SURFACE_PRESETS } from '../engine/themeAccents';
+import {
+  ACCENT_PRESETS,
+  SURFACE_PRESETS,
+  THEME_BUNDLES
+} from '../engine/themeAccents';
 import { rustBridge } from '../bridge';
 import { computeSkillHudCalibration } from '../engine/levelEstimator';
 import { matchAugmentFromText } from '../engine/recommender';
@@ -536,52 +540,335 @@ function SettingsTab({
 
       {/* INDEPENDENTLY SCROLLABLE RIGHT PANE (RESETS SCROLLTOP ON TAB SWITCH) */}
       <div ref={paneRef} className="v31-settings-pane">
-        {/* 1. WYGLĄD (v0.63: Rozbudowana personalizacja motywów + akcentów + układ 16:9) */}
+        {/* 1. WYGLĄD (v0.69.3: 1-klikowe Motywy, Tło Lobby / własna tapeta, Kolory tła i akcentu) */}
         {activeCat === 'appearance' && (
           <>
+            {/* 1. GOTOWE MOTYWY (8 kompletnych presetów 1-klik!) */}
             <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div className="v31-row-between">
-                <span className="v31-title" style={{ fontSize: 13.5 }}>Motyw tła</span>
-                <span className="v31-muted" style={{ fontSize: 11.5 }}>Zmienia atmosferę aplikacji</span>
+                <span className="v31-title" style={{ fontSize: 14 }}>
+                  <Palette size={14} /> Gotowe motywy
+                </span>
+                <span className="v31-muted" style={{ fontSize: 11.5 }}>
+                  1 klik ustawia tło, karty, akcent i klimat Lobby
+                </span>
               </div>
-              <div className="v31-row" style={{ gap: 7, flexWrap: 'wrap' }}>
-                {SURFACE_PRESETS.map((p) => {
-                  const active = (settings.surfacePreset || 'cinematic') === p.id;
-                  const lbl = p.name || p.label || p.id;
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+                  gap: 9
+                }}
+              >
+                {THEME_BUNDLES.map((b) => {
+                  const isActive =
+                    (settings.surfacePreset || 'cinematic') === b.surfacePreset &&
+                    (settings.accentTheme || 'white') === b.accentTheme;
                   return (
                     <button
-                      key={p.id}
+                      key={b.id}
                       type="button"
-                      title={lbl}
-                      aria-label={lbl}
-                      className={`v31-chip ${active ? 'active' : ''}`}
-                      style={{ height: 30, gap: 7, padding: '0 10px' }}
-                      onClick={() => set('surfacePreset', p.id)}
+                      onClick={() =>
+                        onUpdateSettings({
+                          ...settings,
+                          surfacePreset: b.surfacePreset,
+                          accentTheme: b.accentTheme,
+                          lobbyBgMode: b.lobbyBgMode,
+                          customCanvasHex: b.canvas,
+                          customCardHex: b.card
+                        })
+                      }
+                      aria-label={`Motyw ${b.name}`}
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 7,
+                        padding: 8,
+                        borderRadius: 10,
+                        border: isActive
+                          ? `1.5px solid ${b.accent}`
+                          : '1px solid var(--border-2)',
+                        background: isActive
+                          ? `linear-gradient(180deg, ${b.card}, ${b.canvas})`
+                          : 'rgba(255,255,255,0.025)',
+                        boxShadow: isActive ? `0 0 0 1px ${b.accent}44, 0 6px 18px rgba(0,0,0,0.36)` : 'none',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        transition: 'border-color 0.14s ease, transform 0.14s ease'
+                      }}
                     >
-                      <span
+                      {/* Miniature app window swatch */}
+                      <div
                         style={{
-                          width: 12,
-                          height: 12,
-                          borderRadius: 4,
-                          background: p.canvas || '#0f1014',
-                          border: '1px solid rgba(255,255,255,0.32)',
-                          display: 'inline-block',
-                          flexShrink: 0
+                          position: 'relative',
+                          height: 44,
+                          borderRadius: 7,
+                          background: `radial-gradient(circle at 80% 10%, ${b.accent}38, transparent 58%), ${b.canvas}`,
+                          border: '1px solid rgba(255,255,255,0.08)',
+                          overflow: 'hidden',
+                          padding: 6,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'space-between'
                         }}
-                      />
-                      <span>{lbl}</span>
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <span style={{ width: 22, height: 4, borderRadius: 99, background: 'rgba(255,255,255,0.28)' }} />
+                          <span style={{ width: 8, height: 8, borderRadius: 99, background: b.accent }} />
+                        </div>
+                        <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                          <span style={{ flex: 1, height: 14, borderRadius: 4, background: b.card, border: '1px solid rgba(255,255,255,0.08)' }} />
+                          <span style={{ width: 22, height: 14, borderRadius: 4, background: b.accent }} />
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {b.name}
+                          </div>
+                          <div style={{ fontSize: 10, color: 'var(--text-3)' }}>{b.tag}</div>
+                        </div>
+                        {isActive && (
+                          <span
+                            style={{
+                              width: 17,
+                              height: 17,
+                              borderRadius: 99,
+                              background: b.accent,
+                              color: '#0b0e14',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0
+                            }}
+                          >
+                            <Check size={11} strokeWidth={3} />
+                          </span>
+                        )}
+                      </div>
                     </button>
                   );
                 })}
               </div>
+            </div>
 
-              <div className="v31-row-between" style={{ paddingTop: 8, borderTop: '1px solid var(--border-1)' }}>
-                <span className="v31-title" style={{ fontSize: 13.5 }}>Kolor akcentu (aplikacja + QWER)</span>
-                <span className="v31-muted" style={{ fontSize: 11.5 }}>Wspólny dla UI i nakładki HUD</span>
+            {/* 2. TŁO ZAKŁADKI GRA / LOBBY + POWIERZCHNIA */}
+            <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="v31-row-between">
+                <span className="v31-title" style={{ fontSize: 13.5 }}>Tło zakładki Gra / Lobby</span>
+                <span className="v31-muted" style={{ fontSize: 11.5 }}>Pełne tło edge-to-edge</span>
               </div>
               <div className="v31-row" style={{ gap: 7, flexWrap: 'wrap' }}>
+                {[
+                  ['spirit_blossom', 'Spirit Blossom'],
+                  ['theme_gradient', 'Gradient z motywu'],
+                  ['custom', 'Własna tapeta']
+                ].map(([mode, lbl]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={`v31-chip ${(settings.lobbyBgMode || 'spirit_blossom') === mode ? 'active' : ''}`}
+                    style={{ height: 30, padding: '0 11px' }}
+                    onClick={() => set('lobbyBgMode', mode)}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+                <label className="v31-btn" style={{ cursor: 'pointer', height: 30 }}>
+                  <Upload size={12} /> Wybierz obrazek
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        const img = new Image();
+                        img.onload = () => {
+                          const maxW = 1440;
+                          const maxH = 810;
+                          const scale = Math.min(1, maxW / img.width, maxH / img.height);
+                          const tw = Math.max(320, Math.round(img.width * scale));
+                          const th = Math.max(180, Math.round(img.height * scale));
+                          const canvas = document.createElement('canvas');
+                          canvas.width = tw;
+                          canvas.height = th;
+                          const ctx = canvas.getContext('2d');
+                          if (!ctx) return;
+                          ctx.drawImage(img, 0, 0, tw, th);
+                          let dataUrl = canvas.toDataURL('image/webp', 0.8);
+                          if (!dataUrl.startsWith('data:image/webp') || dataUrl.length > 1_400_000) {
+                            dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+                          }
+                          if (dataUrl.length > 1_800_000) {
+                            onToast && onToast('Obrazek jest zbyt duży — wybierz mniejszy plik JPG/PNG/WebP.');
+                            return;
+                          }
+                          onUpdateSettings({
+                            ...settings,
+                            lobbyBgMode: 'custom',
+                            customLobbyBgDataUrl: dataUrl
+                          });
+                          onToast && onToast('Zapisano własną tapetę Lobby (lokalnie, offline)!');
+                        };
+                        img.src = String(reader.result || '');
+                      };
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+                </label>
+                {settings.customLobbyBgDataUrl && (
+                  <button
+                    type="button"
+                    className="v31-btn"
+                    style={{ height: 30 }}
+                    onClick={() =>
+                      onUpdateSettings({
+                        ...settings,
+                        lobbyBgMode: 'spirit_blossom',
+                        customLobbyBgDataUrl: ''
+                      })
+                    }
+                  >
+                    <X size={12} /> Usuń tapetę
+                  </button>
+                )}
+              </div>
+
+              <div className="v31-row-between" style={{ gap: 14, paddingTop: 6, borderTop: '1px solid var(--border-1)' }}>
+                <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-1)', whiteSpace: 'nowrap' }}>
+                  Widoczność tła Lobby
+                </span>
+                <div className="v31-row" style={{ flex: 1, maxWidth: 320, gap: 10 }}>
+                  <input
+                    type="range"
+                    min={40}
+                    max={100}
+                    step={2}
+                    value={Number(settings.lobbyBgOpacity ?? 78)}
+                    onChange={(e) => set('lobbyBgOpacity', Number(e.target.value))}
+                    style={{ flex: 1, accentColor: 'var(--accent, #e6c88a)', cursor: 'pointer' }}
+                  />
+                  <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-1)', minWidth: 36, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                    {Number(settings.lobbyBgOpacity ?? 78)}%
+                  </span>
+                </div>
+              </div>
+
+              <div className="v31-row-between" style={{ gap: 10, paddingTop: 6, borderTop: '1px solid var(--border-1)' }}>
+                <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-1)' }}>
+                  Styl powierzchni aplikacji
+                </span>
+                <SegControl
+                  value={settings.surfaceStyle || 'obsidian_glow'}
+                  options={[
+                    ['obsidian_glow', 'Poświata'],
+                    ['obsidian_grid', 'Mikrosiatka'],
+                    ['obsidian_pure', 'Gładkie']
+                  ]}
+                  onChange={(v) => set('surfaceStyle', v)}
+                />
+              </div>
+
+              {/* Własne kolory tła i kart */}
+              <div className="v31-row-between" style={{ gap: 10, paddingTop: 6, borderTop: '1px solid var(--border-1)', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-1)' }}>
+                  Własne kolory tła i kart
+                </span>
+                <div className="v31-row" style={{ gap: 12, flexWrap: 'wrap' }}>
+                  <label className="v31-row" style={{ gap: 6, fontSize: 11.5, color: 'var(--text-2)', cursor: 'pointer' }}>
+                    <span>Tło</span>
+                    <span
+                      style={{
+                        position: 'relative',
+                        width: 22,
+                        height: 22,
+                        borderRadius: 6,
+                        background: settings.customCanvasHex || '#111214',
+                        border: '1px solid rgba(255,255,255,0.28)',
+                        overflow: 'hidden',
+                        display: 'inline-block',
+                        flexShrink: 0
+                      }}
+                    >
+                      <input
+                        type="color"
+                        value={settings.customCanvasHex || '#111214'}
+                        onChange={(e) =>
+                          onUpdateSettings({
+                            ...settings,
+                            surfacePreset: 'custom',
+                            customCanvasHex: e.target.value
+                          })
+                        }
+                        style={{ position: 'absolute', inset: -4, width: 32, height: 32, opacity: 0, cursor: 'pointer' }}
+                      />
+                    </span>
+                    <span style={{ fontVariantNumeric: 'tabular-nums' }}>{settings.customCanvasHex || '#111214'}</span>
+                  </label>
+                  <label className="v31-row" style={{ gap: 6, fontSize: 11.5, color: 'var(--text-2)', cursor: 'pointer' }}>
+                    <span>Karty</span>
+                    <span
+                      style={{
+                        position: 'relative',
+                        width: 22,
+                        height: 22,
+                        borderRadius: 6,
+                        background: settings.customCardHex || '#1e1f22',
+                        border: '1px solid rgba(255,255,255,0.28)',
+                        overflow: 'hidden',
+                        display: 'inline-block',
+                        flexShrink: 0
+                      }}
+                    >
+                      <input
+                        type="color"
+                        value={settings.customCardHex || '#1e1f22'}
+                        onChange={(e) =>
+                          onUpdateSettings({
+                            ...settings,
+                            surfacePreset: 'custom',
+                            customCardHex: e.target.value
+                          })
+                        }
+                        style={{ position: 'absolute', inset: -4, width: 32, height: 32, opacity: 0, cursor: 'pointer' }}
+                      />
+                    </span>
+                    <span style={{ fontVariantNumeric: 'tabular-nums' }}>{settings.customCardHex || '#1e1f22'}</span>
+                  </label>
+                  {(settings.surfacePreset || 'cinematic') === 'custom' && (
+                    <button
+                      type="button"
+                      className="v31-btn"
+                      style={{ height: 26, fontSize: 11 }}
+                      onClick={() =>
+                        onUpdateSettings({
+                          ...settings,
+                          surfacePreset: 'cinematic',
+                          customCanvasHex: SURFACE_PRESETS.find((x) => x.id === 'cinematic')?.canvas || '#111214',
+                          customCardHex: SURFACE_PRESETS.find((x) => x.id === 'cinematic')?.card || '#1e1f22'
+                        })
+                      }
+                    >
+                      Resetuj do motywu
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* 3. KOLOR AKCENTU (APLIKACJA + RAMKA QWER) */}
+            <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div className="v31-row-between">
+                <span className="v31-title" style={{ fontSize: 13.5 }}>Kolor akcentu (aplikacja + QWER)</span>
+                <span className="v31-muted" style={{ fontSize: 11.5 }}>Natychmiastowy efekt w UI i nakładce</span>
+              </div>
+              <div className="v31-row" style={{ gap: 6, flexWrap: 'wrap' }}>
                 {ACCENT_PRESETS.map((a) => {
-                  const active = (settings.accentTheme || 'gold') === a.id;
+                  const active = (settings.accentTheme || 'white') === a.id;
                   const lbl = a.label || a.name || a.id;
                   return (
                     <button
@@ -590,7 +877,7 @@ function SettingsTab({
                       title={lbl}
                       aria-label={lbl}
                       className={`v31-chip ${active ? 'active' : ''}`}
-                      style={{ height: 30, gap: 7, padding: '0 10px' }}
+                      style={{ height: 28, gap: 6, padding: '0 8.5px', fontSize: 11.5 }}
                       onClick={() => set('accentTheme', a.id)}
                     >
                       <span
@@ -608,7 +895,7 @@ function SettingsTab({
                     </button>
                   );
                 })}
-                {(settings.accentTheme || 'gold') === 'custom' && (
+                {(settings.accentTheme || 'white') === 'custom' && (
                   <label className="v31-row" style={{ gap: 6, fontSize: 11.5, color: 'var(--text-2)', cursor: 'pointer' }}>
                     <input
                       type="color"
@@ -616,81 +903,9 @@ function SettingsTab({
                       onChange={(e) => set('customAccentHex', e.target.value)}
                       style={{ width: 28, height: 24, border: 'none', background: 'transparent', cursor: 'pointer' }}
                     />
-                    <span>{settings.customAccentHex || '#e6c88a'}</span>
+                    <span style={{ fontVariantNumeric: 'tabular-nums' }}>{settings.customAccentHex || '#e6c88a'}</span>
                   </label>
                 )}
-              </div>
-            </div>
-
-            <div className="v31-setting-row">
-              <span className="v31-setting-title">Rozmiar okna (16:9)</span>
-              <div className="v31-row">
-                <SegControl
-                  value={settings.windowSize === '1152x648' ? '1152x648' : '1280x720'}
-                  options={[
-                    ['1280x720', 'HD · 1280×720'],
-                    ['1152x648', 'Klasyczny · 1152×648']
-                  ]}
-                  onChange={(id) => {
-                    set('windowSize', id);
-                    const p = WINDOW_SIZE_PRESETS.find((x) => x.id === id);
-                    if (p && onResizeWindow) onResizeWindow(p.w, p.h);
-                  }}
-                />
-                {onOpenOnboarding && (
-                  <button type="button" className="v31-btn" onClick={onOpenOnboarding}>
-                    <Sparkles size={12} /> Kreator
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div className="v31-setting-row">
-              <span className="v31-setting-title">Ramki i karty</span>
-              <SegControl
-                value={settings.borderStyle || 'hairline'}
-                options={[
-                  ['hairline', 'Hairline'],
-                  ['soft', 'Miękkie'],
-                  ['strong', 'Wyraźne']
-                ]}
-                onChange={(v) => set('borderStyle', v)}
-              />
-            </div>
-
-            <div className="v31-setting-row">
-              <span className="v31-setting-title">Zaokrąglenia</span>
-              <SegControl
-                value={settings.uiRadius || 'balanced'}
-                options={[
-                  ['sharp', '4 px'],
-                  ['balanced', '8 px'],
-                  ['soft', '12 px']
-                ]}
-                onChange={(v) => set('uiRadius', v)}
-              />
-            </div>
-
-            <div className="v31-setting-row">
-              <span className="v31-setting-title">Gęstość i Skala UI</span>
-              <div className="v31-row">
-                <SegControl
-                  value={settings.uiDensity || 'comfortable'}
-                  options={[
-                    ['comfortable', 'Komfortowa'],
-                    ['compact', 'Kompaktowa']
-                  ]}
-                  onChange={(v) => set('uiDensity', v)}
-                />
-                <SegControl
-                  value={Number(settings.uiScale || 100)}
-                  options={[
-                    [90, '90%'],
-                    [100, '100%'],
-                    [110, '110%']
-                  ]}
-                  onChange={(v) => set('uiScale', v)}
-                />
               </div>
             </div>
           </>
@@ -1082,6 +1297,29 @@ function SettingsTab({
                 >
                   <RefreshCw size={12} className={metaSyncing ? 'spin-ico' : ''} /> Meta
                 </button>
+              </div>
+            </div>
+
+            <div className="v31-setting-row">
+              <span className="v31-setting-title">Rozmiar okna (16:9)</span>
+              <div className="v31-row">
+                <SegControl
+                  value={settings.windowSize === '1152x648' ? '1152x648' : '1280x720'}
+                  options={[
+                    ['1280x720', 'HD · 1280×720'],
+                    ['1152x648', 'Klasyczny · 1152×648']
+                  ]}
+                  onChange={(id) => {
+                    set('windowSize', id);
+                    const p = WINDOW_SIZE_PRESETS.find((x) => x.id === id);
+                    if (p && onResizeWindow) onResizeWindow(p.w, p.h);
+                  }}
+                />
+                {onOpenOnboarding && (
+                  <button type="button" className="v31-btn" onClick={onOpenOnboarding}>
+                    <Sparkles size={12} /> Kreator
+                  </button>
+                )}
               </div>
             </div>
 

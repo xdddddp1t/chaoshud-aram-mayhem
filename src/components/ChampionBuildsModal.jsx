@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { X, Check, Sparkles, BookOpen, ExternalLink, Layers } from 'lucide-react';
-import { Dialog, DialogContent, DialogTitle, Badge } from './ui';
+import { Dialog, DialogContent, DialogTitle, Badge, Tooltip, TooltipTrigger } from './ui';
+import { ItemTooltipContent } from './ItemTooltipCard';
 import {
   getBuildsForChampion,
   getRankedAugments,
@@ -133,19 +134,21 @@ export default function ChampionBuildsModal({
         <div className="cbm-item-row">
           {items.map((it) => {
             const owned = ownedIds.has(String(it.id));
+            const nm = formatItemName(it, languageMode);
             return (
-              <div
-                key={it.key}
-                className={`cbm-item-chip ${owned ? 'owned' : ''}`}
-                title={`${formatItemName(it, languageMode)} (${it.gold || 0}g)`}
-              >
-                <img src={it.icon} alt="" />
-                <div style={{ minWidth: 0 }}>
-                  <div className="cbm-item-name">{formatItemName(it, languageMode)}</div>
-                  {it.gold > 0 && <div className="cbm-item-gold">{it.gold}g</div>}
-                </div>
-                {owned && <Check size={12} color="#34d399" style={{ flexShrink: 0 }} />}
-              </div>
+              <Tooltip key={it.key}>
+                <TooltipTrigger asChild>
+                  <div className={`cbm-item-chip ${owned ? 'owned' : ''}`}>
+                    <img src={it.icon} alt="" />
+                    <div style={{ minWidth: 0 }}>
+                      <div className="cbm-item-name">{nm}</div>
+                      {it.gold > 0 && <div className="cbm-item-gold">{it.gold}g</div>}
+                    </div>
+                    {owned && <Check size={12} color="#34d399" style={{ flexShrink: 0 }} />}
+                  </div>
+                </TooltipTrigger>
+                <ItemTooltipContent item={it} name={nm} tagLabel={owned ? `${label} · Kupiony` : label} />
+              </Tooltip>
             );
           })}
         </div>

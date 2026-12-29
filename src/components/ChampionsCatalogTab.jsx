@@ -29,6 +29,7 @@ import {
   TooltipTrigger,
   TooltipContent
 } from './ui';
+import { ItemTooltipContent } from './ItemTooltipCard';
 import { cn } from '../lib/utils';
 
 const COUNTER_RULE_TAG = {
@@ -121,27 +122,6 @@ function buildItemRoleTag(item, buildTagMap) {
   if (tags.has('ability_haste') || tags.has('item_haste')) return { label: 'CDR / Haste', variant: 'a' };
   if (tags.has('crit_spell') || tags.has('ad_amp')) return { label: 'Obrażenia', variant: 'warning' };
   return { label: 'Opcja', variant: 'default' };
-}
-
-function ItemTooltipBody({ item, name, tagLabel }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[12px] font-bold text-[var(--ch-fg)]">{name}</span>
-        {item.gold > 0 && (
-          <span className="text-[11px] font-bold text-[#fde68a] tabular-nums">{item.gold}g</span>
-        )}
-      </div>
-      {tagLabel && (
-        <span className="text-[10.5px] font-semibold text-[var(--ch-accent)]">{tagLabel}</span>
-      )}
-      {item.plainDesc && (
-        <span className="text-[11px] font-normal leading-snug text-[var(--ch-secondary)]">
-          {item.plainDesc}
-        </span>
-      )}
-    </div>
-  );
 }
 
 function ChampionsCatalogTab({
@@ -711,9 +691,7 @@ function ChampionsCatalogTab({
                                 </div>
                               </div>
                             </TooltipTrigger>
-                            <TooltipContent>
-                              <ItemTooltipBody item={it} name={nm} tagLabel="Przedmiot startowy" />
-                            </TooltipContent>
+                            <ItemTooltipContent item={it} name={nm} tagLabel="Przedmiot startowy" />
                           </Tooltip>
                         );
                       })}
@@ -755,13 +733,11 @@ function ChampionsCatalogTab({
                                 </div>
                               </div>
                             </TooltipTrigger>
-                            <TooltipContent>
-                              <ItemTooltipBody
-                                item={it}
-                                name={nm}
-                                tagLabel={idx === 0 ? 'Domyślne buty' : 'Alternatywne buty'}
-                              />
-                            </TooltipContent>
+                            <ItemTooltipContent
+                              item={it}
+                              name={nm}
+                              tagLabel={idx === 0 ? 'Domyślne buty' : 'Alternatywne buty'}
+                            />
                           </Tooltip>
                         );
                       })}
@@ -801,9 +777,7 @@ function ChampionsCatalogTab({
                               </span>
                             </div>
                           </TooltipTrigger>
-                          <TooltipContent>
-                            <ItemTooltipBody item={it} name={nm} tagLabel={`Core #${idx + 1}`} />
-                          </TooltipContent>
+                          <ItemTooltipContent item={it} name={nm} tagLabel={`Core #${idx + 1}`} />
                         </Tooltip>
                       );
                     })}
@@ -850,9 +824,7 @@ function ChampionsCatalogTab({
                               </div>
                             </div>
                           </TooltipTrigger>
-                          <TooltipContent>
-                            <ItemTooltipBody item={it} name={nm} tagLabel={tag.label} />
-                          </TooltipContent>
+                          <ItemTooltipContent item={it} name={nm} tagLabel={tag.label} />
                         </Tooltip>
                       );
                     })}

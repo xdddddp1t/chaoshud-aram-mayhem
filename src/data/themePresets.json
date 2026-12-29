@@ -1,17 +1,6 @@
 {
   "surfacePresets": [
     {
-      "id": "cinematic",
-      "name": "Obsidian Gold",
-      "desc": "Głęboki antracyt #111214 / #1e1f22 z subtelnym złotem Hextech.",
-      "canvas": "#111214",
-      "card": "#1e1f22",
-      "elevated": "#2b2d31",
-      "subtle": "#35373c",
-      "border": "#2c2e33",
-      "borderStrong": "#3f424a"
-    },
-    {
       "id": "spirit_blossom",
       "name": "Spirit Blossom",
       "desc": "Głęboki duchowy indygo #13101c z miękkim blaskiem sakury.",
@@ -23,8 +12,63 @@
       "borderStrong": "#4a3d66"
     },
     {
+      "id": "cinematic",
+      "name": "Obsidian Gold",
+      "desc": "Głęboki antracyt #111214 / #1e1f22 z subtelnym złotem Hextech.",
+      "canvas": "#111214",
+      "card": "#1e1f22",
+      "elevated": "#2b2d31",
+      "subtle": "#35373c",
+      "border": "#2c2e33",
+      "borderStrong": "#3f424a"
+    },
+    {
+      "id": "blood_moon",
+      "name": "Blood Moon",
+      "desc": "Ciemny grafit-bordo z karmazynowym blaskiem.",
+      "canvas": "#160e12",
+      "card": "#23151c",
+      "elevated": "#301d27",
+      "subtle": "#3d2532",
+      "border": "#3b2330",
+      "borderStrong": "#543245"
+    },
+    {
+      "id": "shadow_isles",
+      "name": "Shadow Isles",
+      "desc": "Ciemna szmaragdowa zieleń z nutą mgły.",
+      "canvas": "#0d1514",
+      "card": "#152220",
+      "elevated": "#1d302d",
+      "subtle": "#263d39",
+      "border": "#243b37",
+      "borderStrong": "#33544e"
+    },
+    {
+      "id": "void_amethyst",
+      "name": "Void Amethyst",
+      "desc": "Głęboka śliwka Pustki z ametystowym akcentem.",
+      "canvas": "#130f1c",
+      "card": "#1e172c",
+      "elevated": "#291f3d",
+      "subtle": "#35284f",
+      "border": "#33274b",
+      "borderStrong": "#4b3870"
+    },
+    {
+      "id": "bilgewater",
+      "name": "Bilgewater Ocean",
+      "desc": "Głęboki morski granat z cyjanowym akcentem.",
+      "canvas": "#0d1422",
+      "card": "#152034",
+      "elevated": "#1e2e48",
+      "subtle": "#273b5c",
+      "border": "#253858",
+      "borderStrong": "#36507d"
+    },
+    {
       "id": "oled_black",
-      "name": "OLED",
+      "name": "OLED Pure",
       "desc": "Czysta głęboka czerń #090a0c z miękkimi ciemnymi kartami.",
       "canvas": "#090a0c",
       "card": "#121317",
@@ -35,7 +79,7 @@
     },
     {
       "id": "elevated_slate",
-      "name": "Slate",
+      "name": "Slate Minimal",
       "desc": "Matowy grafit o wysokim kontraście kart.",
       "canvas": "#14171f",
       "card": "#1d212b",
@@ -54,6 +98,96 @@
       "subtle": "#35373c",
       "border": "#2c2e33",
       "borderStrong": "#3f424a"
+    }
+  ],
+  "themeBundles": [
+    {
+      "id": "spirit_blossom",
+      "name": "Spirit Blossom",
+      "tag": "Sakura",
+      "surfacePreset": "spirit_blossom",
+      "accentTheme": "spirit_blossom",
+      "lobbyBgMode": "spirit_blossom",
+      "canvas": "#13101c",
+      "card": "#1d182b",
+      "accent": "#f472b6"
+    },
+    {
+      "id": "obsidian_gold",
+      "name": "Obsidian Gold",
+      "tag": "Hextech",
+      "surfacePreset": "cinematic",
+      "accentTheme": "hextech",
+      "lobbyBgMode": "theme_gradient",
+      "canvas": "#111214",
+      "card": "#1e1f22",
+      "accent": "#e6c88a"
+    },
+    {
+      "id": "blood_moon",
+      "name": "Blood Moon",
+      "tag": "Crimson",
+      "surfacePreset": "blood_moon",
+      "accentTheme": "crimson",
+      "lobbyBgMode": "theme_gradient",
+      "canvas": "#160e12",
+      "card": "#23151c",
+      "accent": "#f43f5e"
+    },
+    {
+      "id": "shadow_isles",
+      "name": "Shadow Isles",
+      "tag": "Emerald",
+      "surfacePreset": "shadow_isles",
+      "accentTheme": "emerald",
+      "lobbyBgMode": "theme_gradient",
+      "canvas": "#0d1514",
+      "card": "#152220",
+      "accent": "#10b981"
+    },
+    {
+      "id": "void_amethyst",
+      "name": "Void Amethyst",
+      "tag": "Pustka",
+      "surfacePreset": "void_amethyst",
+      "accentTheme": "amethyst",
+      "lobbyBgMode": "theme_gradient",
+      "canvas": "#130f1c",
+      "card": "#1e172c",
+      "accent": "#a855f7"
+    },
+    {
+      "id": "bilgewater",
+      "name": "Bilgewater",
+      "tag": "Ocean",
+      "surfacePreset": "bilgewater",
+      "accentTheme": "sky",
+      "lobbyBgMode": "theme_gradient",
+      "canvas": "#0d1422",
+      "card": "#152034",
+      "accent": "#38bdf8"
+    },
+    {
+      "id": "oled_pure",
+      "name": "OLED Pure",
+      "tag": "Czerń",
+      "surfacePreset": "oled_black",
+      "accentTheme": "white",
+      "lobbyBgMode": "theme_gradient",
+      "canvas": "#090a0c",
+      "card": "#121317",
+      "accent": "#f2f3f5"
+    },
+    {
+      "id": "slate_minimal",
+      "name": "Slate Minimal",
+      "tag": "Grafit",
+      "surfacePreset": "elevated_slate",
+      "accentTheme": "silver",
+      "lobbyBgMode": "theme_gradient",
+      "canvas": "#14171f",
+      "card": "#1d212b",
+      "accent": "#cbd5e1"
     }
   ],
   "surfaceStyles": [
@@ -95,9 +229,19 @@
       "hex": "#10b981"
     },
     {
+      "id": "sky",
+      "label": "Ocean",
+      "hex": "#38bdf8"
+    },
+    {
       "id": "amethyst",
       "label": "Fiolet",
       "hex": "#a855f7"
+    },
+    {
+      "id": "silver",
+      "label": "Srebro",
+      "hex": "#cbd5e1"
     },
     {
       "id": "white",

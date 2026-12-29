@@ -3460,6 +3460,8 @@ html:not(.overlay-mode) .main-scroll:has(.keep-pane-active .party-lobby-layout) 
   max-height: 100% !important;
   width: 100% !important;
   max-width: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
@@ -3478,6 +3480,10 @@ html:not(.overlay-mode) .main-scroll:has(.keep-pane-active .party-lobby-layout) 
   min-height: 0 !important;
   height: 100% !important;
   max-height: 100% !important;
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
@@ -3803,6 +3809,55 @@ html.app-window-sleeping:not(.overlay-mode) .ch-ambient-backdrop {
 .skill-arrow-chevron {
   color: var(--accent, #e6c88a) !important;
   text-shadow: 0 0 12px rgba(var(--accent-rgb, 230, 200, 138), 0.7) !important;
+}
+
+html:not(.overlay-mode) .party-lobby-layout.v693-fullbleed-lobby {
+  position: relative !important;
+  border-radius: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  gap: 0 !important;
+}
+html:not(.overlay-mode) .party-lobby-layout.v693-fullbleed-lobby > .v693-lobby-bg-full {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 0 !important;
+  overflow: hidden !important;
+  z-index: 0 !important;
+  pointer-events: none !important;
+}
+html:not(.overlay-mode) .party-lobby-layout.v693-fullbleed-lobby > .party-stage-panel.party-stage-open {
+  position: relative !important;
+  z-index: 2 !important;
+  padding: 12px 16px 14px !important;
+  background: transparent !important;
+}
+html:not(.overlay-mode) .party-lobby-layout.v693-fullbleed-lobby > .party-friends-panel {
+  position: relative !important;
+  z-index: 3 !important;
+  border-radius: 0 !important;
+  border: none !important;
+  border-left: 1px solid rgba(255, 255, 255, 0.09) !important;
+  background: rgba(11, 12, 17, 0.62) !important;
+  box-shadow: none !important;
+  backdrop-filter: blur(8px);
+}
+html.no-ui-motion .party-lobby-layout.v693-fullbleed-lobby > .party-friends-panel,
+html.app-window-sleeping .party-lobby-layout.v693-fullbleed-lobby > .party-friends-panel,
+html[data-anim="eco"] .party-lobby-layout.v693-fullbleed-lobby > .party-friends-panel {
+  backdrop-filter: none !important;
+  background: rgba(11, 12, 17, 0.80) !important;
+}
+.v693-theme-gradient-bg {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 75% 65% at 42% 24%, rgba(var(--accent-rgb, 230, 200, 138), 0.24) 0%, transparent 64%),
+    radial-gradient(ellipse 60% 55% at 88% 82%, rgba(var(--accent-rgb, 230, 200, 138), 0.14) 0%, transparent 62%),
+    linear-gradient(155deg, var(--bg-1, #1e1f22) 0%, var(--bg-0, #111214) 52%, rgba(6, 7, 10, 0.98) 100%);
+  pointer-events: none;
 }
 
 /* Living Spirit Blossom ARAM Lobby Backdrop (brighter, crisp full-bleed, 0% GPU in sleep!) */

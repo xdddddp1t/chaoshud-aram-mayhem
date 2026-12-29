@@ -863,6 +863,18 @@ export default function App() {
           }
         }
 
+        // v0.69.3 one-time UI look lock (hairline borders, 8px radius, comfortable density, 100% scale)
+        if (!payload?.config?.uiLookV693) {
+          merged = {
+            ...merged,
+            uiLookV693: true,
+            borderStyle: 'hairline',
+            uiRadius: 'balanced',
+            uiDensity: 'comfortable',
+            uiScale: 100
+          };
+        }
+
         // v0.69.1 one-time QWER calibration migration (clears stale nudges & anchors to 4.70vh/0.43vh/5.58% @ gs=0.50 -> exact 42x42px @ gs=0.10)
         if (!payload?.config?.qwerCalV691) {
           merged = {
@@ -1585,7 +1597,7 @@ export default function App() {
 
   useLayoutEffect(() => {
     applyThemeToDocument(settings, champion, useArgbIdle);
-    document.documentElement.classList.toggle('ui-compact', settings.uiDensity === 'compact');
+    document.documentElement.classList.remove('ui-compact');
   }, [
     settings.surfacePreset,
     settings.surfaceStyle,

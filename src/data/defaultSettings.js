@@ -93,8 +93,12 @@ export const DEFAULT_SETTINGS = {
   uiDensity: 'comfortable', // 'comfortable' | 'compact'
   uiScale: 100, // 90 | 100 | 110
   animationLevel: 'full', // 'full' | 'subtle' | 'eco'
-  accentTheme: 'white', // 'white' | 'champion' | 'amethyst' | 'emerald' | 'sky' | 'hextech' | 'crimson' | 'custom'
+  accentTheme: 'white', // 'white' | 'champion' | 'amethyst' | 'emerald' | 'sky' | 'hextech' | 'crimson' | 'spirit_blossom' | 'silver' | 'custom'
   customAccentHex: '#f2f3f5',
+  lobbyBgMode: 'spirit_blossom', // 'spirit_blossom' | 'theme_gradient' | 'custom'
+  lobbyBgOpacity: 78, // 40..100
+  customLobbyBgDataUrl: '',
+  uiLookV693: true,
   customBuilds: {}, // { [championId]: [{ id, name, starter, boots, core, situational }] }
   perfMode: 'eco_30', // 'eco_30' | 'ultra_eco' | 'smooth_60'
   enableUiAnimations: true,

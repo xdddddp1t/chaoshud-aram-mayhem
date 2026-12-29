@@ -84,9 +84,7 @@ export function tokenizeEffectText(text) {
   if (!src) return [];
   const out = [];
   let lastIdx = 0;
-  HIGHLIGHT_RE.lastIndex = 0;
-  let m;
-  while ((m = HIGHLIGHT_RE.exec(src)) !== null) {
+  for (const m of src.matchAll(HIGHLIGHT_RE)) {
     if (m.index > lastIdx) {
       out.push({ text: src.slice(lastIdx, m.index), kind: 'plain' });
     }

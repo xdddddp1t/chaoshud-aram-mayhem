@@ -69,6 +69,7 @@ import {
 import { getNextSkillRecommendation } from './data/skillOrders';
 import { setDdragonVersion, getPatchMismatchInfo, getProfileIconUrl, fetchChampionPassive } from './utils/ddragon';
 import { APP_VERSION } from './utils/appVersion';
+import { isVerifiedDev, normalizeRank } from './utils/rankUtils';
 import { DEFAULT_SETTINGS } from './data/defaultSettings';
 import BrandLogo from './components/BrandLogo';
 import AppErrorBoundary from './components/AppErrorBoundary';
@@ -263,6 +264,7 @@ export default function App() {
     autoPickedChampKey: null
   });
   const [itemSetStatus, setItemSetStatus] = useState(null);
+  const [verifiedRank, setVerifiedRank] = useState('free');
   const [toastMsg, setToastMsg] = useState(null);
   const [lolHudInfo, setLolHudInfo] = useState(null);
   const fastReturnDoneGameIdRef = useRef(null);
@@ -764,12 +766,29 @@ export default function App() {
     }
   }, []);
 
+  useEffect(() => {
+    if (!rustBridge.isDesktop) return;
+    let alive = true;
+    rustBridge
+      .rankGetMe()
+      .then((res) => {
+        if (alive && res?.ok) {
+          setVerifiedRank(normalizeRank(res.rank));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const handleDiscordLogin = useCallback(async () => {
     if (!rustBridge.isDesktop || discordLoggingIn) return;
     setDiscordLoggingIn(true);
     try {
       const res = await rustBridge.discordOAuthLogin();
       if (res?.ok && res.user) {
+        setVerifiedRank(normalizeRank(res.rank));
         const next = {
           ...(settingsRef.current || DEFAULT_SETTINGS),
           discordUser: res.user,
@@ -794,8 +813,10 @@ export default function App() {
 
   const handleDiscordLogout = useCallback(() => {
     const cur = settingsRef.current || DEFAULT_SETTINGS;
+    setVerifiedRank('free');
     updateSettings({ ...cur, discordUser: null, discordRpcEnabled: false });
     if (rustBridge.isDesktop) {
+      rustBridge.rankLogout().catch(() => {});
       rustBridge.setDiscordRpcConfig(false, '1586616994428493898', true, true);
     }
     showToast('Wylogowano z konta Discord');
@@ -2384,7 +2405,6 @@ export default function App() {
 
   const normalizeSharedRoom = useCallback((room) => {
     if (!room) return room;
-    const DEV_ID = '852669917454139482';
     const normKey = (v) =>
       String(v || '')
         .toLowerCase()
@@ -2396,7 +2416,8 @@ export default function App() {
       const m = {
         ...rawM,
         discordId: did,
-        isDev: Boolean(rawM.isDev || did === DEV_ID)
+        rank: normalizeRank(rawM.rank),
+        isDev: isVerifiedDev(rawM)
       };
       const mRiot = normKey(m.riotName);
       const mLbl = normKey(m.label);
@@ -3750,6 +3771,7 @@ export default function App() {
                 onInspectChampion={handleInspectScoutChampion}
                 lobbyResetSeq={lobbyResetSeq}
                 simPartySize={simPartySize}
+                verifiedRank={verifiedRank}
               />
             </div>
 
@@ -3957,6 +3979,7 @@ export default function App() {
                     requestedCategory={settingsNavReq}
                     simPartySize={simPartySize}
                     onSetSimPartySize={setSimPartySize}
+                    verifiedRank={verifiedRank}
                   />
                 )}
 

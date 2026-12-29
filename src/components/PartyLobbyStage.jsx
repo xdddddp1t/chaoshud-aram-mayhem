@@ -27,10 +27,8 @@ import { getChampionById, getChampionByKey } from '../engine/recommender';
 import spiritBlossomBg from '../assets/spirit-blossom-lobby.jpg';
 import { getProfileIconUrl } from '../utils/ddragon';
 import { cn } from '../lib/utils';
+import { isVerifiedDev, isVerifiedDevRank } from '../utils/rankUtils';
 import BrandLogo from './BrandLogo';
-
-const DEV_DISCORD_ID = '852669917454139482';
-const isDevDiscordId = (id) => String(id || '').trim() === DEV_DISCORD_ID;
 
 function skinIdToSplashUrl(skinId) {
   const sid = Number(skinId || 0);
@@ -184,7 +182,8 @@ export default function PartyLobbyStage({
   onPreviewChampSelect,
   onToast,
   sharedRoomCtrl = null,
-  simPartySize = 0
+  simPartySize = 0,
+  verifiedRank = 'free'
 }) {
   const [onlineFriends, setOnlineFriends] = useState([]);
   const [loadingFriends, setLoadingFriends] = useState(false);
@@ -218,7 +217,7 @@ export default function PartyLobbyStage({
       const m = {
         ...item,
         discordId: did,
-        isDev: Boolean(item.isDev || isDevDiscordId(did))
+        isDev: isVerifiedDev(item)
       };
       const mRiot = norm(m.riotName);
       const mLbl = norm(m.label);
@@ -258,8 +257,8 @@ export default function PartyLobbyStage({
   }, [sharedRoom?.members]);
 
   const isSelfDev =
-    isDevDiscordId(settings?.discordUser?.id) ||
-    Boolean(dedupedRoomMembers.find((m) => m.isSelf)?.isDev);
+    isVerifiedDevRank(verifiedRank) ||
+    Boolean(dedupedRoomMembers.find((m) => m.isSelf && isVerifiedDev(m)));
 
   const [myBgSplashUrl, setMyBgSplashUrl] = useState(null);
 
@@ -893,9 +892,7 @@ export default function PartyLobbyStage({
     const friendLevel = preview?.summonerLevel || null;
     const friendTag = resolvedRiotId.includes('#') ? `#${resolvedRiotId.split('#')[1]}` : 'ARAM: Mayhem';
     const isChaosHubUser = Boolean(matchedRoomMember);
-    const isFriendDev = Boolean(
-      matchedRoomMember?.isDev || isDevDiscordId(matchedRoomMember?.discordId)
-    );
+    const isFriendDev = isVerifiedDev(matchedRoomMember);
     const playUrl = buildPlayAramUrl(resolvedRiotId, region.toLowerCase());
     const canKick =
       Boolean(party?.members?.find((m) => m.isMe)?.isLeader) && member.summonerId > 0;
@@ -1151,7 +1148,7 @@ export default function PartyLobbyStage({
                     <div className="flex items-center gap-1.5 flex-wrap pt-1.5 border-0 border-t border-solid border-[var(--ch-border)]">
                       {dedupedRoomMembers.map((m) => {
                         const onWl = (sharedRoom.leaderWhitelist || []).includes(m.label);
-                        const mIsDev = Boolean(m.isDev || isDevDiscordId(m.discordId));
+                        const mIsDev = isVerifiedDev(m);
                         return (
                           <div
                             key={m.discordId || `${m.slot}-${m.label}`}

@@ -336,8 +336,17 @@ export const rustBridge = {
       : Promise.resolve({
           ok: false,
           user: null,
+          rank: 'free',
           message: 'Logowanie przez Discord działa w aplikacji desktopowej.'
         }),
+  rankGetMe: () =>
+    isTauri
+      ? invoke('rank_get_me')
+      : Promise.resolve({ ok: false, rank: 'free', discordId: null, message: 'Tryb przeglądarkowy' }),
+  rankLogout: () =>
+    isTauri
+      ? invoke('rank_logout')
+      : Promise.resolve({ ok: true, rank: 'free', discordId: null, message: 'Wylogowano.' }),
   submitCommunityMatchStats: (submission) =>
     isTauri
       ? invoke('submit_community_match_stats', { submission })
@@ -425,8 +434,9 @@ export const rustBridge = {
                 avatarUrl: avatarUrl ? String(avatarUrl) : null,
                 riotName: riotName ? String(riotName) : null,
                 bgSkinId: Number(bgSkinId || 0) >= 1000 ? Number(bgSkinId) : null,
-                discordId: discordId ? String(discordId) : null,
-                isDev: String(discordId || '') === '852669917454139482'
+                discordId: null,
+                rank: 'free',
+                isDev: false
               }
             ]
           }

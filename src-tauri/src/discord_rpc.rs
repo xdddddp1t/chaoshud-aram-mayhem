@@ -65,6 +65,8 @@ pub struct DiscordUserProfile {
 pub struct DiscordOAuthResult {
     pub ok: bool,
     pub user: Option<DiscordUserProfile>,
+    #[serde(default)]
+    pub rank: String,
     pub message: String,
 }
 
@@ -137,38 +139,33 @@ fn build_callback_html(success: bool, headline: &str, detail: &str) -> String {
 
 /// Runs a 1-click Discord OAuth2 PKCE login using the local loopback redirect `http://127.0.0.1:47291/callback`
 /// with minimal `identify` scope (username + avatar only).
-pub async fn discord_oauth_pkce_login() -> DiscordOAuthResult {
-    let verifier = match crypto_random_base64url(32) {
-        Ok(v) => v,
-        Err(e) => {
-            return DiscordOAuthResult {
+/// Returns `(result, raw_access_token)` so the caller can exchange the token for a server-verified
+/// rank session inside Rust without ever exposing the raw OAuth token to the WebView!
+pub async fn discord_oauth_pkce_login_with_token() -> (DiscordOAuthResult, Option<String>) {
+    let fail = |message: String| {
+        (
+            DiscordOAuthResult {
                 ok: false,
                 user: None,
-                message: e,
-            }
-        }
+                rank: "free".to_string(),
+                message,
+            },
+            None,
+        )
+    };
+    let verifier = match crypto_random_base64url(32) {
+        Ok(v) => v,
+        Err(e) => return fail(e),
     };
     let expected_state = match crypto_random_base64url(16) {
         Ok(s) => s,
-        Err(e) => {
-            return DiscordOAuthResult {
-                ok: false,
-                user: None,
-                message: e,
-            }
-        }
+        Err(e) => return fail(e),
     };
     let challenge = pkce_s256_challenge(&verifier);
 
     let listener = match TcpListener::bind("127.0.0.1:47291").await {
         Ok(l) => l,
-        Err(e) => {
-            return DiscordOAuthResult {
-                ok: false,
-                user: None,
-                message: format!("Port 47291 jest zajęty ({}). Spróbuj ponownie za chwilę.", e),
-            }
-        }
+        Err(e) => return fail(format!("Port 47291 jest zajęty ({}). Spróbuj ponownie za chwilę.", e)),
     };
 
     let auth_url = format!(
@@ -177,11 +174,7 @@ pub async fn discord_oauth_pkce_login() -> DiscordOAuthResult {
     );
 
     if let Err(e) = open_allowed_external_url(&auth_url) {
-        return DiscordOAuthResult {
-            ok: false,
-            user: None,
-            message: format!("Nie udało się otworzyć strony logowania Discord: {}", e),
-        };
+        return fail(format!("Nie udało się otworzyć strony logowania Discord: {}", e));
     }
 
     let deadline = tokio::time::Instant::now() + Duration::from_secs(120);
@@ -195,13 +188,7 @@ pub async fn discord_oauth_pkce_login() -> DiscordOAuthResult {
         let accepted = tokio::time::timeout(deadline - now, listener.accept()).await;
         let (mut stream, _) = match accepted {
             Ok(Ok(conn)) => conn,
-            Ok(Err(e)) => {
-                return DiscordOAuthResult {
-                    ok: false,
-                    user: None,
-                    message: format!("Błąd lokalnego odbioru logowania: {}", e),
-                }
-            }
+            Ok(Err(e)) => return fail(format!("Błąd lokalnego odbioru logowania: {}", e)),
             Err(_) => break,
         };
 
@@ -257,19 +244,11 @@ pub async fn discord_oauth_pkce_login() -> DiscordOAuthResult {
     drop(listener);
 
     let Some((code_opt, state_opt, err_opt)) = callback_result else {
-        return DiscordOAuthResult {
-            ok: false,
-            user: None,
-            message: "Przekroczono czas logowania Discord (120 s).".to_string(),
-        };
+        return fail("Przekroczono czas logowania Discord (120 s).".to_string());
     };
 
     if err_opt.is_some() || code_opt.is_none() || state_opt.as_deref() != Some(&expected_state) {
-        return DiscordOAuthResult {
-            ok: false,
-            user: None,
-            message: "Logowanie przez Discord zostało anulowane.".to_string(),
-        };
+        return fail("Logowanie przez Discord zostało anulowane.".to_string());
     }
 
     let code = code_opt.unwrap_or_default();
@@ -278,13 +257,7 @@ pub async fn discord_oauth_pkce_login() -> DiscordOAuthResult {
         .build()
     {
         Ok(c) => c,
-        Err(e) => {
-            return DiscordOAuthResult {
-                ok: false,
-                user: None,
-                message: format!("Błąd klienta HTTP: {}", e),
-            }
-        }
+        Err(e) => return fail(format!("Błąd klienta HTTP: {}", e)),
     };
 
     let token_res = http
@@ -308,28 +281,12 @@ pub async fn discord_oauth_pkce_login() -> DiscordOAuthResult {
                 .to_string(),
             Err(_) => String::new(),
         },
-        Ok(r) => {
-            return DiscordOAuthResult {
-                ok: false,
-                user: None,
-                message: format!("Discord odrzucił wymianę tokena (HTTP {}).", r.status().as_u16()),
-            }
-        }
-        Err(e) => {
-            return DiscordOAuthResult {
-                ok: false,
-                user: None,
-                message: format!("Błąd połączenia z Discord API: {}", e),
-            }
-        }
+        Ok(r) => return fail(format!("Discord odrzucił wymianę tokena (HTTP {}).", r.status().as_u16())),
+        Err(e) => return fail(format!("Błąd połączenia z Discord API: {}", e)),
     };
 
     if access_token.is_empty() {
-        return DiscordOAuthResult {
-            ok: false,
-            user: None,
-            message: "Brak tokena dostępu w odpowiedzi Discord.".to_string(),
-        };
+        return fail("Brak tokena dostępu w odpowiedzi Discord.".to_string());
     }
 
     let me_res = http
@@ -366,33 +323,25 @@ pub async fn discord_oauth_pkce_login() -> DiscordOAuthResult {
                         .unwrap_or(0);
                     format!("https://cdn.discordapp.com/embed/avatars/{}.png", default_idx)
                 };
-                DiscordOAuthResult {
-                    ok: true,
-                    user: Some(DiscordUserProfile {
-                        id,
-                        username: username.clone(),
-                        global_name: global_name.clone(),
-                        avatar_url,
-                    }),
-                    message: format!("Połączono z Discordem jako {}", global_name),
-                }
+                (
+                    DiscordOAuthResult {
+                        ok: true,
+                        user: Some(DiscordUserProfile {
+                            id,
+                            username: username.clone(),
+                            global_name: global_name.clone(),
+                            avatar_url,
+                        }),
+                        rank: "free".to_string(),
+                        message: format!("Połączono z Discordem jako {}", global_name),
+                    },
+                    Some(access_token),
+                )
             }
-            Err(e) => DiscordOAuthResult {
-                ok: false,
-                user: None,
-                message: format!("Błąd odczytu profilu Discord: {}", e),
-            },
+            Err(e) => fail(format!("Błąd odczytu profilu Discord: {}", e)),
         },
-        Ok(r) => DiscordOAuthResult {
-            ok: false,
-            user: None,
-            message: format!("Nie udało się pobrać profilu Discord (HTTP {}).", r.status().as_u16()),
-        },
-        Err(e) => DiscordOAuthResult {
-            ok: false,
-            user: None,
-            message: format!("Błąd sieci Discord: {}", e),
-        },
+        Ok(r) => fail(format!("Nie udało się pobrać profilu Discord (HTTP {}).", r.status().as_u16())),
+        Err(e) => fail(format!("Błąd sieci Discord: {}", e)),
     }
 }
 

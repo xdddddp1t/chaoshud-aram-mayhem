@@ -1,0 +1,47 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "files": {
+    "includes": ["src/**/*.js", "src/**/*.jsx"]
+  },
+  "formatter": {
+    "enabled": false
+  },
+  "assist": {
+    "enabled": false
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "correctness": {
+        "noUndeclaredVariables": "error",
+        "useHookAtTopLevel": "error",
+        "noConstAssign": "error",
+        "noUnreachable": "warn",
+        "noUnusedFunctionParameters": "off",
+        "noUnusedVariables": "off",
+        "noUnusedImports": "off",
+        "useExhaustiveDependencies": "off"
+      },
+      "security": {
+        "noDangerouslySetInnerHtml": "error"
+      },
+      "suspicious": {
+        "noDuplicateObjectKeys": "error",
+        "noDuplicateParameters": "error",
+        "noDuplicateJsxProps": "error"
+      },
+      "style": {
+        "recommended": false
+      },
+      "a11y": {
+        "recommended": false
+      },
+      "complexity": {
+        "recommended": false
+      },
+      "performance": {
+        "recommended": false
+      }
+    }
+  }
+}

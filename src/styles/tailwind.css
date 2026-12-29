@@ -1,4 +1,5 @@
-/* Unlayered Tailwind v3 utilities (preflight disabled in tailwind.config.js)
-   Imported after styles.css + v31-rewrite.css so utility classes always win
-   where explicitly applied without altering any legacy views or OverlayView.jsx. */
+/* Tailwind v3 base variable initializers (--tw-translate-x, --tw-rotate, --tw-scale-x,
+   --tw-ring-*, --tw-shadow, etc.) WITH preflight: false in tailwind.config.js so zero HTML
+   resets occur while ALL transform/shadow/ring/backdrop utilities work 100% properly! */
+@tailwind base;
 @tailwind utilities;

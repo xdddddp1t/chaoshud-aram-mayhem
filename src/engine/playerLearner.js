@@ -41,15 +41,21 @@ export function buildPlayerLearningProfile(matchHistory = []) {
     const kda = (Number(m.kills || 0) + Number(m.assists || 0)) / Math.max(1, Number(m.deaths || 0));
     const inf = inferBuiltArchetypeFromItems(m.championId, m.finalItems || [], m.buildId || '', m.buildName || '');
     const bid = inf.buildId || m.buildId || '';
-    const ch = (byChampion[m.championId] ||= {
-      championId: m.championId, games: 0, wins: 0, ratedGames: 0, kdaSum: 0, builds: {}, augments: {}
-    });
+    if (!byChampion[m.championId]) {
+      byChampion[m.championId] = {
+        championId: m.championId, games: 0, wins: 0, ratedGames: 0, kdaSum: 0, builds: {}, augments: {}
+      };
+    }
+    const ch = byChampion[m.championId];
     ch.games++;
     if (isWin) ch.wins++;
     if (isWin || isLoss) ch.ratedGames++;
     ch.kdaSum += kda;
     if (bid) {
-      const b = (ch.builds[bid] ||= { buildId: bid, buildName: inf.buildName || bid, games: 0, wins: 0, ratedGames: 0, kdaSum: 0 });
+      if (!ch.builds[bid]) {
+        ch.builds[bid] = { buildId: bid, buildName: inf.buildName || bid, games: 0, wins: 0, ratedGames: 0, kdaSum: 0 };
+      }
+      const b = ch.builds[bid];
       b.games++;
       if (isWin) b.wins++;
       if (isWin || isLoss) b.ratedGames++;
@@ -57,7 +63,10 @@ export function buildPlayerLearningProfile(matchHistory = []) {
     }
     for (const aid of m.pickedAugmentIds || []) {
       for (const map of [ch.augments, globalAugments]) {
-        const a = (map[aid] ||= { games: 0, wins: 0, ratedGames: 0 });
+        if (!map[aid]) {
+          map[aid] = { games: 0, wins: 0, ratedGames: 0 };
+        }
+        const a = map[aid];
         a.games++;
         if (isWin) a.wins++;
         if (isWin || isLoss) a.ratedGames++;

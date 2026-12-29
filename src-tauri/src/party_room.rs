@@ -39,10 +39,16 @@ pub struct PartyRoomMember {
     pub bg_skin_id: Option<i64>,
     #[serde(default)]
     pub discord_id: Option<String>,
+    #[serde(default = "default_free_rank")]
+    pub rank: String,
     #[serde(default)]
     pub is_dev: bool,
     #[serde(default)]
     pub last_seen: Option<String>,
+}
+
+fn default_free_rank() -> String {
+    "free".to_string()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -60,6 +66,8 @@ pub struct PartyRoomSnapshot {
     pub my_slot: i32,
     pub is_leader: bool,
     pub can_start: bool,
+    #[serde(default = "default_free_rank")]
+    pub my_rank: String,
     #[serde(default)]
     pub members: Vec<PartyRoomMember>,
     #[serde(default)]
@@ -191,8 +199,6 @@ pub fn sanitize_avatar_url(raw: Option<String>) -> Option<String> {
     }
 }
 
-pub const DEV_DISCORD_ID: &str = "852669917454139482";
-
 pub fn sanitize_bg_skin_id(raw: Option<i64>) -> Option<i64> {
     raw.filter(|&id| (1000..=9_999_999).contains(&id))
 }
@@ -233,12 +239,12 @@ fn member_priority_beats(candidate: &PartyRoomMember, existing: &PartyRoomMember
 
 /// Hard deduplication of shared room members at the source:
 /// Priority: discord_id -> normalized riot_name -> normalized label (excluding generic fallbacks).
-/// Always keeps the active `is_self` or most recently seen entry and normalizes the global `DEV` flag.
+/// Security: NEVER grants `is_dev` locally from `discord_id` — trusts ONLY server-verified `is_dev` / `rank == "dev"`.
 pub fn dedupe_party_members(members: Vec<PartyRoomMember>) -> Vec<PartyRoomMember> {
     let mut out: Vec<PartyRoomMember> = Vec::with_capacity(members.len());
     for mut m in members {
         m.discord_id = sanitize_discord_id(m.discord_id);
-        m.is_dev = m.is_dev || m.discord_id.as_deref() == Some(DEV_DISCORD_ID);
+        m.is_dev = m.is_dev || m.rank.eq_ignore_ascii_case("dev");
 
         let m_did = m.discord_id.as_deref();
         let m_riot = norm_member_key(m.riot_name.as_deref());
@@ -338,7 +344,8 @@ pub async fn party_room_sync_lobby(
         .map(|t| t.trim().to_ascii_lowercase())
         .filter(|t| is_valid_member_token(t));
     let clean_bg = sanitize_bg_skin_id(bg_skin_id);
-    let clean_discord = sanitize_discord_id(discord_id);
+    let _ = discord_id;
+    let session_token = crate::rank_session::load_rank_session();
     call_party_rpc(
         "party_sync_lobby",
         json!({
@@ -350,7 +357,8 @@ pub async fn party_room_sync_lobby(
             "p_riot_name": clean_riot,
             "p_token": clean_token,
             "p_bg_skin_id": clean_bg,
-            "p_discord_id": clean_discord
+            "p_discord_id": Value::Null,
+            "p_session_token": session_token
         }),
     )
     .await
@@ -371,7 +379,8 @@ pub async fn party_room_create(
         .map(|r| sanitize_room_label(&r, ""))
         .filter(|s| !s.is_empty());
     let clean_bg = sanitize_bg_skin_id(bg_skin_id);
-    let clean_discord = sanitize_discord_id(discord_id);
+    let _ = discord_id;
+    let session_token = crate::rank_session::load_rank_session();
     let slots = max_slots.clamp(2, 5);
     call_party_rpc(
         "party_create",
@@ -382,7 +391,8 @@ pub async fn party_room_create(
             "p_avatar_url": clean_avatar,
             "p_riot_name": clean_riot,
             "p_bg_skin_id": clean_bg,
-            "p_discord_id": clean_discord
+            "p_discord_id": Value::Null,
+            "p_session_token": session_token
         }),
     )
     .await
@@ -410,7 +420,8 @@ pub async fn party_room_join(
         .map(|r| sanitize_room_label(&r, ""))
         .filter(|s| !s.is_empty());
     let clean_bg = sanitize_bg_skin_id(bg_skin_id);
-    let clean_discord = sanitize_discord_id(discord_id);
+    let _ = discord_id;
+    let session_token = crate::rank_session::load_rank_session();
     call_party_rpc(
         "party_join",
         json!({
@@ -419,7 +430,8 @@ pub async fn party_room_join(
             "p_avatar_url": clean_avatar,
             "p_riot_name": clean_riot,
             "p_bg_skin_id": clean_bg,
-            "p_discord_id": clean_discord
+            "p_discord_id": Value::Null,
+            "p_session_token": session_token
         }),
     )
     .await
@@ -458,7 +470,8 @@ pub async fn party_room_poll(
         .map(|r| sanitize_room_label(&r, ""))
         .filter(|s| !s.is_empty());
     let clean_bg = sanitize_bg_skin_id(bg_skin_id);
-    let clean_discord = sanitize_discord_id(discord_id);
+    let _ = discord_id;
+    let session_token = crate::rank_session::load_rank_session();
     call_party_rpc(
         "party_poll",
         json!({
@@ -469,7 +482,8 @@ pub async fn party_room_poll(
             "p_avatar_url": clean_avatar,
             "p_riot_name": clean_riot,
             "p_bg_skin_id": clean_bg,
-            "p_discord_id": clean_discord
+            "p_discord_id": Value::Null,
+            "p_session_token": session_token
         }),
     )
     .await
@@ -690,6 +704,8 @@ pub async fn party_room_leave(code: &str, token: &str) -> PartyRoomResult {
 mod tests {
     use super::*;
 
+    const TEST_DEV_DISCORD_ID: &str = "852669917454139482";
+
     #[test]
     fn test_normalize_room_code_excludes_ambiguous_chars() {
         assert_eq!(normalize_room_code("ab23km"), Some("AB23KM".to_string()));
@@ -741,7 +757,7 @@ mod tests {
     }
 
     #[test]
-    fn test_dedupe_party_members_removes_ghost_and_marks_dev() {
+    fn test_dedupe_party_members_does_not_spoof_dev_from_discord_id() {
         let members = vec![
             PartyRoomMember {
                 slot: 1,
@@ -754,44 +770,51 @@ mod tests {
                 riot_name: Some("Zbychu".to_string()),
                 bg_skin_id: None,
                 discord_id: Some("111111111111111111".to_string()),
+                rank: "free".to_string(),
                 is_dev: false,
                 last_seen: Some("2026-12-28T23:30:00Z".to_string()),
             },
             PartyRoomMember {
                 slot: 2,
-                label: "p1tere".to_string(),
+                label: "Spoofer".to_string(),
                 ready: false,
                 is_leader: false,
                 is_self: false,
                 can_start: true,
                 avatar_url: None,
-                riot_name: Some("p1tere".to_string()),
+                riot_name: Some("Spoofer".to_string()),
                 bg_skin_id: None,
-                discord_id: None,
+                discord_id: Some(TEST_DEV_DISCORD_ID.to_string()),
+                rank: "free".to_string(),
                 is_dev: false,
                 last_seen: Some("2026-12-28T23:28:00Z".to_string()),
             },
             PartyRoomMember {
                 slot: 3,
-                label: "p1tere".to_string(),
+                label: "VerifiedDev".to_string(),
                 ready: true,
                 is_leader: false,
                 is_self: true,
                 can_start: true,
                 avatar_url: Some("https://cdn.discordapp.com/avatars/1/a.png".to_string()),
-                riot_name: Some("p1tere".to_string()),
+                riot_name: Some("VerifiedDev".to_string()),
                 bg_skin_id: None,
-                discord_id: Some(DEV_DISCORD_ID.to_string()),
-                is_dev: false,
+                discord_id: Some(TEST_DEV_DISCORD_ID.to_string()),
+                rank: "dev".to_string(),
+                is_dev: true,
                 last_seen: Some("2026-12-28T23:35:00Z".to_string()),
             },
         ];
+        // Test unverified Spoofer alone first: MUST NOT become is_dev!
+        let spoof_only = dedupe_party_members(vec![members[1].clone()]);
+        assert!(!spoof_only[0].is_dev);
+
         let deduped = dedupe_party_members(members);
         assert_eq!(deduped.len(), 2);
-        let p1 = deduped.iter().find(|m| m.label == "p1tere").unwrap();
-        assert!(p1.is_self);
-        assert!(p1.is_dev);
-        assert_eq!(p1.slot, 3);
+        let dev = deduped.iter().find(|m| m.label == "VerifiedDev").unwrap();
+        assert!(dev.is_self);
+        assert!(dev.is_dev);
+        assert_eq!(dev.slot, 3);
         let zbychu = deduped.iter().find(|m| m.label == "Zbychu").unwrap();
         assert!(!zbychu.is_dev);
     }

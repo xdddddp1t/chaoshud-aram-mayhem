@@ -1,10 +1,12 @@
 {
   "name": "mayhem-overlay",
-  "version": "0.69.5",
+  "version": "0.69.6",
   "description": "ChaosHub — ARAM: Mayhem desktop companion & in-game overlay written in Rust (Tauri v2)",
   "scripts": {
     "dev:web": "vite",
     "build": "vite build",
+    "lint": "biome check src",
+    "test": "vitest run",
     "tauri": "tauri",
     "dev": "tauri dev",
     "build:app": "tauri build"
@@ -24,11 +26,13 @@
     "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
     "@tauri-apps/cli": "^2.2.5",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
-    "vite": "^6.0.5"
+    "vite": "^6.0.5",
+    "vitest": "^5.1.2"
   }
 }

@@ -382,6 +382,7 @@ export default function OnboardingModal({
                   aria-label="Skala nakładki HUD"
                   onChange={(e) => setHudScale(Number(e.target.value))}
                   className="ch-range"
+                  style={{ '--range-pct': `${((hudScale - 80) / 50) * 100}%` }}
                 />
               </div>
             </div>

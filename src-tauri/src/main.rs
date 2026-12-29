@@ -10,6 +10,7 @@ mod live_match;
 mod match_logic;
 mod party_room;
 mod player_learner;
+mod rank_session;
 mod rso;
 mod scanner;
 mod skill_orders;
@@ -18,9 +19,13 @@ mod telemetry;
 mod updater;
 
 use discord_rpc::{
-    build_activity_payload, discord_oauth_pkce_login, now_unix_secs, with_logo_fallback_assets,
-    DiscordActivitySnapshot, DiscordOAuthResult, DiscordRpcConfig, DiscordRpcStatus,
-    LocalDiscordPipe, DEFAULT_DISCORD_APP_ID,
+    build_activity_payload, discord_oauth_pkce_login_with_token, now_unix_secs,
+    with_logo_fallback_assets, DiscordActivitySnapshot, DiscordOAuthResult, DiscordRpcConfig,
+    DiscordRpcStatus, LocalDiscordPipe, DEFAULT_DISCORD_APP_ID,
+};
+use rank_session::{
+    exchange_discord_token_for_rank_session, fetch_verified_rank, logout_rank_session,
+    VerifiedRankInfo,
 };
 use party_room::{
     party_room_action as rpc_party_action, party_room_configure as rpc_party_configure,
@@ -1151,11 +1156,27 @@ async fn party_room_leave(code: String, token: String) -> Result<PartyRoomResult
 
 #[tauri::command]
 async fn discord_oauth_login(app: AppHandle) -> Result<DiscordOAuthResult, String> {
-    let res = discord_oauth_pkce_login().await;
+    let (mut res, raw_access_token) = discord_oauth_pkce_login_with_token().await;
     if res.ok {
+        if let Some(tok) = raw_access_token {
+            let rank_info = exchange_discord_token_for_rank_session(&tok).await;
+            if rank_info.ok {
+                res.rank = rank_info.rank;
+            }
+        }
         focus_main_window(app);
     }
     Ok(res)
+}
+
+#[tauri::command]
+async fn rank_get_me() -> Result<VerifiedRankInfo, String> {
+    Ok(fetch_verified_rank().await)
+}
+
+#[tauri::command]
+async fn rank_logout() -> Result<VerifiedRankInfo, String> {
+    Ok(logout_rank_session().await)
 }
 
 #[tauri::command]
@@ -2531,6 +2552,8 @@ fn main() {
             get_discord_rpc_status,
             set_discord_rpc_config,
             discord_oauth_login,
+            rank_get_me,
+            rank_logout,
             auto_honor_ballot,
             submit_community_match_stats,
             fetch_community_meta_stats,

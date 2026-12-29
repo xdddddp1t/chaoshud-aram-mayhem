@@ -37,9 +37,8 @@ import { WINDOW_SIZE_PRESETS } from './OnboardingModal';
 import BrandLogo from './BrandLogo';
 import { Card, Badge, Button, Dialog, DialogContent, DialogTitle } from './ui';
 import { playSoftNotify } from '../engine/sfx';
+import { isVerifiedDevRank } from '../utils/rankUtils';
 import { cn } from '../lib/utils';
-
-const DEV_DISCORD_ID = '852669917454139482';
 
 export { DEFAULT_SETTINGS };
 
@@ -261,18 +260,19 @@ function SwitchBtn({ on, onToggle, label }) {
       aria-label={label}
       onClick={onToggle}
       className={cn(
-        'relative w-[40px] h-[22px] rounded-full border border-solid p-0 cursor-pointer transition-colors shrink-0',
+        'relative inline-flex items-center w-[42px] h-[24px] rounded-full border border-solid p-0 cursor-pointer transition-colors shrink-0 box-border',
         on
           ? 'border-[var(--ch-accent)] bg-[var(--ch-accent)]'
-          : 'border-[var(--ch-border-strong)] bg-white/[0.1]'
+          : 'border-[var(--ch-border-strong)] bg-white/[0.12]'
       )}
     >
       <span
+        data-switch-knob="true"
         className={cn(
-          'block w-[16px] h-[16px] rounded-full transition-transform',
+          'block w-[16px] h-[16px] rounded-full shadow-[0_1px_4px_rgba(0,0,0,0.45)] transition-transform duration-150',
           on
-            ? 'translate-x-[20px] bg-[var(--ch-accent-fg)]'
-            : 'translate-x-[2px] bg-white/85'
+            ? 'translate-x-[21px] bg-[var(--ch-accent-fg)]'
+            : 'translate-x-[3px] bg-white/90'
         )}
       />
     </button>
@@ -315,7 +315,8 @@ function SettingsTab({
   requestedCategory = null,
   onTestNotification = null,
   simPartySize = 0,
-  onSetSimPartySize = null
+  onSetSimPartySize = null,
+  verifiedRank = 'free'
 }) {
   const paneRef = useRef(null);
   const importRef = useRef(null);
@@ -546,8 +547,7 @@ function SettingsTab({
   const skillStyle = settings.skillOverlayStyle || 'slot_border';
 
   const isDevAuthorized =
-    Boolean(settings.developerMode) ||
-    String(settings?.discordUser?.id || '').trim() === DEV_DISCORD_ID;
+    Boolean(settings.developerMode) || isVerifiedDevRank(verifiedRank);
 
   const navItems = [
     ['appearance', 'Wygląd', Palette],
@@ -817,6 +817,7 @@ function SettingsTab({
                     value={Number(settings.lobbyBgOpacity ?? 78)}
                     onChange={(e) => set('lobbyBgOpacity', Number(e.target.value))}
                     className="ch-range flex-1"
+                    style={{ '--range-pct': `${((Number(settings.lobbyBgOpacity ?? 78) - 40) / 60) * 100}%` }}
                   />
                   <span className="text-[12px] font-extrabold text-[var(--ch-fg)] min-w-[36px] text-right tabular-nums">
                     {Number(settings.lobbyBgOpacity ?? 78)}%
@@ -1161,6 +1162,7 @@ function SettingsTab({
                     value={settings.hudScale || 100}
                     onChange={(e) => set('hudScale', Number(e.target.value))}
                     className="ch-range"
+                    style={{ '--range-pct': `${((Number(settings.hudScale || 100) - 75) / 45) * 100}%` }}
                   />
                 </div>
 

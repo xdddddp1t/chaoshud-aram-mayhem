@@ -1,5 +1,24 @@
 import React from 'react';
 import { Sparkles, Check, Plus, Star } from 'lucide-react';
+import { Badge, Button, Popover, PopoverTrigger, PopoverContent } from './ui';
+import { cn } from '../lib/utils';
+
+const RARITY_BORDER = {
+  Prismatic: 'border-[rgba(216,180,254,0.45)]',
+  Gold: 'border-[rgba(251,191,36,0.38)]',
+  Silver: 'border-[rgba(148,163,184,0.34)]'
+};
+
+const RARITY_PILL = {
+  Prismatic: 'bg-[rgba(192,132,252,0.16)] text-[#e9d5ff] border-[rgba(192,132,252,0.38)]',
+  Gold: 'bg-[rgba(251,191,36,0.14)] text-[#fde68a] border-[rgba(251,191,36,0.34)]',
+  Silver: 'bg-[rgba(148,163,184,0.14)] text-[#e2e8f0] border-[rgba(148,163,184,0.32)]'
+};
+
+const tierVariant = (raw) => {
+  const t = raw === 'MUST HAVE' ? 'S+' : raw || 'D';
+  return t === 'S+' ? 'splus' : t === 'S' ? 's' : t === 'A' ? 'a' : t === 'B' ? 'b' : t === 'C' ? 'c' : 'd';
+};
 
 const AugmentCard = React.memo(function AugmentCard({
   augment,
@@ -9,8 +28,7 @@ const AugmentCard = React.memo(function AugmentCard({
   highlightBest = false,
   languageMode = 'pl_dual',
   itemSynergyMode = 'hover',
-  isCompareSelected = false,
-  onToggleCompare = null
+  isCompareSelected = false
 }) {
   if (!augment || augment.id == null) return null;
 
@@ -28,50 +46,54 @@ const AugmentCard = React.memo(function AugmentCard({
   const synItems = (augment.resolvedSynergyItems || []).slice(0, 4);
   const hasPrevSynergy = augment.activeSynergies && augment.activeSynergies.length > 0;
   const hasHoverExtras = (synItems.length > 0 && itemSynergyMode !== 'hidden') || Boolean(augment.notes);
-  const tierCssKey = augment.dynamicTier === 'S+' || augment.dynamicTier === 'MUST HAVE' ? 'splus' : augment.dynamicTier;
+  const rarity = augment.tier || 'Gold';
+  const dynTier = augment.dynamicTier === 'MUST HAVE' ? 'S+' : augment.dynamicTier || 'B';
 
   return (
     <div
-      data-rarity={augment.tier || 'Gold'}
-      className={[
-        'aug-card',
-        'v43-aug-card',
-        compact ? 'compact' : '',
-        augment.isPicked ? 'picked' : '',
-        augment.isFavorite ? 'fav-glow' : '',
-        highlightBest ? 'best-glow' : '',
-        augment.isMustHave ? 'must-vfx' : '',
-        augment.tier === 'Prismatic' ? 'prismatic-vfx' : '',
-        hasPrevSynergy ? 'combo-vfx' : '',
-        isCompareSelected ? 'compare-selected' : ''
-      ]
-        .filter(Boolean)
-        .join(' ')}
+      data-rarity={rarity}
+      className={cn(
+        'flex flex-col gap-2 rounded-[12px] border border-solid bg-[var(--ch-card)] min-w-0 transition-colors',
+        compact ? 'p-2.5' : 'p-3',
+        highlightBest
+          ? 'border-[rgba(var(--ch-accent-rgb),0.75)] shadow-[0_0_16px_rgba(var(--ch-accent-rgb),0.16)]'
+          : augment.isFavorite
+          ? 'border-[rgba(251,191,36,0.62)]'
+          : augment.isPicked
+          ? 'border-[rgba(52,211,153,0.58)]'
+          : isCompareSelected
+          ? 'border-[var(--ch-accent)]'
+          : RARITY_BORDER[rarity] || 'border-[var(--ch-border)]'
+      )}
     >
-      <div className="aug-header">
+      {/* HEADER */}
+      <div className="flex items-start gap-2.5 min-w-0">
         {augment.icon && (
           <img
             src={augment.icon}
             alt={primaryName}
-            className="aug-icon"
-            style={compact ? { width: 34, height: 34 } : undefined}
             loading="lazy"
+            className={cn(
+              'rounded-[9px] border border-solid border-[rgba(255,255,255,0.14)] object-cover shrink-0 bg-[#12141b]',
+              compact ? 'w-[34px] h-[34px]' : 'w-10 h-10'
+            )}
           />
         )}
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="aug-title-row">
-            <div style={{ minWidth: 0 }}>
-              <div className="aug-name">{primaryName}</div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-start justify-between gap-1.5">
+            <div className="min-w-0">
+              <div className="text-[13px] font-extrabold text-[var(--ch-fg)] leading-tight break-words">
+                {primaryName}
+              </div>
               {secondaryName && (
-                <div style={{ fontSize: 10.5, color: 'var(--text-3)' }}>{secondaryName}</div>
+                <div className="text-[10.5px] text-[var(--ch-muted)] truncate">{secondaryName}</div>
               )}
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+            <div className="flex items-center gap-1 shrink-0">
               {onToggleFavorite && (
                 <button
                   type="button"
-                  className={`star-btn ${augment.isFavorite ? 'active' : ''}`}
                   onClick={(ev) => {
                     ev.stopPropagation();
                     try {
@@ -81,46 +103,52 @@ const AugmentCard = React.memo(function AugmentCard({
                     }
                   }}
                   title={augment.isFavorite ? 'Usuń z ulubionych' : 'Dodaj do ulubionych dla tej postaci'}
+                  className={cn(
+                    'w-6 h-6 rounded-[6px] border border-solid inline-flex items-center justify-center cursor-pointer transition-colors',
+                    augment.isFavorite
+                      ? 'border-[rgba(251,191,36,0.55)] bg-[rgba(251,191,36,0.16)] text-[#fbbf24]'
+                      : 'border-[var(--ch-border)] bg-[var(--ch-surface)] text-[var(--ch-muted)] hover:text-[#fbbf24]'
+                  )}
                 >
                   <Star
-                    size={13}
+                    size={12}
                     fill={augment.isFavorite ? '#fbbf24' : 'none'}
                     color={augment.isFavorite ? '#fbbf24' : 'currentColor'}
                   />
                 </button>
               )}
-              <span className={`tier-badge tier-${tierCssKey}`}>
-                {augment.dynamicTier === 'MUST HAVE' ? 'S+' : augment.dynamicTier}
-              </span>
-              <span
-                style={{
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  color: 'var(--text-2)',
-                  fontVariantNumeric: 'tabular-nums'
-                }}
-              >
+              <Badge variant={tierVariant(dynTier)} className="px-1.5 py-[1px] text-[10.5px] font-black">
+                {dynTier}
+              </Badge>
+              <span className="text-[11.5px] font-extrabold text-[var(--ch-secondary)] tabular-nums">
                 {augment.score}
               </span>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 4, flexWrap: 'wrap' }}>
-            <span className={`rarity-pill rarity-${augment.tier}`}>{augment.tier}</span>
-            {augment.isFavorite && <span className="fav-pill">Ulubiona</span>}
-            {highlightBest && <span className="must-pill">Najlepsza</span>}
+          <div className="flex items-center gap-1 mt-1 flex-wrap">
+            <span
+              className={cn(
+                'inline-flex items-center rounded-[5px] border border-solid px-1.5 py-[1px] text-[9.5px] font-bold leading-tight',
+                RARITY_PILL[rarity] || RARITY_PILL.Gold
+              )}
+            >
+              {rarity}
+            </span>
+            {augment.isFavorite && (
+              <span className="inline-flex items-center rounded-[5px] border border-solid border-[rgba(251,191,36,0.4)] bg-[rgba(251,191,36,0.14)] px-1.5 py-[1px] text-[9.5px] font-bold text-[#fde68a] leading-tight">
+                Ulubiona
+              </span>
+            )}
+            {highlightBest && (
+              <span className="inline-flex items-center rounded-[5px] border border-solid border-[rgba(var(--ch-accent-rgb),0.45)] bg-[rgba(var(--ch-accent-rgb),0.16)] px-1.5 py-[1px] text-[9.5px] font-bold text-[var(--ch-accent)] leading-tight">
+                Najlepsza
+              </span>
+            )}
             {augment.confidence?.level === 'LOW' && (
               <span
                 title={`Mała próbka danych (szac. ~${augment.confidence.sampleEst || 0} gier) — ostrożniejsza pewność`}
-                style={{
-                  fontSize: 10,
-                  fontWeight: 600,
-                  padding: '1px 6px',
-                  borderRadius: 99,
-                  background: 'rgba(245, 158, 11, 0.14)',
-                  border: '1px solid rgba(245, 158, 11, 0.35)',
-                  color: '#fbbf24'
-                }}
+                className="inline-flex items-center rounded-full border border-solid border-[rgba(245,158,11,0.35)] bg-[rgba(245,158,11,0.14)] px-1.5 py-[1px] text-[9.5px] font-semibold text-[#fbbf24] leading-tight"
               >
                 Mała próba
               </span>
@@ -129,11 +157,11 @@ const AugmentCard = React.memo(function AugmentCard({
         </div>
       </div>
 
-      {/* ONLY REAL MECHANICALLY VERIFIED SYNERGIES WITH PREVIOUS CARDS */}
+      {/* VERIFIED CARD-TO-CARD SYNERGY */}
       {hasPrevSynergy && augment.activeSynergies?.[0] && (
-        <div className="synergy-box">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontWeight: 600 }}>
-            <Sparkles size={11} color="#34d399" style={{ flexShrink: 0 }} />
+        <div className="rounded-[8px] border border-solid border-[rgba(52,211,153,0.32)] bg-[rgba(16,185,129,0.09)] px-2.5 py-1.5 text-[11px] leading-snug text-[#6ee7b7]">
+          <div className="flex items-center gap-1.5 font-bold">
+            <Sparkles size={11} className="text-[#34d399] shrink-0" />
             <span>
               {typeof augment.activeSynergies[0] === 'string'
                 ? augment.activeSynergies[0]
@@ -144,31 +172,44 @@ const AugmentCard = React.memo(function AugmentCard({
             </span>
           </div>
           {augment.activeSynergies[0]?.why && (
-            <div style={{ fontSize: 11, color: '#a7f3d0', opacity: 0.88, marginTop: 2 }}>
+            <div className="text-[10.5px] text-[#a7f3d0] opacity-90 mt-0.5">
               {augment.activeSynergies[0].why}
             </div>
           )}
         </div>
       )}
 
-      {/* ALWAYS VISIBLE POLISH DESCRIPTION — NEVER COVERED ON HOVER! */}
-      <div className="aug-desc-compact" title={descText}>
+      {/* DESCRIPTION */}
+      <div
+        title={descText}
+        className="text-[11.5px] leading-[1.42] text-[var(--ch-secondary)] line-clamp-3"
+      >
         {descText}
       </div>
 
-      {/* INLINE MODE ONLY: SHOW ITEMS DIRECTLY UNDER DESCRIPTION */}
+      {/* INLINE SYNERGY ITEMS */}
       {itemSynergyMode === 'always' && hasHoverExtras && (
-        <div className="aug-items-inline">
+        <div className="flex flex-col gap-1.5 rounded-[8px] border border-solid border-[var(--ch-border)] bg-[rgba(0,0,0,0.22)] p-2">
           {synItems.length > 0 && (
             <>
-              <div className="aug-items-label">Dobra z przedmiotami:</div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+              <div className="text-[10px] font-extrabold uppercase tracking-[0.05em] text-[var(--ch-muted)]">
+                Dobra z przedmiotami:
+              </div>
+              <div className="flex flex-wrap gap-1.5">
                 {synItems.map((it) => {
                   const iname = languageMode === 'en_only' ? it.name : it.namePl || it.name;
                   const hi = it.owned || it.inBuild;
                   return (
-                    <div key={it.key} className={`aug-item-pill ${hi ? 'in-build' : ''}`}>
-                      <img src={it.icon} alt={iname} loading="lazy" />
+                    <div
+                      key={it.key}
+                      className={cn(
+                        'inline-flex items-center gap-1 rounded-[6px] border border-solid px-1.5 py-0.5 text-[10.5px] font-semibold',
+                        hi
+                          ? 'border-[rgba(var(--ch-accent-rgb),0.45)] bg-[rgba(var(--ch-accent-rgb),0.14)] text-[var(--ch-fg)]'
+                          : 'border-[var(--ch-border)] bg-[var(--ch-surface)] text-[var(--ch-secondary)]'
+                      )}
+                    >
+                      <img src={it.icon} alt={iname} loading="lazy" className="w-4 h-4 rounded-[3px] object-cover" />
                       <span>{iname}</span>
                     </div>
                   );
@@ -177,8 +218,8 @@ const AugmentCard = React.memo(function AugmentCard({
             </>
           )}
           {augment.notes && (
-            <div className="aug-note-hover">
-              <strong>Notatka:</strong> {augment.notes}
+            <div className="text-[10.5px] leading-snug text-[var(--ch-secondary)]">
+              <strong className="text-[var(--ch-fg)]">Notatka:</strong> {augment.notes}
             </div>
           )}
         </div>
@@ -186,39 +227,57 @@ const AugmentCard = React.memo(function AugmentCard({
 
       {augment.reasons && augment.reasons[0] && (
         <div
-          className={`aug-reason-line ${!augment.isFavorite && augment.score < 54 ? 'warn' : ''}`}
           title={augment.reasons[0]}
+          className={cn(
+            'text-[11px] font-semibold truncate',
+            !augment.isFavorite && augment.score < 54 ? 'text-[#fca5a5]' : 'text-[var(--ch-accent)]'
+          )}
         >
           {augment.reasons[0]}
         </div>
       )}
 
-      <div className="aug-footer">
-        <span className="aug-footer-meta">
+      {/* FOOTER */}
+      <div className="flex items-center justify-between gap-2 pt-1.5 mt-auto border-0 border-t border-solid border-[var(--ch-border)]">
+        <span className="text-[10.5px] font-semibold text-[var(--ch-muted)] truncate">
           {augment.aramkit
             ? `ARAMKit ${augment.aramkit.tier} · ${augment.aramkit.winRate}% WR`
-            : augment.tier}
+            : rarity}
         </span>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
-          {/* HOVER TRIGGER ANCHORED ONLY ON THE "Itemy" PILL SO CARD DESCRIPTION IS NEVER BLOCKED! */}
+        <div className="flex items-center gap-1.5 shrink-0">
           {itemSynergyMode === 'hover' && hasHoverExtras && (
-            <div className="items-popover-anchor">
-              <span className="hover-items-hint">
-                {synItems.length > 0 ? `Itemy (${synItems.length})` : 'Info'}
-              </span>
-              <div className="aug-items-hover-drawer">
+            <Popover>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  onClick={(e) => e.stopPropagation()}
+                  className="h-[24px] px-2 rounded-[6px] border border-solid border-[var(--ch-border)] bg-[var(--ch-surface)] text-[10.5px] font-bold text-[var(--ch-secondary)] hover:text-[var(--ch-fg)] hover:border-[var(--ch-border-strong)] cursor-pointer"
+                >
+                  {synItems.length > 0 ? `Itemy (${synItems.length})` : 'Info'}
+                </button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[260px] p-2.5 flex flex-col gap-2">
                 {synItems.length > 0 && (
                   <>
-                    <div className="aug-items-label">Dobra z przedmiotami:</div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                    <div className="text-[10px] font-extrabold uppercase tracking-[0.05em] text-[var(--ch-muted)]">
+                      Dobra z przedmiotami:
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
                       {synItems.map((it) => {
-                        const iname =
-                          languageMode === 'en_only' ? it.name : it.namePl || it.name;
+                        const iname = languageMode === 'en_only' ? it.name : it.namePl || it.name;
                         const hi = it.owned || it.inBuild;
                         return (
-                          <div key={it.key} className={`aug-item-pill ${hi ? 'in-build' : ''}`}>
-                            <img src={it.icon} alt={iname} loading="lazy" />
+                          <div
+                            key={it.key}
+                            className={cn(
+                              'inline-flex items-center gap-1 rounded-[6px] border border-solid px-1.5 py-0.5 text-[10.5px] font-semibold',
+                              hi
+                                ? 'border-[rgba(var(--ch-accent-rgb),0.45)] bg-[rgba(var(--ch-accent-rgb),0.14)] text-[var(--ch-fg)]'
+                                : 'border-[var(--ch-border)] bg-[var(--ch-surface)] text-[var(--ch-secondary)]'
+                            )}
+                          >
+                            <img src={it.icon} alt={iname} loading="lazy" className="w-4 h-4 rounded-[3px] object-cover" />
                             <span>{iname}</span>
                           </div>
                         );
@@ -227,26 +286,16 @@ const AugmentCard = React.memo(function AugmentCard({
                   </>
                 )}
                 {augment.notes && (
-                  <div className="aug-note-hover">
-                    <strong>Notatka:</strong> {augment.notes}
+                  <div className="text-[11px] leading-snug text-[var(--ch-secondary)]">
+                    <strong className="text-[var(--ch-fg)]">Notatka:</strong> {augment.notes}
                   </div>
                 )}
                 {(augment.aramkit || (augment.stages && augment.stages.length > 0)) && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      fontSize: 10.5,
-                      color: 'var(--text-3)',
-                      paddingTop: 5,
-                      borderTop: '1px solid var(--border-1)'
-                    }}
-                  >
+                  <div className="flex items-center gap-2 text-[10.5px] text-[var(--ch-muted)] pt-1.5 border-0 border-t border-solid border-[var(--ch-border)]">
                     {augment.aramkit && (
                       <span>
                         ARAMKit:{' '}
-                        <strong style={{ color: 'var(--text-1)' }}>
+                        <strong className="text-[var(--ch-fg)]">
                           {augment.aramkit.tier} · {augment.aramkit.winRate}% WR
                         </strong>
                       </span>
@@ -256,15 +305,15 @@ const AugmentCard = React.memo(function AugmentCard({
                     )}
                   </div>
                 )}
-              </div>
-            </div>
+              </PopoverContent>
+            </Popover>
           )}
 
           {onTogglePick && (
-            <button
-              type="button"
-              className={`v31-btn ${augment.isPicked ? 'primary' : ''}`}
-              style={{ height: 26, padding: '0 8px' }}
+            <Button
+              variant={augment.isPicked ? 'primary' : 'secondary'}
+              size="sm"
+              className="h-[26px] px-2"
               onClick={(ev) => {
                 ev.stopPropagation();
                 try {
@@ -276,7 +325,7 @@ const AugmentCard = React.memo(function AugmentCard({
               title="Dodaj testowo do slotu (w grze zapisuje się automatycznie)"
             >
               {augment.isPicked ? <Check size={11} /> : <Plus size={11} />}
-            </button>
+            </Button>
           )}
         </div>
       </div>

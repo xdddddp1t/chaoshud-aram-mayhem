@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Search, SlidersHorizontal, Star, Check, Plus, X, Sparkles } from 'lucide-react';
 import { onIconError } from '../utils/ddragon';
+import { Card, Badge, Button, Input } from './ui';
+import { cn } from '../lib/utils';
 
 const TIERS = ['S+', 'S', 'A', 'B', 'C', 'D'];
 const RARITIES = [
@@ -11,11 +13,11 @@ const RARITIES = [
 ];
 
 const tierOf = (raw) => (raw === 'MUST HAVE' ? 'S+' : raw || 'D');
-const tierKey = (t) => t.replace('+', 'plus').toLowerCase();
+const tierVariant = (t) =>
+  t === 'S+' ? 'splus' : t === 'S' ? 's' : t === 'A' ? 'a' : t === 'B' ? 'b' : t === 'C' ? 'c' : 'd';
 
 function TierListTab({
   champion,
-  selectedBuild,
   rankedAugments = [],
   onTogglePick,
   onToggleFavorite,
@@ -30,7 +32,6 @@ function TierListTab({
   const [visibleLimit, setVisibleLimit] = useState(60);
   const [selectedId, setSelectedId] = useState(null);
 
-  // Cleanly reset Baza -> Karty filters & selection when a match finishes
   useEffect(() => {
     if (!resetSeq) return;
     setSearch('');
@@ -69,31 +70,41 @@ function TierListTab({
     (tierFilter !== 'ALL' ? 1 : 0) + (rarityFilter !== 'ALL' ? 1 : 0) + (onlyFav ? 1 : 0);
 
   return (
-    <div className="v31-page tab-view-enter">
-      {/* CLEAN TOP BAR: SEARCH + COLLAPSED FILTRY */}
-      <div className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '12px 16px' }}>
-        <div className="v31-row-between">
-          <div className="v31-row">
-            <Sparkles size={15} color="var(--accent, #f2f3f5)" />
-            <span className="v31-title" style={{ fontSize: 15 }}>
+    <div className="flex flex-col gap-3 tab-view-enter">
+      {/* TOP BAR: SEARCH + COLLAPSIBLE FILTERS */}
+      <Card className="px-4 py-3 flex flex-col gap-2.5 border-[var(--ch-border)] bg-[var(--ch-card)]">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2">
+            <Sparkles size={15} className="text-[var(--ch-accent)] shrink-0" />
+            <span className="text-[15px] font-extrabold text-[var(--ch-fg)]">
               Karty · {champion?.name || 'Bohater'}
             </span>
-            <span className="v31-muted">({filtered.length})</span>
+            <span className="text-[12px] font-semibold text-[var(--ch-muted)] tabular-nums">
+              ({filtered.length})
+            </span>
           </div>
 
-          <div className="v31-row">
-            <div className="v31-search" style={{ width: 230 }}>
-              <Search size={13} />
-              <input
+          <div className="flex items-center gap-2">
+            <div className="relative w-[225px]">
+              <Search
+                size={13}
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--ch-muted)]"
+              />
+              <Input
                 placeholder="Szukaj karty..."
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value);
                   setVisibleLimit(60);
                 }}
+                className="h-[32px] pl-8 pr-7 text-[12px]"
               />
               {search && (
-                <button type="button" className="v31-search-clear" onClick={() => setSearch('')}>
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 border-0 bg-transparent text-[var(--ch-muted)] hover:text-[var(--ch-fg)] cursor-pointer p-0.5"
+                >
                   <X size={12} />
                 </button>
               )}
@@ -101,9 +112,14 @@ function TierListTab({
 
             <button
               type="button"
-              className={`v31-chip ${filtersOpen || activeFilters > 0 ? 'active' : ''}`}
               aria-expanded={filtersOpen}
               onClick={() => setFiltersOpen((v) => !v)}
+              className={cn(
+                'inline-flex items-center gap-1.5 h-[32px] px-3 rounded-[8px] border border-solid text-[12px] font-bold cursor-pointer transition-colors',
+                filtersOpen || activeFilters > 0
+                  ? 'border-[var(--ch-accent)] bg-[rgba(var(--ch-accent-rgb),0.14)] text-[var(--ch-fg)]'
+                  : 'border-[var(--ch-border)] bg-[var(--ch-surface)] text-[var(--ch-secondary)] hover:text-[var(--ch-fg)]'
+              )}
             >
               <SlidersHorizontal size={13} />
               <span>Filtry{activeFilters > 0 ? ` (${activeFilters})` : ''}</span>
@@ -112,12 +128,17 @@ function TierListTab({
         </div>
 
         {filtersOpen && (
-          <div className="v31-filter-bar">
-            <div className="v31-row">
+          <div className="flex flex-col gap-2 pt-2.5 border-0 border-t border-solid border-[var(--ch-border)]">
+            <div className="flex items-center gap-1.5 flex-wrap">
               <button
                 type="button"
-                className={`v31-chip ${tierFilter === 'ALL' ? 'active' : ''}`}
                 onClick={() => setTierFilter('ALL')}
+                className={cn(
+                  'h-[28px] px-2.5 rounded-[7px] border border-solid text-[11.5px] font-bold cursor-pointer',
+                  tierFilter === 'ALL'
+                    ? 'border-[var(--ch-accent)] bg-[var(--ch-accent)] text-[var(--ch-accent-fg)]'
+                    : 'border-[var(--ch-border)] bg-[var(--ch-surface)] text-[var(--ch-secondary)]'
+                )}
               >
                 Wszystkie
               </button>
@@ -125,37 +146,52 @@ function TierListTab({
                 <button
                   key={t}
                   type="button"
-                  className={`v31-chip ${tierFilter === t ? 'active' : ''}`}
                   onClick={() => setTierFilter(t)}
+                  className={cn(
+                    'h-[28px] px-2.5 rounded-[7px] border border-solid text-[11.5px] font-bold cursor-pointer',
+                    tierFilter === t
+                      ? 'border-[var(--ch-accent)] bg-[var(--ch-accent)] text-[var(--ch-accent-fg)]'
+                      : 'border-[var(--ch-border)] bg-[var(--ch-surface)] text-[var(--ch-secondary)]'
+                  )}
                 >
                   {t}
                 </button>
               ))}
               <button
                 type="button"
-                className={`v31-chip ${onlyFav ? 'active' : ''}`}
                 onClick={() => setOnlyFav((v) => !v)}
+                className={cn(
+                  'inline-flex items-center gap-1 h-[28px] px-2.5 rounded-[7px] border border-solid text-[11.5px] font-bold cursor-pointer',
+                  onlyFav
+                    ? 'border-[#fbbf24] bg-[rgba(251,191,36,0.16)] text-[#fde68a]'
+                    : 'border-[var(--ch-border)] bg-[var(--ch-surface)] text-[var(--ch-secondary)]'
+                )}
               >
                 <Star size={12} color="#fbbf24" fill={onlyFav ? '#fbbf24' : 'none'} /> Ulubione
               </button>
             </div>
 
-            <div className="v31-row">
+            <div className="flex items-center gap-1.5 flex-wrap">
               {RARITIES.map(([id, lbl]) => (
                 <button
                   key={id}
                   type="button"
-                  className={`v31-chip ${rarityFilter === id ? 'active' : ''}`}
                   onClick={() => setRarityFilter(id)}
+                  className={cn(
+                    'h-[28px] px-2.5 rounded-[7px] border border-solid text-[11.5px] font-bold cursor-pointer',
+                    rarityFilter === id
+                      ? 'border-[var(--ch-accent)] bg-[rgba(var(--ch-accent-rgb),0.18)] text-[var(--ch-fg)]'
+                      : 'border-[var(--ch-border)] bg-[var(--ch-surface)] text-[var(--ch-secondary)]'
+                  )}
                 >
                   {lbl}
                 </button>
               ))}
               {activeFilters > 0 && (
-                <button
-                  type="button"
-                  className="v31-btn danger"
-                  style={{ height: 28 }}
+                <Button
+                  variant="danger"
+                  size="sm"
+                  className="h-[28px] px-2.5 text-[11.5px]"
                   onClick={() => {
                     setTierFilter('ALL');
                     setRarityFilter('ALL');
@@ -163,77 +199,97 @@ function TierListTab({
                   }}
                 >
                   <X size={12} /> Reset
-                </button>
+                </Button>
               )}
             </div>
           </div>
         )}
-      </div>
+      </Card>
 
-      {/* 2-COLUMN WORKBENCH: TIER LIST LANES + LIGHTWEIGHT RIGHT INSPECTOR */}
-      <div className="v31-split">
-        <div className="v31-lanes">
+      {/* 2-COLUMN WORKBENCH: TIER LANES + RIGHT INSPECTOR */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_310px] gap-3 items-start">
+        <div className="flex flex-col gap-2.5 min-w-0">
           {filtered.length === 0 ? (
-            <div className="v31-card v31-muted" style={{ textAlign: 'center', padding: 28 }}>
+            <Card className="p-7 text-center text-[12.5px] text-[var(--ch-muted)] border-[var(--ch-border)] bg-[var(--ch-card)]">
               Brak kart pasujących do filtrów.
-            </div>
+            </Card>
           ) : (
             <>
               {TIERS.map((tier) => {
                 const list = visible.filter((a) => tierOf(a.dynamicTier) === tier);
                 if (list.length === 0) return null;
                 return (
-                  <div key={tier} className="v31-lane">
-                    <div className="v31-lane-head">
-                      <span className={`v31-tier-pill t-${tierKey(tier)}`}>{tier}</span>
-                      <span className="v31-muted" style={{ fontSize: 11 }}>{list.length}</span>
+                  <Card
+                    key={tier}
+                    className="p-2.5 flex flex-col gap-2 border-[var(--ch-border)] bg-[var(--ch-card)]"
+                  >
+                    <div className="flex items-center gap-2 px-0.5">
+                      <Badge variant={tierVariant(tier)} className="min-w-[34px] justify-center font-black">
+                        {tier}
+                      </Badge>
+                      <span className="text-[11px] font-bold text-[var(--ch-muted)] tabular-nums">
+                        {list.length}
+                      </span>
                     </div>
-                    <div className="v31-icon-grid">
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(78px,1fr))] gap-1.5">
                       {list.map((aug) => {
                         const isSel = selected?.id === aug.id;
                         return (
                           <button
                             key={aug.id}
                             type="button"
-                            className={`v31-tile ${isSel ? 'selected' : ''} ${aug.isPicked ? 'picked' : ''}`}
                             onClick={() => setSelectedId(aug.id)}
                             title={nameFor(aug)}
+                            className={cn(
+                              'flex flex-col items-center gap-1 rounded-[9px] border border-solid p-1.5 cursor-pointer transition-colors min-w-0',
+                              isSel
+                                ? 'border-[var(--ch-accent)] bg-[rgba(var(--ch-accent-rgb),0.15)]'
+                                : aug.isPicked
+                                ? 'border-[rgba(52,211,153,0.5)] bg-[rgba(52,211,153,0.08)]'
+                                : 'border-[var(--ch-border)] bg-[var(--ch-surface)] hover:border-[var(--ch-border-strong)] hover:bg-[var(--ch-hover)]'
+                            )}
                           >
-                            <div className="v31-tile-ico">
+                            <div className="relative w-10 h-10 shrink-0">
                               {aug.icon ? (
-                                <img src={aug.icon} alt={nameFor(aug)} loading="lazy" onError={onIconError} />
+                                <img
+                                  src={aug.icon}
+                                  alt={nameFor(aug)}
+                                  loading="lazy"
+                                  onError={onIconError}
+                                  className="w-10 h-10 rounded-[8px] object-cover border border-solid border-[rgba(255,255,255,0.12)] block"
+                                />
                               ) : (
-                                <span>?</span>
+                                <span className="w-10 h-10 rounded-[8px] bg-[var(--ch-card)] inline-flex items-center justify-center text-[var(--ch-muted)]">
+                                  ?
+                                </span>
                               )}
                               {aug.isFavorite && (
-                                <span className="v31-tile-badge">
-                                  <Star size={10} color="#fbbf24" fill="#fbbf24" />
+                                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#0b0e14] border border-solid border-[#fbbf24]/70 inline-flex items-center justify-center">
+                                  <Star size={9} color="#fbbf24" fill="#fbbf24" />
                                 </span>
                               )}
                               {aug.isPicked && (
-                                <span className="v31-tile-badge ok">
-                                  <Check size={10} />
+                                <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#10b981] text-[#052e16] inline-flex items-center justify-center">
+                                  <Check size={9} strokeWidth={3} />
                                 </span>
                               )}
                             </div>
-                            <span className="v31-tile-name">{nameFor(aug)}</span>
+                            <span className="w-full truncate text-center text-[10.5px] font-bold text-[var(--ch-fg)] leading-tight">
+                              {nameFor(aug)}
+                            </span>
                           </button>
                         );
                       })}
                     </div>
-                  </div>
+                  </Card>
                 );
               })}
 
               {filtered.length > visibleLimit && (
-                <div style={{ display: 'flex', justifyContent: 'center' }}>
-                  <button
-                    type="button"
-                    className="v31-btn"
-                    onClick={() => setVisibleLimit((v) => v + 60)}
-                  >
+                <div className="flex justify-center pt-1">
+                  <Button variant="secondary" onClick={() => setVisibleLimit((v) => v + 60)}>
                     Pokaż więcej (+{Math.min(60, filtered.length - visibleLimit)})
-                  </button>
+                  </Button>
                 </div>
               )}
             </>
@@ -241,72 +297,88 @@ function TierListTab({
         </div>
 
         {/* RIGHT INSPECTOR PANEL */}
-        <aside className="v31-inspector">
+        <Card className="p-3.5 flex flex-col gap-3 lg:sticky lg:top-2 border-[var(--ch-border)] bg-[var(--ch-card)]">
           {selected ? (
             <>
-              <div className="v31-row" style={{ gap: 12, flexWrap: 'nowrap' }}>
+              <div className="flex items-center gap-3 min-w-0">
                 <img
                   src={selected.icon}
                   alt={nameFor(selected)}
                   onError={onIconError}
-                  style={{ width: 48, height: 48, borderRadius: 11, border: '1px solid var(--border-2)', flexShrink: 0 }}
+                  className="w-12 h-12 rounded-[11px] border border-solid border-[var(--ch-border-strong)] object-cover shrink-0"
                 />
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-1)' }}>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[15px] font-black text-[var(--ch-fg)] leading-tight break-words">
                     {nameFor(selected)}
                   </div>
-                  <div className="v31-row" style={{ marginTop: 4, gap: 6 }}>
-                    <span className={`v31-tier-pill t-${tierKey(tierOf(selected.dynamicTier))}`} style={{ height: 22, minWidth: 32, fontSize: 11.5 }}>
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <Badge
+                      variant={tierVariant(tierOf(selected.dynamicTier))}
+                      className="min-w-[32px] justify-center font-black"
+                    >
                       {tierOf(selected.dynamicTier)}
+                    </Badge>
+                    <span className="text-[11.5px] font-semibold text-[var(--ch-muted)]">
+                      {selected.tier}
                     </span>
-                    <span className="v31-muted">{selected.tier}</span>
+                    <span className="text-[11.5px] font-bold text-[var(--ch-secondary)] tabular-nums ml-auto">
+                      {selected.score} pkt
+                    </span>
                   </div>
                 </div>
               </div>
 
-              {descFor(selected) && <div className="v31-desc-box">{descFor(selected)}</div>}
+              {descFor(selected) && (
+                <div className="rounded-[10px] border border-solid border-[var(--ch-border)] bg-[rgba(0,0,0,0.24)] p-2.5 text-[12px] leading-[1.48] text-[var(--ch-secondary)]">
+                  {descFor(selected)}
+                </div>
+              )}
 
               {selected.activeSynergies?.length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                  <span className="v31-label">Synergie</span>
-                  <div className="v31-row" style={{ gap: 5 }}>
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[var(--ch-muted)]">
+                    Synergie
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
                     {selected.activeSynergies.slice(0, 4).map((syn, i) => (
-                      <span key={i} className="v31-chip" style={{ height: 24, fontSize: 11 }}>
+                      <Badge key={i} variant="success" className="text-[10.5px]">
                         {typeof syn === 'string' ? syn : syn.label || syn.name}
-                      </span>
+                      </Badge>
                     ))}
                   </div>
                 </div>
               )}
 
-              <div className="v31-row" style={{ paddingTop: 6, borderTop: '1px solid var(--border-1)' }}>
+              <div className="flex items-center gap-2 pt-2 border-0 border-t border-solid border-[var(--ch-border)]">
                 {onTogglePick && (
-                  <button
-                    type="button"
-                    className={`v31-btn ${selected.isPicked ? 'primary' : ''}`}
-                    style={{ flex: 1, justifyContent: 'center' }}
+                  <Button
+                    variant={selected.isPicked ? 'primary' : 'secondary'}
+                    className="flex-1 justify-center"
                     onClick={() => onTogglePick(selected.id)}
                   >
                     {selected.isPicked ? <Check size={13} /> : <Plus size={13} />}
                     {selected.isPicked ? 'Wybrana w meczu' : 'Wybierz w meczu'}
-                  </button>
+                  </Button>
                 )}
                 {onToggleFavorite && (
-                  <button
-                    type="button"
-                    className={`v31-btn ${selected.isFavorite ? 'primary' : ''}`}
+                  <Button
+                    variant={selected.isFavorite ? 'primary' : 'secondary'}
+                    size="icon"
+                    className="h-[34px] w-[34px] shrink-0"
                     onClick={() => onToggleFavorite(selected.id)}
                     title="Dodaj / usuń z ulubionych"
                   >
                     <Star size={13} fill={selected.isFavorite ? 'currentColor' : 'none'} />
-                  </button>
+                  </Button>
                 )}
               </div>
             </>
           ) : (
-            <div className="v31-muted">Wybierz kartę po lewej, aby zobaczyć szczegóły.</div>
+            <div className="text-[12px] text-[var(--ch-muted)]">
+              Wybierz kartę po lewej, aby zobaczyć szczegóły.
+            </div>
           )}
-        </aside>
+        </Card>
       </div>
     </div>
   );

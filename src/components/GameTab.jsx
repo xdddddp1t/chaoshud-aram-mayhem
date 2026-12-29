@@ -38,8 +38,9 @@ import PartyLobbyStage from './PartyLobbyStage';
 import ChampionBuildsModal from './ChampionBuildsModal';
 import AugmentCard from './AugmentCard';
 import LolStatIcon from './LolStatIcon';
-import { Tooltip, TooltipTrigger } from './ui';
+import { Card, Badge, Button, Input, Tooltip, TooltipTrigger } from './ui';
 import { ItemTooltipContent } from './ItemTooltipCard';
+import { cn } from '../lib/utils';
 import { getItemIconUrl, getSpellIconUrl, onIconError } from '../utils/ddragon';
 import { rustBridge } from '../bridge';
 
@@ -1012,10 +1013,20 @@ const GameTab = React.memo(function GameTab({
     const kdaRatio = ((Number(p.kills || 0) + Number(p.assists || 0)) / Math.max(1, Number(p.deaths || 0))).toFixed(2);
     const rowKey = `${isEnemy ? 'e' : 'a'}-${p.championName}-${idx}`;
 
+    const toneBadgeCls =
+      buildTone === 'ap'
+        ? 'border-[rgba(192,132,252,0.4)] bg-[rgba(192,132,252,0.14)] text-[#e9d5ff]'
+        : buildTone === 'ad'
+        ? 'border-[rgba(251,146,60,0.4)] bg-[rgba(251,146,60,0.14)] text-[#fed7aa]'
+        : buildTone === 'tank'
+        ? 'border-[rgba(56,189,248,0.4)] bg-[rgba(56,189,248,0.14)] text-[#bae6fd]'
+        : buildTone === 'heal'
+        ? 'border-[rgba(52,211,153,0.4)] bg-[rgba(52,211,153,0.14)] text-[#a7f3d0]'
+        : 'border-[var(--ch-border)] bg-[rgba(255,255,255,0.06)] text-[var(--ch-secondary)]';
+
     return (
       <div
         key={rowKey}
-        className={`v65-roster-row ${isEnemy ? 'enemy' : 'ally'} ${p.isMe ? 'is-me' : ''} ${p.isDead ? 'is-dead' : ''}`}
         role="button"
         tabIndex={0}
         onClick={() => setInspectedPlayer(p)}
@@ -1025,51 +1036,96 @@ const GameTab = React.memo(function GameTab({
             setInspectedPlayer(p);
           }
         }}
+        className={cn(
+          'relative overflow-hidden rounded-[12px] border border-solid grid grid-cols-[minmax(220px,1.5fr)_minmax(115px,0.75fr)_minmax(96px,0.62fr)_minmax(204px,1.15fr)_auto] max-[1220px]:grid-cols-[minmax(188px,1.4fr)_minmax(96px,0.68fr)_minmax(84px,0.56fr)_minmax(180px,1.1fr)_auto] items-center gap-3 max-[1220px]:gap-2 px-3 max-[1220px]:px-2.5 cursor-pointer transition-colors min-h-0 h-full',
+          p.isMe
+            ? 'border-[rgba(var(--ch-accent-rgb),0.58)] bg-[var(--ch-card)]'
+            : isEnemy
+            ? 'border-[rgba(248,113,113,0.22)] hover:border-[rgba(248,113,113,0.45)] bg-[var(--ch-card)]'
+            : 'border-[rgba(56,189,248,0.22)] hover:border-[rgba(56,189,248,0.45)] bg-[var(--ch-card)]',
+          p.isDead && 'opacity-80'
+        )}
       >
         {splashUrl && (
           <div
-            className="v65-roster-splash"
-            style={{ backgroundImage: `url(${splashUrl})` }}
             aria-hidden="true"
+            style={{ backgroundImage: `url(${splashUrl})` }}
+            className="pointer-events-none absolute inset-0 bg-cover bg-[position:20%_25%] opacity-25"
           />
         )}
-        <div className="v65-roster-scrim" aria-hidden="true" />
+        <div
+          aria-hidden="true"
+          className={cn(
+            'pointer-events-none absolute inset-0',
+            isEnemy
+              ? 'bg-[linear-gradient(90deg,rgba(14,15,20,0.88)_0%,rgba(14,15,20,0.82)_42%,rgba(28,14,18,0.88)_100%)]'
+              : 'bg-[linear-gradient(90deg,rgba(14,15,20,0.88)_0%,rgba(14,15,20,0.82)_42%,rgba(13,22,34,0.88)_100%)]'
+          )}
+        />
 
         {/* COL 1: Portrait + Champ + Role + Riot ID */}
-        <div className="v65-roster-identity">
-          <div className="v65-roster-ava-wrap">
+        <div className="relative z-10 flex items-center gap-2.5 min-w-0">
+          <div className="relative w-12 h-12 max-[1220px]:w-11 max-[1220px]:h-11 shrink-0">
             {ch?.icon ? (
-              <img src={ch.icon} alt={ch.name} className="v65-roster-ava" onError={onIconError} />
+              <img
+                src={ch.icon}
+                alt={ch.name}
+                onError={onIconError}
+                className={cn(
+                  'w-full h-full rounded-[10px] object-cover border border-solid block',
+                  p.isMe ? 'border-[var(--ch-accent)]' : isEnemy ? 'border-[rgba(248,113,113,0.4)]' : 'border-[rgba(56,189,248,0.4)]',
+                  p.isDead && 'grayscale'
+                )}
+              />
             ) : (
-              <div className="v65-roster-ava v65-roster-ava-fallback">?</div>
+              <div className="w-full h-full rounded-[10px] bg-[var(--ch-surface)] border border-solid border-[var(--ch-border)] flex items-center justify-center text-[var(--ch-muted)] font-bold">
+                ?
+              </div>
             )}
-            <span className="v65-roster-lv">{p.level || 1}</span>
+            <span className="absolute -bottom-1 -right-1 min-w-[18px] h-[17px] px-1 rounded-[5px] bg-[#0b0e14] border border-solid border-[rgba(255,255,255,0.2)] text-[10px] font-black text-[#f8fafc] inline-flex items-center justify-center tabular-nums leading-none">
+              {p.level || 1}
+            </span>
             {p.isDead && (
-              <span className="v65-roster-dead-mask">
-                <Skull size={13} />
+              <span className="absolute inset-0 rounded-[10px] bg-[rgba(0,0,0,0.58)] flex flex-col items-center justify-center text-[10px] font-black text-[#fca5a5] leading-tight">
+                <Skull size={12} />
                 {respawnLeft > 0 ? `${respawnLeft}s` : ''}
               </span>
             )}
           </div>
 
-          <div className="v65-roster-meta">
-            <div className="v65-roster-line-top">
-              <span className="v65-roster-champ">{ch ? ch.name : p.championName}</span>
-              {p.isMe && <span className="v65-pill-me">TY</span>}
-              {!p.isMe && isMvp && <span className="v65-pill-mvp"><Crown size={9} /> MVP</span>}
+          <div className="min-w-0 flex flex-col gap-0.5 flex-1">
+            <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+              <span className="text-[14px] max-[1220px]:text-[13px] font-black text-[var(--ch-fg)] truncate leading-tight">
+                {ch ? ch.name : p.championName}
+              </span>
+              {p.isMe && (
+                <span className="rounded-[5px] bg-[var(--ch-accent)] text-[var(--ch-accent-fg)] px-1.5 py-[1px] text-[9.5px] font-black leading-none shrink-0">
+                  TY
+                </span>
+              )}
+              {!p.isMe && isMvp && (
+                <span className="inline-flex items-center gap-0.5 rounded-[5px] bg-[rgba(251,191,36,0.18)] border border-solid border-[rgba(251,191,36,0.45)] text-[#fde68a] px-1.5 py-[1px] text-[9.5px] font-black leading-none shrink-0">
+                  <Crown size={9} /> MVP
+                </span>
+              )}
               {p.isDead && (
-                <span className="v65-pill-dead">
+                <span className="rounded-[5px] bg-[rgba(248,113,113,0.18)] border border-solid border-[rgba(248,113,113,0.4)] text-[#fca5a5] px-1.5 py-[1px] text-[9.5px] font-bold leading-none shrink-0">
                   Martwy{respawnLeft > 0 ? ` · ${respawnLeft}s` : ''}
                 </span>
               )}
-              <span className={`v65-role-badge tone-${buildTone}`}>{buildLabel}</span>
+              <span className={cn('rounded-[5px] border border-solid px-1.5 py-[1px] text-[9.5px] font-bold leading-none shrink-0', toneBadgeCls)}>
+                {buildLabel}
+              </span>
             </div>
-            <div className="v65-roster-line-sub">
-              <span className="v65-roster-riotid" title={displayRiotId}>
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                title={displayRiotId}
+                className="text-[12px] max-[1220px]:text-[11px] font-semibold text-[var(--ch-secondary)] truncate"
+              >
                 {displayRiotId}
               </span>
               {(p.summonerSpell1 || p.summonerSpell2) && (
-                <span className="v65-roster-spells">
+                <span className="inline-flex items-center gap-1 shrink-0">
                   {renderSpellBadge(p.summonerSpell1, `${rowKey}-s1`)}
                   {renderSpellBadge(p.summonerSpell2, `${rowKey}-s2`)}
                 </span>
@@ -1079,66 +1135,105 @@ const GameTab = React.memo(function GameTab({
         </div>
 
         {/* COL 2: RANK */}
-        <div className="v65-roster-rank-col" title={rankInfo.sub ? `${rankInfo.label} · ${rankInfo.sub}` : rankInfo.label}>
+        <div
+          title={rankInfo.sub ? `${rankInfo.label} · ${rankInfo.sub}` : rankInfo.label}
+          className="relative z-10 flex flex-col items-start gap-0.5 min-w-0"
+        >
           <span
-            className={`v65-rank-pill ${rankInfo.isRanked ? 'ranked' : 'unranked'}`}
-            style={{ '--rank-color': rankInfo.color }}
+            style={{
+              borderColor: rankInfo.isRanked ? `${rankInfo.color}55` : 'var(--ch-border)',
+              backgroundColor: rankInfo.isRanked ? `${rankInfo.color}1c` : 'rgba(255,255,255,0.04)',
+              color: rankInfo.isRanked ? rankInfo.color : 'var(--ch-muted)'
+            }}
+            className="inline-flex items-center gap-1.5 rounded-[7px] border border-solid px-2 py-[3px] text-[11px] max-[1220px]:text-[10.5px] font-extrabold leading-none max-w-full truncate"
           >
-            <span className="v65-rank-dot" />
-            <span className="v65-rank-text">{rankInfo.label}</span>
+            <span
+              style={{ backgroundColor: rankInfo.color || '#94a3b8' }}
+              className="w-[7px] h-[7px] rounded-full shrink-0"
+            />
+            <span className="truncate">{rankInfo.label}</span>
           </span>
-          {rankInfo.sub && <span className="v65-rank-sub">{rankInfo.sub}</span>}
+          {rankInfo.sub && (
+            <span className="text-[10px] font-semibold text-[var(--ch-muted)] pl-0.5 truncate max-w-full">
+              {rankInfo.sub}
+            </span>
+          )}
         </div>
 
         {/* COL 3: KDA & CS */}
-        <div className="v65-roster-kda-col">
-          <div className="v65-roster-kda">
-            {p.kills ?? 0} / <span className="d">{p.deaths ?? 0}</span> / {p.assists ?? 0}
+        <div className="relative z-10 flex flex-col items-center min-w-0 text-center">
+          <div className="text-[13.5px] max-[1220px]:text-[12.5px] font-black text-[var(--ch-fg)] tabular-nums leading-tight">
+            {p.kills ?? 0} / <span className="text-[#f87171]">{p.deaths ?? 0}</span> / {p.assists ?? 0}
           </div>
-          <div className="v65-roster-cs">
+          <div className="text-[10.5px] font-semibold text-[var(--ch-muted)] tabular-nums">
             {p.creepScore ?? 0} CS · {kdaRatio}
           </div>
         </div>
 
-        {/* COL 4: 6 ITEMS */}
-        <div className="v65-roster-items-col">
+        {/* COL 4: 6 ITEMS (with LoL Shop ItemTooltipCard!) */}
+        <div className="relative z-10 flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
           {[0, 1, 2, 3, 4, 5].map((slot) => {
             const iid = cleanItems[slot];
-            return iid ? (
-              <img
-                key={`${rowKey}-it-${slot}`}
-                src={itemIconUrl(iid)}
-                alt=""
-                loading="lazy"
-                onError={onIconError}
-                title={itemLabel(iid, settings.languageMode)}
-                className="v65-roster-item-ico"
-              />
-            ) : (
-              <span key={`${rowKey}-empty-${slot}`} className="v65-roster-item-empty" />
+            if (!iid) {
+              return (
+                <span
+                  key={`${rowKey}-empty-${slot}`}
+                  className="w-8 h-8 max-[1220px]:w-7 max-[1220px]:h-7 rounded-[7px] border border-dashed border-[rgba(255,255,255,0.12)] bg-[rgba(0,0,0,0.28)] shrink-0"
+                />
+              );
+            }
+            const known = getItemByNumericId(iid);
+            const lbl = itemLabel(iid, settings.languageMode);
+            if (!known) {
+              return (
+                <img
+                  key={`${rowKey}-it-${slot}`}
+                  src={itemIconUrl(iid)}
+                  alt={lbl}
+                  loading="lazy"
+                  onError={onIconError}
+                  title={lbl}
+                  className="w-8 h-8 max-[1220px]:w-7 max-[1220px]:h-7 rounded-[7px] border border-solid border-[rgba(255,255,255,0.18)] object-cover shrink-0 bg-[#12141c]"
+                />
+              );
+            }
+            return (
+              <Tooltip key={`${rowKey}-it-${slot}`}>
+                <TooltipTrigger asChild>
+                  <img
+                    src={itemIconUrl(iid)}
+                    alt={lbl}
+                    loading="lazy"
+                    onError={onIconError}
+                    className="w-8 h-8 max-[1220px]:w-7 max-[1220px]:h-7 rounded-[7px] border border-solid border-[rgba(255,255,255,0.18)] object-cover shrink-0 bg-[#12141c] hover:border-[var(--ch-accent)] transition-colors"
+                  />
+                </TooltipTrigger>
+                <ItemTooltipContent item={known} name={lbl} />
+              </Tooltip>
             );
           })}
         </div>
 
         {/* COL 5: ACTIONS */}
-        <div className="v65-roster-actions" onClick={(e) => e.stopPropagation()}>
+        <div className="relative z-10 flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
           {aramUrl && (
             <button
               type="button"
-              className="v65-row-icon-btn"
               title={`Otwórz ${displayRiotId} na playaram.gg`}
               onClick={() => rustBridge.openExternalUrl(aramUrl)}
+              className="w-7 h-7 rounded-[7px] border border-solid border-[var(--ch-border)] bg-[rgba(0,0,0,0.34)] text-[var(--ch-secondary)] hover:text-[var(--ch-fg)] hover:border-[var(--ch-border-strong)] inline-flex items-center justify-center cursor-pointer"
             >
               <ExternalLink size={12} />
             </button>
           )}
-          <button
-            type="button"
-            className="v65-row-build-btn"
+          <Button
+            variant="secondary"
+            size="sm"
+            className="h-7 px-2.5 text-[11.5px] font-bold bg-[rgba(0,0,0,0.38)]"
             onClick={() => setInspectedPlayer(p)}
           >
             Build ›
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -1149,93 +1244,93 @@ const GameTab = React.memo(function GameTab({
   return (
     <div
       key="phase-live"
-      className={`ch-phase-stage live-v2-root v31-live-root v65-live-root ${liveTab === 'counters' ? 'is-counters-tab' : ''}`}
+      className={cn(
+        'v65-live-root flex flex-col gap-2.5 max-[1220px]:gap-2 min-w-0',
+        liveTab === 'counters' ? 'is-counters-tab pb-4' : 'h-full min-h-0 flex-1 overflow-hidden'
+      )}
     >
-      {/* SINGLE 54PX TOP BAR: MECZ | DRUŻYNY (+ ‹ WRÓĆ DO LOBBY IN DEMO PREVIEW) + SEARCH */}
-      <div className="live-topbar-54">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div className="live-seg-switch" role="tablist" aria-label="Widok meczu">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={liveTab === 'match'}
-              className={`live-seg-btn ${liveTab === 'match' ? 'active' : ''}`}
-              onClick={() => setLiveTab('match')}
-            >
-              Mecz
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={liveTab === 'teams'}
-              className={`live-seg-btn ${liveTab === 'teams' ? 'active' : ''}`}
-              onClick={() => setLiveTab('teams')}
-            >
-              Drużyny
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={liveTab === 'counters'}
-              className={`live-seg-btn ${liveTab === 'counters' ? 'active' : ''}`}
-              onClick={() => setLiveTab('counters')}
-            >
-              Kontry
-            </button>
+      {/* SINGLE COMPACT TOP BAR: MECZ | DRUŻYNY | KONTRY + SEARCH */}
+      <div className="flex items-center justify-between gap-2.5 h-[44px] max-[1220px]:h-[40px] shrink-0">
+        <div className="flex items-center gap-2">
+          <div
+            role="tablist"
+            aria-label="Widok meczu"
+            className="inline-flex items-center gap-1 p-1 rounded-[10px] border border-solid border-[var(--ch-border)] bg-[var(--ch-card)]"
+          >
+            {[
+              ['match', 'Mecz'],
+              ['teams', 'Drużyny'],
+              ['counters', 'Kontry']
+            ].map(([tid, tlbl]) => (
+              <button
+                key={tid}
+                type="button"
+                role="tab"
+                aria-selected={liveTab === tid}
+                onClick={() => setLiveTab(tid)}
+                className={cn(
+                  'h-[28px] px-3.5 rounded-[7px] text-[12px] font-extrabold border-0 cursor-pointer transition-colors',
+                  liveTab === tid
+                    ? 'bg-[var(--ch-accent)] text-[var(--ch-accent-fg)]'
+                    : 'bg-transparent text-[var(--ch-secondary)] hover:text-[var(--ch-fg)]'
+                )}
+              >
+                {tlbl}
+              </button>
+            ))}
           </div>
           {!isInGame && previewMatchLayout && (
-            <button
-              type="button"
-              className="btn btn-xs"
-              style={{ height: 30, padding: '0 10px', fontWeight: 700 }}
+            <Button
+              variant="secondary"
+              size="sm"
+              className="h-[30px] px-2.5 text-[11.5px] font-bold"
               onClick={() => setPreviewMatchLayout(false)}
               title="Wyjdź z trybu podglądu meczu i wróć do Lobby"
             >
               ‹ Wróć do Lobby
-            </button>
+            </Button>
           )}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <div className="search-wrap" style={{ width: 206 }}>
-            <Search size={13} className="search-icon" />
-            <input
-              className="search-input"
-              style={{ height: 32, fontSize: 12 }}
-              placeholder="Szukaj karty..."
-              value={quickSearch}
-              onChange={(e) => setQuickSearch(e.target.value)}
-              onKeyDown={(e) => e.key === 'Escape' && setQuickSearch('')}
-            />
-            {quickSearch && (
-              <button
-                type="button"
-                className="icon-btn-sm"
-                style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)' }}
-                onClick={() => setQuickSearch('')}
-              >
-                <X size={12} />
-              </button>
-            )}
-          </div>
+        <div className="relative w-[206px]">
+          <Search
+            size={13}
+            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--ch-muted)]"
+          />
+          <Input
+            placeholder="Szukaj karty..."
+            value={quickSearch}
+            onChange={(e) => setQuickSearch(e.target.value)}
+            onKeyDown={(e) => e.key === 'Escape' && setQuickSearch('')}
+            className="h-[32px] pl-8 pr-7 text-[12px]"
+          />
+          {quickSearch && (
+            <button
+              type="button"
+              onClick={() => setQuickSearch('')}
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 border-0 bg-transparent text-[var(--ch-muted)] hover:text-[var(--ch-fg)] cursor-pointer p-0.5"
+            >
+              <X size={12} />
+            </button>
+          )}
         </div>
       </div>
 
       {/* INSTANT QUICK SEARCH RESULTS OVERLAY */}
       {quickSearchResults && (
-        <div className="card-surface" style={{ borderColor: 'var(--border-3)' }}>
-          <div className="section-head" style={{ marginBottom: 10 }}>
-            <span className="section-title">
+        <Card className="p-3 border-[var(--ch-border-strong)] bg-[var(--ch-card)] shrink-0 max-h-[260px] overflow-y-auto">
+          <div className="flex items-center justify-between mb-2">
+            <span className="inline-flex items-center gap-1.5 text-[12px] font-extrabold text-[var(--ch-fg)]">
               <Search size={13} /> Wyniki dla „{quickSearch}” ({quickSearchResults.augHits.length})
             </span>
-            <button type="button" className="btn btn-xs" onClick={() => setQuickSearch('')}>
+            <Button variant="secondary" size="sm" className="h-6 px-2 text-[11px]" onClick={() => setQuickSearch('')}>
               Zamknij
-            </button>
+            </Button>
           </div>
           {quickSearchResults.augHits.length === 0 ? (
-            <div style={{ fontSize: 12, color: 'var(--text-3)' }}>Brak pasujących kart.</div>
+            <div className="text-[12px] text-[var(--ch-muted)]">Brak pasujących kart.</div>
           ) : (
-            <div className="aug-grid">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
               {quickSearchResults.augHits.map((a) => (
                 <AugmentCard
                   key={a.id}
@@ -1249,88 +1344,100 @@ const GameTab = React.memo(function GameTab({
               ))}
             </div>
           )}
-        </div>
+        </Card>
       )}
 
-      {/* TAB 1: MECZ — 3 SUMMARY CARDS + [HERO BUILD | 15 LIVE STATS] + 5-SLOT AUGMENTS */}
+      {/* TAB 1: MECZ — 3 SUMMARY CARDS + [HERO BUILD | 15 LIVE STATS] + 5-SLOT AUGMENTS (0px SCROLL!) */}
       {liveTab === 'match' && (
-        <div className="v31-live-match-col v65-match-col">
+        <div className="flex flex-col gap-2.5 max-[1220px]:gap-2 flex-1 min-h-0 overflow-hidden">
           {/* 3 EQUAL SUMMARY CARDS: TY | NASTĘPNY ZAKUP | SYGNAŁ KONTRY */}
-          <div className="live-summary-3 v65-summary-3">
-            <div className="card-surface live-sum-card v65-sum-card">
-              <span className="live-sum-label">Ty</span>
-              <div className="live-sum-main">
+          <div className="grid grid-cols-3 gap-2.5 max-[1220px]:gap-2 shrink-0">
+            <Card className="px-3.5 py-2 max-[1220px]:px-3 max-[1220px]:py-1.5 h-[68px] max-[1220px]:h-[60px] flex flex-col justify-between border-[var(--ch-border)] bg-[var(--ch-card)]">
+              <span className="text-[9.5px] font-extrabold uppercase tracking-[0.08em] text-[var(--ch-muted)] leading-none">
+                Ty
+              </span>
+              <div className="flex items-baseline justify-between gap-2 text-[16px] max-[1220px]:text-[14.5px] font-black text-[var(--ch-fg)] tabular-nums leading-tight">
                 <span>
-                  {st.kills ?? 0} / <span style={{ color: '#f87171' }}>{st.deaths ?? 0}</span> / {st.assists ?? 0}
+                  {st.kills ?? 0} / <span className="text-[#f87171]">{st.deaths ?? 0}</span> / {st.assists ?? 0}
                 </span>
-                <span className="live-sum-gold">{nextBuyInfo?.gold || Math.round(st.currentGold || 0)}g</span>
+                <span className="text-[13.5px] text-[#fde68a]">
+                  {nextBuyInfo?.gold || Math.round(st.currentGold || 0)}g
+                </span>
               </div>
-              <div className="v65-sum-sub-row">
-                <span className="live-sum-sub">
+              <div className="flex items-center justify-between gap-2 leading-none">
+                <span className="text-[11px] font-semibold text-[var(--ch-muted)]">
                   Poz. {isPreviewStats ? 14 : (skillRec.level || 1)}
                 </span>
                 {Array.isArray(skillRec?.priority) && skillRec.priority.length > 0 && (
-                  <span className="v65-max-pill">
+                  <span className="rounded-[5px] bg-[rgba(var(--ch-accent-rgb),0.14)] border border-solid border-[rgba(var(--ch-accent-rgb),0.3)] px-1.5 py-[1px] text-[10px] font-extrabold text-[var(--ch-accent)]">
                     Max: {skillRec.priority.join(' › ')}
                   </span>
                 )}
               </div>
-            </div>
+            </Card>
 
-            <div className="card-surface live-sum-card v65-sum-card">
-              <span className="live-sum-label">Następny zakup</span>
+            <Card className="px-3.5 py-2 max-[1220px]:px-3 max-[1220px]:py-1.5 h-[68px] max-[1220px]:h-[60px] flex flex-col justify-between border-[var(--ch-border)] bg-[var(--ch-card)]">
+              <span className="text-[9.5px] font-extrabold uppercase tracking-[0.08em] text-[var(--ch-muted)] leading-none">
+                Następny zakup
+              </span>
               {nextBuyInfo?.nextItem ? (
-                <div className="live-sum-next">
-                  <img src={nextBuyInfo.nextItem.icon} alt="" className="live-sum-item-ico" />
-                  <div style={{ minWidth: 0 }}>
-                    <div className="live-sum-item-name">{nextItemName}</div>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <img
+                    src={nextBuyInfo.nextItem.icon}
+                    alt=""
+                    onError={onIconError}
+                    className="w-8 h-8 max-[1220px]:w-7 max-[1220px]:h-7 rounded-[7px] border border-solid border-[var(--ch-border-strong)] object-cover shrink-0"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[13px] font-extrabold text-[var(--ch-fg)] truncate leading-tight">
+                      {nextItemName}
+                    </div>
                     <div
-                      className="live-sum-sub"
-                      style={{ color: nextBuyInfo.canAffordNow ? '#6ee7b7' : '#f87171', fontWeight: 700 }}
+                      className={cn(
+                        'text-[11px] font-bold leading-tight tabular-nums',
+                        nextBuyInfo.canAffordNow ? 'text-[#6ee7b7]' : 'text-[#f87171]'
+                      )}
                     >
                       {nextBuyInfo.canAffordNow ? 'Kup teraz ✓' : `−${nextBuyInfo.goldMissing}g`}
                     </div>
                   </div>
                 </div>
               ) : (
-                <div className="live-sum-main" style={{ color: 'var(--text-2)', fontSize: 13.5 }}>
+                <div className="text-[13.5px] font-bold text-[var(--ch-secondary)]">
                   Pełny Core Build ✓
                 </div>
               )}
-            </div>
+            </Card>
 
             <button
               type="button"
-              className="card-surface live-sum-card live-sum-clickable v65-sum-card"
               onClick={() => setLiveTab('counters')}
               title="Przejdź do zakładki Kontry pod ten mecz"
+              className="text-left cursor-pointer px-3.5 py-2 max-[1220px]:px-3 max-[1220px]:py-1.5 h-[68px] max-[1220px]:h-[60px] flex flex-col justify-between rounded-[12px] border border-solid border-[var(--ch-border)] hover:border-[rgba(248,113,113,0.45)] bg-[var(--ch-card)] transition-colors"
             >
-              <span className="live-sum-label">Sygnał kontry</span>
-              <div className="live-sum-main" style={{ fontSize: 14.5 }}>
-                <ShieldAlert size={15} color="#f87171" style={{ flexShrink: 0 }} />
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {topSignalLabel}
-                </span>
+              <span className="text-[9.5px] font-extrabold uppercase tracking-[0.08em] text-[var(--ch-muted)] leading-none">
+                Sygnał kontry
+              </span>
+              <div className="flex items-center gap-1.5 text-[13.5px] max-[1220px]:text-[12.5px] font-extrabold text-[var(--ch-fg)] min-w-0">
+                <ShieldAlert size={14} className="text-[#f87171] shrink-0" />
+                <span className="truncate">{topSignalLabel}</span>
               </div>
-              <span className="live-sum-sub">Zobacz Kontry →</span>
+              <span className="text-[11px] font-semibold text-[var(--ch-muted)] leading-none">
+                Zobacz Kontry →
+              </span>
             </button>
           </div>
 
           {/* LIVE SCANNED CARDS ON SCREEN RIGHT NOW */}
           {liveScannedAugments.length >= 2 && (
-            <div className="card-surface live-scanned-panel v65-scanned-compact">
-              <div className="section-head" style={{ marginBottom: 6 }}>
-                <span className="section-title">
-                  <Sparkles size={13} color="#fbbf24" />
-                  Wybór kart na ekranie ({liveScannedAugments.length})
-                </span>
+            <Card className="p-2.5 border-[rgba(251,191,36,0.45)] bg-[rgba(251,191,36,0.05)] shrink-0">
+              <div className="flex items-center gap-1.5 mb-1.5 text-[11.5px] font-extrabold text-[var(--ch-fg)]">
+                <Sparkles size={13} className="text-[#fbbf24]" />
+                <span>Wybór kart na ekranie ({liveScannedAugments.length})</span>
               </div>
               <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: `repeat(${Math.min(4, liveScannedAugments.length)}, 1fr)`,
-                  gap: 8
-                }}
+                style={{ gridTemplateColumns: `repeat(${Math.min(4, liveScannedAugments.length)}, minmax(0, 1fr))` }}
+                className="grid gap-2"
               >
                 {liveScannedAugments.map((aug) => {
                   const verdict = getRerollVerdict(
@@ -1353,46 +1460,51 @@ const GameTab = React.memo(function GameTab({
                   );
                 })}
               </div>
-            </div>
+            </Card>
           )}
 
           {/* MIDDLE 2-COL GRID: [HERO + ACTIVE BUILD] | [15 LIVE STATS] */}
-          <div className="v65-match-mid-grid">
-            {/* LEFT: CHAMPION + ACTIVE BUILD BADGE + 6-SLOT CORE + SITUATIONAL */}
-            <div
-              className="card-surface v65-hero-build-card"
-              style={{ '--v42-card-tint': dmgColor }}
-            >
+          <div className="grid grid-cols-[minmax(0,1.16fr)_minmax(346px,0.94fr)] max-[1220px]:grid-cols-[minmax(0,1.12fr)_minmax(336px,0.94fr)] gap-2.5 max-[1220px]:gap-2 flex-1 min-h-0 overflow-hidden">
+            {/* LEFT: CHAMPION + ACTIVE BUILD + 6-SLOT CORE + SITUATIONAL */}
+            <div className="relative overflow-hidden rounded-[12px] border border-solid border-[var(--ch-border)] bg-[var(--ch-card)] flex flex-col min-h-0">
               <img
-                className="v65-hero-splash"
                 aria-hidden="true"
                 alt=""
                 src={`https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${champion.id}_${heroSplashBroken ? 0 : equippedSkinNum}.jpg`}
                 onError={() => {
                   if (!heroSplashBroken && equippedSkinNum !== 0) setHeroSplashBroken(true);
                 }}
+                className="pointer-events-none absolute inset-0 w-full h-full object-cover object-[center_20%] opacity-30"
               />
-              <div className="v65-hero-scrim" aria-hidden="true" />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(12,13,18,0.52)_0%,rgba(12,13,18,0.88)_58%,rgba(12,13,18,0.96)_100%)]"
+              />
 
-              <div className="v65-hero-inner">
-                <div className="v65-hero-head">
+              <div className="relative z-10 flex flex-col justify-between gap-2.5 max-[1220px]:gap-2 p-3.5 max-[1220px]:p-2.5 flex-1 min-h-0">
+                <div className="flex items-center gap-3 min-w-0">
                   <img
                     src={champion.icon}
                     alt={champion.name}
-                    className="v65-hero-portrait"
+                    className="w-14 h-14 max-[1220px]:w-12 max-[1220px]:h-12 rounded-[12px] border border-solid border-[var(--ch-border-strong)] object-cover shrink-0 shadow-[0_6px_20px_rgba(0,0,0,0.45)]"
                   />
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <div className="v65-hero-name-line">
-                      <span className="v65-hero-name">{champion.name}</span>
+                  <div className="min-w-0 flex-1 flex flex-col gap-1">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-[22px] max-[1220px]:text-[19px] font-black text-[#f8fafc] leading-none truncate">
+                        {champion.name}
+                      </span>
                       {champion.aramkit?.tier && (
-                        <span className="v65-tier-chip">
+                        <Badge variant="accent" className="text-[10px] font-black shrink-0">
                           Tier {champion.aramkit.tier}
-                        </span>
+                        </Badge>
                       )}
                     </div>
-                    <div className="v65-active-build-row">
-                      <span className="v65-active-build-badge">
-                        <span className="v65-build-dot" />
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-solid border-[rgba(var(--ch-accent-rgb),0.45)] bg-[rgba(var(--ch-accent-rgb),0.14)] px-2.5 py-[2px] text-[11px] font-extrabold text-[var(--ch-fg)] leading-tight">
+                        <span
+                          style={{ backgroundColor: dmgColor || 'var(--ch-accent)' }}
+                          className="w-2 h-2 rounded-full shrink-0"
+                        />
                         {selectedBuild?.name || 'Standardowy'}
                       </span>
                       {(() => {
@@ -1401,7 +1513,7 @@ const GameTab = React.memo(function GameTab({
                         const isLearned = learnedBuildInfo?.build?.id === selectedBuild?.id;
                         if (!showDmg && !isLearned) return null;
                         return (
-                          <span className="v65-build-meta">
+                          <span className="text-[11px] font-semibold text-[var(--ch-secondary)]">
                             {[showDmg ? dmgType : null, isLearned ? '★ Twój styl' : null]
                               .filter(Boolean)
                               .join(' · ')}
@@ -1412,24 +1524,26 @@ const GameTab = React.memo(function GameTab({
                   </div>
                 </div>
 
-                {/* ACTIVE BUILD BODY WITH DISCREET ✎ EDYTUJ IN TOP-RIGHT */}
-                <div className="v65-build-section">
-                  <div className="v65-build-sec-head">
-                    <span className="v65-sec-title">CORE BUILD ({coreIconItems.length})</span>
+                {/* CORE BUILD (6) WITH DISCREET EDYTUJ */}
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-extrabold uppercase tracking-[0.08em] text-[var(--ch-secondary)]">
+                      Core Build ({coreIconItems.length})
+                    </span>
                     {onOpenBuildEditor && (
                       <button
                         type="button"
-                        className="v65-edit-build-btn"
                         onClick={onOpenBuildEditor}
                         title="Edytuj aktywny build i zapisz do LoL"
+                        className="inline-flex items-center gap-1 h-[22px] px-2 rounded-[6px] border border-solid border-[var(--ch-border)] bg-[rgba(0,0,0,0.42)] text-[10.5px] font-bold text-[var(--ch-secondary)] hover:text-[var(--ch-fg)] hover:border-[var(--ch-border-strong)] cursor-pointer"
                       >
-                        <Pencil size={11} />
+                        <Pencil size={10} />
                         <span>Edytuj</span>
                       </button>
                     )}
                   </div>
 
-                  <div className="v65-core-grid">
+                  <div className="grid grid-cols-6 gap-2 max-[1220px]:gap-1.5">
                     {coreIconItems.map((it, idx) => {
                       const isBoot = TIER2_BOOTS_IDS.has(String(it.id));
                       const owned = ownedSet.has(String(it.id)) || (isBoot && hasAnyTier2Boots);
@@ -1439,16 +1553,32 @@ const GameTab = React.memo(function GameTab({
                       return (
                         <Tooltip key={it.key}>
                           <TooltipTrigger asChild>
-                            <div className={`v65-core-slot ${owned ? 'owned' : isNext ? 'next' : ''}`}>
-                              <div className="v65-core-ico-wrap">
-                                <img src={it.icon} alt={nm} onError={onIconError} />
+                            <div
+                              className={cn(
+                                'flex flex-col items-center gap-1.5 rounded-[9px] border border-solid p-1.5 max-[1220px]:p-1 text-center cursor-default min-w-0 transition-colors',
+                                owned
+                                  ? 'border-[rgba(52,211,153,0.55)] bg-[rgba(16,185,129,0.12)]'
+                                  : isNext
+                                  ? 'border-[rgba(var(--ch-accent-rgb),0.72)] bg-[rgba(var(--ch-accent-rgb),0.14)]'
+                                  : 'border-[rgba(255,255,255,0.08)] bg-[rgba(0,0,0,0.34)] hover:border-[rgba(255,255,255,0.22)]'
+                              )}
+                            >
+                              <div className="relative">
+                                <img
+                                  src={it.icon}
+                                  alt={nm}
+                                  onError={onIconError}
+                                  className="w-11 h-11 max-[1220px]:w-10 max-[1220px]:h-10 rounded-[8px] border border-solid border-[rgba(255,255,255,0.16)] object-cover block"
+                                />
                                 {owned && (
-                                  <span className="live-slot-check">
-                                    <Check size={9} />
+                                  <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#10b981] text-[#052e16] inline-flex items-center justify-center border border-solid border-[#0b0e14]">
+                                    <Check size={9} strokeWidth={3} />
                                   </span>
                                 )}
                               </div>
-                              <span className="v65-core-slot-name">{nm}</span>
+                              <span className="w-full truncate text-[10px] font-bold text-[var(--ch-fg)] leading-tight">
+                                {nm}
+                              </span>
                             </div>
                           </TooltipTrigger>
                           <ItemTooltipContent item={it} name={nm} tagLabel={tagLabel} />
@@ -1458,20 +1588,34 @@ const GameTab = React.memo(function GameTab({
                   </div>
                 </div>
 
-                {/* COMPACT SITUATIONAL SUMMARY */}
-                <div className="v65-situational-box">
-                  <span className="v65-sec-title">SYTUACYJNE</span>
+                {/* SITUATIONAL */}
+                <div className="flex flex-col gap-1.5 border-0 border-t border-solid border-[rgba(255,255,255,0.08)] pt-2">
+                  <span className="text-[10px] font-extrabold uppercase tracking-[0.08em] text-[var(--ch-secondary)]">
+                    Sytuacyjne
+                  </span>
                   {situationalPreviewItems.length > 0 ? (
-                    <div className="v65-sit-strip">
+                    <div className="flex flex-wrap gap-1.5">
                       {situationalPreviewItems.map((it) => {
                         const owned = ownedSet.has(String(it.id));
                         const nm = settings.languageMode === 'en_only' ? it.name : it.namePl || it.name;
                         return (
                           <Tooltip key={it.key}>
                             <TooltipTrigger asChild>
-                              <div className={`v65-sit-chip ${owned ? 'owned' : ''}`}>
-                                <img src={it.icon} alt={nm} onError={onIconError} />
-                                <span>{nm}</span>
+                              <div
+                                className={cn(
+                                  'inline-flex items-center gap-1.5 rounded-[7px] border border-solid px-2 py-1 text-[11px] font-semibold cursor-default',
+                                  owned
+                                    ? 'border-[rgba(52,211,153,0.5)] bg-[rgba(16,185,129,0.12)] text-[#a7f3d0]'
+                                    : 'border-[rgba(255,255,255,0.1)] bg-[rgba(0,0,0,0.34)] text-[var(--ch-fg)] hover:border-[rgba(255,255,255,0.24)]'
+                                )}
+                              >
+                                <img
+                                  src={it.icon}
+                                  alt={nm}
+                                  onError={onIconError}
+                                  className="w-5 h-5 rounded-[5px] object-cover shrink-0"
+                                />
+                                <span className="max-w-[130px] truncate">{nm}</span>
                               </div>
                             </TooltipTrigger>
                             <ItemTooltipContent
@@ -1484,62 +1628,70 @@ const GameTab = React.memo(function GameTab({
                       })}
                     </div>
                   ) : (
-                    <span className="v65-muted-sm">Brak dodatkowych pozycji sytuacyjnych.</span>
+                    <span className="text-[11px] text-[var(--ch-muted)]">
+                      Brak dodatkowych pozycji sytuacyjnych.
+                    </span>
                   )}
                 </div>
               </div>
             </div>
 
-            {/* RIGHT: 15 LIVE PLAYER STATS (1:1 LoL ICONS & COLORS) */}
-            <div className="card-surface v65-stats-card">
-              <div className="v65-stats-head">
-                <span className="v65-sec-title">STATYSTYKI NA ŻYWO</span>
+            {/* RIGHT: 15 LIVE PLAYER STATS (3x5 grid with pre-tinted LoL PNG icons) */}
+            <Card className="p-3 max-[1220px]:p-2.5 flex flex-col gap-2 min-h-0 border-[var(--ch-border)] bg-[var(--ch-card)]">
+              <div className="flex items-center justify-between gap-2 shrink-0">
+                <span className="text-[10px] font-extrabold uppercase tracking-[0.08em] text-[var(--ch-secondary)]">
+                  Statystyki na żywo
+                </span>
                 {isPreviewStats ? (
-                  <span className="v65-preview-pill">Podgląd</span>
+                  <Badge variant="default" className="text-[9.5px] py-[1px]">Podgląd</Badge>
                 ) : isLoadingMatch ? (
-                  <span className="v65-muted-sm">Łączenie…</span>
+                  <span className="text-[10.5px] text-[var(--ch-muted)]">Łączenie…</span>
                 ) : (
-                  <span className="v65-live-pill">LIVE</span>
+                  <Badge variant="success" className="text-[9.5px] py-[1px]">LIVE</Badge>
                 )}
               </div>
-              <div className="v65-stats-grid">
+              <div className="grid grid-cols-3 grid-rows-5 gap-1.5 flex-1 min-h-0">
                 {liveStatTiles.map((tile) => (
                   <div
                     key={tile.key}
-                    className="v65-stat-tile"
                     title={`${tile.title}: ${tile.val}`}
+                    className="flex items-center gap-2 max-[1220px]:gap-1.5 rounded-[9px] border border-solid border-[var(--ch-border)] bg-[var(--ch-surface)] px-2.5 max-[1220px]:px-2 min-w-0 min-h-0"
                   >
-                    <div className="v65-stat-ico-box">
+                    <div className="w-7 h-7 max-[1220px]:w-6 max-[1220px]:h-6 rounded-[7px] bg-[rgba(0,0,0,0.34)] inline-flex items-center justify-center shrink-0">
                       <LolStatIcon stat={tile.key} size={15} />
                     </div>
-                    <div className="v65-stat-text">
-                      <span className="v65-stat-val">{tile.val}</span>
-                      <span className="v65-stat-lbl">{tile.label}</span>
+                    <div className="min-w-0 flex flex-col leading-tight">
+                      <span className="text-[13.5px] max-[1220px]:text-[12.5px] font-black text-[var(--ch-fg)] tabular-nums truncate">
+                        {tile.val}
+                      </span>
+                      <span className="text-[9.5px] font-semibold text-[var(--ch-muted)] truncate">
+                        {tile.label}
+                      </span>
                     </div>
                   </div>
                 ))}
               </div>
-            </div>
+            </Card>
           </div>
 
-          {/* BOTTOM FULL-WIDTH: DEDICATED 5-SLOT AUGMENTS SECTION (Poz. 3 / 7 / 11 / 15 + BONUS) */}
-          <div className="card-surface v65-augments-card">
-            <div className="v65-augments-head">
-              <div className="v65-aug-head-left">
-                <Sparkles size={14} color="#fbbf24" />
-                <span className="v65-sec-title" style={{ color: 'var(--text-1)' }}>
+          {/* BOTTOM FULL-WIDTH: 5-SLOT AUGMENTS (Poz. 3 / 7 / 11 / 15 + BONUS) */}
+          <Card className="px-3.5 py-2.5 max-[1220px]:px-2.5 max-[1220px]:py-2 flex flex-col gap-2 shrink-0 border-[var(--ch-border)] bg-[var(--ch-card)]">
+            <div className="flex items-center justify-between gap-2 leading-none">
+              <div className="flex items-center gap-2">
+                <Sparkles size={13} className="text-[#fbbf24] shrink-0" />
+                <span className="text-[10.5px] font-extrabold uppercase tracking-[0.07em] text-[var(--ch-fg)]">
                   Twoje Karty (Augmenty)
                 </span>
-                <span className="v65-aug-counter">
+                <Badge variant="warning" className="text-[10px] py-[1px] tabular-nums">
                   {Math.min(5, uniquePickedCards.length)}/5
-                </span>
+                </Badge>
               </div>
-              <span className="v65-muted-sm">
+              <span className="text-[11px] font-semibold text-[var(--ch-muted)]">
                 Kliknij slot, aby otworzyć Bazę kart
               </span>
             </div>
 
-            <div className="v65-aug-slots-5">
+            <div className="grid grid-cols-5 gap-2 max-[1220px]:gap-1.5">
               {AUG_SLOTS_V65.map((slot, idx) => {
                 const isBonus = Boolean(slot.isBonus);
                 const card = uniquePickedCards[idx] || null;
@@ -1551,75 +1703,116 @@ const GameTab = React.memo(function GameTab({
                   : isBonus
                   ? 'Slot #5 (Bonus) — dodatkowa 5. karta w ARAM: Mayhem'
                   : `Slot #${idx + 1} (${slot.label}) — kliknij, aby wybrać kartę`;
+                const filledBorder =
+                  tierRarity === 'Prismatic'
+                    ? 'border-[rgba(216,180,254,0.52)] bg-[rgba(192,132,252,0.09)]'
+                    : tierRarity === 'Silver'
+                    ? 'border-[rgba(148,163,184,0.45)] bg-[rgba(148,163,184,0.08)]'
+                    : 'border-[rgba(251,191,36,0.48)] bg-[rgba(251,191,36,0.08)]';
 
                 return (
                   <button
                     key={slot.key}
                     type="button"
-                    className={`v65-aug-slot ${card ? 'filled' : 'empty'} ${isBonus ? 'is-bonus' : ''}`}
-                    data-rarity={card ? tierRarity : undefined}
                     title={tip}
                     onClick={() => onOpenTab && onOpenTab('cards')}
+                    className={cn(
+                      'flex items-center gap-2.5 max-[1220px]:gap-2 h-[60px] max-[1220px]:h-[54px] px-2.5 max-[1220px]:px-2 rounded-[10px] border border-solid text-left cursor-pointer min-w-0 transition-colors',
+                      card
+                        ? filledBorder
+                        : isBonus
+                        ? 'border-dashed border-[rgba(251,191,36,0.3)] bg-[rgba(251,191,36,0.03)] hover:border-[rgba(251,191,36,0.55)]'
+                        : 'border-dashed border-[var(--ch-border-strong)] bg-[var(--ch-surface)] hover:border-[var(--ch-accent)]'
+                    )}
                   >
                     {card ? (
                       <>
-                        <div className="v65-aug-slot-ico">
+                        <div className="relative w-9 h-9 max-[1220px]:w-8 max-[1220px]:h-8 shrink-0">
                           <img
                             src={card.icon}
                             alt={cardName}
                             loading="lazy"
                             onError={onIconError}
+                            className="w-full h-full rounded-[8px] object-cover border border-solid border-[rgba(255,255,255,0.16)] block"
                           />
                           {sharedIcon && (
-                            <span className="v65-aug-mono">{makeAugMonogram(cardName)}</span>
+                            <span className="absolute -bottom-1 -right-1 rounded-[4px] bg-[#0b0e14] border border-solid border-[rgba(255,255,255,0.2)] px-1 text-[8.5px] font-black text-[var(--ch-fg)] leading-tight">
+                              {makeAugMonogram(cardName)}
+                            </span>
                           )}
                         </div>
-                        <div className="v65-aug-slot-info">
-                          <span className="v65-aug-slot-name">{cardName}</span>
-                          <div className="v65-aug-slot-meta">
-                            <span className={`v65-rarity-dot r-${tierRarity.toLowerCase()}`}>
+                        <div className="min-w-0 flex-1 flex flex-col gap-0.5">
+                          <span className="text-[11.5px] font-extrabold text-[var(--ch-fg)] truncate leading-tight">
+                            {cardName}
+                          </span>
+                          <div className="flex items-center gap-1.5 text-[9.5px] font-bold leading-none">
+                            <span
+                              className={cn(
+                                tierRarity === 'Prismatic'
+                                  ? 'text-[#d8b4fe]'
+                                  : tierRarity === 'Silver'
+                                  ? 'text-[#cbd5e1]'
+                                  : 'text-[#fde68a]'
+                              )}
+                            >
                               {tierRarity}
                             </span>
-                            <span className={`v65-slot-tag ${isBonus ? 'bonus' : ''}`}>
+                            <span className={cn('uppercase', isBonus ? 'text-[#fbbf24]' : 'text-[var(--ch-muted)]')}>
                               {isBonus ? 'BONUS' : slot.label}
                             </span>
                           </div>
                         </div>
                       </>
                     ) : (
-                      <div className="v65-aug-empty-inner">
-                        <span className={`v65-aug-plus ${isBonus ? 'bonus' : ''}`}>
+                      <>
+                        <span
+                          className={cn(
+                            'w-8 h-8 rounded-[8px] border border-dashed inline-flex items-center justify-center shrink-0',
+                            isBonus
+                              ? 'border-[rgba(251,191,36,0.4)] text-[#fbbf24]'
+                              : 'border-[var(--ch-border-strong)] text-[var(--ch-muted)]'
+                          )}
+                        >
                           <Plus size={14} />
                         </span>
-                        <div className="v65-aug-slot-info">
-                          <span className="v65-aug-empty-title">
+                        <div className="min-w-0 flex-1 flex flex-col gap-0.5">
+                          <span className="text-[11.5px] font-bold text-[var(--ch-secondary)] truncate leading-tight">
                             {isBonus ? 'Slot #5 · Bonus' : `Slot #${idx + 1}`}
                           </span>
-                          <span className="v65-aug-empty-sub">
+                          <span className="text-[10px] font-semibold text-[var(--ch-muted)] leading-none">
                             {isBonus ? '5. karta (opcj.)' : slot.label}
                           </span>
                         </div>
-                      </div>
+                      </>
                     )}
                   </button>
                 );
               })}
             </div>
-          </div>
+          </Card>
         </div>
       )}
 
-      {/* TAB 2: DRUŻYNY — VARIANT A (ENEMIES DEFAULT, 5 WIDE HORIZONTAL ROWS, ZERO SCROLL) */}
+      {/* TAB 2: DRUŻYNY — VARIANT A (ENEMIES DEFAULT, 5 WIDE ROWS, 0px SCROLL!) */}
       {liveTab === 'teams' && (
-        <div className="v65-teams-wrap">
-          <div className="v65-teams-toolbar">
-            <div className="v65-side-switch" role="tablist" aria-label="Wybór drużyny">
+        <div className="flex flex-col gap-2.5 max-[1220px]:gap-2 flex-1 min-h-0 overflow-hidden">
+          <div className="flex items-center justify-between gap-2.5 shrink-0">
+            <div
+              role="tablist"
+              aria-label="Wybór drużyny"
+              className="inline-flex items-center gap-1 p-1 rounded-[10px] border border-solid border-[var(--ch-border)] bg-[var(--ch-card)]"
+            >
               <button
                 type="button"
                 role="tab"
                 aria-selected={teamsSide === 'enemies'}
-                className={`v65-side-btn enemy ${teamsSide === 'enemies' ? 'active' : ''}`}
                 onClick={() => setTeamsSide('enemies')}
+                className={cn(
+                  'h-[30px] px-3.5 rounded-[7px] text-[12px] font-extrabold border-0 cursor-pointer transition-colors',
+                  teamsSide === 'enemies'
+                    ? 'bg-[rgba(248,113,113,0.2)] text-[#fecaca] shadow-[0_0_0_1px_rgba(248,113,113,0.45)_inset]'
+                    : 'bg-transparent text-[var(--ch-secondary)] hover:text-[var(--ch-fg)]'
+                )}
               >
                 Przeciwnicy ({enemyRoster.length})
               </button>
@@ -1627,35 +1820,40 @@ const GameTab = React.memo(function GameTab({
                 type="button"
                 role="tab"
                 aria-selected={teamsSide === 'allies'}
-                className={`v65-side-btn ally ${teamsSide === 'allies' ? 'active' : ''}`}
                 onClick={() => setTeamsSide('allies')}
+                className={cn(
+                  'h-[30px] px-3.5 rounded-[7px] text-[12px] font-extrabold border-0 cursor-pointer transition-colors',
+                  teamsSide === 'allies'
+                    ? 'bg-[rgba(56,189,248,0.2)] text-[#bae6fd] shadow-[0_0_0_1px_rgba(56,189,248,0.45)_inset]'
+                    : 'bg-transparent text-[var(--ch-secondary)] hover:text-[var(--ch-fg)]'
+                )}
               >
                 Twoja drużyna ({allyRoster.length})
               </button>
             </div>
 
-            <div className="v65-score-strip">
-              <span className="live-strip-dot" />
-              <span className="live-strip-time">{matchIntel.matchTimeFormatted}</span>
-              <span className="live-strip-sep">·</span>
-              <span className="live-strip-ally">{matchIntel.allyKills}</span>
-              <span className="live-strip-colon">:</span>
-              <span className="live-strip-enemy">{matchIntel.enemyKills}</span>
+            <div className="inline-flex items-center gap-2 rounded-[10px] border border-solid border-[var(--ch-border)] bg-[var(--ch-card)] px-3 h-[38px] text-[13px] font-black tabular-nums">
+              <span className="w-2 h-2 rounded-full bg-[#10b981]" />
+              <span className="text-[var(--ch-fg)]">{matchIntel.matchTimeFormatted}</span>
+              <span className="text-[var(--ch-muted)]">·</span>
+              <span className="text-[#38bdf8]">{matchIntel.allyKills}</span>
+              <span className="text-[var(--ch-muted)]">:</span>
+              <span className="text-[#f87171]">{matchIntel.enemyKills}</span>
             </div>
           </div>
 
           {activeRoster.length === 0 ? (
-            <div className="card-surface v65-roster-empty">
-              <Users size={22} color="var(--text-3)" />
-              <div style={{ fontWeight: 700, color: 'var(--text-1)' }}>
+            <Card className="flex-1 flex flex-col items-center justify-center gap-2 text-center border-[var(--ch-border)] bg-[var(--ch-card)]">
+              <Users size={24} className="text-[var(--ch-muted)]" />
+              <div className="text-[14px] font-bold text-[var(--ch-fg)]">
                 Oczekiwanie na skład meczu z klienta LoL…
               </div>
-              <div className="v65-muted-sm">
+              <div className="text-[12px] text-[var(--ch-muted)]">
                 Gdy mecz się załaduje, zobaczysz tutaj wszystkich 5 graczy wraz z rangami i ekwipunkiem.
               </div>
-            </div>
+            </Card>
           ) : (
-            <div className="v65-roster-list">
+            <div className="grid grid-rows-5 gap-2 max-[1220px]:gap-1.5 flex-1 min-h-0 overflow-hidden">
               {activeRoster.slice(0, 5).map((p, idx) =>
                 renderRosterRow(p, idx, teamsSide === 'enemies')
               )}
@@ -1664,39 +1862,52 @@ const GameTab = React.memo(function GameTab({
         </div>
       )}
 
-      {/* TAB 3: KONTRY — ENEMY THREAT PROFILE + MATCH-SPECIFIC COUNTER ITEMS (ZERO BOT TIPS!) */}
+      {/* TAB 3: KONTRY — ENEMY THREAT PROFILE + MATCH-SPECIFIC COUNTER ITEMS (SMOOTH SCROLL) */}
       {liveTab === 'counters' && (
-        <div className="v31-counters-wrap tab-view-enter">
-          <section className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div className="v31-row-between">
-              <div className="v31-row" style={{ gap: 8 }}>
-                <ShieldAlert size={15} color="#f87171" />
-                <span className="v31-title" style={{ fontSize: 14.5 }}>
+        <div className="flex flex-col gap-3 tab-view-enter">
+          <Card className="p-3.5 flex flex-col gap-3 border-[var(--ch-border)] bg-[var(--ch-card)]">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <ShieldAlert size={15} className="text-[#f87171]" />
+                <span className="text-[14.5px] font-extrabold text-[var(--ch-fg)]">
                   Profil zagrożeń wrogiego składu ({enemyRoster.length})
                 </span>
               </div>
-              <span className="v31-muted">Skład przeciwników w tym meczu</span>
+              <span className="text-[11.5px] font-semibold text-[var(--ch-muted)]">
+                Skład przeciwników w tym meczu
+              </span>
             </div>
 
-            <div className="v31-threat-grid">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5">
               {liveCountersBoard.threatRows.map((tr) => (
-                <div key={tr.id} className={`v31-threat-tile ${tr.count >= 2 ? 'high' : ''}`}>
-                  <div className="v31-row-between">
-                    <span className="v31-row" style={{ gap: 6, fontSize: 12, fontWeight: 750, color: 'var(--text-1)' }}>
+                <div
+                  key={tr.id}
+                  className={cn(
+                    'flex flex-col gap-2 rounded-[10px] border border-solid p-2.5 min-w-0',
+                    tr.count >= 2
+                      ? 'border-[rgba(248,113,113,0.42)] bg-[rgba(248,113,113,0.06)]'
+                      : 'border-[var(--ch-border)] bg-[var(--ch-surface)]'
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-[var(--ch-fg)] truncate">
                       <LolStatIcon stat={tr.stat} size={14} />
-                      {tr.label}
+                      <span className="truncate">{tr.label}</span>
                     </span>
-                    <span style={{ fontSize: 12, fontWeight: 800, color: tr.count > 0 ? tr.color : 'var(--text-3)' }}>
+                    <span
+                      style={{ color: tr.count > 0 ? tr.color : 'var(--ch-muted)' }}
+                      className="text-[12px] font-black tabular-nums shrink-0"
+                    >
                       {tr.count}/{enemyRoster.length || 5}
                     </span>
                   </div>
-                  <div className="v31-threat-bar">
+                  <div className="h-[5px] w-full rounded-full bg-[rgba(255,255,255,0.08)] overflow-hidden">
                     <div
-                      className="v31-threat-fill"
-                      style={{ width: `${tr.pct}%`, background: tr.color }}
+                      style={{ width: `${tr.pct}%`, backgroundColor: tr.color }}
+                      className="h-full rounded-full"
                     />
                   </div>
-                  <div className="v31-threat-champs">
+                  <div className="flex items-center gap-1 min-h-[24px] flex-wrap">
                     {tr.champs.length > 0 ? (
                       tr.champs.slice(0, 5).map((ch) => (
                         <img
@@ -1705,72 +1916,100 @@ const GameTab = React.memo(function GameTab({
                           alt={ch.name}
                           title={ch.name}
                           onError={onIconError}
+                          className="w-6 h-6 rounded-[6px] border border-solid border-[rgba(255,255,255,0.16)] object-cover"
                         />
                       ))
                     ) : (
-                      <span className="v31-muted" style={{ fontSize: 11 }}>Brak</span>
+                      <span className="text-[11px] text-[var(--ch-muted)]">Brak</span>
                     )}
                   </div>
                 </div>
               ))}
             </div>
-          </section>
+          </Card>
 
-          <section className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 12, flex: 1 }}>
-            <div className="v31-row-between">
-              <span className="v31-label">Zalecane przedmioty kontrujące pod ten mecz</span>
-              <span className="v31-muted">
+          <Card className="p-3.5 flex flex-col gap-3 border-[var(--ch-border)] bg-[var(--ch-card)]">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-[11px] font-extrabold uppercase tracking-[0.06em] text-[var(--ch-muted)]">
+                Zalecane przedmioty kontrujące pod ten mecz
+              </span>
+              <span className="text-[11.5px] font-semibold text-[var(--ch-muted)]">
                 {liveCountersBoard.items.length} dopasowań · {selectedBuild?.name}
               </span>
             </div>
 
             {liveCountersBoard.items.length === 0 ? (
-              <div className="v31-muted">Brak wykrytych zagrożeń — trzymaj standardowy Core Build.</div>
+              <div className="text-[12.5px] text-[var(--ch-muted)]">
+                Brak wykrytych zagrożeń — trzymaj standardowy Core Build.
+              </div>
             ) : (
-              <div className="v31-counter-cards-grid">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
                 {liveCountersBoard.items.map(({ item, targets, reasons }) => {
                   const owned = ownedSet.has(String(item.id));
                   const nm = settings.languageMode === 'en_only' ? item.name : item.namePl || item.name;
                   return (
                     <Tooltip key={item.key}>
                       <TooltipTrigger asChild>
-                        <div className={`v31-counter-item-card ${owned ? 'owned' : ''}`}>
-                          <div className="v31-row" style={{ gap: 10, flexWrap: 'nowrap' }}>
-                            <img src={item.icon} alt={nm} className="v31-counter-item-ico" onError={onIconError} />
-                            <div style={{ minWidth: 0, flex: 1 }}>
-                              <div className="v31-row-between" style={{ gap: 6 }}>
-                                <strong style={{ fontSize: 13, color: 'var(--text-1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        <div
+                          className={cn(
+                            'flex flex-col gap-2.5 rounded-[11px] border border-solid p-3 transition-colors min-w-0 cursor-default',
+                            owned
+                              ? 'border-[rgba(52,211,153,0.48)] bg-[rgba(16,185,129,0.08)]'
+                              : 'border-[var(--ch-border)] bg-[var(--ch-surface)] hover:border-[var(--ch-border-strong)]'
+                          )}
+                        >
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            <img
+                              src={item.icon}
+                              alt={nm}
+                              onError={onIconError}
+                              className="w-11 h-11 rounded-[9px] border border-solid border-[var(--ch-border-strong)] object-cover shrink-0"
+                            />
+                            <div className="min-w-0 flex-1 flex flex-col gap-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <strong className="text-[13px] font-extrabold text-[var(--ch-fg)] truncate">
                                   {nm}
                                 </strong>
                                 {owned ? (
-                                  <span className="v31-counter-owned-pill">
-                                    <Check size={10} /> Kupiony
-                                  </span>
+                                  <Badge variant="success" className="text-[9.5px] py-[1px] shrink-0">
+                                    <Check size={9} /> Kupiony
+                                  </Badge>
                                 ) : (
-                                  <span className="v31-counter-gold">
+                                  <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#fbbf24] tabular-nums shrink-0">
                                     <LolStatIcon stat="gold" size={11} /> {item.gold || 0}g
                                   </span>
                                 )}
                               </div>
-                              <div className="v31-counter-reasons">
+                              <div className="flex flex-wrap gap-1">
                                 {reasons.slice(0, 2).map((r, ri) => (
-                                  <span key={ri} className="v31-counter-reason-pill">{r}</span>
+                                  <Badge key={ri} variant="default" className="text-[9.5px] py-[1px]">
+                                    {r}
+                                  </Badge>
                                 ))}
                               </div>
                             </div>
                           </div>
 
                           {targets.length > 0 && (
-                            <div className="v31-counter-targets">
-                              <span className="v31-muted" style={{ fontSize: 11 }}>Kontruje:</span>
-                              <div className="v31-counter-target-avas">
-                                {targets.slice(0, 5).map((ch) => (
-                                  <div key={ch.id} className="v31-counter-target-chip" title={ch.name}>
-                                    <img src={ch.icon} alt={ch.name} onError={onIconError} />
-                                    <span>{ch.name}</span>
-                                  </div>
-                                ))}
-                              </div>
+                            <div className="flex items-center gap-1.5 flex-wrap pt-2 border-0 border-t border-solid border-[var(--ch-border)]">
+                              <span className="text-[10.5px] font-semibold text-[var(--ch-muted)]">
+                                Kontruje:
+                              </span>
+                              {targets.slice(0, 5).map((ch) => (
+                                <div
+                                  key={ch.id}
+                                  title={ch.name}
+                                  className="inline-flex items-center gap-1 rounded-[6px] border border-solid border-[var(--ch-border)] bg-[rgba(0,0,0,0.28)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[var(--ch-fg)]"
+                                >
+                                  <img
+                                    src={ch.icon}
+                                    alt={ch.name}
+                                    onError={onIconError}
+                                    className="w-4 h-4 rounded-[4px] object-cover"
+                                  />
+                                  <span>{ch.name}</span>
+                                </div>
+                              ))}
                             </div>
                           )}
                         </div>
@@ -1781,7 +2020,7 @@ const GameTab = React.memo(function GameTab({
                 })}
               </div>
             )}
-          </section>
+          </Card>
         </div>
       )}
 

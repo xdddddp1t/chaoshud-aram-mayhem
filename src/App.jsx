@@ -82,6 +82,7 @@ import BootSplash from './components/BootSplash';
 import {
   Button,
   Badge,
+  Card,
   TooltipProvider,
   Tooltip,
   TooltipTrigger,
@@ -92,8 +93,11 @@ import {
   ScrollArea,
   Dialog,
   DialogContent,
+  DialogHeader,
   DialogTitle
 } from './components/ui';
+import { ItemTooltipContent } from './components/ItemTooltipCard';
+import { cn } from './lib/utils';
 import { rustBridge } from './bridge';
 import { playSoftTap, playSoftNotify, playFavoriteFanfare } from './engine/sfx';
 
@@ -164,15 +168,31 @@ function formatAramModifiers(mods) {
 
 const ChampionTile = React.memo(function ChampionTile({ champ, selected, favCount, onSelect }) {
   return (
-    <div
-      className={`champ-tile ${selected ? 'selected' : ''}`}
+    <button
+      type="button"
       onClick={() => onSelect(champ.id)}
-      style={{ position: 'relative' }}
+      className={cn(
+        'relative flex flex-col items-center gap-1 rounded-[10px] border border-solid p-1.5 cursor-pointer transition-all bg-[var(--ch-canvas)] box-border',
+        selected
+          ? 'border-[var(--ch-accent)] bg-[var(--ch-accent-soft)] shadow-[0_0_0_1px_var(--ch-accent)]'
+          : 'border-[var(--ch-border)] hover:border-[var(--ch-border-strong)] hover:bg-[var(--ch-elevated)]'
+      )}
     >
-      {favCount > 0 && <span className="champ-tile-fav">★{favCount}</span>}
-      <img src={champ.icon} alt={champ.name} loading="lazy" />
-      <span>{champ.name}</span>
-    </div>
+      {favCount > 0 && (
+        <span className="absolute top-1 right-1 rounded-[4px] bg-black/80 px-1 py-[1px] text-[9px] font-black text-[#fde68a] leading-none">
+          ★{favCount}
+        </span>
+      )}
+      <img
+        src={champ.icon}
+        alt={champ.name}
+        loading="lazy"
+        className="w-[46px] h-[46px] rounded-[8px] object-cover border border-solid border-[var(--ch-border-mid)] block"
+      />
+      <span className="text-[10.5px] font-semibold text-[var(--ch-fg)] truncate max-w-full">
+        {champ.name}
+      </span>
+    </button>
   );
 });
 
@@ -3132,56 +3152,81 @@ export default function App() {
     .split('.')
     .slice(0, 2)
     .join('.');
-  const showSubnavRibbon = activeTab !== 'patch' && activeTab !== 'gra';
+  const showSubnavRibbon =
+    activeTab === 'baza' ||
+    activeTab === 'settings' ||
+    (activeTab !== 'patch' &&
+      activeTab !== 'gra' &&
+      (leagueStatus.phase === 'in_game' || pickedAugmentIds.length > 0));
 
   return (
     <TooltipProvider delayDuration={150} skipDelayDuration={300}>
-    <div className="vodka-shell">
-      {/* FAST SMOOTH GPU BOOT SPLASH (~900ms, PLAYS STRICTLY ONCE PER PROCESS!) */}
+    <div className="ch-shell grid grid-cols-[72px_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] h-screen w-screen overflow-hidden text-[var(--ch-fg)] select-none box-border font-[var(--ch-font-sans)]">
+      {/* INSTANT BOOT MARKER */}
       <BootSplash onDone={() => setBootSplashDone(true)} />
 
-      {/* NON-INTRUSIVE BOTTOM-CENTER OPAQUE NOTIFICATION STACK (PORTALED TO BODY -> NEVER OVERLAPS ONLINE PANEL!) */}
+      {/* NON-INTRUSIVE BOTTOM-CENTER NOTIFICATION STACK */}
       {notifications.length > 0 &&
         createPortal(
           <div
-            className={`ch-notify-stack ${showSubnavRibbon ? 'below-subnav' : ''}`}
+            className="fixed bottom-3.5 left-1/2 -translate-x-1/2 z-[9600] flex flex-col gap-2 w-[min(410px,calc(100vw-32px))] pointer-events-none"
             role="status"
             aria-live="polite"
           >
             {notifications.map((n) => (
-              <div key={n.id} className={`ch-notify-card tone-${n.tone || 'info'}`}>
-                <Bell size={14} className="ch-notify-ico" />
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div className="ch-notify-title">{n.title}</div>
-                  {n.body && <div className="ch-notify-body">{n.body}</div>}
+              <div
+                key={n.id}
+                className={cn(
+                  'pointer-events-auto flex items-center gap-2.5 rounded-[12px] border border-solid bg-[var(--ch-surface)]/95 px-3.5 py-2.5 shadow-ch-popover box-border',
+                  n.tone === 'success'
+                    ? 'border-[#34d399]/50'
+                    : n.tone === 'warning'
+                    ? 'border-[#fbbf24]/50'
+                    : n.tone === 'accent'
+                    ? 'border-[var(--ch-accent-border)]'
+                    : 'border-[var(--ch-border-strong)]'
+                )}
+              >
+                <Bell size={14} className="text-[var(--ch-accent)] shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-[12.5px] font-extrabold text-[var(--ch-fg)] leading-tight truncate">
+                    {n.title}
+                  </div>
+                  {n.body && (
+                    <div className="text-[11.5px] text-[var(--ch-secondary)] leading-snug mt-0.5">
+                      {n.body}
+                    </div>
+                  )}
                 </div>
                 {n.actionLabel && n.onAction && (
-                  <button
-                    type="button"
-                    className="btn btn-xs btn-cyan"
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="h-[26px] px-2.5 text-[11px] shrink-0"
                     onClick={() => {
                       n.onAction();
                       dismissNotification(n.id);
                     }}
                   >
                     {n.actionLabel}
-                  </button>
+                  </Button>
                 )}
                 {n.secondaryActionLabel && n.onSecondaryAction && (
-                  <button
-                    type="button"
-                    className="btn btn-xs btn-danger"
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    className="h-[26px] px-2.5 text-[11px] shrink-0"
                     onClick={() => {
                       n.onSecondaryAction();
                       dismissNotification(n.id);
                     }}
                   >
                     {n.secondaryActionLabel}
-                  </button>
+                  </Button>
                 )}
                 <button
                   type="button"
-                  className="ch-notify-close"
+                  className="border-0 bg-transparent text-[var(--ch-muted)] hover:text-[var(--ch-fg)] cursor-pointer p-1 flex items-center shrink-0"
                   onClick={() => dismissNotification(n.id)}
                   aria-label="Zamknij"
                 >
@@ -3193,143 +3238,201 @@ export default function App() {
           document.body
         )}
 
-      {/* 1. DISCORD SQUIRCLE ICON RAIL — TOP: GRA, BAZA, PROFIL | BOTTOM: PATCH, DISCORD/LOL, SETTINGS, DOT */}
-      <header className="vodka-topbar discord-rail" data-tauri-drag-region>
-        <div className="vodka-top-left">
-          <div
-            className="vodka-brand discord-brand-pill"
+      {/* 1. LEFT ICON RAIL (72PX) */}
+      <header
+        data-tauri-drag-region
+        className="col-start-1 row-start-1 row-span-2 relative z-20 flex flex-col items-center justify-between py-3 px-0 bg-[var(--ch-surface)]/80 border-0 border-r border-solid border-[var(--ch-border)] box-border"
+      >
+        <div className="flex flex-col items-center gap-2.5 w-full">
+          <button
+            type="button"
             title={`ChaosHub v${APP_VERSION} — ARAM: Mayhem`}
             onClick={() => setActiveTab('gra')}
-            style={{ cursor: 'pointer' }}
+            className="w-[44px] h-[44px] rounded-full border border-solid border-white/15 bg-white text-[#0b0d13] flex items-center justify-center p-0 cursor-pointer shadow-[0_6px_18px_rgba(0,0,0,0.45)] transition-transform hover:scale-105"
           >
             <BrandLogo size={26} />
-            <span className="vodka-wordmark">CHAOSHUB</span>
-          </div>
+          </button>
 
-          <div className="discord-rail-sep" aria-hidden="true" />
+          <div className="w-7 h-[1px] bg-white/[0.1]" aria-hidden="true" />
 
-          <nav className="vodka-main-nav" ref={navRef}>
+          <nav className="flex flex-col items-center gap-2 w-full" ref={navRef}>
             {[
               ['gra', 'Gra', Gamepad2],
               ['baza', 'Baza', Layers],
               ['profile', 'Profil', UserCircle]
-            ].map(([id, label, IconComp]) => (
-              <button
-                key={id}
-                ref={(el) => {
-                  navBtnRefs.current[id] = el;
-                }}
-                type="button"
-                data-tip={label}
-                title={label}
-                className={`vodka-nav-tab discord-squircle ${activeTab === id ? 'active' : ''}`}
-                onClick={() => {
-                  if (id === 'gra' && activeTab === 'gra') {
-                    setLobbyResetSeq((s) => s + 1);
-                  } else {
-                    setActiveTab(id);
-                  }
-                }}
-              >
-                <span className="vodka-nav-inner">
-                  <IconComp size={19} className="vodka-nav-icon" />
-                  <span className="vodka-nav-label">{label}</span>
-                </span>
-              </button>
-            ))}
+            ].map(([id, label, IconComp]) => {
+              const isAct = activeTab === id;
+              return (
+                <Tooltip key={id}>
+                  <TooltipTrigger asChild>
+                    <div className="relative w-full flex items-center justify-center">
+                      {isAct && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-[24px] rounded-r-full bg-[var(--ch-accent)]"
+                        />
+                      )}
+                      <button
+                        ref={(el) => {
+                          navBtnRefs.current[id] = el;
+                        }}
+                        type="button"
+                        aria-label={label}
+                        onClick={() => {
+                          if (id === 'gra' && activeTab === 'gra') {
+                            setLobbyResetSeq((s) => s + 1);
+                          } else {
+                            setActiveTab(id);
+                          }
+                        }}
+                        className={cn(
+                          'w-[44px] h-[44px] border border-solid flex items-center justify-center p-0 cursor-pointer transition-all',
+                          isAct
+                            ? 'rounded-[14px] border-transparent bg-[var(--ch-accent)] text-[var(--ch-accent-fg)] shadow-[0_6px_16px_rgba(0,0,0,0.4)]'
+                            : 'rounded-full border-white/[0.06] bg-white/[0.045] text-[var(--ch-secondary)] hover:rounded-[14px] hover:bg-white/[0.1] hover:text-[var(--ch-fg)]'
+                        )}
+                      >
+                        <IconComp size={20} />
+                      </button>
+                    </div>
+                  </TooltipTrigger>
+                  <TooltipContent side="right">{label}</TooltipContent>
+                </Tooltip>
+              );
+            })}
           </nav>
         </div>
 
-        {/* BOTTOM DOCK (v0.50 EXACT ORDER BOTTOM->TOP: Larger Avatar+Dot -> 16.24 -> Full-Width Line -> Settings above) */}
-        <div className="rail-bottom-dock v50-rail-dock">
-          <button
-            type="button"
-            data-tip={availableUpdateVersion ? `Ustawienia · Nowa wersja v${availableUpdateVersion}` : 'Ustawienia'}
-            title={availableUpdateVersion ? `Ustawienia — dostępna aktualizacja v${availableUpdateVersion}` : 'Ustawienia'}
-            className={`vodka-nav-tab discord-squircle rail-settings-btn ${activeTab === 'settings' ? 'active' : ''}`}
-            onClick={() => setActiveTab('settings')}
-            style={{ position: 'relative', marginBottom: 4 }}
-          >
-            <span className="vodka-nav-inner">
-              <SlidersHorizontal size={21} className="vodka-nav-icon" />
-            </span>
-            {availableUpdateVersion && <span className="rail-update-dot" aria-label={`Dostępna aktualizacja v${availableUpdateVersion}`} />}
-          </button>
+        {/* BOTTOM DOCK */}
+        <div className="flex flex-col items-center gap-2.5 w-full">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <div className="relative w-full flex items-center justify-center">
+                {activeTab === 'settings' && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-[24px] rounded-r-full bg-[var(--ch-accent)]"
+                  />
+                )}
+                <button
+                  type="button"
+                  aria-label={availableUpdateVersion ? `Ustawienia · Nowa wersja v${availableUpdateVersion}` : 'Ustawienia'}
+                  onClick={() => setActiveTab('settings')}
+                  className={cn(
+                    'rail-settings-btn relative w-[44px] h-[44px] border border-solid flex items-center justify-center p-0 cursor-pointer transition-all',
+                    activeTab === 'settings'
+                      ? 'rounded-[14px] border-transparent bg-[var(--ch-accent)] text-[var(--ch-accent-fg)] shadow-[0_6px_16px_rgba(0,0,0,0.4)]'
+                      : 'rounded-full border-white/[0.06] bg-white/[0.045] text-[var(--ch-secondary)] hover:rounded-[14px] hover:bg-white/[0.1] hover:text-[var(--ch-fg)]'
+                  )}
+                >
+                  <SlidersHorizontal size={20} />
+                  {availableUpdateVersion && (
+                    <span
+                      aria-label={`Dostępna aktualizacja v${availableUpdateVersion}`}
+                      className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-[#fbbf24] border-2 border-solid border-[var(--ch-surface)]"
+                    />
+                  )}
+                </button>
+              </div>
+            </TooltipTrigger>
+            <TooltipContent side="right">
+              {availableUpdateVersion ? `Ustawienia · Aktualizacja v${availableUpdateVersion}` : 'Ustawienia'}
+            </TooltipContent>
+          </Tooltip>
 
-          <span className="rail-dock-sep v50-dock-sep-full" aria-hidden="true" />
+          <span className="w-full h-[1px] bg-white/[0.08]" aria-hidden="true" />
 
-          <button
-            type="button"
-            data-tip={`Patch ARAM ${patchBadgeShort}`}
-            title={`Patch ARAM ${patchBadgeShort}`}
-            className={`rail-patch-badge ${activeTab === 'patch' ? 'active' : ''}`}
-            onClick={() => setActiveTab('patch')}
-          >
-            {patchBadgeShort}
-          </button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                aria-label={`Patch ARAM ${patchBadgeShort}`}
+                onClick={() => setActiveTab('patch')}
+                className={cn(
+                  'rail-patch-badge h-[22px] px-2 rounded-[6px] border border-solid text-[10.5px] font-extrabold tabular-nums cursor-pointer transition-colors',
+                  activeTab === 'patch'
+                    ? 'border-[var(--ch-accent)] bg-[var(--ch-accent)] text-[var(--ch-accent-fg)]'
+                    : 'border-[var(--ch-border-mid)] bg-[var(--ch-canvas)] text-[var(--ch-secondary)] hover:text-[var(--ch-fg)] hover:border-[var(--ch-border-strong)]'
+                )}
+              >
+                {patchBadgeShort}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="right">Patch ARAM {patchBadgeShort}</TooltipContent>
+          </Tooltip>
 
-          <div className="v50-rail-avatar-wrap">
+          <div className="relative w-[42px] h-[42px]">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Profil"
+                  onClick={() => setActiveTab('profile')}
+                  className={cn(
+                    'w-[42px] h-[42px] rounded-full border-2 border-solid p-0 overflow-hidden cursor-pointer bg-[var(--ch-canvas)] transition-colors',
+                    leagueStatus.connected || settings.discordUser
+                      ? 'border-[var(--ch-accent-border)] hover:border-[var(--ch-accent)]'
+                      : 'border-white/[0.14] hover:border-white/30'
+                  )}
+                >
+                  <img
+                    src={settings.discordUser?.avatarUrl || getProfileIconUrl(sidebarIconId)}
+                    alt={settings.discordUser?.avatarUrl ? 'Avatar' : 'LoL'}
+                    className="w-full h-full object-cover block"
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = getProfileIconUrl(sidebarIconId);
+                    }}
+                  />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="right">
+                {settings.discordUser?.avatarUrl
+                  ? `${settings.discordUser.globalName || settings.discordUser.username} · ${sidebarRiotName} (${sidebarRegion})`
+                  : `Profil LoL: ${sidebarRiotName} (${sidebarRegion})`}
+              </TooltipContent>
+            </Tooltip>
+
             <button
               type="button"
-              data-tip={
-                settings.discordUser?.avatarUrl
-                  ? `${settings.discordUser.globalName || settings.discordUser.username} · ${sidebarRiotName} (${sidebarRegion})`
-                  : `Profil LoL: ${sidebarRiotName} (${sidebarRegion})`
-              }
-              title={
-                settings.discordUser?.avatarUrl
-                  ? `${settings.discordUser.globalName || settings.discordUser.username} · ${sidebarRiotName} (${sidebarRegion})`
-                  : `Profil LoL: ${sidebarRiotName} (${sidebarRegion})`
-              }
-              className={`rail-single-avatar-btn v50-avatar-lg ${leagueStatus.connected || settings.discordUser ? 'connected' : ''}`}
-              onClick={() => setActiveTab('profile')}
-            >
-              <img
-                src={settings.discordUser?.avatarUrl || getProfileIconUrl(sidebarIconId)}
-                alt={settings.discordUser?.avatarUrl ? 'Avatar' : 'LoL'}
-                className="rail-single-avatar-img"
-                onError={(e) => {
-                  e.currentTarget.onerror = null;
-                  e.currentTarget.src = getProfileIconUrl(sidebarIconId);
-                }}
-              />
-            </button>
-            <button
-              type="button"
-              className={`rail-lol-dot-btn v50-avatar-status-dot ${settings.developerMode ? 'dev-on' : ''}`}
               onClick={handleDevModeSecretClick}
               title={`LoL: ${statusHeadline} · v${APP_VERSION}${settings.developerMode ? ' · Tryb Dewelopera' : ''}`}
               aria-label={`Status połączenia z LoL: ${statusHeadline}`}
+              className={cn(
+                'rail-lol-dot-btn absolute -bottom-0.5 -right-0.5 w-[15px] h-[15px] rounded-full border-2 border-solid border-[var(--ch-canvas)] bg-[var(--ch-surface)] flex items-center justify-center p-0 cursor-pointer',
+                settings.developerMode && 'ring-1 ring-[#fbbf24]'
+              )}
             >
               <span
-                className={`rail-lol-dot ${
+                className={cn(
+                  'w-[8px] h-[8px] rounded-full block',
                   leagueStatus.phase === 'in_game' || leagueStatus.readyCheckActive
-                    ? 'live'
+                    ? 'bg-[#34d399]'
                     : leagueStatus.connected
-                    ? 'online'
-                    : ''
-                }`}
+                    ? 'bg-[#fbbf24]'
+                    : 'bg-white/35'
+                )}
               />
             </button>
           </div>
         </div>
       </header>
 
-      {/* 2. SLIM 36PX CINEMATIC TITLEBAR */}
-      <div className="ch-header-stack">
+      {/* 2. SLIM 36PX TITLEBAR + OPTIONAL SUBNAV RIBBON */}
+      <div className="col-start-2 row-start-1 relative z-10 flex flex-col bg-[var(--ch-canvas)]/90 border-0 border-b border-solid border-[var(--ch-border)]">
         <header
-          className="ch-titlebar"
           data-tauri-drag-region
           onDoubleClick={(e) => {
             if (e.target === e.currentTarget && rustBridge.isDesktop) {
               rustBridge.windowToggleMaximize();
             }
           }}
+          className="h-[36px] px-3.5 flex items-center gap-2 box-border"
         >
-          <div className="ch-title-cluster">
-            <h1 className="ch-page-title">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <h1 className="m-0 text-[12px] font-black uppercase tracking-[0.08em] text-[var(--ch-fg)]">
               {activeTab === 'gra'
-                ? 'ChaosHub'
+                ? 'CHAOSHUB'
                 : activeTab === 'baza'
                 ? 'BAZA'
                 : activeTab === 'profile'
@@ -3339,21 +3442,31 @@ export default function App() {
                 : 'USTAWIENIA'}
             </h1>
             <span
-              className={`ch-status-chip ${
-                leagueStatus.phase === 'in_game' || leagueStatus.readyCheckActive
-                  ? 'live'
-                  : leagueStatus.connected
-                  ? 'online'
-                  : ''
-              }`}
               title={
                 patchInfo.mismatch
                   ? `Dane ${patchInfo.dataPatch} · Klient ${patchInfo.clientShort}`
                   : statusHeadline
               }
+              className={cn(
+                'inline-flex items-center gap-1.5 h-[22px] px-2.5 rounded-full border border-solid text-[11px] font-semibold',
+                leagueStatus.phase === 'in_game' || leagueStatus.readyCheckActive
+                  ? 'border-[#34d399]/40 bg-[#10b981]/12 text-[#6ee7b7]'
+                  : leagueStatus.connected
+                  ? 'border-[#fbbf24]/35 bg-[#f59e0b]/10 text-[#fde68a]'
+                  : 'border-[var(--ch-border)] bg-white/[0.03] text-[var(--ch-secondary)]'
+              )}
             >
-              <span className="ch-status-dot" />
-              <span className="ch-status-label">
+              <span
+                className={cn(
+                  'w-[6px] h-[6px] rounded-full shrink-0',
+                  leagueStatus.phase === 'in_game' || leagueStatus.readyCheckActive
+                    ? 'bg-[#34d399]'
+                    : leagueStatus.connected
+                    ? 'bg-[#fbbf24]'
+                    : 'bg-white/40'
+                )}
+              />
+              <span>
                 {leagueStatus.phase === 'lobby' && leagueStatus.partyLobby
                   ? `${sidebarRegion} · ${leagueStatus.partyLobby.members?.length || 1}/5`
                   : leagueStatus.phase === 'lobby'
@@ -3363,31 +3476,44 @@ export default function App() {
             </span>
           </div>
 
-          <div className="ch-drag-spacer" data-tauri-drag-region />
+          <div className="flex-1 h-full min-w-[24px]" data-tauri-drag-region />
 
-          <div className="ch-title-actions" style={{ position: 'relative' }}>
+          <div className="flex items-center gap-1.5 shrink-0 relative">
             <Tooltip>
               <TooltipTrigger asChild>
                 <button
                   type="button"
-                  className={`rail-champ-btn ${isLiveChampSync ? 'is-live' : ''}`}
                   onClick={() => {
                     setChampSearch('');
                     setQuickChampPickerOpen(!showActiveChampChip);
                     setQuickBuildOpen(true);
                   }}
                   aria-label="Szybki podgląd builda i wybór bohatera"
+                  className={cn(
+                    'inline-flex items-center gap-1.5 h-[26px] px-2.5 rounded-full border border-solid text-[11.5px] font-bold cursor-pointer transition-colors',
+                    isLiveChampSync
+                      ? 'border-[#34d399]/45 bg-[#10b981]/15 text-[#a7f3d0]'
+                      : 'border-[var(--ch-border-mid)] bg-[var(--ch-surface)] text-[var(--ch-fg)] hover:border-[var(--ch-border-strong)] hover:bg-[var(--ch-elevated)]'
+                  )}
                 >
                   {showActiveChampChip ? (
                     <>
-                      <img src={champion.icon} alt={champion.name} />
+                      <img
+                        src={champion.icon}
+                        alt={champion.name}
+                        className="w-[17px] h-[17px] rounded-full object-cover shrink-0"
+                      />
                       <span>{champion.name}</span>
-                      {isLiveChampSync && <span className="rail-champ-live">LIVE</span>}
+                      {isLiveChampSync && (
+                        <span className="rounded-[4px] bg-[#10b981]/25 px-1 text-[9px] font-black text-[#6ee7b7]">
+                          LIVE
+                        </span>
+                      )}
                       <ChevronDown size={12} />
                     </>
                   ) : (
                     <>
-                      <Search size={12} />
+                      <Search size={12} className="text-[var(--ch-muted)]" />
                       <span>Build postaci</span>
                     </>
                   )}
@@ -3411,12 +3537,17 @@ export default function App() {
                   <PopoverTrigger asChild>
                     <button
                       type="button"
-                      className={`v63-bell-btn ${bellOpen ? 'active' : ''}`}
                       aria-label="Powiadomienia"
+                      className={cn(
+                        'relative w-[26px] h-[26px] rounded-[7px] border border-solid flex items-center justify-center p-0 cursor-pointer transition-colors',
+                        bellOpen
+                          ? 'border-[var(--ch-accent)] bg-[var(--ch-accent-soft)] text-[var(--ch-accent)]'
+                          : 'border-[var(--ch-border)] bg-transparent text-[var(--ch-secondary)] hover:bg-white/[0.08] hover:text-[var(--ch-fg)]'
+                      )}
                     >
                       <Bell size={13} />
                       {(unreadBellCount + (availableUpdateVersion ? 1 : 0)) > 0 && (
-                        <span className="v63-bell-badge">
+                        <span className="absolute -top-1 -right-1 min-w-[14px] h-[14px] px-1 rounded-full bg-[var(--ch-accent)] text-[var(--ch-accent-fg)] text-[9px] font-black flex items-center justify-center leading-none">
                           {unreadBellCount + (availableUpdateVersion ? 1 : 0)}
                         </span>
                       )}
@@ -3544,26 +3675,27 @@ export default function App() {
             </Popover>
 
             {rustBridge.isDesktop && (settings.developerMode || overlayStatus.previewMode) && (
-              <button
-                type="button"
-                className={`rail-hud-btn ${overlayStatus.previewMode ? 'preview-on' : ''}`}
+              <Button
+                variant={overlayStatus.previewMode ? 'primary' : 'secondary'}
+                size="sm"
+                className="h-[26px] px-2.5 text-[11px]"
                 onClick={() => rustBridge.setPreviewMode(!overlayStatus.previewMode)}
                 title="Podgląd i kalibracja nakładki HUD na ekranie"
               >
                 {overlayStatus.previewMode ? '■ Zamknij HUD' : '▶ Podgląd HUD'}
-              </button>
+              </Button>
             )}
 
-            <span className="ch-vsep" aria-hidden="true" />
+            <span className="w-[1px] h-4 bg-white/[0.1] mx-0.5" aria-hidden="true" />
 
-            <div className="win-ctrl-strip">
+            <div className="flex items-center gap-0.5">
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
                     type="button"
-                    className="win-ctrl-btn"
                     onClick={() => rustBridge.windowMinimize()}
                     aria-label="Minimalizuj"
+                    className="w-[28px] h-[26px] rounded-[6px] border-0 bg-transparent text-[var(--ch-secondary)] hover:bg-white/[0.08] hover:text-[var(--ch-fg)] flex items-center justify-center p-0 cursor-pointer transition-colors"
                   >
                     <Minus size={13} />
                   </button>
@@ -3574,7 +3706,6 @@ export default function App() {
                 <TooltipTrigger asChild>
                   <button
                     type="button"
-                    className="win-ctrl-btn"
                     onClick={() => {
                       const nextSize = settings.windowSize === '1152x648' ? '1280x720' : '1152x648';
                       const [w, h] = nextSize === '1152x648' ? [1152, 648] : [1280, 720];
@@ -3582,6 +3713,7 @@ export default function App() {
                       rustBridge.windowSetSize(w, h);
                     }}
                     aria-label="Przełącz rozmiar okna"
+                    className="w-[28px] h-[26px] rounded-[6px] border-0 bg-transparent text-[var(--ch-secondary)] hover:bg-white/[0.08] hover:text-[var(--ch-fg)] flex items-center justify-center p-0 cursor-pointer transition-colors"
                   >
                     <Square size={11} />
                   </button>
@@ -3594,9 +3726,9 @@ export default function App() {
                 <TooltipTrigger asChild>
                   <button
                     type="button"
-                    className="win-ctrl-btn close"
                     onClick={() => rustBridge.windowClose()}
                     aria-label="Zamknij ChaosHub"
+                    className="w-[28px] h-[26px] rounded-[6px] border-0 bg-transparent text-[var(--ch-secondary)] hover:bg-[#ef4444]/85 hover:text-white flex items-center justify-center p-0 cursor-pointer transition-colors"
                   >
                     <X size={13} />
                   </button>
@@ -3608,102 +3740,123 @@ export default function App() {
         </header>
 
         {showSubnavRibbon && (
-        <nav className="ch-subnav-ribbon" aria-label="Widok strony">
-          <div className="ch-underline-tabs">
-            {activeTab === 'baza' &&
-              [
-                ['champions', 'Postacie'],
-                ['cards', 'Karty'],
-                ['items', 'Przedmioty']
-              ].map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={`ch-underline-tab ${bazaSubView === id ? 'active' : ''}`}
-                  onClick={() => setBazaSubView(id)}
-                >
-                  {label}
-                </button>
-              ))}
-
-            {activeTab === 'settings' &&
-              [
-                ['general', `Ustawienia (v${APP_VERSION})`],
-                ['autopick', `Auto-Pick (${(settings.favoriteChampionKeys || []).length})`]
-              ].map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={`ch-underline-tab ${settingsSubView === id ? 'active' : ''}`}
-                  onClick={() => setSettingsSubView(id)}
-                >
-                  {label}
-                </button>
-              ))}
-          </div>
-
-          {activeTab !== 'baza' && (leagueStatus.phase === 'in_game' || pickedAugmentIds.length > 0) && (
-            <div className="ch-run-tools">
-              {(pickedAugObjects.length >= 5 ? [0, 1, 2, 3, 4] : [0, 1, 2, 3]).map((slotIdx) => {
-                const p = pickedAugObjects[slotIdx];
-                const fullName = p ? p.namePl || p.name : '';
-                return (
-                  <div
-                    key={slotIdx}
-                    className={`run-slot ${p ? 'filled' : ''}`}
-                    onClick={() => p && togglePickAugment(p.id)}
-                    title={
-                      p
-                        ? `${fullName} (kliknij, aby usunąć)`
-                        : `Karta #${slotIdx + 1} — zapisuje się automatycznie po kliknięciu w grze`
-                    }
-                  >
-                    {p ? (
-                      <>
-                        {p.icon && <img src={p.icon} alt={fullName} />}
-                        <span className="run-slot-name" title={fullName}>
-                          {fullName}
-                        </span>
-                        <X size={10} style={{ flexShrink: 0 }} />
-                      </>
-                    ) : (
-                      <span>#{slotIdx + 1}</span>
+          <nav
+            aria-label="Widok strony"
+            className="h-[38px] px-4 flex items-center justify-between gap-3 border-0 border-t border-solid border-white/[0.05] box-border"
+          >
+            <div className="flex items-center gap-4 h-full">
+              {activeTab === 'baza' &&
+                [
+                  ['champions', 'Postacie'],
+                  ['cards', 'Karty'],
+                  ['items', 'Przedmioty']
+                ].map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setBazaSubView(id)}
+                    className={cn(
+                      'relative h-full px-1 border-0 border-b-2 border-solid bg-transparent text-[12.5px] cursor-pointer transition-colors flex items-center',
+                      bazaSubView === id
+                        ? 'border-[var(--ch-accent)] text-[var(--ch-fg)] font-extrabold'
+                        : 'border-transparent text-[var(--ch-secondary)] font-semibold hover:text-[var(--ch-fg)]'
                     )}
-                  </div>
-                );
-              })}
-              {rustBridge.isDesktop && (
-                <button
-                  type="button"
-                  className={`btn btn-xs ${hoverSync.active ? 'btn-cyan' : ''}`}
-                  onClick={() => {
-                    playSoftTap(settings.soundEffects, settings.soundVolume);
-                    rustBridge.setHoverSyncMode(!hoverSync.active, 15);
-                  }}
-                  title="Wczytaj posiadane karty z połowy meczu — najedź myszką na swoje ikonki w LoL-u (Alt+A)"
-                >
-                  <Target size={11} />
-                  <span>{hoverSync.active ? `Najedź (${hoverSync.remainingSec}s)` : 'Wczytaj (Alt+A)'}</span>
-                </button>
-              )}
-              {pickedAugmentIds.length > 0 && (
-                <button
-                  type="button"
-                  className="icon-btn-sm"
-                  onClick={() => setPickedAugmentIds([])}
-                  title="Wyczyść karty z tego meczu"
-                >
-                  <RotateCcw size={12} />
-                </button>
-              )}
+                  >
+                    {label}
+                  </button>
+                ))}
+
+              {activeTab === 'settings' &&
+                [
+                  ['general', `Ustawienia (v${APP_VERSION})`],
+                  ['autopick', `Auto-Pick (${(settings.favoriteChampionKeys || []).length})`]
+                ].map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setSettingsSubView(id)}
+                    className={cn(
+                      'relative h-full px-1 border-0 border-b-2 border-solid bg-transparent text-[12.5px] cursor-pointer transition-colors flex items-center',
+                      settingsSubView === id
+                        ? 'border-[var(--ch-accent)] text-[var(--ch-fg)] font-extrabold'
+                        : 'border-transparent text-[var(--ch-secondary)] font-semibold hover:text-[var(--ch-fg)]'
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
             </div>
-          )}
-        </nav>
+
+            {activeTab !== 'baza' && (leagueStatus.phase === 'in_game' || pickedAugmentIds.length > 0) && (
+              <div className="flex items-center gap-1.5">
+                {(pickedAugObjects.length >= 5 ? [0, 1, 2, 3, 4] : [0, 1, 2, 3]).map((slotIdx) => {
+                  const p = pickedAugObjects[slotIdx];
+                  const fullName = p ? p.namePl || p.name : '';
+                  return (
+                    <button
+                      key={slotIdx}
+                      type="button"
+                      onClick={() => p && togglePickAugment(p.id)}
+                      title={
+                        p
+                          ? `${fullName} (kliknij, aby usunąć)`
+                          : `Karta #${slotIdx + 1} — zapisuje się automatycznie po kliknięciu w grze`
+                      }
+                      className={cn(
+                        'inline-flex items-center gap-1 h-[24px] px-2 rounded-[7px] border border-solid text-[11px] font-semibold cursor-pointer transition-colors max-w-[130px]',
+                        p
+                          ? 'border-[var(--ch-accent-border)] bg-[var(--ch-accent-soft)] text-[var(--ch-fg)]'
+                          : 'border-dashed border-[var(--ch-border-mid)] bg-transparent text-[var(--ch-muted)]'
+                      )}
+                    >
+                      {p ? (
+                        <>
+                          {p.icon && (
+                            <img src={p.icon} alt={fullName} className="w-4 h-4 rounded-[4px] object-cover shrink-0" />
+                          )}
+                          <span className="truncate">{fullName}</span>
+                          <X size={10} className="shrink-0 opacity-70" />
+                        </>
+                      ) : (
+                        <span>#{slotIdx + 1}</span>
+                      )}
+                    </button>
+                  );
+                })}
+                {rustBridge.isDesktop && (
+                  <Button
+                    variant={hoverSync.active ? 'primary' : 'secondary'}
+                    size="sm"
+                    className="h-[24px] px-2 text-[11px]"
+                    onClick={() => {
+                      playSoftTap(settings.soundEffects, settings.soundVolume);
+                      rustBridge.setHoverSyncMode(!hoverSync.active, 15);
+                    }}
+                    title="Wczytaj posiadane karty z połowy meczu — najedź myszką na swoje ikonki w LoL-u (Alt+A)"
+                  >
+                    <Target size={11} />
+                    <span>{hoverSync.active ? `Najedź (${hoverSync.remainingSec}s)` : 'Wczytaj (Alt+A)'}</span>
+                  </Button>
+                )}
+                {pickedAugmentIds.length > 0 && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="w-[24px] h-[24px]"
+                    onClick={() => setPickedAugmentIds([])}
+                    title="Wyczyść karty z tego meczu"
+                  >
+                    <RotateCcw size={12} />
+                  </Button>
+                )}
+              </div>
+            )}
+          </nav>
         )}
       </div>
 
-      {/* 3. WORKSPACE WITH SUBTLE CINEMATIC AMBIENT SPLASH BACKDROP */}
-      <main className="main-scroll">
+      {/* 3. WORKSPACE */}
+      <main className="main-scroll ch-main-scroll col-start-2 row-start-2 relative min-h-0 overflow-y-auto overflow-x-hidden px-5 py-3.5 box-border">
         {champion?.id && (
           <div
             className="ch-ambient-backdrop"
@@ -3713,14 +3866,14 @@ export default function App() {
             }}
           />
         )}
-        <div className="page-wrap">
+        <div className="ch-page-wrap relative z-[1] w-full max-w-[1360px] mx-auto box-border">
           <AppErrorBoundary compact resetKey={activeTab}>
-          <Suspense fallback={<div style={{ padding: 24, color: 'var(--text-3)', fontSize: 13 }}>Wczytywanie...</div>}>
+          <Suspense fallback={<div className="p-6 text-[var(--ch-muted)] text-[13px]">Wczytywanie...</div>}>
             {activeTab === 'patch' && (
               <PatchNotesView clientPatch={leagueStatus.clientPatch} />
             )}
 
-            {/* TAB 1: GRA — 100% CONTEXTUAL BY LOL PHASE (NO 4 MANUAL SUBTABS!) */}
+            {/* TAB 1: GRA */}
             <div className={activeTab === 'gra' ? 'keep-pane-active' : 'keep-pane-hidden'}>
               <GameTab
                 champion={champion}
@@ -3775,7 +3928,7 @@ export default function App() {
               />
             </div>
 
-            {/* TAB 2: BAZA (UNIFIED: POSTACIE | KARTY | PRZEDMIOTY) */}
+            {/* TAB 2: BAZA */}
             {visitedTabs.baza && (
               <div className={activeTab === 'baza' ? 'keep-pane-active-flex' : 'keep-pane-hidden'}>
                 {bazaSubView === 'champions' && (
@@ -3793,7 +3946,11 @@ export default function App() {
 
                 {bazaSubView === 'cards' && (
                   <>
-                    <div className="v42-baza-seg" role="tablist" aria-label="Widok kart">
+                    <div
+                      role="tablist"
+                      aria-label="Widok kart"
+                      className="inline-flex items-center gap-1 self-center rounded-[10px] border border-solid border-[var(--ch-border)] bg-[var(--ch-card)] p-1"
+                    >
                       {[
                         ['tierlist', 'Tier Lista'],
                         ['combos', 'Kombosy'],
@@ -3804,8 +3961,13 @@ export default function App() {
                           type="button"
                           role="tab"
                           aria-selected={cardsSubView === id}
-                          className={`v42-baza-seg-btn ${cardsSubView === id ? 'active' : ''}`}
                           onClick={() => setCardsSubView(id)}
+                          className={cn(
+                            'h-[28px] px-3.5 rounded-[7px] border-0 text-[12px] font-bold cursor-pointer transition-colors whitespace-nowrap',
+                            cardsSubView === id
+                              ? 'bg-[var(--ch-accent)] text-[var(--ch-accent-fg)]'
+                              : 'bg-transparent text-[var(--ch-secondary)] hover:text-[var(--ch-fg)]'
+                          )}
                         >
                           {label}
                         </button>
@@ -3838,10 +4000,10 @@ export default function App() {
                     )}
 
                     {cardsSubView === 'catalog' && (
-                      <div className="v43-catalog-shell">
-                        <div className="v31-toolbar v43-catalog-toolbar">
-                          <div className="v31-search" style={{ flex: 1, maxWidth: 280 }}>
-                            <Search size={14} className="v31-search-ico" />
+                      <div className="flex flex-col gap-3 pb-4">
+                        <Card className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 flex-wrap">
+                          <div className="flex items-center gap-2 flex-1 min-w-[200px] max-w-[280px] h-[32px] rounded-ch-ctrl border border-solid border-[var(--ch-border-mid)] bg-[var(--ch-canvas)] px-2.5 focus-within:border-[var(--ch-accent)]">
+                            <Search size={13} className="text-[var(--ch-muted)] shrink-0" />
                             <input
                               placeholder="Szukaj karty..."
                               value={augSearch}
@@ -3849,9 +4011,11 @@ export default function App() {
                                 setAugSearch(e.target.value);
                                 setAugVisibleLimit(36);
                               }}
+                              className="flex-1 min-w-0 border-0 bg-transparent text-[12px] text-[var(--ch-fg)] placeholder:text-[var(--ch-muted)] outline-none"
                             />
                           </div>
-                          <div className="v43-rarity-chips">
+
+                          <div className="flex items-center gap-1.5 flex-wrap">
                             {[
                               ['ALL', 'Wszystkie'],
                               ['Prismatic', 'Prismatic'],
@@ -3861,34 +4025,48 @@ export default function App() {
                               <button
                                 key={r}
                                 type="button"
-                                data-rarity={r !== 'ALL' ? r : undefined}
-                                className={`v43-rarity-chip ${augRarity === r ? 'active' : ''}`}
                                 onClick={() => {
                                   setAugRarity(r);
                                   setAugVisibleLimit(36);
                                 }}
+                                className={cn(
+                                  'h-[28px] px-2.5 rounded-[8px] border border-solid text-[11.5px] font-bold cursor-pointer transition-colors',
+                                  augRarity === r
+                                    ? 'border-[var(--ch-accent)] bg-[var(--ch-accent)] text-[var(--ch-accent-fg)]'
+                                    : 'border-[var(--ch-border-mid)] bg-[var(--ch-elevated)] text-[var(--ch-secondary)] hover:text-[var(--ch-fg)]'
+                                )}
                               >
                                 {lbl}
                               </button>
                             ))}
                             <button
                               type="button"
-                              className={`v43-rarity-chip ${augFilter === 'MUST' ? 'active' : ''}`}
                               onClick={() => setAugFilter(augFilter === 'MUST' ? 'ALL' : 'MUST')}
+                              className={cn(
+                                'inline-flex items-center gap-1 h-[28px] px-2.5 rounded-[8px] border border-solid text-[11.5px] font-bold cursor-pointer transition-colors',
+                                augFilter === 'MUST'
+                                  ? 'border-[#fbbf24] bg-[#f59e0b]/20 text-[#fde68a]'
+                                  : 'border-[var(--ch-border-mid)] bg-[var(--ch-elevated)] text-[var(--ch-secondary)] hover:text-[var(--ch-fg)]'
+                              )}
                             >
                               <Sparkles size={11} /> S+ ({mustHaveAugObjects.length})
                             </button>
                             <button
                               type="button"
-                              className={`v43-rarity-chip ${augFilter === 'FAV' ? 'active' : ''}`}
                               onClick={() => setAugFilter(augFilter === 'FAV' ? 'ALL' : 'FAV')}
+                              className={cn(
+                                'inline-flex items-center gap-1 h-[28px] px-2.5 rounded-[8px] border border-solid text-[11.5px] font-bold cursor-pointer transition-colors',
+                                augFilter === 'FAV'
+                                  ? 'border-[#fbbf24] bg-[#f59e0b]/20 text-[#fde68a]'
+                                  : 'border-[var(--ch-border-mid)] bg-[var(--ch-elevated)] text-[var(--ch-secondary)] hover:text-[var(--ch-fg)]'
+                              )}
                             >
                               ★ ({favoriteAugObjects.length})
                             </button>
                           </div>
-                        </div>
+                        </Card>
 
-                        <div className="aug-grid v43-aug-grid">
+                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
                           {filteredAugments.slice(0, augVisibleLimit).map((a) => (
                             <AugmentCard
                               key={a.id}
@@ -3902,13 +4080,13 @@ export default function App() {
                         </div>
 
                         {filteredAugments.length > augVisibleLimit && (
-                          <div style={{ display: 'flex', justifyContent: 'center', marginTop: 14 }}>
-                            <button
-                              className="btn btn-cyan"
+                          <div className="flex justify-center mt-2">
+                            <Button
+                              variant="primary"
                               onClick={() => setAugVisibleLimit((prev) => prev + 60)}
                             >
                               Pokaż więcej ({filteredAugments.length - augVisibleLimit})
-                            </button>
+                            </Button>
                           </div>
                         )}
                       </div>
@@ -3932,7 +4110,7 @@ export default function App() {
               </div>
             )}
 
-            {/* TAB 4: PROFIL (KEEP-MOUNTED + CONTENT-VISIBILITY -> ZERO OFFLINE FLASH!) */}
+            {/* TAB 4: PROFIL */}
             {visitedTabs.profile && (
               <div className={activeTab === 'profile' ? 'keep-pane-active' : 'keep-pane-hidden'}>
                 <ProfileAndRunesTab
@@ -3948,7 +4126,7 @@ export default function App() {
               </div>
             )}
 
-            {/* TAB 5: OPCJE (KEEP-MOUNTED + CONTENT-VISIBILITY) */}
+            {/* TAB 5: OPCJE */}
             {visitedTabs.settings && (
               <div className={activeTab === 'settings' ? 'keep-pane-active' : 'keep-pane-hidden'}>
                 {settingsSubView === 'general' && (
@@ -4002,106 +4180,119 @@ export default function App() {
         </div>
       </main>
 
-      {/* DISCORD RAIL POPOVER (ABOVE EYE ICON, CLICK-OUTSIDE TO CLOSE) */}
+      {/* DISCORD RAIL POPOVER */}
       {discordPopoverOpen &&
         createPortal(
           <>
             <div
-              style={{ position: 'fixed', inset: 0, zIndex: 9690 }}
+              className="fixed inset-0 z-[9690]"
               onClick={() => setDiscordPopoverOpen(false)}
             />
             <div
-              className="v31-popover"
-              style={{ zIndex: 9700 }}
+              className="fixed bottom-4 left-[82px] z-[9700] w-[290px] rounded-[14px] border border-solid border-[var(--ch-border-strong)] bg-[var(--ch-surface)] p-3.5 text-[var(--ch-fg)] shadow-ch-popover flex flex-col gap-3 box-border"
               onClick={(e) => e.stopPropagation()}
             >
-            <div className="v31-row-between">
-              <div className="v31-row" style={{ gap: 8 }}>
-                <span style={{ color: 'var(--text-1)', display: 'inline-flex' }}>
-                  <DiscordMarkSvg size={17} />
-                </span>
-                <span style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--text-1)' }}>Discord</span>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-[var(--ch-fg)] inline-flex">
+                    <DiscordMarkSvg size={17} />
+                  </span>
+                  <span className="text-[13.5px] font-extrabold text-[var(--ch-fg)]">Discord</span>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="w-6 h-6"
+                  onClick={() => setDiscordPopoverOpen(false)}
+                  aria-label="Zamknij"
+                >
+                  <X size={12} />
+                </Button>
               </div>
-              <button
-                type="button"
-                className="v31-cs-swap-btn"
-                style={{ width: 24, height: 24 }}
-                onClick={() => setDiscordPopoverOpen(false)}
-                aria-label="Zamknij"
-              >
-                <X size={12} />
-              </button>
-            </div>
 
-            {settings.discordUser ? (
-              <div className="v31-popover-user">
-                <img
-                  src={settings.discordUser.avatarUrl}
-                  alt=""
-                  style={{ width: 34, height: 34, borderRadius: 9, objectFit: 'cover' }}
-                />
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {settings.discordUser.globalName || settings.discordUser.username}
+              {settings.discordUser ? (
+                <div className="flex items-center gap-2.5 rounded-[10px] border border-solid border-[var(--ch-border)] bg-[var(--ch-canvas)] p-2">
+                  <img
+                    src={settings.discordUser.avatarUrl}
+                    alt=""
+                    className="w-[34px] h-[34px] rounded-[9px] object-cover shrink-0"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[12.5px] font-bold text-[var(--ch-fg)] truncate">
+                      {settings.discordUser.globalName || settings.discordUser.username}
+                    </div>
+                    <div className="text-[11px] text-[var(--ch-muted)] truncate">
+                      @{settings.discordUser.username}
+                    </div>
                   </div>
-                  <div className="v31-muted" style={{ fontSize: 11 }}>
-                    @{settings.discordUser.username}
+                  <Button
+                    variant="danger"
+                    size="icon"
+                    className="w-[26px] h-[26px] shrink-0"
+                    onClick={handleDiscordLogout}
+                    title="Wyloguj"
+                  >
+                    <LogOut size={12} />
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  variant="primary"
+                  className="w-full bg-[#5865f2] text-white hover:bg-[#4752c4]"
+                  disabled={discordLoggingIn}
+                  onClick={handleDiscordLogin}
+                >
+                  <LogIn size={13} />
+                  {discordLoggingIn ? 'Otwieranie przeglądarki...' : 'Zaloguj przez Discord'}
+                </Button>
+              )}
+
+              <div className="flex items-center justify-between gap-2 pt-2 border-0 border-t border-solid border-[var(--ch-border)]">
+                <div>
+                  <div className="text-[12.5px] font-semibold text-[var(--ch-fg)]">Status w trakcie gry</div>
+                  <div className="text-[11px] text-[var(--ch-muted)]">
+                    Pokazuje ARAM: Mayhem, postać i KDA
                   </div>
                 </div>
                 <button
                   type="button"
-                  className="v31-cs-swap-btn danger"
-                  style={{ width: 26, height: 26 }}
-                  onClick={handleDiscordLogout}
-                  title="Wyloguj"
+                  role="switch"
+                  aria-checked={Boolean(settings.discordRpcEnabled)}
+                  onClick={() => {
+                    const nextOn = !settings.discordRpcEnabled;
+                    updateSettings({ ...settings, discordRpcEnabled: nextOn });
+                    if (rustBridge.isDesktop) {
+                      rustBridge.setDiscordRpcConfig(
+                        nextOn,
+                        settings.discordAppId || '1586616994428493898',
+                        settings.discordShowKda !== false,
+                        settings.discordShowChampion !== false
+                      );
+                    }
+                  }}
+                  className={cn(
+                    'relative inline-flex items-center w-[42px] h-[24px] rounded-full border border-solid p-0 cursor-pointer transition-colors shrink-0 box-border',
+                    settings.discordRpcEnabled
+                      ? 'border-[var(--ch-accent)] bg-[var(--ch-accent)]'
+                      : 'border-[var(--ch-border-strong)] bg-white/[0.12]'
+                  )}
                 >
-                  <LogOut size={12} />
+                  <span
+                    className={cn(
+                      'block w-[16px] h-[16px] rounded-full shadow-[0_1px_4px_rgba(0,0,0,0.45)] transition-transform duration-150',
+                      settings.discordRpcEnabled
+                        ? 'translate-x-[21px] bg-[var(--ch-accent-fg)]'
+                        : 'translate-x-[3px] bg-white/90'
+                    )}
+                  />
                 </button>
               </div>
-            ) : (
-              <button
-                type="button"
-                className="v31-dc-btn"
-                disabled={discordLoggingIn}
-                onClick={handleDiscordLogin}
-              >
-                <LogIn size={13} />
-                {discordLoggingIn ? 'Otwieranie przeglądarki...' : 'Zaloguj przez Discord'}
-              </button>
-            )}
-
-            <div className="v31-row-between" style={{ paddingTop: 4, borderTop: '1px solid var(--border-1)' }}>
-              <div>
-                <div style={{ fontSize: 12.5, fontWeight: 650, color: 'var(--text-1)' }}>Status w trakcie gry</div>
-                <div className="v31-muted" style={{ fontSize: 11 }}>
-                  Pokazuje ARAM: Mayhem, postać i KDA
-                </div>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={Boolean(settings.discordRpcEnabled)}
-                className={`v31-switch ${settings.discordRpcEnabled ? 'on' : ''}`}
-                onClick={() => {
-                  const nextOn = !settings.discordRpcEnabled;
-                  updateSettings({ ...settings, discordRpcEnabled: nextOn });
-                  if (rustBridge.isDesktop) {
-                    rustBridge.setDiscordRpcConfig(
-                      nextOn,
-                      settings.discordAppId || '1586616994428493898',
-                      settings.discordShowKda !== false,
-                      settings.discordShowChampion !== false
-                    );
-                  }
-                }}
-              />
             </div>
-          </div>
           </>,
           document.body
         )}
 
-      {/* 3-STEP QUICK SETTINGS & HUD CALIBRATION WIZARD (OPENS AFTER BOOT SPLASH ON FIRST RUN) */}
+      {/* 3-STEP QUICK SETTINGS & HUD CALIBRATION WIZARD */}
       {bootSplashDone &&
         (onboardingOpen || (configLoadedFromDisk && settings.onboardingDone === false)) && (
           <OnboardingModal
@@ -4118,7 +4309,7 @@ export default function App() {
           />
         )}
 
-      {/* AUTOMATION RISK CONFIRMATION MODAL ("NA WŁASNĄ ODPOWIEDZIALNOŚĆ") */}
+      {/* AUTOMATION RISK CONFIRMATION MODAL */}
       {riskModal && (
         <RiskConfirmModal
           featureLabel={riskModal.featureLabel}
@@ -4149,7 +4340,7 @@ export default function App() {
         />
       )}
 
-      {/* QUICK BUILD & CHAMPION SELECTOR MODAL (RADIX DIALOG + TAILWIND) */}
+      {/* QUICK BUILD & CHAMPION SELECTOR MODAL */}
       <Dialog
         open={quickBuildOpen}
         onOpenChange={(open) => {
@@ -4161,27 +4352,31 @@ export default function App() {
       >
         <DialogContent
           size="lg"
-          className="w-[min(820px,94vw)] max-h-[88vh]"
+          className="w-[min(820px,94vw)] max-h-[88vh] flex flex-col"
           aria-describedby={undefined}
         >
-          <div className="v31-modal-head">
-            <div className="v31-row" style={{ gap: 10, minWidth: 0 }}>
+          <DialogHeader className="px-4 py-3 shrink-0">
+            <div className="flex items-center gap-2.5 min-w-0">
               <img
                 src={champion.icon}
                 alt={champion.name}
-                style={{ width: 32, height: 32, borderRadius: 8, border: '1px solid var(--border-2)' }}
+                className="w-8 h-8 rounded-[8px] object-cover border border-solid border-[var(--ch-border-mid)] shrink-0"
               />
-              <div style={{ minWidth: 0 }}>
+              <div className="min-w-0">
                 <DialogTitle className="flex items-center gap-2 text-[15px] font-extrabold">
                   <span>{champion.name}</span>
                   <span className="text-[12.5px] font-semibold text-[var(--ch-muted)]">
                     · {selectedBuild.name}
                   </span>
-                  {isLiveChampSync && <span className="rail-champ-live">LIVE</span>}
+                  {isLiveChampSync && (
+                    <Badge variant="success" className="text-[9.5px] px-1.5 py-[1px]">
+                      LIVE
+                    </Badge>
+                  )}
                 </DialogTitle>
               </div>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               <Button
                 variant={quickChampPickerOpen ? 'primary' : 'secondary'}
                 size="sm"
@@ -4205,224 +4400,300 @@ export default function App() {
                 <X size={13} /> Zamknij
               </Button>
             </div>
-          </div>
+          </DialogHeader>
 
-          <div className="v31-modal-body">
-              {quickChampPickerOpen ? (
-                <>
-                  <div className="v31-search">
-                    <Search size={14} className="v31-search-ico" />
-                    <input
-                      autoFocus
-                      placeholder="Szukaj bohatera..."
-                      value={champSearch}
-                      onChange={(e) => setChampSearch(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && filteredChampions.length > 0) {
-                          handleSelectChampion(filteredChampions[0].id);
-                        }
-                      }}
+          <div className="p-4 overflow-y-auto flex-1 min-h-0 flex flex-col gap-3">
+            {quickChampPickerOpen ? (
+              <>
+                <div className="flex items-center gap-2 h-[36px] rounded-ch-ctrl border border-solid border-[var(--ch-border-mid)] bg-[var(--ch-canvas)] px-3 focus-within:border-[var(--ch-accent)] shrink-0">
+                  <Search size={14} className="text-[var(--ch-muted)] shrink-0" />
+                  <input
+                    autoFocus
+                    placeholder="Szukaj bohatera..."
+                    value={champSearch}
+                    onChange={(e) => setChampSearch(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && filteredChampions.length > 0) {
+                        handleSelectChampion(filteredChampions[0].id);
+                      }
+                    }}
+                    className="flex-1 min-w-0 border-0 bg-transparent text-[13px] text-[var(--ch-fg)] placeholder:text-[var(--ch-muted)] outline-none"
+                  />
+                </div>
+                <div className="grid grid-cols-5 sm:grid-cols-7 md:grid-cols-9 gap-1.5">
+                  {filteredChampions.map((c) => (
+                    <ChampionTile
+                      key={c.id}
+                      champ={c}
+                      selected={c.id === champion.id}
+                      favCount={(favoritesByChamp[c.id] || []).length}
+                      onSelect={handleSelectChampion}
                     />
-                  </div>
-                  <div className="champ-modal-grid">
-                    {filteredChampions.map((c) => (
-                      <ChampionTile
-                        key={c.id}
-                        champ={c}
-                        selected={c.id === champion.id}
-                        favCount={(favoritesByChamp[c.id] || []).length}
-                        onSelect={handleSelectChampion}
+                  ))}
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-col gap-3">
+                {/* COMPACT HERO BANNER */}
+                <div className="relative rounded-[14px] border border-solid border-[var(--ch-border-mid)] overflow-hidden min-h-[104px] flex items-center px-4 py-3 bg-[var(--ch-canvas)]">
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-cover bg-[center_20%] opacity-40"
+                    style={{
+                      backgroundImage: `url(https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${champion.id}_0.jpg)`
+                    }}
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0"
+                    style={{
+                      background:
+                        'linear-gradient(95deg, rgba(10,12,16,0.92) 0%, rgba(10,12,16,0.68) 60%, rgba(10,12,16,0.88) 100%)'
+                    }}
+                  />
+                  <div className="relative z-10 w-full flex items-center justify-between gap-3 flex-wrap">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <img
+                        src={champion.icon}
+                        alt={champion.name}
+                        className="w-[54px] h-[54px] rounded-[12px] object-cover border-2 border-solid border-[var(--ch-border-strong)] shrink-0"
                       />
-                    ))}
-                  </div>
-                </>
-              ) : (
-                <div className="quick-build-body">
-                  {/* COMPACT HERO BANNER (NO LOSUJ POSTAC, NO 0% WR UNDER 5 GAMES) */}
-                  <div className="champ-hero-banner compact-hero cs-hero-110">
-                    <div
-                      className="champ-hero-bg"
-                      style={{
-                        backgroundImage: `url(https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${champion.id}_0.jpg)`
-                      }}
-                    />
-                    <div className="champ-hero-scrim" />
-                    <div className="champ-hero-content">
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-                        <img src={champion.icon} alt={champion.name} className="champ-hero-avatar" />
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                            <span className="champ-hero-name">{champion.name}</span>
-                            {champion.aramkit && (
-                              <span className="ak-tier-pill">Tier {champion.aramkit.tier}</span>
-                            )}
-                            {aramModPills.slice(0, 2).map((m, idx) => (
-                              <span key={idx} className={`mod-chip ${m.pos ? 'pos' : 'neg'}`}>
-                                {m.label}
-                              </span>
-                            ))}
-                          </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
-                            {learnedBuildInfo && (
-                              <span className="learned-pill">
-                                <Brain size={12} />{' '}
-                                {learnedBuildInfo.champGames >= 5 && learnedBuildInfo.champWinrate != null
-                                  ? `${learnedBuildInfo.champWinrate}% WR (${learnedBuildInfo.champWins}W/${learnedBuildInfo.champGames}G)`
-                                  : `${learnedBuildInfo.champGames}G`}
-                                {' · '}KDA {learnedBuildInfo.champAvgKda}
-                              </span>
-                            )}
-                            {itemSetStatus?.ok && (
-                              <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--mint)' }}>
-                                ✓ Zestawy LoL
-                              </span>
-                            )}
-                          </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[18px] font-black text-white leading-tight">
+                            {champion.name}
+                          </span>
+                          {champion.aramkit && (
+                            <Badge variant="accent" className="text-[10.5px]">
+                              Tier {champion.aramkit.tier}
+                            </Badge>
+                          )}
+                          {aramModPills.slice(0, 2).map((m, idx) => (
+                            <Badge
+                              key={idx}
+                              variant={m.pos ? 'success' : 'danger'}
+                              className="text-[10px]"
+                            >
+                              {m.label}
+                            </Badge>
+                          ))}
+                        </div>
+                        <div className="flex items-center gap-2 mt-1 flex-wrap text-[11.5px]">
+                          {learnedBuildInfo && (
+                            <Badge variant="default" className="bg-black/50 text-white/90 text-[10.5px]">
+                              <Brain size={11} />{' '}
+                              {learnedBuildInfo.champGames >= 5 && learnedBuildInfo.champWinrate != null
+                                ? `${learnedBuildInfo.champWinrate}% WR (${learnedBuildInfo.champWins}W/${learnedBuildInfo.champGames}G)`
+                                : `${learnedBuildInfo.champGames}G`}
+                              {' · '}KDA {learnedBuildInfo.champAvgKda}
+                            </Badge>
+                          )}
+                          {itemSetStatus?.ok && (
+                            <span className="text-[12px] font-semibold text-[#6ee7b7]">
+                              ✓ Zestawy LoL
+                            </span>
+                          )}
                         </div>
                       </div>
+                    </div>
 
-                      <div className="v31-row" style={{ gap: 6, flexShrink: 0 }}>
-                        <button
-                          type="button"
-                          className="v31-btn primary"
-                          style={{ height: 30 }}
-                          onClick={() => setBuildEditorOpen(true)}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        className="h-[30px]"
+                        onClick={() => setBuildEditorOpen(true)}
+                      >
+                        <Pencil size={12} /> Własny build
+                      </Button>
+                      {otherBuilds.length > 0 && (
+                        <select
+                          value={otherBuilds.some((b) => b.id === selectedBuild.id) ? selectedBuild.id : ''}
+                          onChange={(e) => e.target.value && handleSelectBuild(e.target.value)}
+                          className="h-[30px] rounded-ch-ctrl border border-solid border-[var(--ch-border-mid)] bg-[var(--ch-surface)] px-2.5 text-[11.5px] font-semibold text-[var(--ch-fg)] outline-none cursor-pointer"
                         >
-                          <Pencil size={12} /> Własny build
-                        </button>
-                        {otherBuilds.length > 0 && (
-                          <select
-                            className="clean-select"
-                            value={otherBuilds.some((b) => b.id === selectedBuild.id) ? selectedBuild.id : ''}
-                            onChange={(e) => e.target.value && handleSelectBuild(e.target.value)}
-                          >
-                            <option value="" disabled>
-                              Inny styl...
+                          <option value="" disabled>
+                            Inny styl...
+                          </option>
+                          {otherBuilds.map((b) => (
+                            <option key={b.id} value={b.id}>
+                              {b.name}
                             </option>
-                            {otherBuilds.map((b) => (
-                              <option key={b.id} value={b.id}>
-                                {b.name}
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                      </div>
+                          ))}
+                        </select>
+                      )}
                     </div>
                   </div>
+                </div>
 
-                  {/* BUILD PRESET STRIP (VARIANT B) */}
-                  <div className="v31-qb-presets">
-                    {preferredBuilds.map((b) => {
-                      const active = b.id === selectedBuild.id;
-                      const isLearned = learnedBuildInfo && learnedBuildInfo.build.id === b.id;
+                {/* BUILD PRESET STRIP */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {preferredBuilds.map((b) => {
+                    const active = b.id === selectedBuild.id;
+                    const isLearned = learnedBuildInfo && learnedBuildInfo.build.id === b.id;
+                    return (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => handleSelectBuild(b.id)}
+                        className={cn(
+                          'inline-flex items-center gap-1.5 h-[32px] px-3 rounded-[9px] border border-solid cursor-pointer transition-colors',
+                          active
+                            ? 'border-[var(--ch-accent)] bg-[var(--ch-accent)] text-[var(--ch-accent-fg)]'
+                            : 'border-[var(--ch-border-mid)] bg-[var(--ch-canvas)] text-[var(--ch-secondary)] hover:text-[var(--ch-fg)] hover:border-[var(--ch-border-strong)]'
+                        )}
+                      >
+                        <span className="text-[12.5px] font-bold">
+                          {isLearned ? '★ ' : ''}
+                          {b.name}
+                        </span>
+                        <span className="text-[10.5px] opacity-75">{b.badge || b.damageType}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* ITEMS & SKILL ORDER */}
+                <Card className="p-3.5 flex flex-col gap-3">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    {[
+                      ['Core Build', selectedBuild.core || []],
+                      ['Start i Buty', [...(selectedBuild.starter || []), ...(selectedBuild.boots || [])]],
+                      ['Sytuacyjne', (selectedBuild.situational || []).slice(0, 4)]
+                    ].map(([label, keys]) => {
+                      const resolved = keys.map((k) => getItem(k)).filter(Boolean);
+                      if (resolved.length === 0) return null;
                       return (
-                        <button
-                          key={b.id}
-                          type="button"
-                          className={`v31-qb-preset ${active ? 'active' : ''}`}
-                          onClick={() => handleSelectBuild(b.id)}
-                        >
-                          <span style={{ fontSize: 12.5, fontWeight: 700 }}>
-                            {isLearned ? '★ ' : ''}
-                            {b.name}
-                          </span>
-                          <span style={{ fontSize: 10.5, opacity: 0.72 }}>{b.badge || b.damageType}</span>
-                        </button>
+                        <div key={label} className="flex flex-col gap-1.5">
+                          <div className="text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[var(--ch-muted)]">
+                            {label}
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {resolved.map((it) => {
+                              const iname =
+                                settings.languageMode === 'en_only' ? it.name : it.namePl || it.name;
+                              const isBoot = TIER2_BOOTS_IDS.has(String(it.id));
+                              const isOwned =
+                                ownedItemIdSet.has(String(it.id)) || (isBoot && ownedHasAnyTier2Boots);
+                              return (
+                                <Tooltip key={it.key}>
+                                  <TooltipTrigger asChild>
+                                    <div
+                                      className={cn(
+                                        'inline-flex items-center gap-1.5 rounded-[7px] border border-solid px-1.5 py-1 text-[11px] font-semibold cursor-default',
+                                        isOwned
+                                          ? 'border-[#34d399]/50 bg-[#10b981]/14 text-[var(--ch-fg)]'
+                                          : 'border-[var(--ch-border)] bg-[var(--ch-canvas)] text-[var(--ch-fg)]'
+                                      )}
+                                    >
+                                      <img
+                                        src={it.icon}
+                                        alt={iname}
+                                        className="w-5 h-5 rounded-[4px] object-cover shrink-0"
+                                      />
+                                      <span className="truncate max-w-[140px]">{iname}</span>
+                                      {isOwned && <Check size={11} color="#34d399" className="shrink-0" />}
+                                    </div>
+                                  </TooltipTrigger>
+                                  <ItemTooltipContent item={it} name={iname} tagLabel={label} />
+                                </Tooltip>
+                              );
+                            })}
+                          </div>
+                        </div>
                       );
                     })}
                   </div>
 
-                  {/* ITEMS & SKILL ORDER */}
-                  <div className="v31-card clean-build-box">
-                    <div className="clean-items-grid">
-                      {[
-                        ['Core Build', selectedBuild.core || []],
-                        ['Start i Buty', [...(selectedBuild.starter || []), ...(selectedBuild.boots || [])]],
-                        ['Sytuacyjne', (selectedBuild.situational || []).slice(0, 4)]
-                      ].map(([label, keys]) => {
-                        const resolved = keys.map((k) => getItem(k)).filter(Boolean);
-                        if (resolved.length === 0) return null;
+                  <div className="h-[1px] bg-[var(--ch-border)]" />
+
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[var(--ch-muted)]">
+                        Levelowanie
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {skillRec.priority.map((sk, i) => (
+                          <React.Fragment key={sk}>
+                            <span
+                              className={cn(
+                                'inline-flex items-center justify-center w-[22px] h-[22px] rounded-[6px] border border-solid text-[11px] font-black',
+                                i <= 1
+                                  ? 'border-[var(--ch-accent)] bg-[var(--ch-accent-soft)] text-[var(--ch-accent)]'
+                                  : 'border-[var(--ch-border-mid)] bg-[var(--ch-canvas)] text-[var(--ch-secondary)]'
+                              )}
+                            >
+                              {sk}
+                            </span>
+                            {i < skillRec.priority.length - 1 && (
+                              <span className="text-[var(--ch-muted)] text-[12px]">›</span>
+                            )}
+                          </React.Fragment>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-9 sm:grid-cols-[repeat(18,minmax(0,1fr))] gap-1">
+                      {skillRec.schedule.map((sk, idx) => {
+                        const lv = idx + 1;
+                        const isCur = skillRec.level === lv;
+                        const isDone = skillRec.level > 0 && lv < skillRec.level;
+                        const skColor =
+                          sk === 'Q'
+                            ? 'text-[#60a5fa]'
+                            : sk === 'W'
+                            ? 'text-[#34d399]'
+                            : sk === 'E'
+                            ? 'text-[#fbbf24]'
+                            : 'text-[#c084fc]';
                         return (
-                          <div key={label} className="clean-item-col">
-                            <div className="item-flow-label">{label}</div>
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
-                              {resolved.map((it) => {
-                                const iname =
-                                  settings.languageMode === 'en_only' ? it.name : it.namePl || it.name;
-                                const isBoot = TIER2_BOOTS_IDS.has(String(it.id));
-                                const isOwned =
-                                  ownedItemIdSet.has(String(it.id)) || (isBoot && ownedHasAnyTier2Boots);
-                                return (
-                                  <div
-                                    key={it.key}
-                                    className={`item-chip-compact ${isOwned ? 'owned' : ''}`}
-                                    title={`${iname} (${it.gold}g)`}
-                                  >
-                                    <img src={it.icon} alt={iname} />
-                                    <span>{iname}</span>
-                                    {isOwned && <Check size={11} color="#34d399" />}
-                                  </div>
-                                );
-                              })}
-                            </div>
+                          <div
+                            key={lv}
+                            className={cn(
+                              'flex flex-col items-center justify-center rounded-[6px] border border-solid py-1 text-center tabular-nums',
+                              isCur
+                                ? 'border-[var(--ch-accent)] bg-[var(--ch-accent-soft)]'
+                                : isDone
+                                ? 'border-[var(--ch-border)] bg-[var(--ch-canvas)] opacity-55'
+                                : 'border-[var(--ch-border)] bg-[var(--ch-canvas)]'
+                            )}
+                          >
+                            <span className="text-[9px] font-semibold text-[var(--ch-muted)] leading-none">
+                              {lv}
+                            </span>
+                            <span className={cn('text-[11px] font-black leading-tight mt-0.5', skColor)}>
+                              {sk}
+                            </span>
                           </div>
                         );
                       })}
                     </div>
-
-                    <div className="clean-divider" />
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span className="item-flow-label">Levelowanie</span>
-                        <div className="skill-prio-pills">
-                          {skillRec.priority.map((sk, i) => (
-                            <React.Fragment key={sk}>
-                              <span className={`skill-prio-key ${i <= 1 ? 'top' : ''}`}>{sk}</span>
-                              {i < skillRec.priority.length - 1 && (
-                                <span style={{ color: 'var(--text-3)', fontSize: 12 }}>›</span>
-                              )}
-                            </React.Fragment>
-                          ))}
-                        </div>
-                      </div>
-                      <div className="skill-grid-18">
-                        {skillRec.schedule.map((sk, idx) => {
-                          const lv = idx + 1;
-                          return (
-                            <div
-                              key={lv}
-                              className={`skill-grid-col ${skillRec.level === lv ? 'current' : ''} ${skillRec.level > 0 && lv < skillRec.level ? 'done' : ''}`}
-                            >
-                              <span className="skill-grid-lv">{lv}</span>
-                              <span className={`skill-grid-key key-${sk}`}>{sk}</span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
                   </div>
+                </Card>
 
-                  {/* PASSIVE ONLY (NO NOTATKA, NO PRISMATIC/GOLD/SILVER BLOCK) */}
-                  {champPassive && champPassive.name && (
-                    <div className="v31-card">
-                      <div className="champ-passive-box">
-                        {champPassive.icon && (
-                          <img src={champPassive.icon} alt={champPassive.name} className="champ-passive-ico" />
-                        )}
-                        <div style={{ minWidth: 0, flex: 1 }}>
-                          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-1)' }}>
-                            Pasywka: {champPassive.name}
-                          </div>
-                          <div style={{ fontSize: 12, color: 'var(--text-2)', lineHeight: 1.48, marginTop: 2 }}>
-                            {champPassive.description}
-                          </div>
-                        </div>
+                {/* PASSIVE */}
+                {champPassive && champPassive.name && (
+                  <Card className="p-3 flex items-start gap-3">
+                    {champPassive.icon && (
+                      <img
+                        src={champPassive.icon}
+                        alt={champPassive.name}
+                        className="w-10 h-10 rounded-[9px] object-cover border border-solid border-[var(--ch-border-mid)] shrink-0"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[13px] font-bold text-[var(--ch-fg)]">
+                        Pasywka: {champPassive.name}
+                      </div>
+                      <div className="text-[12px] text-[var(--ch-secondary)] leading-relaxed mt-0.5">
+                        {champPassive.description}
                       </div>
                     </div>
-                  )}
-                </div>
-              )}
+                  </Card>
+                )}
               </div>
+            )}
+          </div>
         </DialogContent>
       </Dialog>
     </div>

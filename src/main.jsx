@@ -1,7 +1,6 @@
 import React, { Suspense, useEffect } from 'react';
 import ReactDOM from 'react-dom/client';
 import './styles.css';
-import './styles/v31-rewrite.css';
 import './styles/design-tokens.css';
 import './styles/tailwind.css';
 import AppErrorBoundary from './components/AppErrorBoundary';

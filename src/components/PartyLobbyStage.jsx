@@ -950,8 +950,10 @@ export default function PartyLobbyStage({
       : spiritBlossomBg;
 
   return (
-    /* Keep single marker class `party-lobby-layout` so v31-rewrite.css `.main-scroll:has(...)` keeps 0px scroll until Step 3 */
-    <div className="party-lobby-layout relative w-full h-full overflow-hidden box-border">
+    <div
+      data-lobby-fullbleed="true"
+      className="relative grid grid-cols-[minmax(0,1fr)_212px] w-full h-full flex-1 min-h-0 overflow-hidden box-border"
+    >
       {/* EDGE-TO-EDGE FULL-BLEED BACKDROP (100% BEHIND STAGE + ONLINE SIDEBAR) */}
       <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
         {activeBgImage ? (

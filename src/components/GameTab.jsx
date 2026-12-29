@@ -233,7 +233,7 @@ function renderSpellBadge(rawLabel, key) {
         src={getSpellIconUrl(ddKey)}
         alt={lbl}
         title={lbl}
-        className="roster-spell-ico"
+        className="w-[18px] h-[18px] rounded-[4px] object-cover border border-solid border-[var(--ch-border-mid)] shrink-0"
         loading="lazy"
         onError={onIconError}
       />
@@ -246,33 +246,13 @@ function renderSpellBadge(rawLabel, key) {
     .slice(0, 2)
     .toUpperCase();
   return (
-    <span key={key} className="roster-spell-monogram" title={lbl}>
+    <span
+      key={key}
+      title={lbl}
+      className="inline-flex items-center justify-center w-[18px] h-[18px] rounded-[4px] border border-solid border-[var(--ch-border-mid)] bg-[var(--ch-elevated)] text-[9px] font-extrabold text-[var(--ch-secondary)] shrink-0"
+    >
       {initials || '?'}
     </span>
-  );
-}
-
-function renderSixItemSlots(itemIds, languageMode) {
-  const clean = (itemIds || []).map(Number).filter((id) => id > 0 && id !== 2052).slice(0, 6);
-  return (
-    <div className="roster-items-strip">
-      {Array.from({ length: 6 }, (_, i) => {
-        const iid = clean[i];
-        if (!iid) return <span key={`empty-${i}`} className="roster-slot-empty" />;
-        return (
-          <img
-            key={`${iid}-${i}`}
-            src={itemIconUrl(iid)}
-            alt=""
-            loading="lazy"
-            onError={onIconError}
-            title={itemLabel(iid, languageMode)}
-            className="roster-item-ico"
-            style={{ width: 23, height: 23 }}
-          />
-        );
-      })}
-    </div>
   );
 }
 
@@ -796,7 +776,7 @@ const GameTab = React.memo(function GameTab({
   // =========================================================================
   if (!showChampSelect && !showMatchCockpit) {
     return (
-      <div className="gra-queue-wrap tab-view-enter">
+      <div className="flex flex-col flex-1 min-h-0 h-full w-full overflow-hidden tab-view-enter">
         <PartyLobbyStage
           leagueStatus={leagueStatus}
           summonerInfo={summonerInfo}
@@ -1246,9 +1226,10 @@ const GameTab = React.memo(function GameTab({
   return (
     <div
       key="phase-live"
+      data-live-lock={liveTab === 'counters' ? undefined : 'true'}
       className={cn(
-        'v65-live-root flex flex-col gap-2.5 max-[1220px]:gap-2 min-w-0',
-        liveTab === 'counters' ? 'is-counters-tab pb-4' : 'h-full min-h-0 flex-1 overflow-hidden'
+        'flex flex-col gap-2.5 max-[1220px]:gap-2 min-w-0',
+        liveTab === 'counters' ? 'pb-4' : 'h-full min-h-0 flex-1 overflow-hidden'
       )}
     >
       {/* SINGLE COMPACT TOP BAR: MECZ | DRUŻYNY | KONTRY + SEARCH */}

@@ -132,6 +132,8 @@ pub struct LivePlayerStats {
     pub magic_pen_pct: i32,
     pub lifesteal: i32,
     pub omnivamp: i32,
+    #[serde(default)]
+    pub heal_shield_power: i32,
     pub tenacity: i32,
     pub move_speed: i32,
     pub attack_range: i32,
@@ -161,6 +163,7 @@ impl LivePlayerStats {
             && self.magic_pen_pct == other.magic_pen_pct
             && self.lifesteal == other.lifesteal
             && self.omnivamp == other.omnivamp
+            && self.heal_shield_power == other.heal_shield_power
             && self.tenacity == other.tenacity
             && (self.move_speed / 5) == (other.move_speed / 5)
             && self.attack_range == other.attack_range
@@ -5315,8 +5318,64 @@ fn build_aram_scouting_tags(inp: &ScoutTagInput<'_>) -> Vec<ScoutedTag> {
     tags
 }
 
+/// Per-game cache for local LCU scouting so re-opening `Drużyny` never spams `lol-ranked/v1/ranked-stats/{puuid}`.
+struct MatchScoutingCache {
+    game_id: i64,
+    roster_len: usize,
+    fetched_at: Instant,
+    payload: MatchScoutingPayload,
+}
+
+static MATCH_SCOUTING_CACHE: OnceLock<Mutex<Option<MatchScoutingCache>>> = OnceLock::new();
+
+fn read_cached_scouting(game_id: i64, roster_len: usize) -> Option<MatchScoutingPayload> {
+    if game_id <= 0 {
+        return None;
+    }
+    let guard = MATCH_SCOUTING_CACHE
+        .get_or_init(|| Mutex::new(None))
+        .lock()
+        .ok()?;
+    let entry = guard.as_ref()?;
+    if entry.game_id != game_id || entry.roster_len != roster_len || !entry.payload.ok {
+        return None;
+    }
+    let has_any_rank = entry
+        .payload
+        .players
+        .iter()
+        .any(|p| p.solo_tier != "UNRANKED" || p.flex_tier != "UNRANKED");
+    let max_age = if has_any_rank {
+        Duration::from_secs(1800)
+    } else {
+        Duration::from_secs(45)
+    };
+    if entry.fetched_at.elapsed() < max_age {
+        Some(entry.payload.clone())
+    } else {
+        None
+    }
+}
+
+fn store_cached_scouting(game_id: i64, roster_len: usize, payload: &MatchScoutingPayload) {
+    if game_id <= 0 || !payload.ok || payload.players.is_empty() {
+        return;
+    }
+    if let Ok(mut guard) = MATCH_SCOUTING_CACHE
+        .get_or_init(|| Mutex::new(None))
+        .lock()
+    {
+        *guard = Some(MatchScoutingCache {
+            game_id,
+            roster_len,
+            fetched_at: Instant::now(),
+            payload: payload.clone(),
+        });
+    }
+}
+
 /// Porofessor-style local 5v5 ARAM Scouting using strictly local LCU endpoints (ZERO external servers, ZERO telemetry!).
-/// Called on-demand once per match/roster (never inside the 150ms poll loop).
+/// Cached per `game_id` + roster size so repeated requests are instant and never hammer the LCU client.
 pub async fn lcu_fetch_match_scouting(client: &Client) -> MatchScoutingPayload {
     let Some(lock) = read_lockfile() else {
         return MatchScoutingPayload {
@@ -5396,6 +5455,11 @@ pub async fn lcu_fetch_match_scouting(client: &Client) -> MatchScoutingPayload {
             message: "Brak aktywnej drużyny do skautingu (wejdź do Wyboru Bohatera lub Meczu)."
                 .to_string(),
         };
+    }
+
+    let roster_len = raw_entries.len().min(10);
+    if let Some(cached) = read_cached_scouting(game_id, roster_len) {
+        return cached;
     }
 
     // Determine which teamId (100 or 200) is the local player's team
@@ -5766,13 +5830,15 @@ pub async fn lcu_fetch_match_scouting(client: &Client) -> MatchScoutingPayload {
         });
     }
 
-    MatchScoutingPayload {
+    let payload = MatchScoutingPayload {
         ok: true,
         game_id,
         queue_id,
         players,
         message: "Załadowano dane skautingu lokalnego LCU".to_string(),
-    }
+    };
+    store_cached_scouting(game_id, roster_len, &payload);
+    payload
 }
 
 pub async fn poll_league_once(
@@ -6056,6 +6122,7 @@ pub async fn poll_league_once_ex(
                         magic_pen_pct: norm_pen_pct(stat_f("magicPenetrationPercent")),
                         lifesteal: norm_live_pct(stat_f("lifeSteal")),
                         omnivamp: norm_live_pct(stat_f("omnivamp")),
+                        heal_shield_power: norm_live_pct(stat_f("healShieldPower")),
                         tenacity: norm_live_pct(stat_f("tenacity")),
                         move_speed: stat_f("moveSpeed").round() as i32,
                         attack_range: stat_f("attackRange").round() as i32,
@@ -7054,14 +7121,19 @@ mod tests {
         let mut a = LivePlayerStats {
             current_gold: 1005,
             ability_power: 120,
+            heal_shield_power: 15,
             ..Default::default()
         };
         let b = LivePlayerStats {
             current_gold: 1018, // same 25g bucket -> no noisy re-render!
             ability_power: 120,
+            heal_shield_power: 15,
             ..Default::default()
         };
         assert!(a.semantically_eq(&b));
+        a.heal_shield_power = 25;
+        assert!(!a.semantically_eq(&b));
+        a.heal_shield_power = 15;
         a.current_gold = 1040;
         assert!(!a.semantically_eq(&b));
     }

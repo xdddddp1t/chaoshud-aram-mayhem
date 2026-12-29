@@ -325,7 +325,10 @@ export default function ChampionBuildsModal({
             </span>
             <div className="cbm-augs-grid">
               {topAugments.map((aug) => {
-                const tierCss = aug.dynamicTier === 'S+' || aug.dynamicTier === 'MUST HAVE' ? 'splus' : aug.dynamicTier;
+                const rawTier = String(aug.dynamicTier || '').toUpperCase();
+                const isSPlus = rawTier === 'S+' || rawTier === 'MUST HAVE';
+                const tierLabel = isSPlus ? 'S+' : rawTier || 'B';
+                const tierCss = isSPlus ? 'splus' : rawTier || 'B';
                 return (
                   <div
                     key={aug.id}
@@ -339,8 +342,8 @@ export default function ChampionBuildsModal({
                       </div>
                       <div style={{ fontSize: 10, color: 'var(--text-3)' }}>{aug.tier}</div>
                     </div>
-                    <span className={`tier-badge tier-${tierCss}`} style={{ fontSize: 9.5 }}>
-                      {tierCss} {aug.score}
+                    <span className={`tier-badge tier-${tierCss}`} style={{ fontSize: 10 }}>
+                      {tierLabel} {aug.score}
                     </span>
                   </div>
                 );

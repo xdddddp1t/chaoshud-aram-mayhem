@@ -1,23 +1,23 @@
 import React, { useId } from 'react';
 
-import apIcon from '../assets/lol-stats/ap.png';
-import adIcon from '../assets/lol-stats/ad.png';
-import armorIcon from '../assets/lol-stats/armor.png';
-import mrIcon from '../assets/lol-stats/mr.png';
-import hpIcon from '../assets/lol-stats/hp.png';
-import asIcon from '../assets/lol-stats/as.png';
-import ahIcon from '../assets/lol-stats/ah.png';
-import critIcon from '../assets/lol-stats/crit.png';
-import msIcon from '../assets/lol-stats/ms.png';
-import lethalityIcon from '../assets/lol-stats/lethality.png';
-import mpenIcon from '../assets/lol-stats/mpen.png';
-import lifestealIcon from '../assets/lol-stats/lifesteal.png';
-import tenacityIcon from '../assets/lol-stats/tenacity.png';
-import manaIcon from '../assets/lol-stats/mana.png';
-import healIcon from '../assets/lol-stats/heal.png';
-import rangeIcon from '../assets/lol-stats/range.png';
-import goldIcon from '../assets/lol-stats/gold.png';
-import omnivampIcon from '../assets/lol-stats/omnivamp.png';
+import apIcon from '../assets/lol-stats-tinted/ap.png';
+import adIcon from '../assets/lol-stats-tinted/ad.png';
+import armorIcon from '../assets/lol-stats-tinted/armor.png';
+import mrIcon from '../assets/lol-stats-tinted/mr.png';
+import hpIcon from '../assets/lol-stats-tinted/hp.png';
+import asIcon from '../assets/lol-stats-tinted/as.png';
+import ahIcon from '../assets/lol-stats-tinted/ah.png';
+import critIcon from '../assets/lol-stats-tinted/crit.png';
+import msIcon from '../assets/lol-stats-tinted/ms.png';
+import lethalityIcon from '../assets/lol-stats-tinted/lethality.png';
+import mpenIcon from '../assets/lol-stats-tinted/mpen.png';
+import lifestealIcon from '../assets/lol-stats-tinted/lifesteal.png';
+import tenacityIcon from '../assets/lol-stats-tinted/tenacity.png';
+import manaIcon from '../assets/lol-stats-tinted/mana.png';
+import healIcon from '../assets/lol-stats-tinted/heal.png';
+import rangeIcon from '../assets/lol-stats-tinted/range.png';
+import goldIcon from '../assets/lol-stats-tinted/gold.png';
+import omnivampIcon from '../assets/lol-stats-tinted/omnivamp.png';
 
 /**
  * Official 1:1 League of Legends in-game stat icons bundled locally (0 ms load, zero network requests).
@@ -95,25 +95,19 @@ export default function LolStatIcon({ stat = 'ap', size = 14, className = '', st
     );
   }
 
-  // v0.43: Render official LoL stat silhouette tinted vibrantly to each stat's real color via CSS mask!
+  // v0.65: Plain pre-tinted <img> (exact 1:1 LoL colors baked into PNGs) — ZERO Blink CSS mask-image disappear bugs on tab switches!
   return (
-    <span
-      role="img"
-      aria-label={meta.title}
+    <img
+      src={meta.src}
+      alt={meta.title}
       title={meta.title}
-      className={`lol-stat-img lol-stat-tinted ${className}`}
+      width={size}
+      height={size}
+      draggable={false}
+      className={`lol-stat-img ${className}`}
       style={{
         ...box,
-        backgroundColor: meta.color,
-        WebkitMaskImage: `url(${meta.src})`,
-        maskImage: `url(${meta.src})`,
-        WebkitMaskRepeat: 'no-repeat',
-        maskRepeat: 'no-repeat',
-        WebkitMaskPosition: 'center',
-        maskPosition: 'center',
-        WebkitMaskSize: 'contain',
-        maskSize: 'contain',
-        filter: `drop-shadow(0 0 4px ${meta.color}66)`
+        objectFit: 'contain'
       }}
     />
   );

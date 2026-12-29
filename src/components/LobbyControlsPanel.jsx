@@ -11,8 +11,7 @@ import {
   Send,
   Pencil,
   RefreshCw,
-  ChevronLeft,
-  Share2
+  ChevronLeft
 } from 'lucide-react';
 import { getChampionByKey } from '../engine/recommender';
 import { getRecommendedLobbySpells } from '../engine/matchHelpers';
@@ -71,8 +70,6 @@ export default function LobbyControlsPanel({
   learnedBuildInfo = null,
   onSelectBuild = null,
   onOpenBuildEditor = null,
-  onShareBuild = null,
-  canShareToParty = false,
   isPreview = false,
   onExitPreview = null
 }) {
@@ -628,21 +625,6 @@ export default function LobbyControlsPanel({
                 >
                   Tier {champion.aramkit.tier}
                 </span>
-              )}
-              {onShareBuild && selectedBuild && (
-                <button
-                  type="button"
-                  className="v31-cs-build-pill"
-                  style={{ height: 26, padding: '0 9px', fontSize: 11.5 }}
-                  title={
-                    canShareToParty
-                      ? 'Wyślij aktualny build znajomym w party'
-                      : 'Udostępnij build w pokoju party'
-                  }
-                  onClick={() => onShareBuild(champion, selectedBuild)}
-                >
-                  <Share2 size={11} /> Wyślij do party
-                </button>
               )}
               {onOpenBuildEditor && (
                 <button

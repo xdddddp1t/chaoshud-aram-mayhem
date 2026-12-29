@@ -1,8 +1,37 @@
 {
   "patch": "16.24.1",
-  "appRelease": "v0.64.0",
+  "appRelease": "v0.65.0",
   "riotUrl": "https://www.leagueoflegends.com/en-us/news/tags/patch-notes/",
   "sections": [
+    {
+      "id": "chaoshub_v065",
+      "title": "ChaosHub v0.65.0 — Nowy widok Mecz (15 statystyk + 5 kart) i Drużyny (Wariant A)",
+      "icon": "sparkles",
+      "items": [
+        {
+          "name": "Całkowita przebudowa okna Mecz — 15 statystyk na żywo i 5 slotów kart",
+          "kind": "buff",
+          "badge": "Nowość v0.65",
+          "diffs": [
+            { "label": "15 statystyk 1:1 LoL na żywo", "tone": "buff" },
+            { "label": "5. slot Kart (Bonus)", "tone": "buff" },
+            { "label": "0px scrolla w 1280×720 / 1152×648", "tone": "buff" }
+          ],
+          "detail": "Przebudowano widok Mecz: dodano panel 15 statystyk na żywo (w tym Siła leczenia i tarcz z Live Client Data API), osobną sekcję Twoje Karty z 5 slotami (Poz. 3/7/11/15 + Bonus), dyskretny przycisk Edytuj przy buildzie oraz usunięto zbędne przełączanie builda, przycisk Wyślij do party i pasek Patch 26.24 · OK."
+        },
+        {
+          "name": "Nowy widok Drużyny (Wariant A) — 5 szerokich wierszy, Riot ID i Rangi",
+          "kind": "buff",
+          "badge": "UI & LCU",
+          "diffs": [
+            { "label": "Domyślnie Przeciwnicy (5)", "tone": "buff" },
+            { "label": "Riot ID + Rangi (cache LCU)", "tone": "buff" },
+            { "label": "Fix etykiety S+ 99 w modalu", "tone": "buff" }
+          ],
+          "detail": "Zastąpiono kwadratową siatkę 5×2 eleganckimi poziomymi wierszami z wyraźnym Riot ID, kolorową rangą (lokalne LCU z cache'em per mecz), KDA/CS, etykietą builda i 6 przedmiotami oraz naprawiono surową etykietę splus 99 w modalu gracza."
+        }
+      ]
+    },
     {
       "id": "chaoshub_v064",
       "title": "ChaosHub v0.64.0 — Stabilny HUD, Fix Ławki i Kalibracja Silnika Kart",

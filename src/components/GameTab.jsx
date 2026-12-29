@@ -18,8 +18,7 @@ import {
   Pencil,
   Crown,
   Flame,
-  Camera,
-  Share2
+  Camera
 } from 'lucide-react';
 import {
   findChampionByName,
@@ -32,8 +31,7 @@ import {
   getRerollVerdict,
   formatDuration,
   analyzeLiveMatchState,
-  TIER2_BOOTS_IDS,
-  detectAdaptiveBuild
+  TIER2_BOOTS_IDS
 } from '../engine/matchHelpers';
 import LobbyControlsPanel from './LobbyControlsPanel';
 import PartyLobbyStage from './PartyLobbyStage';
@@ -43,7 +41,161 @@ import LolStatIcon from './LolStatIcon';
 import { getItemIconUrl, getSpellIconUrl, onIconError } from '../utils/ddragon';
 import { rustBridge } from '../bridge';
 
-const AUG_MILESTONE_LEVELS = [3, 7, 11, 15];
+const AUG_SLOTS_V65 = [
+  { key: 'slot-3', reqLv: 3, label: 'Poz. 3', isBonus: false },
+  { key: 'slot-7', reqLv: 7, label: 'Poz. 7', isBonus: false },
+  { key: 'slot-11', reqLv: 11, label: 'Poz. 11', isBonus: false },
+  { key: 'slot-15', reqLv: 15, label: 'Poz. 15', isBonus: false },
+  { key: 'slot-bonus', reqLv: null, label: 'Bonus', isBonus: true }
+];
+
+const RANK_TIER_PL = {
+  IRON: { name: 'Żelazo', color: '#9ca3af' },
+  BRONZE: { name: 'Brąz', color: '#cd7f32' },
+  SILVER: { name: 'Srebro', color: '#cbd5e1' },
+  GOLD: { name: 'Złoto', color: '#facc15' },
+  PLATINUM: { name: 'Platyna', color: '#2dd4bf' },
+  EMERALD: { name: 'Szmaragd', color: '#34d399' },
+  DIAMOND: { name: 'Diament', color: '#60a5fa' },
+  MASTER: { name: 'Mistrz', color: '#c084fc' },
+  GRANDMASTER: { name: 'Arcymistrz', color: '#f87171' },
+  CHALLENGER: { name: 'Pretendent', color: '#fde047' },
+  UNRANKED: { name: 'Unranked', color: '#949ba4' }
+};
+
+const APEX_TIERS = new Set(['MASTER', 'GRANDMASTER', 'CHALLENGER']);
+
+function formatRankInfo(tierRaw, divisionRaw, lp = 0, summonerLevel = 0) {
+  const tier = String(tierRaw || 'UNRANKED').toUpperCase();
+  const meta = RANK_TIER_PL[tier] || RANK_TIER_PL.UNRANKED;
+  if (tier === 'UNRANKED' || tier === 'NONE' || tier === 'NA') {
+    return {
+      label: 'Unranked',
+      sub: summonerLevel > 0 ? `Poz. ${summonerLevel}` : null,
+      color: meta.color,
+      isRanked: false
+    };
+  }
+  const div = !APEX_TIERS.has(tier) && divisionRaw ? ` ${divisionRaw}` : '';
+  return {
+    label: `${meta.name}${div}`,
+    sub: lp > 0 ? `${lp} LP` : summonerLevel > 0 ? `Poz. ${summonerLevel}` : null,
+    color: meta.color,
+    isRanked: true
+  };
+}
+
+function buildPreviewLiveStats(selectedBuild) {
+  const dmg = selectedBuild?.damageType || 'AD';
+  if (dmg === 'AP') {
+    return {
+      attackDamage: 92,
+      abilityPower: 438,
+      maxHealth: 2240,
+      armor: 84,
+      magicResist: 56,
+      attackSpeedX100: 89,
+      abilityHaste: 72,
+      critChance: 0,
+      armorPenFlat: 0,
+      armorPenPct: 0,
+      magicPenFlat: 33,
+      magicPenPct: 40,
+      lifesteal: 0,
+      omnivamp: 12,
+      healShieldPower: 0,
+      moveSpeed: 392,
+      tenacity: 20,
+      currentGold: 1650,
+      kills: 9,
+      deaths: 4,
+      assists: 17
+    };
+  }
+  if (dmg === 'Tank') {
+    return {
+      attackDamage: 142,
+      abilityPower: 34,
+      maxHealth: 4680,
+      armor: 214,
+      magicResist: 168,
+      attackSpeedX100: 94,
+      abilityHaste: 65,
+      critChance: 0,
+      armorPenFlat: 0,
+      armorPenPct: 0,
+      magicPenFlat: 0,
+      magicPenPct: 0,
+      lifesteal: 0,
+      omnivamp: 6,
+      healShieldPower: 10,
+      moveSpeed: 384,
+      tenacity: 45,
+      currentGold: 1480,
+      kills: 4,
+      deaths: 5,
+      assists: 26
+    };
+  }
+  if (dmg === 'Enchanter') {
+    return {
+      attackDamage: 78,
+      abilityPower: 216,
+      maxHealth: 2180,
+      armor: 88,
+      magicResist: 62,
+      attackSpeedX100: 104,
+      abilityHaste: 88,
+      critChance: 0,
+      armorPenFlat: 0,
+      armorPenPct: 0,
+      magicPenFlat: 0,
+      magicPenPct: 0,
+      lifesteal: 0,
+      omnivamp: 0,
+      healShieldPower: 42,
+      moveSpeed: 396,
+      tenacity: 25,
+      currentGold: 1320,
+      kills: 2,
+      deaths: 3,
+      assists: 31
+    };
+  }
+  return {
+    attackDamage: 274,
+    abilityPower: 0,
+    maxHealth: 2890,
+    armor: 136,
+    magicResist: 88,
+    attackSpeedX100: 118,
+    abilityHaste: 68,
+    critChance: 25,
+    armorPenFlat: 18,
+    armorPenPct: 30,
+    magicPenFlat: 0,
+    magicPenPct: 0,
+    lifesteal: 12,
+    omnivamp: 10,
+    healShieldPower: 0,
+    moveSpeed: 398,
+    tenacity: 30,
+    currentGold: 1820,
+    kills: 11,
+    deaths: 4,
+    assists: 14
+  };
+}
+
+function makeAugMonogram(name) {
+  const words = String(name || '')
+    .replace(/[^a-zA-Z0-9ąćęłńóśźżĄĆĘŁŃÓŚŹŻ ]/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+  return (words[0] || '?').slice(0, 2).toUpperCase();
+}
 
 const SPELL_LABEL_TO_DDRAGON = {
   'Błysk': 'SummonerFlash',
@@ -189,14 +341,12 @@ const GameTab = React.memo(function GameTab({
   onInspectChampion,
   lobbyResetSeq = 0,
   sharedRoomCtrl = null,
-  onShareBuild = null,
-  canShareToParty = false,
   simPartySize = 0
 }) {
   const [previewMatchLayout, setPreviewMatchLayout] = useState(false);
   const [previewChampSelect, setPreviewChampSelect] = useState(false);
-  const [liveTab, setLiveTab] = useState('match'); // 'match' | 'teams'
-  const [flippedCardKey, setFlippedCardKey] = useState(null);
+  const [liveTab, setLiveTab] = useState('match'); // 'match' | 'teams' | 'counters'
+  const [teamsSide, setTeamsSide] = useState('enemies'); // 'enemies' | 'allies' (Variant A: Enemies default!)
   const [scoutPlayers, setScoutPlayers] = useState([]);
   const [scoutFetchedKey, setScoutFetchedKey] = useState('');
   const [quickSearch, setQuickSearch] = useState('');
@@ -207,7 +357,6 @@ const GameTab = React.memo(function GameTab({
     if (lobbyResetSeq > 0) {
       setPreviewMatchLayout(false);
       setPreviewChampSelect(false);
-      setFlippedCardKey(null);
     }
   }, [lobbyResetSeq]);
 
@@ -236,7 +385,12 @@ const GameTab = React.memo(function GameTab({
   const scoutByName = useMemo(() => {
     const map = new Map();
     for (const sp of scoutPlayers) {
-      if (sp.riotId) map.set(String(sp.riotId).toLowerCase(), sp);
+      if (sp.riotId) {
+        const rid = String(sp.riotId).toLowerCase();
+        map.set(rid, sp);
+        const gn = rid.split('#')[0];
+        if (gn) map.set(gn, sp);
+      }
       if (sp.summonerName) map.set(String(sp.summonerName).toLowerCase(), sp);
     }
     return map;
@@ -283,43 +437,114 @@ const GameTab = React.memo(function GameTab({
         enemyRoster: []
       };
     }
+    const myRiotId = summonerInfo?.riotId || 'TwojNick#EUNE';
+    const myNick = myRiotId.split('#')[0] || 'Ty';
     const mockAllies = [
       {
         championName: champion.name,
-        summonerName: 'Ty',
+        summonerName: myNick,
+        riotId: myRiotId,
         isAlly: true,
         isMe: true,
         level: skillRec.level || 14,
-        kills: leagueStatus.liveStats?.kills ?? 6,
-        deaths: leagueStatus.liveStats?.deaths ?? 3,
-        assists: leagueStatus.liveStats?.assists ?? 19,
+        kills: leagueStatus.liveStats?.kills || 11,
+        deaths: leagueStatus.liveStats?.deaths || 4,
+        assists: leagueStatus.liveStats?.assists || 14,
         creepScore: 48,
         isDead: false,
+        summonerSpell1: 'Błysk',
+        summonerSpell2: 'Śnieżka',
+        previewRank: { tier: 'EMERALD', division: 'II', lp: 64, level: 248 },
         items:
           (leagueStatus.playerItems || []).length > 0
             ? leagueStatus.playerItems
-            : [2503, 3020, 3157]
+            : [6692, 3047, 6610, 6333, 3053]
       },
-      { championName: 'Vladimir', summonerName: 'BloodLord', isAlly: true, isMe: false, level: 14, kills: 11, deaths: 6, assists: 14, creepScore: 52, isDead: false, items: [3157, 6653, 3020] },
-      { championName: 'Vi', summonerName: 'PiltoverPunch', isAlly: true, isMe: false, level: 13, kills: 9, deaths: 8, assists: 17, creepScore: 44, isDead: false, items: [3075, 3071, 3111] },
-      { championName: 'Xerath', summonerName: 'ArcaneBolt', isAlly: true, isMe: false, level: 14, kills: 12, deaths: 5, assists: 18, creepScore: 66, isDead: false, items: [2503, 4645, 3020] },
-      { championName: 'Sona', summonerName: 'ChordFlow', isAlly: true, isMe: false, level: 13, kills: 3, deaths: 5, assists: 29, creepScore: 19, isDead: false, items: [3158, 6617, 3003] }
+      {
+        championName: 'Vladimir',
+        summonerName: 'BloodLord',
+        riotId: 'BloodLord#EUNE',
+        isAlly: true,
+        isMe: false,
+        level: 14,
+        kills: 11,
+        deaths: 6,
+        assists: 14,
+        creepScore: 52,
+        isDead: false,
+        summonerSpell1: 'Błysk',
+        summonerSpell2: 'Duch',
+        previewRank: { tier: 'DIAMOND', division: 'IV', lp: 28, level: 412 },
+        items: [3157, 6653, 3020, 3089, 3135]
+      },
+      {
+        championName: 'Vi',
+        summonerName: 'PiltoverPunch',
+        riotId: 'PiltoverPunch#PL1',
+        isAlly: true,
+        isMe: false,
+        level: 13,
+        kills: 9,
+        deaths: 8,
+        assists: 17,
+        creepScore: 44,
+        isDead: false,
+        summonerSpell1: 'Błysk',
+        summonerSpell2: 'Śnieżka',
+        previewRank: { tier: 'PLATINUM', division: 'I', lp: 71, level: 186 },
+        items: [3075, 3071, 3111, 3053]
+      },
+      {
+        championName: 'Xerath',
+        summonerName: 'ArcaneBolt',
+        riotId: 'ArcaneBolt#EUNE',
+        isAlly: true,
+        isMe: false,
+        level: 14,
+        kills: 12,
+        deaths: 5,
+        assists: 18,
+        creepScore: 66,
+        isDead: false,
+        summonerSpell1: 'Błysk',
+        summonerSpell2: 'Bariera',
+        previewRank: { tier: 'GOLD', division: 'II', lp: 45, level: 134 },
+        items: [2503, 4645, 3020, 6653, 3135]
+      },
+      {
+        championName: 'Sona',
+        summonerName: 'ChordFlow',
+        riotId: 'ChordFlow#EUW',
+        isAlly: true,
+        isMe: false,
+        level: 13,
+        kills: 3,
+        deaths: 5,
+        assists: 29,
+        creepScore: 19,
+        isDead: false,
+        summonerSpell1: 'Błysk',
+        summonerSpell2: 'Uzdrow.',
+        previewRank: { tier: 'SILVER', division: 'I', lp: 88, level: 97 },
+        items: [3158, 6617, 3003, 3504, 3107]
+      }
     ];
     const previewEnemyIds =
       (enemyIds || []).length > 0 ? enemyIds : ['Ambessa', 'Gangplank', 'Lux', 'Poppy', 'Ashe'];
+    const mockPresets = [
+      { nick: 'IronFang', tag: 'EUNE', k: 7, d: 5, a: 14, spells: ['Błysk', 'Śnieżka'], rank: { tier: 'EMERALD', division: 'II', lp: 52, level: 309 }, items: [3075, 3071, 3047, 6333, 3065] },
+      { nick: 'Redmamfis', tag: '2137', k: 18, d: 6, a: 11, spells: ['Błysk', 'Oczyszcz.'], rank: { tier: 'DIAMOND', division: 'III', lp: 19, level: 521 }, items: [3031, 3508, 3006, 3036, 6676, 3072] },
+      { nick: 'StarBeam', tag: 'EUNE', k: 9, d: 6, a: 18, spells: ['Błysk', 'Bariera'], rank: { tier: 'PLATINUM', division: 'II', lp: 81, level: 214 }, items: [2503, 3137, 3020, 4645, 3089] },
+      { nick: 'HammerWall', tag: 'PL1', k: 3, d: 8, a: 22, spells: ['Błysk', 'Śnieżka'], rank: { tier: 'GOLD', division: 'I', lp: 37, level: 162 }, items: [3084, 3075, 3111, 2504] },
+      { nick: 'FrostArrow', tag: 'EUW', k: 5, d: 4, a: 24, spells: ['Błysk', 'Wyczerp.'], rank: { tier: 'UNRANKED', division: '', lp: 0, level: 68 }, items: [3158, 6672, 3085, 3033, 3006] }
+    ];
     const mockEnemies = previewEnemyIds.map((eid, idx) => {
       const ec = getChampionById(eid);
-      const mockPresets = [
-        { nick: 'IronFang', k: 7, d: 5, a: 14, items: [3075, 3071, 3047] },
-        { nick: 'Redmamfis', k: 18, d: 6, a: 11, items: [3031, 3508, 3006, 3036] },
-        { nick: 'StarBeam', k: 9, d: 6, a: 18, items: [2503, 3137, 3020] },
-        { nick: 'HammerWall', k: 3, d: 8, a: 22, items: [3084, 3075, 3111] },
-        { nick: 'FrostArrow', k: 5, d: 4, a: 24, items: [3158, 6672, 3085] }
-      ];
       const mp = mockPresets[idx % mockPresets.length];
       return {
         championName: ec ? ec.name : eid,
         summonerName: mp.nick,
+        riotId: `${mp.nick}#${mp.tag}`,
         isAlly: false,
         isMe: false,
         level: skillRec.level || 14,
@@ -328,11 +553,14 @@ const GameTab = React.memo(function GameTab({
         assists: mp.a,
         creepScore: 29 + idx * 11,
         isDead: false,
+        summonerSpell1: mp.spells[0],
+        summonerSpell2: mp.spells[1],
+        previewRank: mp.rank,
         items: mp.items
       };
     });
     return { allyRoster: mockAllies, enemyRoster: mockEnemies };
-  }, [isLivePhase, isLoadingMatch, leagueStatus.liveRoster, leagueStatus.liveStats, leagueStatus.playerItems, champion.name, enemyIds, skillRec.level]);
+  }, [isLivePhase, isLoadingMatch, leagueStatus.liveRoster, leagueStatus.liveStats, leagueStatus.playerItems, champion.name, enemyIds, skillRec.level, summonerInfo?.riotId]);
 
   const effectiveMatchSec = isInGame
     ? liveMatchClockSec || leagueStatus.gameTime || 0
@@ -531,11 +759,33 @@ const GameTab = React.memo(function GameTab({
     return out;
   }, [selectedBuild]);
 
-  // Adaptive build direction detection from currently owned items (BEFORE any early return!)
-  const adaptiveSuggestedBuild = useMemo(
-    () => detectAdaptiveBuild(preferredBuilds, selectedBuild, leagueStatus.playerItems || []),
-    [leagueStatus.playerItems, preferredBuilds, selectedBuild]
-  );
+  // Situational items for compact summary strip on Mecz
+  const situationalPreviewItems = useMemo(() => {
+    const coreKeys = new Set(coreIconItems.map((it) => it.key));
+    const seen = new Set();
+    const out = [];
+    for (const k of selectedBuild?.situational || []) {
+      const it = getItem(k);
+      if (!it || coreKeys.has(it.key) || seen.has(it.key)) continue;
+      seen.add(it.key);
+      out.push(it);
+      if (out.length >= 5) break;
+    }
+    return out;
+  }, [selectedBuild, coreIconItems]);
+
+  // Unique picked cards for the dedicated 5-slot Augments section
+  const uniquePickedCards = useMemo(() => {
+    const out = [];
+    const seenCardIds = new Set();
+    for (const c of pickedAugObjects || []) {
+      if (c && c.id && !seenCardIds.has(c.id)) {
+        seenCardIds.add(c.id);
+        out.push(c);
+      }
+    }
+    return out;
+  }, [pickedAugObjects]);
 
   // =========================================================================
   // PHASE A: SEARCHING / QUEUE / READY-CHECK / CLIENT LOBBY
@@ -636,8 +886,6 @@ const GameTab = React.memo(function GameTab({
         learnedBuildInfo={learnedBuildInfo}
         onSelectBuild={onSelectBuild}
         onOpenBuildEditor={onOpenBuildEditor}
-        onShareBuild={onShareBuild}
-        canShareToParty={canShareToParty}
         isPreview={csIsPreview}
         onExitPreview={() => setPreviewChampSelect(false)}
       />
@@ -645,9 +893,12 @@ const GameTab = React.memo(function GameTab({
   }
 
   // =========================================================================
-  // PHASE C: LIVE IN-GAME MATCH COCKPIT (CLEAN, UNCLUTTERED & SCANNABLE)
+  // PHASE C: LIVE IN-GAME MATCH COCKPIT (v0.65: 15 LIVE STATS + 5 AUG SLOTS + VARIANT A ROSTER)
   // =========================================================================
-  const st = leagueStatus.liveStats || {};
+  const isPreviewStats = Boolean(previewMatchLayout && !isInGame);
+  const rawStats = leagueStatus.liveStats || {};
+  const previewSample = isPreviewStats ? buildPreviewLiveStats(selectedBuild) : null;
+  const st = isPreviewStats ? previewSample : rawStats;
   const ownedSet = new Set((leagueStatus.playerItems || []).map(String));
   const hasAnyTier2Boots = Array.from(ownedSet).some((id) => TIER2_BOOTS_IDS.has(id));
   const realThreat =
@@ -664,244 +915,240 @@ const GameTab = React.memo(function GameTab({
       : nextBuyInfo.nextItem.namePl || nextBuyInfo.nextItem.name
     : null;
 
-  const formatAramModBadge = (ch) => {
-    const m = ch?.aramModifiers;
-    if (!m) return null;
-    const parts = [];
-    const dealt = m.dmg_dealt ?? m.dmgDealt;
-    if (dealt && dealt !== 1 && dealt !== 100) {
-      const pct = dealt > 10 ? Math.round(dealt - 100) : Math.round((dealt - 1) * 100);
-      if (pct !== 0) parts.push(`${pct > 0 ? '+' : ''}${pct}% dmg`);
-    }
-    const taken = m.dmg_taken ?? m.dmgTaken;
-    if (taken && taken !== 1 && taken !== 100) {
-      const pct = taken > 10 ? Math.round(taken - 100) : Math.round((taken - 1) * 100);
-      if (pct !== 0) parts.push(`${pct > 0 ? '+' : ''}${pct}% otrzym.`);
-    }
-    return parts.length > 0 ? parts.join(' · ') : null;
-  };
+  const dmgType = selectedBuild?.damageType || 'AD';
+  const dmgColor =
+    dmgType === 'AP'
+      ? '#786cff'
+      : dmgType === 'Tank'
+      ? '#39d353'
+      : dmgType === 'Enchanter'
+      ? '#4ce0a0'
+      : '#f09236';
 
-  const renderTeamSplashCard = (p, idx, isEnemy) => {
+  const asDisplay = ((Number(st.attackSpeedX100 || 0) / 100)).toFixed(2);
+  const armorPenFlat = Math.round(st.armorPenFlat || 0);
+  const armorPenPct = Math.round(st.armorPenPct || 0);
+  const armorPenText =
+    armorPenPct > 0 && armorPenFlat > 0
+      ? `${armorPenFlat} · ${armorPenPct}%`
+      : armorPenPct > 0
+      ? `${armorPenPct}%`
+      : `${armorPenFlat}`;
+
+  const magicPenFlat = Math.round(st.magicPenFlat || 0);
+  const magicPenPct = Math.round(st.magicPenPct || 0);
+  const magicPenText =
+    magicPenPct > 0 && magicPenFlat > 0
+      ? `${magicPenFlat} · ${magicPenPct}%`
+      : magicPenPct > 0
+      ? `${magicPenPct}%`
+      : `${magicPenFlat}`;
+
+  const liveStatTiles = [
+    { key: 'ad', label: 'AD', val: Math.round(st.attackDamage || 0), title: 'Obrażenia od Ataku (AD)' },
+    { key: 'ap', label: 'AP', val: Math.round(st.abilityPower || 0), title: 'Moc Umiejętności (AP)' },
+    { key: 'hp', label: 'Zdrowie', val: Math.round(st.maxHealth || 0), title: 'Maksymalne Zdrowie (HP)' },
+    { key: 'armor', label: 'Pancerz', val: Math.round(st.armor || 0), title: 'Pancerz (Armor)' },
+    { key: 'mr', label: 'MR', val: Math.round(st.magicResist || 0), title: 'Odporność na Magię (MR)' },
+    { key: 'as', label: 'Pręd. ataku', val: asDisplay, title: 'Prędkość Ataku (AS)' },
+    { key: 'ah', label: 'Haste (AH)', val: Math.round(st.abilityHaste || 0), title: 'Przyspieszenie Umiejętności (AH)' },
+    { key: 'crit', label: 'Kryt', val: `${Math.round(st.critChance || 0)}%`, title: 'Szansa na Trafienie Krytyczne' },
+    { key: 'lethality', label: 'Lethality / Pen', val: armorPenText, title: 'Destrukcja / Przebicie pancerza (%)' },
+    { key: 'mpen', label: 'Przeb. magii', val: magicPenText, title: 'Przebicie odporności na magię' },
+    { key: 'lifesteal', label: 'Kradz. życia', val: `${Math.round(st.lifesteal || 0)}%`, title: 'Kradzież życia (Lifesteal)' },
+    { key: 'omnivamp', label: 'Wszechwamp.', val: `${Math.round(st.omnivamp || 0)}%`, title: 'Wszechwampiryzm (Omnivamp)' },
+    { key: 'heal', label: 'Lecz. / Tarcze', val: `${Math.round(st.healShieldPower || 0)}%`, title: 'Siła leczenia i tarcz' },
+    { key: 'ms', label: 'Pręd. ruchu', val: Math.round(st.moveSpeed || 0), title: 'Prędkość ruchu (Move Speed)' },
+    { key: 'tenacity', label: 'Nieustępl.', val: `${Math.round(st.tenacity || 0)}%`, title: 'Nieustępliwość (Tenacity)' }
+  ];
+
+  const cardIconCounts = new Map();
+  for (const c of uniquePickedCards) {
+    if (c.icon) cardIconCounts.set(c.icon, (cardIconCounts.get(c.icon) || 0) + 1);
+  }
+
+  const renderRosterRow = (p, idx, isEnemy) => {
     const ch = findChampionByName(p.championName) || getChampionById(p.championName);
-    const weak = isEnemy && ch ? getEnemyWeaknessProfile(ch, p.items || [], selectedBuild) : null;
-    const aramUrl = buildPlayAramUrl(p.riotId, region);
+    const weak = ch ? getEnemyWeaknessProfile(ch, p.items || [], selectedBuild) : null;
+    const displayRiotId =
+      p.riotId ||
+      (p.summonerName ? String(p.summonerName) : 'Gracz');
+    const aramUrl = buildPlayAramUrl(displayRiotId, region);
     const scout =
       scoutByName.get(String(p.riotId || '').toLowerCase()) ||
       scoutByName.get(String(p.summonerName || '').toLowerCase()) ||
+      scoutByName.get(String(displayRiotId).split('#')[0].toLowerCase()) ||
       null;
-    const rankLabel =
-      scout && scout.soloTier && scout.soloTier !== 'UNRANKED'
-        ? `${scout.soloTier.charAt(0) + scout.soloTier.slice(1).toLowerCase()}${scout.soloDivision ? ` ${scout.soloDivision}` : ''}`
-        : null;
-    const cardKey = `${isEnemy ? 'e' : 'a'}-${p.championName}-${idx}`;
-    const isFlipped = flippedCardKey === cardKey;
+
+    const rankInfo = scout
+      ? formatRankInfo(scout.soloTier, scout.soloDivision, scout.soloLp || 0, scout.summonerLevel || 0)
+      : p.previewRank
+      ? formatRankInfo(p.previewRank.tier, p.previewRank.division, p.previewRank.lp || 0, p.previewRank.level || 0)
+      : formatRankInfo('UNRANKED', '', 0, 0);
+
     const splashUrl = ch
       ? `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${ch.id}_0.jpg`
       : null;
     const respawnLeft = p.isDead
       ? Math.max(0, Math.ceil(Number(p.respawnTimer || 0) - elapsedSinceSync))
       : 0;
-    const aramModText = formatAramModBadge(ch);
-    const primaryTag =
-      p.isMe
-        ? 'TY'
-        : weak?.liveBuild?.label ||
-          (scout?.tags?.[0]?.label) ||
-          (Number(p.kills || 0) >= 5 && Number(p.kills || 0) > Number(p.deaths || 0) * 1.5 ? 'MVP' : null);
+    const isMvp =
+      !p.isMe &&
+      Number(p.kills || 0) >= 6 &&
+      Number(p.kills || 0) > Number(p.deaths || 0) * 1.5;
+    const buildLabel = p.isMe
+      ? selectedBuild?.name || weak?.liveBuild?.label || 'Standardowy'
+      : weak?.liveBuild?.label || 'Standardowy';
+    const buildTone = p.isMe
+      ? (dmgType === 'AP' ? 'ap' : dmgType === 'Tank' ? 'tank' : dmgType === 'Enchanter' ? 'heal' : 'ad')
+      : weak?.liveBuild?.tone || 'neutral';
+
+    const cleanItems = (p.items || [])
+      .map(Number)
+      .filter((id) => id > 0 && id !== 2052 && id !== 220013)
+      .slice(0, 6);
+    const kdaRatio = ((Number(p.kills || 0) + Number(p.assists || 0)) / Math.max(1, Number(p.deaths || 0))).toFixed(2);
+    const rowKey = `${isEnemy ? 'e' : 'a'}-${p.championName}-${idx}`;
 
     return (
       <div
-        key={cardKey}
-        className={`live-team-card ${isEnemy ? 'enemy' : 'ally'} ${p.isMe ? 'is-me' : ''} ${p.isDead ? 'is-dead' : ''} ${isFlipped ? 'flipped' : ''}`}
-        onClick={() => setFlippedCardKey(isFlipped ? null : cardKey)}
+        key={rowKey}
+        className={`v65-roster-row ${isEnemy ? 'enemy' : 'ally'} ${p.isMe ? 'is-me' : ''} ${p.isDead ? 'is-dead' : ''}`}
         role="button"
         tabIndex={0}
+        onClick={() => setInspectedPlayer(p)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            setFlippedCardKey(isFlipped ? null : cardKey);
+            setInspectedPlayer(p);
           }
         }}
       >
         {splashUrl && (
           <div
-            className="live-team-splash"
+            className="v65-roster-splash"
             style={{ backgroundImage: `url(${splashUrl})` }}
+            aria-hidden="true"
           />
         )}
-        <div className="live-team-scrim" />
+        <div className="v65-roster-scrim" aria-hidden="true" />
 
-        {/* TOP BADGE ROW */}
-        <div className="live-team-top">
-          <span className="live-team-lv">{p.level || 1}</span>
-          {p.isDead ? (
-            <span className="live-team-tag dead">
-              <Skull size={10} /> {respawnLeft > 0 ? `${respawnLeft}s` : 'Martwy'}
-            </span>
-          ) : primaryTag ? (
-            <span className={`live-team-tag ${p.isMe ? 'me' : ''}`}>{primaryTag}</span>
-          ) : null}
-        </div>
-
-        {/* BOTTOM INFO */}
-        <div className="live-team-foot">
-          <div className="live-team-champ">{ch ? ch.name : p.championName}</div>
-          <div className="live-team-nick" title={p.riotId || p.summonerName}>
-            {p.summonerName || p.riotId?.split('#')[0] || 'Gracz'}
+        {/* COL 1: Portrait + Champ + Role + Riot ID */}
+        <div className="v65-roster-identity">
+          <div className="v65-roster-ava-wrap">
+            {ch?.icon ? (
+              <img src={ch.icon} alt={ch.name} className="v65-roster-ava" onError={onIconError} />
+            ) : (
+              <div className="v65-roster-ava v65-roster-ava-fallback">?</div>
+            )}
+            <span className="v65-roster-lv">{p.level || 1}</span>
+            {p.isDead && (
+              <span className="v65-roster-dead-mask">
+                <Skull size={13} />
+                {respawnLeft > 0 ? `${respawnLeft}s` : ''}
+              </span>
+            )}
           </div>
-          <div className="live-team-stats">
-            <span className="live-team-kda">
-              {p.kills}/<span className="d">{p.deaths}</span>/{p.assists}
-            </span>
-            {rankLabel && <span className="live-team-rank">{rankLabel}</span>}
-            {p.creepScore != null && <span className="live-team-cs">{p.creepScore} CS</span>}
-          </div>
-          <div className="live-team-items">
-            {[0, 1, 2, 3, 4, 5].map((slot) => {
-              const iid = (p.items || []).filter((id) => Number(id) > 0 && Number(id) !== 2052 && Number(id) !== 220013)[slot];
-              return iid ? (
-                <img
-                  key={slot}
-                  src={itemIconUrl(iid)}
-                  alt=""
-                  title={itemLabel(iid, settings.languageMode)}
-                />
-              ) : (
-                <span key={slot} className="live-item-empty" />
-              );
-            })}
-          </div>
-        </div>
 
-        {/* IN-PLACE BLURRED OVERLAY ON CLICK — REAL PLAYER DATA (MASTERY / WR / STYLE / PICKED CARDS) */}
-        {isFlipped && (() => {
-          const myChampHist = p.isMe && ch?.id ? personalProfile?.byChampion?.[ch.id] : null;
-          const myWr =
-            myChampHist && myChampHist.ratedGames > 0
-              ? Math.round((myChampHist.wins / myChampHist.ratedGames) * 100)
-              : null;
-          const scoutWr =
-            scout && scout.recentGames > 0
-              ? Math.round((scout.recentWins / scout.recentGames) * 100)
-              : null;
-          const displayWr = p.isMe ? myWr : scoutWr;
-          const displayGames = p.isMe ? myChampHist?.games || 0 : scout?.recentGames || 0;
-          const masteryPtsK =
-            scout && scout.masteryPoints > 0 ? Math.round(scout.masteryPoints / 1000) : 0;
-          const styleLabel = p.isMe
-            ? selectedBuild?.name || 'ARAM: Mayhem'
-            : weak?.liveBuild?.label || scout?.tags?.[0]?.label || 'Standard';
-
-          return (
-            <div
-              className="live-card-overlay"
-              onClick={(e) => {
-                e.stopPropagation();
-                setFlippedCardKey(null);
-              }}
-            >
-              <div className="live-overlay-head">
-                {ch && <img src={ch.icon} alt={ch.name} className="live-overlay-ava" />}
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div className="live-overlay-name">{p.summonerName || ch?.name}</div>
-                  <div className="live-overlay-sub">
-                    {rankLabel || (ch ? ch.name : p.championName)}
-                  </div>
-                </div>
-              </div>
-
-              <div className="live-overlay-metrics">
-                <div className="live-ov-metric">
-                  <span className="live-ov-m-lbl">Styl</span>
-                  <span className="live-ov-m-val">{styleLabel}</span>
-                </div>
-                <div className="live-ov-metric">
-                  <span className="live-ov-m-lbl">
-                    {masteryPtsK > 0 ? 'Mastery' : 'Forma'}
-                  </span>
-                  <span className="live-ov-m-val">
-                    {masteryPtsK > 0
-                      ? `M${scout.masteryLevel || 1} · ${masteryPtsK}k`
-                      : displayWr != null
-                      ? `${displayWr}% (${displayGames}g)`
-                      : `${p.kills}/${p.deaths}/${p.assists}`}
-                  </span>
-                </div>
-              </div>
-
-              <div className="live-overlay-tags">
-                {displayWr != null && masteryPtsK > 0 && (
-                  <span className="live-ov-pill">{displayWr}% WR ({displayGames}g)</span>
-                )}
-                {(weak?.weaknesses || []).slice(0, 2).map((w, wi) => (
-                  <span key={wi} className="live-ov-pill">{w.tag}</span>
-                ))}
-                {aramModText && <span className="live-ov-pill">{aramModText}</span>}
-              </div>
-
-              {p.isMe && pickedAugObjects.length > 0 && (
-                <div className="live-overlay-counters">
-                  <span className="live-ov-lbl">Wybrane karty</span>
-                  <div className="live-ov-items">
-                    {pickedAugObjects.slice(0, 5).map((aug) => (
-                      <img
-                        key={aug.id}
-                        src={aug.icon}
-                        alt={aug.namePl || aug.name}
-                        title={aug.namePl || aug.name}
-                        onError={onIconError}
-                      />
-                    ))}
-                  </div>
-                </div>
+          <div className="v65-roster-meta">
+            <div className="v65-roster-line-top">
+              <span className="v65-roster-champ">{ch ? ch.name : p.championName}</span>
+              {p.isMe && <span className="v65-pill-me">TY</span>}
+              {!p.isMe && isMvp && <span className="v65-pill-mvp"><Crown size={9} /> MVP</span>}
+              {p.isDead && (
+                <span className="v65-pill-dead">
+                  Martwy{respawnLeft > 0 ? ` · ${respawnLeft}s` : ''}
+                </span>
               )}
-
-              {isEnemy && weak?.counterItems?.length > 0 && (
-                <div className="live-overlay-counters">
-                  <span className="live-ov-lbl">Kontry</span>
-                  <div className="live-ov-items">
-                    {weak.counterItems.slice(0, 3).map((it) => (
-                      <img
-                        key={it.key}
-                        src={it.icon}
-                        alt={it.name}
-                        title={settings.languageMode === 'en_only' ? it.name : it.namePl || it.name}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="live-overlay-actions" onClick={(e) => e.stopPropagation()}>
-                {aramUrl && (
-                  <button
-                    type="button"
-                    className="live-ov-link"
-                    onClick={() => rustBridge.openExternalUrl(aramUrl)}
-                  >
-                    playaram.gg <ExternalLink size={10} />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="live-ov-link"
-                  onClick={() => {
-                    setFlippedCardKey(null);
-                    setInspectedPlayer(p);
-                  }}
-                >
-                  Build ↗
-                </button>
-              </div>
+              <span className={`v65-role-badge tone-${buildTone}`}>{buildLabel}</span>
             </div>
-          );
-        })()}
+            <div className="v65-roster-line-sub">
+              <span className="v65-roster-riotid" title={displayRiotId}>
+                {displayRiotId}
+              </span>
+              {(p.summonerSpell1 || p.summonerSpell2) && (
+                <span className="v65-roster-spells">
+                  {renderSpellBadge(p.summonerSpell1, `${rowKey}-s1`)}
+                  {renderSpellBadge(p.summonerSpell2, `${rowKey}-s2`)}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* COL 2: RANK */}
+        <div className="v65-roster-rank-col" title={rankInfo.sub ? `${rankInfo.label} · ${rankInfo.sub}` : rankInfo.label}>
+          <span
+            className={`v65-rank-pill ${rankInfo.isRanked ? 'ranked' : 'unranked'}`}
+            style={{ '--rank-color': rankInfo.color }}
+          >
+            <span className="v65-rank-dot" />
+            <span className="v65-rank-text">{rankInfo.label}</span>
+          </span>
+          {rankInfo.sub && <span className="v65-rank-sub">{rankInfo.sub}</span>}
+        </div>
+
+        {/* COL 3: KDA & CS */}
+        <div className="v65-roster-kda-col">
+          <div className="v65-roster-kda">
+            {p.kills ?? 0} / <span className="d">{p.deaths ?? 0}</span> / {p.assists ?? 0}
+          </div>
+          <div className="v65-roster-cs">
+            {p.creepScore ?? 0} CS · {kdaRatio}
+          </div>
+        </div>
+
+        {/* COL 4: 6 ITEMS */}
+        <div className="v65-roster-items-col">
+          {[0, 1, 2, 3, 4, 5].map((slot) => {
+            const iid = cleanItems[slot];
+            return iid ? (
+              <img
+                key={`${rowKey}-it-${slot}`}
+                src={itemIconUrl(iid)}
+                alt=""
+                loading="lazy"
+                onError={onIconError}
+                title={itemLabel(iid, settings.languageMode)}
+                className="v65-roster-item-ico"
+              />
+            ) : (
+              <span key={`${rowKey}-empty-${slot}`} className="v65-roster-item-empty" />
+            );
+          })}
+        </div>
+
+        {/* COL 5: ACTIONS */}
+        <div className="v65-roster-actions" onClick={(e) => e.stopPropagation()}>
+          {aramUrl && (
+            <button
+              type="button"
+              className="v65-row-icon-btn"
+              title={`Otwórz ${displayRiotId} na playaram.gg`}
+              onClick={() => rustBridge.openExternalUrl(aramUrl)}
+            >
+              <ExternalLink size={12} />
+            </button>
+          )}
+          <button
+            type="button"
+            className="v65-row-build-btn"
+            onClick={() => setInspectedPlayer(p)}
+          >
+            Build ›
+          </button>
+        </div>
       </div>
     );
   };
 
+  const activeRoster = teamsSide === 'enemies' ? enemyRoster : allyRoster;
+
   return (
-    <div key="phase-live" className="ch-phase-stage live-v2-root v31-live-root">
+    <div
+      key="phase-live"
+      className={`ch-phase-stage live-v2-root v31-live-root v65-live-root ${liveTab === 'counters' ? 'is-counters-tab' : ''}`}
+    >
       {/* SINGLE 54PX TOP BAR: MECZ | DRUŻYNY (+ ‹ WRÓĆ DO LOBBY IN DEMO PREVIEW) + SEARCH */}
       <div className="live-topbar-54">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -1003,23 +1250,32 @@ const GameTab = React.memo(function GameTab({
         </div>
       )}
 
-      {/* TAB 1: MECZ — 3 SUMMARY CARDS (74PX) + CINEMATIC HERO BUILD */}
+      {/* TAB 1: MECZ — 3 SUMMARY CARDS + [HERO BUILD | 15 LIVE STATS] + 5-SLOT AUGMENTS */}
       {liveTab === 'match' && (
-        <div className="v31-live-match-col">
-          {/* 3 EQUAL 74PX SUMMARY CARDS: TY | NASTĘPNY ZAKUP | SYGNAŁ */}
-          <div className="live-summary-3">
-            <div className="card-surface live-sum-card">
+        <div className="v31-live-match-col v65-match-col">
+          {/* 3 EQUAL SUMMARY CARDS: TY | NASTĘPNY ZAKUP | SYGNAŁ KONTRY */}
+          <div className="live-summary-3 v65-summary-3">
+            <div className="card-surface live-sum-card v65-sum-card">
               <span className="live-sum-label">Ty</span>
               <div className="live-sum-main">
                 <span>
                   {st.kills ?? 0} / <span style={{ color: '#f87171' }}>{st.deaths ?? 0}</span> / {st.assists ?? 0}
                 </span>
-                <span className="live-sum-gold">{nextBuyInfo?.gold ?? Math.round(st.currentGold || 0)}g</span>
+                <span className="live-sum-gold">{nextBuyInfo?.gold || Math.round(st.currentGold || 0)}g</span>
               </div>
-              <span className="live-sum-sub">Poz. {skillRec.level || 1}</span>
+              <div className="v65-sum-sub-row">
+                <span className="live-sum-sub">
+                  Poz. {isPreviewStats ? 14 : (skillRec.level || 1)}
+                </span>
+                {Array.isArray(skillRec?.priority) && skillRec.priority.length > 0 && (
+                  <span className="v65-max-pill">
+                    Max: {skillRec.priority.join(' › ')}
+                  </span>
+                )}
+              </div>
             </div>
 
-            <div className="card-surface live-sum-card">
+            <div className="card-surface live-sum-card v65-sum-card">
               <span className="live-sum-label">Następny zakup</span>
               {nextBuyInfo?.nextItem ? (
                 <div className="live-sum-next">
@@ -1043,11 +1299,11 @@ const GameTab = React.memo(function GameTab({
 
             <button
               type="button"
-              className="card-surface live-sum-card live-sum-clickable"
+              className="card-surface live-sum-card live-sum-clickable v65-sum-card"
               onClick={() => setLiveTab('counters')}
               title="Przejdź do zakładki Kontry pod ten mecz"
             >
-              <span className="live-sum-label">Sygnał</span>
+              <span className="live-sum-label">Sygnał kontry</span>
               <div className="live-sum-main" style={{ fontSize: 14.5 }}>
                 <ShieldAlert size={15} color="#f87171" style={{ flexShrink: 0 }} />
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -1060,10 +1316,10 @@ const GameTab = React.memo(function GameTab({
 
           {/* LIVE SCANNED CARDS ON SCREEN RIGHT NOW */}
           {liveScannedAugments.length >= 2 && (
-            <div className="card-surface live-scanned-panel">
-              <div className="section-head" style={{ marginBottom: 10 }}>
+            <div className="card-surface live-scanned-panel v65-scanned-compact">
+              <div className="section-head" style={{ marginBottom: 6 }}>
                 <span className="section-title">
-                  <Sparkles size={14} color="#fbbf24" />
+                  <Sparkles size={13} color="#fbbf24" />
                   Wybór kart na ekranie ({liveScannedAugments.length})
                 </span>
               </div>
@@ -1071,7 +1327,7 @@ const GameTab = React.memo(function GameTab({
                 style={{
                   display: 'grid',
                   gridTemplateColumns: `repeat(${Math.min(4, liveScannedAugments.length)}, 1fr)`,
-                  gap: 10
+                  gap: 8
                 }}
               >
                 {liveScannedAugments.map((aug) => {
@@ -1098,175 +1354,80 @@ const GameTab = React.memo(function GameTab({
             </div>
           )}
 
-          {/* PATCH 26.24 ENGINE STATUS BAR */}
-          <div
-            className="card-surface"
-            style={{
-              padding: '6px 12px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 10
-            }}
-          >
-            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-3)' }}>
-              Silnik kart Rust v0.60 · ARAM: Mayhem
-            </span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'var(--text-3)' }}>
-              <span
-                style={{
-                  padding: '2px 7px',
-                  borderRadius: 99,
-                  fontSize: 10.5,
-                  fontWeight: 700,
-                  background:
-                    liveMayhemMeta?.patchStatus === 'stale'
-                      ? 'rgba(245, 158, 11, 0.16)'
-                      : 'rgba(16, 185, 129, 0.14)',
-                  color: liveMayhemMeta?.patchStatus === 'stale' ? '#fbbf24' : '#34d399',
-                  border:
-                    liveMayhemMeta?.patchStatus === 'stale'
-                      ? '1px solid rgba(245, 158, 11, 0.4)'
-                      : '1px solid rgba(16, 185, 129, 0.35)'
+          {/* MIDDLE 2-COL GRID: [HERO + ACTIVE BUILD] | [15 LIVE STATS] */}
+          <div className="v65-match-mid-grid">
+            {/* LEFT: CHAMPION + ACTIVE BUILD BADGE + 6-SLOT CORE + SITUATIONAL */}
+            <div
+              className="card-surface v65-hero-build-card"
+              style={{ '--v42-card-tint': dmgColor }}
+            >
+              <img
+                className="v65-hero-splash"
+                aria-hidden="true"
+                alt=""
+                src={`https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${champion.id}_${heroSplashBroken ? 0 : equippedSkinNum}.jpg`}
+                onError={() => {
+                  if (!heroSplashBroken && equippedSkinNum !== 0) setHeroSplashBroken(true);
                 }}
-                title={`Silnik v0.60 · Patch bazowy: ${liveMayhemMeta?.expectedPatch || '26.24'} · Live: ${liveMayhemMeta?.livePatch || '26.24'}`}
-              >
-                Patch {liveMayhemMeta?.livePatch || '26.24'}
-                {liveMayhemMeta?.patchStatus === 'stale' ? ' (aktualizacja!)' : ' · OK'}
-              </span>
-            </div>
-          </div>
+              />
+              <div className="v65-hero-scrim" aria-hidden="true" />
 
-          {/* CINEMATIC HERO BUILD — v0.55 REFINED SPLASH FRAMING, AP/AD BUILD-AWARE STAT ICONS, ZERO LINE */}
-          {(() => {
-            const dmgType = selectedBuild?.damageType || 'AD';
-            const dmgColor =
-              dmgType === 'AP'
-                ? '#786cff'
-                : dmgType === 'Tank'
-                ? '#39d353'
-                : dmgType === 'Enchanter'
-                ? '#4ce0a0'
-                : '#f09236';
-            // v0.55: Respect champion's build damageType first so AP mages (e.g. Brand at lv3 with 0 AP / 57 AD)
-            // ALWAYS show purple AP icon first instead of misleading orange AD!
-            const preferAp =
-              dmgType === 'AP' ||
-              dmgType === 'Enchanter' ||
-              (Number(st.abilityPower ?? 0) > Number(st.attackDamage ?? 0));
-            const statChips = [
-              preferAp
-                ? { key: 'ap', val: Math.round(st.abilityPower ?? 0), label: 'Moc Umiejętności (AP)' }
-                : { key: 'ad', val: Math.round(st.attackDamage ?? 0), label: 'Obrażenia od Ataku (AD)' },
-              { key: 'ah', val: Math.round(st.abilityHaste ?? 0), label: 'Przyspieszenie Umiejętności (AH)' },
-              { key: 'hp', val: Math.round(st.maxHealth ?? 0), label: 'Maksymalne Zdrowie (HP)' },
-              ...(Number(st.armor || 0) > 0
-                ? [{ key: 'armor', val: Math.round(st.armor), label: 'Pancerz (Armor)' }]
-                : []),
-              ...(Number(st.magicResist || 0) > 0
-                ? [{ key: 'mr', val: Math.round(st.magicResist), label: 'Odporność na Magię (MR)' }]
-                : [])
-            ];
-            return (
-          <div
-            className="card-surface live-hero-build v42-hero-card v55-hero-card"
-            style={{ '--v42-card-tint': dmgColor }}
-          >
-            <img
-              className="live-hero-splash-img v55-hero-splash"
-              aria-hidden="true"
-              alt=""
-              src={`https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${champion.id}_${heroSplashBroken ? 0 : equippedSkinNum}.jpg`}
-              onError={() => {
-                if (!heroSplashBroken && equippedSkinNum !== 0) setHeroSplashBroken(true);
-              }}
-            />
-            <div className="v55-hero-scrim" aria-hidden="true" />
-            <div className="live-hero-content">
-              <div className="live-hero-top">
-                <img
-                  src={champion.icon}
-                  alt={champion.name}
-                  className="live-hero-portrait v55-hero-portrait"
-                />
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div className="v42-hero-name-row">
-                    <div className="live-hero-name">{champion.name}</div>
-                    <div className="v42-stat-icon-row">
-                      {statChips.map((chip) => (
-                        <span
-                          key={chip.key}
-                          className="v42-stat-chip"
-                          title={`${chip.label}: ${chip.val}`}
-                        >
-                          <LolStatIcon stat={chip.key} size={13} />
-                          <span>{chip.val}</span>
+              <div className="v65-hero-inner">
+                <div className="v65-hero-head">
+                  <img
+                    src={champion.icon}
+                    alt={champion.name}
+                    className="v65-hero-portrait"
+                  />
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div className="v65-hero-name-line">
+                      <span className="v65-hero-name">{champion.name}</span>
+                      {champion.aramkit?.tier && (
+                        <span className="v65-tier-chip">
+                          Tier {champion.aramkit.tier}
                         </span>
-                      ))}
+                      )}
+                    </div>
+                    <div className="v65-active-build-row">
+                      <span className="v65-active-build-badge">
+                        <span className="v65-build-dot" />
+                        {selectedBuild?.name || 'Standardowy'}
+                      </span>
+                      {(() => {
+                        const bNameLower = String(selectedBuild?.name || '').toLowerCase();
+                        const showDmg = dmgType && !bNameLower.includes(String(dmgType).toLowerCase());
+                        const isLearned = learnedBuildInfo?.build?.id === selectedBuild?.id;
+                        if (!showDmg && !isLearned) return null;
+                        return (
+                          <span className="v65-build-meta">
+                            {[showDmg ? dmgType : null, isLearned ? '★ Twój styl' : null]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        );
+                      })()}
                     </div>
                   </div>
-                  <div className="live-hero-styles">
-                    {preferredBuilds.map((b) => {
-                      const active = b.id === selectedBuild.id;
-                      const isLearned = learnedBuildInfo && learnedBuildInfo.build.id === b.id;
-                      return (
-                        <button
-                          key={b.id}
-                          type="button"
-                          className={`pill-btn ${active ? 'active' : ''}`}
-                          style={{ padding: '4px 11px', fontSize: 12 }}
-                          onClick={(ev) => onSelectBuild(b.id, ev)}
-                        >
-                          {isLearned ? '★ ' : ''}
-                          {b.name}
-                        </button>
-                      );
-                    })}
-                    {adaptiveSuggestedBuild && adaptiveSuggestedBuild.id !== selectedBuild.id && (
-                      <button
-                        type="button"
-                        className="pill-btn"
-                        style={{ padding: '4px 11px', fontSize: 12, borderColor: '#fcd34d', color: '#fde68a' }}
-                        onClick={(ev) => onSelectBuild(adaptiveSuggestedBuild.id, ev)}
-                        title="Wykryto inny kierunek z kupionych przedmiotów — kliknij, aby dostosować build"
-                      >
-                        Adaptuj → {adaptiveSuggestedBuild.name}
-                      </button>
-                    )}
-                    {onShareBuild && selectedBuild && (
-                      <button
-                        type="button"
-                        className="pill-btn"
-                        style={{ padding: '4px 10px', fontSize: 12 }}
-                        onClick={() => onShareBuild(champion, selectedBuild)}
-                        title={
-                          canShareToParty
-                            ? 'Wyślij ten build 1 kliknięciem do znajomych w party'
-                            : 'Udostępnij build w pokoju party'
-                        }
-                      >
-                        <Share2 size={11} style={{ marginRight: 4 }} /> Wyślij do party
-                      </button>
-                    )}
+                </div>
+
+                {/* ACTIVE BUILD BODY WITH DISCREET ✎ EDYTUJ IN TOP-RIGHT */}
+                <div className="v65-build-section">
+                  <div className="v65-build-sec-head">
+                    <span className="v65-sec-title">CORE BUILD ({coreIconItems.length})</span>
                     {onOpenBuildEditor && (
                       <button
                         type="button"
-                        className="pill-btn"
-                        style={{ padding: '4px 10px', fontSize: 12 }}
+                        className="v65-edit-build-btn"
                         onClick={onOpenBuildEditor}
+                        title="Edytuj aktywny build i zapisz do LoL"
                       >
-                        <Pencil size={11} style={{ marginRight: 4 }} /> Edytuj
+                        <Pencil size={11} />
+                        <span>Edytuj</span>
                       </button>
                     )}
                   </div>
-                </div>
-              </div>
 
-              {/* BOTTOM ROW: CORE BUILD (50PX ICONS) + KARTY (50PX ICON-ONLY SLOTS + 5TH BONUS NODE) */}
-              <div className="live-hero-bottom">
-                <div className="live-hero-section">
-                  <div className="live-hero-sec-title">CORE BUILD</div>
-                  <div className="live-icon-strip">
+                  <div className="v65-core-grid">
                     {coreIconItems.map((it) => {
                       const isBoot = TIER2_BOOTS_IDS.has(String(it.id));
                       const owned = ownedSet.has(String(it.id)) || (isBoot && hasAnyTier2Boots);
@@ -1275,120 +1436,196 @@ const GameTab = React.memo(function GameTab({
                       return (
                         <div
                           key={it.key}
-                          className={`live-core-slot ${owned ? 'owned' : isNext ? 'next' : ''}`}
+                          className={`v65-core-slot ${owned ? 'owned' : isNext ? 'next' : ''}`}
                           title={`${nm} (${it.gold || 0}g)${owned ? ' · Kupiony' : isNext ? ' · Następny zakup' : ''}`}
                         >
-                          <img src={it.icon} alt={nm} />
-                          {owned && (
-                            <span className="live-slot-check">
-                              <Check size={10} />
-                            </span>
-                          )}
+                          <div className="v65-core-ico-wrap">
+                            <img src={it.icon} alt={nm} onError={onIconError} />
+                            {owned && (
+                              <span className="live-slot-check">
+                                <Check size={9} />
+                              </span>
+                            )}
+                          </div>
+                          <span className="v65-core-slot-name">{nm}</span>
                         </div>
                       );
                     })}
                   </div>
                 </div>
 
-                <div className="live-hero-section">
-                  <div className="live-hero-sec-title">KARTY</div>
-                  <div className="live-icon-strip">
-                    {(() => {
-                      const uniqueCards = [];
-                      const seenCardIds = new Set();
-                      for (const c of pickedAugObjects || []) {
-                        if (c && c.id && !seenCardIds.has(c.id)) {
-                          seenCardIds.add(c.id);
-                          uniqueCards.push(c);
-                        }
-                      }
-                      const iconCounts = new Map();
-                      for (const c of uniqueCards) {
-                        if (c.icon) iconCounts.set(c.icon, (iconCounts.get(c.icon) || 0) + 1);
-                      }
-                      const makeMono = (name) => {
-                        const words = String(name || '')
-                          .replace(/[^a-zA-Z0-9ąćęłńóśźżĄĆĘŁŃÓŚŹŻ ]/g, ' ')
-                          .trim()
-                          .split(/\s+/)
-                          .filter(Boolean);
-                        if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
-                        return (words[0] || '?').slice(0, 2).toUpperCase();
-                      };
-                      const slotLevels = [3, 7, 11, 15];
-                      return slotLevels.map((reqLv, idx) => {
-                        const card = uniqueCards[idx];
-                        const cardName = card ? card.namePl || card.name : '';
-                        const sharedIcon = Boolean(card && card.icon && (iconCounts.get(card.icon) || 0) > 1);
-                        const tip = card
-                          ? `${cardName} (Poz. ${reqLv}) — kliknij, aby zmienić w Kartach`
-                          : `Karta na Poz. ${reqLv} (kliknij → Baza → Karty)`;
+                {/* COMPACT SITUATIONAL SUMMARY */}
+                <div className="v65-situational-box">
+                  <span className="v65-sec-title">SYTUACYJNE</span>
+                  {situationalPreviewItems.length > 0 ? (
+                    <div className="v65-sit-strip">
+                      {situationalPreviewItems.map((it) => {
+                        const owned = ownedSet.has(String(it.id));
+                        const nm = settings.languageMode === 'en_only' ? it.name : it.namePl || it.name;
                         return (
-                          <button
-                            key={String(reqLv)}
-                            type="button"
-                            className={`live-aug-slot ${card ? 'filled' : ''}`}
-                            data-rarity={card?.tier || undefined}
-                            title={tip}
-                            onClick={() => onOpenTab && onOpenTab('cards')}
+                          <div
+                            key={it.key}
+                            className={`v65-sit-chip ${owned ? 'owned' : ''}`}
+                            title={`${nm} (${it.gold || 0}g)`}
                           >
-                            {card ? (
-                              <>
-                                <img
-                                  src={card.icon}
-                                  alt={cardName}
-                                  loading="lazy"
-                                  onError={onIconError}
-                                />
-                                {sharedIcon && (
-                                  <span
-                                    style={{
-                                      position: 'absolute',
-                                      top: 2,
-                                      left: 2,
-                                      padding: '0 3px',
-                                      borderRadius: 4,
-                                      background: 'rgba(11, 12, 16, 0.88)',
-                                      color: '#f2f3f5',
-                                      fontSize: 8.5,
-                                      fontWeight: 800,
-                                      lineHeight: '13px',
-                                      letterSpacing: '0.02em',
-                                      pointerEvents: 'none'
-                                    }}
-                                  >
-                                    {makeMono(cardName)}
-                                  </span>
-                                )}
-                              </>
-                            ) : (
-                              <Plus size={16} />
-                            )}
-                            <span className="live-aug-lv">{reqLv}</span>
-                          </button>
+                            <img src={it.icon} alt={nm} onError={onIconError} />
+                            <span>{nm}</span>
+                          </div>
                         );
-                      });
-                    })()}
-                  </div>
+                      })}
+                    </div>
+                  ) : (
+                    <span className="v65-muted-sm">Brak dodatkowych pozycji sytuacyjnych.</span>
+                  )}
                 </div>
               </div>
             </div>
+
+            {/* RIGHT: 15 LIVE PLAYER STATS (1:1 LoL ICONS & COLORS) */}
+            <div className="card-surface v65-stats-card">
+              <div className="v65-stats-head">
+                <span className="v65-sec-title">STATYSTYKI NA ŻYWO</span>
+                {isPreviewStats ? (
+                  <span className="v65-preview-pill">Podgląd</span>
+                ) : isLoadingMatch ? (
+                  <span className="v65-muted-sm">Łączenie…</span>
+                ) : (
+                  <span className="v65-live-pill">LIVE</span>
+                )}
+              </div>
+              <div className="v65-stats-grid">
+                {liveStatTiles.map((tile) => (
+                  <div
+                    key={tile.key}
+                    className="v65-stat-tile"
+                    title={`${tile.title}: ${tile.val}`}
+                  >
+                    <div className="v65-stat-ico-box">
+                      <LolStatIcon stat={tile.key} size={15} />
+                    </div>
+                    <div className="v65-stat-text">
+                      <span className="v65-stat-val">{tile.val}</span>
+                      <span className="v65-stat-lbl">{tile.label}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
-            );
-          })()}
+
+          {/* BOTTOM FULL-WIDTH: DEDICATED 5-SLOT AUGMENTS SECTION (Poz. 3 / 7 / 11 / 15 + BONUS) */}
+          <div className="card-surface v65-augments-card">
+            <div className="v65-augments-head">
+              <div className="v65-aug-head-left">
+                <Sparkles size={14} color="#fbbf24" />
+                <span className="v65-sec-title" style={{ color: 'var(--text-1)' }}>
+                  Twoje Karty (Augmenty)
+                </span>
+                <span className="v65-aug-counter">
+                  {Math.min(5, uniquePickedCards.length)}/5
+                </span>
+              </div>
+              <span className="v65-muted-sm">
+                Kliknij slot, aby otworzyć Bazę kart
+              </span>
+            </div>
+
+            <div className="v65-aug-slots-5">
+              {AUG_SLOTS_V65.map((slot, idx) => {
+                const isBonus = Boolean(slot.isBonus);
+                const card = uniquePickedCards[idx] || null;
+                const cardName = card ? (settings.languageMode === 'en_only' ? card.name : card.namePl || card.name) : '';
+                const sharedIcon = Boolean(card && card.icon && (cardIconCounts.get(card.icon) || 0) > 1);
+                const tierRarity = card?.tier || 'Gold';
+                const tip = card
+                  ? `${cardName} (${slot.label}) — kliknij, aby zmienić w Kartach`
+                  : isBonus
+                  ? 'Slot #5 (Bonus) — dodatkowa 5. karta w ARAM: Mayhem'
+                  : `Slot #${idx + 1} (${slot.label}) — kliknij, aby wybrać kartę`;
+
+                return (
+                  <button
+                    key={slot.key}
+                    type="button"
+                    className={`v65-aug-slot ${card ? 'filled' : 'empty'} ${isBonus ? 'is-bonus' : ''}`}
+                    data-rarity={card ? tierRarity : undefined}
+                    title={tip}
+                    onClick={() => onOpenTab && onOpenTab('cards')}
+                  >
+                    {card ? (
+                      <>
+                        <div className="v65-aug-slot-ico">
+                          <img
+                            src={card.icon}
+                            alt={cardName}
+                            loading="lazy"
+                            onError={onIconError}
+                          />
+                          {sharedIcon && (
+                            <span className="v65-aug-mono">{makeAugMonogram(cardName)}</span>
+                          )}
+                        </div>
+                        <div className="v65-aug-slot-info">
+                          <span className="v65-aug-slot-name">{cardName}</span>
+                          <div className="v65-aug-slot-meta">
+                            <span className={`v65-rarity-dot r-${tierRarity.toLowerCase()}`}>
+                              {tierRarity}
+                            </span>
+                            <span className={`v65-slot-tag ${isBonus ? 'bonus' : ''}`}>
+                              {isBonus ? 'BONUS' : slot.label}
+                            </span>
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="v65-aug-empty-inner">
+                        <span className={`v65-aug-plus ${isBonus ? 'bonus' : ''}`}>
+                          <Plus size={14} />
+                        </span>
+                        <div className="v65-aug-slot-info">
+                          <span className="v65-aug-empty-title">
+                            {isBonus ? 'Slot #5 · Bonus' : `Slot #${idx + 1}`}
+                          </span>
+                          <span className="v65-aug-empty-sub">
+                            {isBonus ? '5. karta (opcj.)' : slot.label}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       )}
 
-      {/* TAB 2: DRUŻYNY — 10 TALL SPLASH CARDS (5 ENEMIES | CENTER CLOCK+SCORE | 5 ALLIES) + IN-PLACE CLICK OVERLAY */}
+      {/* TAB 2: DRUŻYNY — VARIANT A (ENEMIES DEFAULT, 5 WIDE HORIZONTAL ROWS, ZERO SCROLL) */}
       {liveTab === 'teams' && (
-        <div className="live-teams-wrap">
-          <div className="live-teams-grid-5">
-            {enemyRoster.map((p, idx) => renderTeamSplashCard(p, idx, true))}
-          </div>
+        <div className="v65-teams-wrap">
+          <div className="v65-teams-toolbar">
+            <div className="v65-side-switch" role="tablist" aria-label="Wybór drużyny">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={teamsSide === 'enemies'}
+                className={`v65-side-btn enemy ${teamsSide === 'enemies' ? 'active' : ''}`}
+                onClick={() => setTeamsSide('enemies')}
+              >
+                Przeciwnicy ({enemyRoster.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={teamsSide === 'allies'}
+                className={`v65-side-btn ally ${teamsSide === 'allies' ? 'active' : ''}`}
+                onClick={() => setTeamsSide('allies')}
+              >
+                Twoja drużyna ({allyRoster.length})
+              </button>
+            </div>
 
-          <div className="live-teams-center-strip">
-            <span className="live-strip-side enemy">PRZECIWNICY ({enemyRoster.length})</span>
-            <div className="live-strip-score">
+            <div className="v65-score-strip">
               <span className="live-strip-dot" />
               <span className="live-strip-time">{matchIntel.matchTimeFormatted}</span>
               <span className="live-strip-sep">·</span>
@@ -1396,12 +1633,25 @@ const GameTab = React.memo(function GameTab({
               <span className="live-strip-colon">:</span>
               <span className="live-strip-enemy">{matchIntel.enemyKills}</span>
             </div>
-            <span className="live-strip-side ally">TWOJA DRUŻYNA ({allyRoster.length})</span>
           </div>
 
-          <div className="live-teams-grid-5">
-            {allyRoster.map((p, idx) => renderTeamSplashCard(p, idx, false))}
-          </div>
+          {activeRoster.length === 0 ? (
+            <div className="card-surface v65-roster-empty">
+              <Users size={22} color="var(--text-3)" />
+              <div style={{ fontWeight: 700, color: 'var(--text-1)' }}>
+                Oczekiwanie na skład meczu z klienta LoL…
+              </div>
+              <div className="v65-muted-sm">
+                Gdy mecz się załaduje, zobaczysz tutaj wszystkich 5 graczy wraz z rangami i ekwipunkiem.
+              </div>
+            </div>
+          ) : (
+            <div className="v65-roster-list">
+              {activeRoster.slice(0, 5).map((p, idx) =>
+                renderRosterRow(p, idx, teamsSide === 'enemies')
+              )}
+            </div>
+          )}
         </div>
       )}
 

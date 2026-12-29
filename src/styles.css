@@ -1865,22 +1865,23 @@ body.overlay-mode #root {
   }
 }
 
-/* Universal vh square dimensions anchored at gs = 0.50 (--qwer-k = 1.0 -> 4.58vh slot, 0.51vh gap, pitch = 5.09vh).
-   At gs = 0.10 (--qwer-k = 0.8303) -> 3.80vh slot (41.0px @ 1080p, y=35..75), 0.42vh gap, bottom = 4.68%. */
+/* Universal vh square fallback dimensions anchored at gs = 0.50 (4.70vh slot, 0.43vh gap, pitch = 5.13vh).
+   Inline dimensions computed explicitly from slotScale in OverlayView.jsx:
+   At gs = 0.10 (scale = 83.0%) -> 3.90vh slot (42.1px @ 1080p), 0.36vh gap (3.9px), bottom = 4.63%. */
 .skill-slot-overlay-row {
   position: absolute;
   display: flex;
   align-items: center;
-  gap: calc(0.51vh * var(--qwer-k, 1));
+  gap: 0.43vh;
   pointer-events: none;
   z-index: 42;
 }
 
 .skill-slot-box {
   position: relative;
-  width: calc(4.58vh * var(--qwer-k, 1));
-  height: calc(4.58vh * var(--qwer-k, 1));
-  border-radius: 3px;
+  width: 4.70vh;
+  height: 4.70vh;
+  border-radius: 4px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1899,7 +1900,7 @@ body.overlay-mode #root {
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
 }
 
-/* Precision obsidian-gold/accent QWER frame flush on the 4.58vh x 4.58vh icon (zero bleed onto dots!) */
+/* Precision obsidian-gold/accent QWER frame flush on the slot box (zero bleed onto passive or dots!) */
 .skill-border-frame {
   position: absolute;
   inset: 0;
@@ -6665,12 +6666,6 @@ html:not(.overlay-mode) .btn-cyan:hover {
   color: #fde68a !important;
   background: rgba(245, 158, 11, 0.24) !important;
   box-shadow: 0 0 10px rgba(251, 191, 36, 0.35) !important;
-}
-
-/* Clean Q/W/E/R Calibration Frame */
-.skill-border-frame {
-  border: 2px solid #6ee7b7 !important;
-  border-radius: 9px !important;
 }
 
 /* =========================================================

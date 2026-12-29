@@ -3766,7 +3766,9 @@ html.app-window-sleeping:not(.overlay-mode) .ch-ambient-backdrop {
 .hud-sim-lime-frame,
 .skill-border-frame {
   border-color: var(--accent, #e6c88a) !important;
-  box-shadow: 0 0 14px rgba(var(--accent-rgb, 230, 200, 138), 0.5) !important;
+  box-shadow:
+    0 0 0 1px rgba(10, 11, 16, 0.92),
+    0 0 8px rgba(var(--accent-rgb, 230, 200, 138), 0.42) !important;
 }
 .sk-c {
   border-color: var(--accent, #e6c88a) !important;
@@ -3791,7 +3793,6 @@ html.app-window-sleeping:not(.overlay-mode) .ch-ambient-backdrop {
 }
 .skill-hud-cell.is-next,
 .skill-slot-box.is-next,
-.skill-slot-box.target,
 .skill-slot-frame.is-next {
   border-color: var(--accent, #e6c88a) !important;
   box-shadow: 0 0 16px rgba(var(--accent-rgb, 230, 200, 138), 0.5) !important;

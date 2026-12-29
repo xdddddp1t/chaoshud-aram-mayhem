@@ -863,16 +863,17 @@ export default function App() {
           }
         }
 
-        // v0.69.0 one-time QWER macro-calibration migration (4.58vh x 0.51vh gap, bottom 5.64% @ gs=0.50 -> exact 41x41px @ gs=0.10)
-        if (!payload?.config?.qwerCalV69) {
+        // v0.69.1 one-time QWER calibration migration (clears stale nudges & anchors to 4.70vh/0.43vh/5.58% @ gs=0.50 -> exact 42x42px @ gs=0.10)
+        if (!payload?.config?.qwerCalV691) {
           merged = {
             ...merged,
             qwerCalV68: true,
             qwerCalV681: true,
             qwerCalV69: true,
+            qwerCalV691: true,
             autoCalibrateSkillHud: true,
-            skillSlotCenterXPct: 45.60,
-            skillSlotBottomPct: 5.64,
+            skillSlotCenterXPct: 45.48,
+            skillSlotBottomPct: 5.58,
             skillSlotScale: 100,
             skillNudgeXPct: 0,
             skillNudgeYPct: 0,
@@ -1856,7 +1857,10 @@ export default function App() {
         autoCalibrateSkillHud: true,
         skillSlotScale: cal.skillSlotScale,
         skillSlotBottomPct: cal.skillSlotBottomPct,
-        skillSlotCenterXPct: cal.skillSlotCenterXPct
+        skillSlotCenterXPct: cal.skillSlotCenterXPct,
+        skillNudgeXPct: 0,
+        skillNudgeYPct: 0,
+        skillNudgeScale: 0
       });
       showToast(
         hudCfg.found
@@ -1895,7 +1899,10 @@ export default function App() {
               ...cur,
               skillSlotScale: cal.skillSlotScale,
               skillSlotBottomPct: cal.skillSlotBottomPct,
-              skillSlotCenterXPct: cal.skillSlotCenterXPct
+              skillSlotCenterXPct: cal.skillSlotCenterXPct,
+              skillNudgeXPct: 0,
+              skillNudgeYPct: 0,
+              skillNudgeScale: 0
             });
           }
         })

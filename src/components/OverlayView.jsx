@@ -39,7 +39,9 @@ import {
   createInitialLevelTracker,
   updateLevelTracker,
   computeLevelProgress,
-  computeSkillHudCalibration
+  computeSkillHudCalibration,
+  QWER_BASE_SLOT_VH,
+  QWER_BASE_GAP_VH
 } from '../engine/levelEstimator';
 import { getNextSkillRecommendation } from '../data/skillOrders';
 import { rustBridge } from '../bridge';
@@ -844,10 +846,12 @@ export default function OverlayView({
   const nudgeY = cfg.skillNudgeYPct ?? 0;
   const effectiveScalePct = Number(Math.max(60, Math.min(165, baseSlotScale + nudgeScale)).toFixed(1));
   const slotScale = effectiveScalePct / 100;
+  const slotSizeVh = Number((QWER_BASE_SLOT_VH * slotScale).toFixed(3));
+  const slotGapVh = Number((QWER_BASE_GAP_VH * slotScale).toFixed(3));
   const crestOffsetX = Number(cfg.crestOffsetXPct ?? 0);
   const crestBottomVal = Number(cfg.crestBottomPct ?? 82.6);
-  const slotCenterX = Number(((cfg.skillSlotCenterXPct ?? 45.60) + nudgeX).toFixed(2));
-  const slotBottom = Number(((cfg.skillSlotBottomPct ?? 5.64) + nudgeY).toFixed(2));
+  const slotCenterX = Number(((cfg.skillSlotCenterXPct ?? 45.48) + nudgeX).toFixed(2));
+  const slotBottom = Number(((cfg.skillSlotBottomPct ?? 5.58) + nudgeY).toFixed(2));
 
   // Allow exiting Tryb Edycji HUD immediately via Escape key
   useEffect(() => {
@@ -1929,7 +1933,7 @@ export default function OverlayView({
           style={{
             left: `${slotCenterX}%`,
             bottom: `${slotBottom}%`,
-            '--qwer-k': slotScale,
+            gap: `${slotGapVh}vh`,
             transform: 'translateX(-50%)',
             transformOrigin: 'bottom center',
             pointerEvents: isPreview ? 'auto' : 'none',
@@ -1941,6 +1945,10 @@ export default function OverlayView({
             return (
               <div
                 key={key}
+                style={{
+                  width: `${slotSizeVh}vh`,
+                  height: `${slotSizeVh}vh`
+                }}
                 className={[
                   'skill-slot-box',
                   isTarget ? 'target' : '',

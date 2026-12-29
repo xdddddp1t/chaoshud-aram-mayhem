@@ -93,6 +93,9 @@ export function computeLevelProgress(tracker, snapshot) {
   return { level, nextLevel: level + 1, pct, etaSeconds: Math.max(2, Math.round(Math.max(0, xpNeeded - estXp) / Math.max(4, aliveRate))), nextMilestone, isApproachingMilestone, waitForMilestone: isApproachingMilestone && pct >= 75, isCalibrated: Boolean(tracker?.calibrated) };
 }
 
+export const QWER_BASE_SLOT_VH = 4.70;
+export const QWER_BASE_GAP_VH = 0.43;
+
 export function computeSkillHudCalibration(lolHudConfig) {
   const gs = Math.max(0, Math.min(1, Number(lolHudConfig?.globalScale ?? 0.5)));
   const w = Number(lolHudConfig?.width || (typeof window !== 'undefined' ? window.screen?.width : 1920) || 1920);
@@ -101,25 +104,29 @@ export function computeSkillHudCalibration(lolHudConfig) {
   const effW = w >= 640 ? w : w * dpr;
   const effH = h >= 480 ? h : h * dpr;
   const aspectFactor = (16 / 9) / (effW / Math.max(1, effH));
-  // Universal Riot HUD formula anchored to CSS baseline gs = 0.50 (m_ref = 0.825, slot = 4.34vh, gap = 0.75vh).
-  // Verified pixel-exact against real 1920x1080 ARAM: Mayhem screenshot at GlobalScale = 0.10 (m = 0.685, ratio = 0.8303):
-  // centerX = 46.35%, bottomPct = 4.40%, slot = 3.60vh (38.9px), gap = 0.62vh (6.7px).
+  // Universal Riot HUD formula anchored to gs = 0.50 (m_ref = 0.825, slot = 4.70vh, gap = 0.43vh).
+  // Verified sub-pixel exact against two independent 16:9 Aurora frames at GlobalScale = 0.10 (m = 0.685, ratio = 0.8303):
+  // Q: 41.6-43.7%, W: 44.0-46.1%, E: 46.4-48.5%, R: 48.8-50.9% -> centerX = 46.25%, bottomPct = 4.63%,
+  // slot = 3.90vh (42.1px @ 1080p), gap = 0.36vh (3.9px @ 1080p), pitch = 4.26vh (46.0px @ 1080p).
   const m = 0.65 + 0.35 * gs;
   const ref = 0.825; // gs = 0.50 CSS baseline
   const ratio = m / ref;
-  const centerX = Number(Math.max(38, Math.min(52, 50 - 4.396 * aspectFactor * ratio)).toFixed(2));
-  const bottomPct = Number(Math.max(2.6, Math.min(9.5, 5.64 * ratio)).toFixed(2));
+  const centerX = Number(Math.max(38, Math.min(52, 50 - 4.516 * aspectFactor * ratio)).toFixed(2));
+  const bottomPct = Number(Math.max(2.6, Math.min(9.5, 5.58 * ratio)).toFixed(2));
   const scalePct = Number(Math.max(70, Math.min(145, 100 * ratio)).toFixed(1));
+  const effScale = scalePct / 100;
   return {
     // Primary keys consumed by App.jsx / OverlayView.jsx / defaultSettings.js
     skillSlotCenterXPct: centerX,
     skillSlotBottomPct: bottomPct,
     skillSlotScale: scalePct,
+    skillSlotSizeVh: Number((QWER_BASE_SLOT_VH * effScale).toFixed(3)),
+    skillSlotGapVh: Number((QWER_BASE_GAP_VH * effScale).toFixed(3)),
     // Backward-compatible aliases
     skillHudCenterXPct: centerX,
     skillHudBottomPct: bottomPct,
     skillHudScale: scalePct,
-    skillHudGapPct: Number((0.51 * ratio).toFixed(2)),
+    skillHudGapPct: Number((QWER_BASE_GAP_VH * effScale).toFixed(2)),
     globalScalePct: Math.round(gs * 100),
     width: Math.round(effW),
     height: Math.round(effH)

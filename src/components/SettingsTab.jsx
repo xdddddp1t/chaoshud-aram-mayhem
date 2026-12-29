@@ -26,6 +26,7 @@ import {
 import { DEFAULT_SETTINGS } from '../data/defaultSettings';
 import { ACCENT_PRESETS, SURFACE_PRESETS } from '../engine/themeAccents';
 import { rustBridge } from '../bridge';
+import { computeSkillHudCalibration } from '../engine/levelEstimator';
 import { matchAugmentFromText } from '../engine/recommender';
 import { getDdragonVersion } from '../utils/ddragon';
 import { APP_VERSION } from '../utils/appVersion';
@@ -730,20 +731,35 @@ function SettingsTab({
                   type="button"
                   className="v31-btn"
                   title="Resetuj układ HUD"
-                  onClick={() =>
+                  onClick={async () => {
+                    let calPatch = {
+                      skillSlotCenterXPct: DEFAULT_SETTINGS.skillSlotCenterXPct,
+                      skillSlotBottomPct: DEFAULT_SETTINGS.skillSlotBottomPct,
+                      skillSlotScale: DEFAULT_SETTINGS.skillSlotScale
+                    };
+                    try {
+                      const hudCfg = await rustBridge.getLolHudConfig();
+                      if (hudCfg) {
+                        const cal = computeSkillHudCalibration(hudCfg);
+                        calPatch = {
+                          skillSlotCenterXPct: cal.skillSlotCenterXPct,
+                          skillSlotBottomPct: cal.skillSlotBottomPct,
+                          skillSlotScale: cal.skillSlotScale
+                        };
+                      }
+                    } catch (_) {}
                     onUpdateSettings({
                       ...settings,
                       hudScale: 100,
                       capsulePos: 'top-left',
+                      autoCalibrateSkillHud: true,
                       skillOverlayStyle: 'slot_border',
-                      skillSlotCenterXPct: 45.60,
-                      skillSlotBottomPct: 5.64,
-                      skillSlotScale: 100,
+                      ...calPatch,
                       skillNudgeXPct: 0,
                       skillNudgeYPct: 0,
                       skillNudgeScale: 0
-                    })
-                  }
+                    });
+                  }}
                 >
                   <RotateCcw size={12} />
                 </button>

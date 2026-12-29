@@ -984,8 +984,10 @@ async fn fetch_client_patch(
     None
 }
 
-/// Read user's real LoL HUD GlobalScale + Resolution from Config/PersistedSettings.json (with game.cfg fallback).
-pub fn read_lol_hud_config() -> LolHudConfig {
+pub fn parse_lol_hud_config_contents(
+    persisted_raw: Option<&str>,
+    game_cfg_raw: Option<&str>,
+) -> LolHudConfig {
     let mut global_scale: Option<f64> = None;
     let mut minimap_scale_opt: Option<f64> = None;
     let mut flip_minimap_opt: Option<bool> = None;
@@ -993,53 +995,52 @@ pub fn read_lol_hud_config() -> LolHudConfig {
     let mut height: u32 = 1080;
     let mut source = String::new();
 
-    if let Some(dir) = find_league_install_dir() {
-        let persisted = dir.join("Config").join("PersistedSettings.json");
-        if let Ok(raw) = fs::read_to_string(&persisted) {
-            if let Ok(json) = serde_json::from_str::<Value>(&raw) {
-                if let Some(files) = json.get("files").and_then(|v| v.as_array()) {
-                    for f in files {
-                        if let Some(sections) = f.get("sections").and_then(|v| v.as_array()) {
-                            for s in sections {
-                                let sname = s.get("name").and_then(|v| v.as_str()).unwrap_or("");
-                                if sname == "HUD" {
-                                    if let Some(settings) = s.get("settings").and_then(|v| v.as_array()) {
-                                        for st in settings {
-                                            let key = st.get("name").and_then(|v| v.as_str()).unwrap_or("");
-                                            let val = st.get("value");
-                                            let parse_num = || -> Option<f64> {
-                                                val.and_then(|v| v.as_str())
-                                                    .and_then(|s| s.trim().parse::<f64>().ok())
-                                                    .or_else(|| val.and_then(|v| v.as_f64()))
-                                            };
-                                            let parse_bool = || -> Option<bool> {
-                                                if let Some(b) = val.and_then(|v| v.as_bool()) {
-                                                    return Some(b);
+    if let Some(raw) = persisted_raw {
+        if let Ok(json) = serde_json::from_str::<Value>(raw) {
+            if let Some(files) = json.get("files").and_then(|v| v.as_array()) {
+                for f in files {
+                    if let Some(sections) = f.get("sections").and_then(|v| v.as_array()) {
+                        for s in sections {
+                            let sname = s.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                            if sname.eq_ignore_ascii_case("HUD") {
+                                if let Some(settings) = s.get("settings").and_then(|v| v.as_array())
+                                {
+                                    for st in settings {
+                                        let key =
+                                            st.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                                        let val = st.get("value");
+                                        let parse_num = || -> Option<f64> {
+                                            val.and_then(|v| v.as_str())
+                                                .and_then(|s| s.trim().parse::<f64>().ok())
+                                                .or_else(|| val.and_then(|v| v.as_f64()))
+                                        };
+                                        let parse_bool = || -> Option<bool> {
+                                            if let Some(b) = val.and_then(|v| v.as_bool()) {
+                                                return Some(b);
+                                            }
+                                            if let Some(s) = val.and_then(|v| v.as_str()) {
+                                                let t = s.trim().to_ascii_lowercase();
+                                                if t == "true" {
+                                                    return Some(true);
                                                 }
-                                                if let Some(s) = val.and_then(|v| v.as_str()) {
-                                                    let t = s.trim().to_ascii_lowercase();
-                                                    if t == "true" {
-                                                        return Some(true);
-                                                    }
-                                                    if t == "false" {
-                                                        return Some(false);
-                                                    }
+                                                if t == "false" {
+                                                    return Some(false);
                                                 }
-                                                parse_num().map(|n| n >= 0.5)
-                                            };
-                                            if key == "GlobalScale" {
-                                                if let Some(parsed) = parse_num() {
-                                                    global_scale = Some(parsed.clamp(0.0, 1.0));
-                                                    source = "PersistedSettings.json".to_string();
-                                                }
-                                            } else if key == "MinimapScale" {
-                                                if let Some(parsed) = parse_num() {
-                                                    minimap_scale_opt = Some(parsed.clamp(0.0, 3.0));
-                                                }
-                                            } else if key == "FlipMiniMap" {
-                                                if let Some(parsed) = parse_bool() {
-                                                    flip_minimap_opt = Some(parsed);
-                                                }
+                                            }
+                                            parse_num().map(|n| n >= 0.5)
+                                        };
+                                        if key == "GlobalScale" {
+                                            if let Some(parsed) = parse_num() {
+                                                global_scale = Some(parsed.clamp(0.0, 1.0));
+                                                source = "PersistedSettings.json".to_string();
+                                            }
+                                        } else if key == "MinimapScale" {
+                                            if let Some(parsed) = parse_num() {
+                                                minimap_scale_opt = Some(parsed.clamp(0.0, 3.0));
+                                            }
+                                        } else if key == "FlipMiniMap" {
+                                            if let Some(parsed) = parse_bool() {
+                                                flip_minimap_opt = Some(parsed);
                                             }
                                         }
                                     }
@@ -1050,46 +1051,45 @@ pub fn read_lol_hud_config() -> LolHudConfig {
                 }
             }
         }
+    }
 
-        let game_cfg = dir.join("Config").join("game.cfg");
-        if let Ok(raw) = fs::read_to_string(&game_cfg) {
-            for line in raw.lines() {
-                let trimmed = line.trim();
-                if let Some(v) = trimmed.strip_prefix("Width=") {
-                    if let Ok(n) = v.trim().parse::<u32>() {
-                        if n >= 800 {
-                            width = n;
-                        }
+    if let Some(raw) = game_cfg_raw {
+        for line in raw.lines() {
+            let trimmed = line.trim();
+            if let Some(v) = trimmed.strip_prefix("Width=") {
+                if let Ok(n) = v.trim().parse::<u32>() {
+                    if n >= 800 {
+                        width = n;
                     }
-                } else if let Some(v) = trimmed.strip_prefix("Height=") {
-                    if let Ok(n) = v.trim().parse::<u32>() {
-                        if n >= 600 {
-                            height = n;
-                        }
+                }
+            } else if let Some(v) = trimmed.strip_prefix("Height=") {
+                if let Ok(n) = v.trim().parse::<u32>() {
+                    if n >= 600 {
+                        height = n;
                     }
-                } else if global_scale.is_none() && trimmed.starts_with("GlobalScale=") {
-                    if let Some(v) = trimmed.strip_prefix("GlobalScale=") {
-                        if let Ok(n) = v.trim().parse::<f64>() {
-                            global_scale = Some(n.clamp(0.0, 1.0));
-                            source = "game.cfg".to_string();
-                        }
+                }
+            } else if global_scale.is_none() && trimmed.starts_with("GlobalScale=") {
+                if let Some(v) = trimmed.strip_prefix("GlobalScale=") {
+                    if let Ok(n) = v.trim().parse::<f64>() {
+                        global_scale = Some(n.clamp(0.0, 1.0));
+                        source = "game.cfg".to_string();
                     }
-                } else if minimap_scale_opt.is_none() && trimmed.starts_with("MinimapScale=") {
-                    if let Some(v) = trimmed.strip_prefix("MinimapScale=") {
-                        if let Ok(n) = v.trim().parse::<f64>() {
-                            minimap_scale_opt = Some(n.clamp(0.0, 3.0));
-                        }
+                }
+            } else if minimap_scale_opt.is_none() && trimmed.starts_with("MinimapScale=") {
+                if let Some(v) = trimmed.strip_prefix("MinimapScale=") {
+                    if let Ok(n) = v.trim().parse::<f64>() {
+                        minimap_scale_opt = Some(n.clamp(0.0, 3.0));
                     }
-                } else if flip_minimap_opt.is_none() && trimmed.starts_with("FlipMiniMap=") {
-                    if let Some(v) = trimmed.strip_prefix("FlipMiniMap=") {
-                        let t = v.trim().to_ascii_lowercase();
-                        if t == "true" || t == "1" {
-                            flip_minimap_opt = Some(true);
-                        } else if t == "false" || t == "0" {
-                            flip_minimap_opt = Some(false);
-                        } else if let Ok(n) = t.parse::<f64>() {
-                            flip_minimap_opt = Some(n >= 0.5);
-                        }
+                }
+            } else if flip_minimap_opt.is_none() && trimmed.starts_with("FlipMiniMap=") {
+                if let Some(v) = trimmed.strip_prefix("FlipMiniMap=") {
+                    let t = v.trim().to_ascii_lowercase();
+                    if t == "true" || t == "1" {
+                        flip_minimap_opt = Some(true);
+                    } else if t == "false" || t == "0" {
+                        flip_minimap_opt = Some(false);
+                    } else if let Ok(n) = t.parse::<f64>() {
+                        flip_minimap_opt = Some(n >= 0.5);
                     }
                 }
             }
@@ -1119,6 +1119,18 @@ pub fn read_lol_hud_config() -> LolHudConfig {
             source: "default".to_string(),
         },
     }
+}
+
+/// Read user's real LoL HUD GlobalScale + Resolution from Config/PersistedSettings.json (with game.cfg fallback).
+pub fn read_lol_hud_config() -> LolHudConfig {
+    let (persisted_raw, game_cfg_raw) = match find_league_install_dir() {
+        Some(dir) => (
+            fs::read_to_string(dir.join("Config").join("PersistedSettings.json")).ok(),
+            fs::read_to_string(dir.join("Config").join("game.cfg")).ok(),
+        ),
+        None => (None, None),
+    };
+    parse_lol_hud_config_contents(persisted_raw.as_deref(), game_cfg_raw.as_deref())
 }
 
 /// Fetch current summoner Riot ID, region, and recent official ARAM / ARAM: Mayhem matches directly from LCU!
@@ -7143,6 +7155,57 @@ mod tests {
         let cfg = read_lol_hud_config();
         assert!((0.0..=1.0).contains(&cfg.global_scale));
         assert!(cfg.width >= 800 && cfg.height >= 600);
+    }
+
+    #[test]
+    fn test_parse_lol_hud_config_persisted_and_fallback() {
+        let persisted = r#"{
+            "files": [{
+                "name": "Game.cfg",
+                "sections": [{
+                    "name": "HUD",
+                    "settings": [
+                        { "name": "GlobalScale", "value": "0.1000" },
+                        { "name": "MinimapScale", "value": "2.1000" },
+                        { "name": "FlipMiniMap", "value": "0" }
+                    ]
+                }]
+            }]
+        }"#;
+        let game_cfg = "[General]\nWidth=1920\nHeight=1080\n[HUD]\nGlobalScale=0.5000\n";
+        let cfg = parse_lol_hud_config_contents(Some(persisted), Some(game_cfg));
+        assert!(cfg.found);
+        assert!((cfg.global_scale - 0.1).abs() < 1e-6);
+        assert!((cfg.minimap_scale - 2.1).abs() < 1e-6);
+        assert!(!cfg.flip_minimap);
+        assert_eq!(cfg.width, 1920);
+        assert_eq!(cfg.height, 1080);
+        assert_eq!(cfg.source, "PersistedSettings.json");
+
+        // Numeric JSON value + lowercase section + clamping
+        let persisted_num = r#"{"files":[{"sections":[{"name":"hud","settings":[{"name":"GlobalScale","value":1.7},{"name":"FlipMiniMap","value":true}]}]}]}"#;
+        let cfg_num = parse_lol_hud_config_contents(Some(persisted_num), None);
+        assert!(cfg_num.found);
+        assert!((cfg_num.global_scale - 1.0).abs() < 1e-6);
+        assert!(cfg_num.flip_minimap);
+
+        // Fallback to game.cfg when PersistedSettings.json is absent or malformed
+        let cfg_fb = parse_lol_hud_config_contents(
+            Some("{bad json"),
+            Some("[General]\nWidth=2560\nHeight=1080\n[HUD]\nGlobalScale=0.35\nFlipMiniMap=1\n"),
+        );
+        assert!(cfg_fb.found);
+        assert!((cfg_fb.global_scale - 0.35).abs() < 1e-6);
+        assert_eq!(cfg_fb.width, 2560);
+        assert_eq!(cfg_fb.height, 1080);
+        assert!(cfg_fb.flip_minimap);
+        assert_eq!(cfg_fb.source, "game.cfg");
+
+        // Default when neither file provides GlobalScale
+        let cfg_def = parse_lol_hud_config_contents(None, None);
+        assert!(!cfg_def.found);
+        assert!((cfg_def.global_scale - 0.5).abs() < 1e-6);
+        assert_eq!(cfg_def.source, "default");
     }
 
     #[test]

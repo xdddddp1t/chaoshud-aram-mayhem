@@ -101,16 +101,25 @@ export function computeSkillHudCalibration(lolHudConfig) {
   const effW = w >= 640 ? w : w * dpr;
   const effH = h >= 480 ? h : h * dpr;
   const aspectFactor = (16 / 9) / (effW / Math.max(1, effH));
-  // Matches Riot's exact HUD scale formula measured on real LoL frames in scanner.rs (`m = 0.65 + 0.35 * gs`)
+  // Matches Riot's exact HUD scale formula measured on real ARAM: Mayhem 1920x1080 frames (`m = 0.65 + 0.35 * gs`)
   const m = 0.65 + 0.35 * gs;
   const ref = 0.825; // gs = 0.5 baseline
   const ratio = m / ref;
-  const centerX = 50 - (50 - 46.25) * aspectFactor * ratio;
-  const bottomPct = 4.55 * ratio;
+  const centerX = Number(Math.max(38, Math.min(52, 50 - (50 - 46.35) * aspectFactor * ratio)).toFixed(2));
+  const bottomPct = Number(Math.max(2.6, Math.min(9.5, 4.40 * ratio)).toFixed(2));
+  const scalePct = Math.round(Math.max(70, Math.min(145, 100 * ratio)));
   return {
-    skillHudCenterXPct: Number(Math.max(38, Math.min(52, centerX)).toFixed(2)),
-    skillHudBottomPct: Number(Math.max(2.8, Math.min(9.5, bottomPct)).toFixed(2)),
-    skillHudScale: Math.round(Math.max(70, Math.min(145, 100 * ratio))),
-    skillHudGapPct: Number((0.67 * ratio).toFixed(2))
+    // Primary keys consumed by App.jsx / OverlayView.jsx / defaultSettings.js
+    skillSlotCenterXPct: centerX,
+    skillSlotBottomPct: bottomPct,
+    skillSlotScale: scalePct,
+    // Backward-compatible aliases
+    skillHudCenterXPct: centerX,
+    skillHudBottomPct: bottomPct,
+    skillHudScale: scalePct,
+    skillHudGapPct: Number((0.62 * ratio).toFixed(2)),
+    globalScalePct: Math.round(gs * 100),
+    width: Math.round(effW),
+    height: Math.round(effH)
   };
 }

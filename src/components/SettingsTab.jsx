@@ -736,8 +736,9 @@ function SettingsTab({
                       hudScale: 100,
                       capsulePos: 'top-left',
                       skillOverlayStyle: 'slot_border',
-                      skillSlotCenterXPct: 46.3,
-                      skillSlotBottomPct: 5.2,
+                      skillSlotCenterXPct: 46.35,
+                      skillSlotBottomPct: 4.40,
+                      skillSlotScale: 100,
                       skillNudgeXPct: 0,
                       skillNudgeYPct: 0,
                       skillNudgeScale: 0

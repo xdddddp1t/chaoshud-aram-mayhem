@@ -1864,111 +1864,111 @@ body.overlay-mode #root {
   }
 }
 
-/* Pure vh square dimensions scaled by --qwer-k -> pixel-perfect on 16:9, 16:10, AND 21:9 monitors! */
+/* Pure vh square dimensions scaled by --qwer-k -> pixel-perfect on 1920x1080 ARAM: Mayhem HUD (46.35%, 4.40% bottom) */
 .skill-slot-overlay-row {
   position: absolute;
   display: flex;
   align-items: center;
-  gap: calc(0.67vh * var(--qwer-k, 1));
+  gap: calc(0.62vh * var(--qwer-k, 1));
   pointer-events: none;
   z-index: 42;
 }
 
 .skill-slot-box {
   position: relative;
-  width: calc(3.65vh * var(--qwer-k, 1));
-  height: calc(3.65vh * var(--qwer-k, 1));
+  width: calc(3.60vh * var(--qwer-k, 1));
+  height: calc(3.60vh * var(--qwer-k, 1));
   border-radius: 3px;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
 }
 
 .skill-slot-box.preview-ghost {
-  border: 1px dashed rgba(255, 255, 255, 0.35);
-  background: rgba(17, 17, 19, 0.35);
+  border: 1px dashed rgba(230, 200, 138, 0.48);
+  background: rgba(10, 11, 16, 0.36);
 }
 
 .skill-ghost-label {
   font-size: 11px;
   font-weight: 800;
-  color: rgba(255, 255, 255, 0.72);
+  color: rgba(255, 255, 255, 0.78);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
 }
 
-/* Unmistakable High-Contrast Neon-Lime Level-Up Frame + Floating ▲ Q/W/E/R Badge
-   (NEVER blends into LoL's cyan ready glow or golden level-up arrows!) */
+/* Precision obsidian-gold/accent QWER frame flush on the 3.60vh x 3.60vh icon */
 .skill-border-frame {
   position: absolute;
-  inset: -2.5px;
-  border-radius: 5px;
-  border: 3px solid #4ade80;
-  background: rgba(34, 197, 94, 0.14);
+  inset: -1px;
+  border-radius: 4px;
+  border: 2px solid var(--accent, #e6c88a);
+  background: rgba(var(--accent-rgb, 230, 200, 138), 0.10);
   box-shadow:
-    0 0 0 2px rgba(0, 0, 0, 0.98),
-    0 0 18px rgba(74, 222, 128, 0.98),
-    inset 0 0 10px rgba(74, 222, 128, 0.45);
+    0 0 0 1px rgba(10, 11, 16, 0.92),
+    0 0 12px rgba(var(--accent-rgb, 230, 200, 138), 0.58),
+    inset 0 0 8px rgba(var(--accent-rgb, 230, 200, 138), 0.22);
   pointer-events: none;
-  animation: skillSlotPulse 1.05s ease-in-out infinite;
+  animation: skillSlotPulse 1.25s ease-in-out infinite;
   will-change: opacity;
 }
 
 .skill-border-frame .sk-c {
   position: absolute;
-  width: 11px;
-  height: 11px;
-  border-color: #ffffff;
+  width: 8px;
+  height: 8px;
+  border-color: var(--accent, #e6c88a);
   border-style: solid;
   border-width: 0;
-  filter: drop-shadow(0 0 5px rgba(74, 222, 128, 1));
+  filter: drop-shadow(0 0 3px rgba(10, 11, 16, 0.95));
 }
 .skill-border-frame .sk-tl {
-  top: -3px;
-  left: -3px;
-  border-top-width: 3px;
-  border-left-width: 3px;
-  border-top-left-radius: 5px;
+  top: -2px;
+  left: -2px;
+  border-top-width: 2.5px;
+  border-left-width: 2.5px;
+  border-top-left-radius: 4px;
 }
 .skill-border-frame .sk-tr {
-  top: -3px;
-  right: -3px;
-  border-top-width: 3px;
-  border-right-width: 3px;
-  border-top-right-radius: 5px;
+  top: -2px;
+  right: -2px;
+  border-top-width: 2.5px;
+  border-right-width: 2.5px;
+  border-top-right-radius: 4px;
 }
 .skill-border-frame .sk-bl {
-  bottom: -3px;
-  left: -3px;
-  border-bottom-width: 3px;
-  border-left-width: 3px;
-  border-bottom-left-radius: 5px;
+  bottom: -2px;
+  left: -2px;
+  border-bottom-width: 2.5px;
+  border-left-width: 2.5px;
+  border-bottom-left-radius: 4px;
 }
 .skill-border-frame .sk-br {
-  bottom: -3px;
-  right: -3px;
-  border-bottom-width: 3px;
-  border-right-width: 3px;
-  border-bottom-right-radius: 5px;
+  bottom: -2px;
+  right: -2px;
+  border-bottom-width: 2.5px;
+  border-right-width: 2.5px;
+  border-bottom-right-radius: 4px;
 }
 .skill-border-frame .sk-top-pip {
   position: absolute;
-  bottom: calc(100% + 26px);
+  bottom: calc(100% + 5px);
   left: 50%;
   transform: translateX(-50%);
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: 6px;
-  background: linear-gradient(180deg, #4ade80 0%, #22c55e 100%);
-  border: 2px solid #052e16;
-  font-size: 11.5px;
+  background: rgba(10, 11, 16, 0.92);
+  border: 1.5px solid var(--accent, #e6c88a);
+  font-size: 11px;
   font-weight: 900;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
   line-height: 1.15;
-  color: #03190c;
+  color: var(--accent, #e6c88a);
   white-space: nowrap;
   box-shadow:
-    0 0 0 1.5px rgba(255, 255, 255, 0.85),
-    0 4px 14px rgba(0, 0, 0, 0.95),
-    0 0 16px rgba(74, 222, 128, 0.95);
-  animation: skillArrowBob 0.8s ease-in-out infinite;
+    0 3px 10px rgba(0, 0, 0, 0.92),
+    0 0 10px rgba(var(--accent-rgb, 230, 200, 138), 0.38);
+  animation: skillArrowBob 0.95s ease-in-out infinite;
 }
 .skill-border-frame .sk-top-pip-arrow {
   position: absolute;
@@ -1977,10 +1977,10 @@ body.overlay-mode #root {
   transform: translateX(-50%);
   width: 0;
   height: 0;
-  border-left: 5px solid transparent;
-  border-right: 5px solid transparent;
-  border-top: 6px solid #22c55e;
-  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.9));
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid var(--accent, #e6c88a);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.92));
 }
 
 /* 4 Independent ARAM Minimap Health Relic Countdown Timers (100% Click-Through!) */
@@ -2018,38 +2018,35 @@ body.overlay-mode #root {
 
 .skill-arrow-only-indicator {
   position: absolute;
-  bottom: calc(100% + 22px);
+  bottom: calc(100% + 5px);
   left: 50%;
   transform: translateX(-50%);
   padding: 2px 8px;
-  border-radius: 6px;
-  border: 2px solid #052e16;
-  background: linear-gradient(180deg, #4ade80 0%, #22c55e 100%);
+  border-radius: 999px;
+  border: 1.5px solid var(--accent, #e6c88a);
+  background: rgba(10, 11, 16, 0.92);
   box-shadow:
-    0 0 0 1.5px rgba(255, 255, 255, 0.85),
-    0 4px 12px rgba(0, 0, 0, 0.92),
-    0 0 16px rgba(74, 222, 128, 0.95);
+    0 3px 10px rgba(0, 0, 0, 0.92),
+    0 0 12px rgba(var(--accent-rgb, 230, 200, 138), 0.42);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   white-space: nowrap;
-  animation: skillArrowBob 0.85s ease-in-out infinite;
+  animation: skillArrowBob 0.95s ease-in-out infinite;
 }
 
 .skill-arrow-chevron {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 900;
-  color: #03190c;
-  letter-spacing: 0.03em;
+  color: var(--accent, #e6c88a);
+  letter-spacing: 0.04em;
   line-height: 1.15;
 }
 
 .skill-arrow-ghost {
-  position: absolute;
-  bottom: calc(100% + 7px);
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 800;
-  color: rgba(255, 255, 255, 0.65);
+  color: rgba(255, 255, 255, 0.62);
 }
 
 /* =========================================================
@@ -2085,10 +2082,10 @@ body.overlay-mode #root {
 }
 
 .skill-slot-overlay-row.draggable-slots {
-  padding: 4px;
-  border-radius: 8px;
-  outline: 1.5px dashed rgba(251, 191, 36, 0.65);
-  outline-offset: 3px;
+  padding: 0;
+  border-radius: 5px;
+  outline: 1.5px dashed rgba(230, 200, 138, 0.65);
+  outline-offset: 4px;
 }
 
 /* Prismatic Crystal Favorite VFX Preset (static shadow + compositor opacity pulse!) */

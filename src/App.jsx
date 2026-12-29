@@ -863,6 +863,21 @@ export default function App() {
           }
         }
 
+        // v0.68.0 one-time QWER calibration migration (clears old drifted nudges & applies pixel-measured 1920x1080 baseline)
+        if (!payload?.config?.qwerCalV68) {
+          merged = {
+            ...merged,
+            qwerCalV68: true,
+            autoCalibrateSkillHud: true,
+            skillSlotCenterXPct: 46.35,
+            skillSlotBottomPct: 4.40,
+            skillSlotScale: 100,
+            skillNudgeXPct: 0,
+            skillNudgeYPct: 0,
+            skillNudgeScale: 0
+          };
+        }
+
         // Auto-calibrate Q/W/E/R highlight box directly from LoL PersistedSettings.json GlobalScale!
         try {
           const hudCfg = await rustBridge.getLolHudConfig();
@@ -3498,7 +3513,7 @@ export default function App() {
               ))}
           </div>
 
-          {(activeTab === 'baza' || leagueStatus.phase === 'in_game' || pickedAugmentIds.length > 0) && (
+          {activeTab !== 'baza' && (leagueStatus.phase === 'in_game' || pickedAugmentIds.length > 0) && (
             <div className="ch-run-tools">
               {(pickedAugObjects.length >= 5 ? [0, 1, 2, 3, 4] : [0, 1, 2, 3]).map((slotIdx) => {
                 const p = pickedAugObjects[slotIdx];

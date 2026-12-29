@@ -840,8 +840,8 @@ export default function OverlayView({
   const slotScale = effectiveScalePct / 100;
   const crestOffsetX = Number(cfg.crestOffsetXPct ?? 0);
   const crestBottomVal = Number(cfg.crestBottomPct ?? 82.6);
-  const slotCenterX = Number(((cfg.skillSlotCenterXPct ?? 46.25) + nudgeX).toFixed(2));
-  const slotBottom = Number(((cfg.skillSlotBottomPct ?? 4.55) + nudgeY).toFixed(2));
+  const slotCenterX = Number(((cfg.skillSlotCenterXPct ?? 46.35) + nudgeX).toFixed(2));
+  const slotBottom = Number(((cfg.skillSlotBottomPct ?? 4.40) + nudgeY).toFixed(2));
 
   // Show green inline badge inside Hover-Sync HUD pill whenever a card gets detected!
   useEffect(() => {

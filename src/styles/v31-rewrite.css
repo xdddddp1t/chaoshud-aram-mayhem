@@ -3772,13 +3772,19 @@ html.app-window-sleeping:not(.overlay-mode) .ch-ambient-backdrop {
   border-color: var(--accent, #e6c88a) !important;
 }
 .hud-sim-lime-pip,
-.sk-top-pip,
 .skill-hud-cell.is-next .skill-hud-dot.filled,
 .skill-slot-pip {
   background: var(--accent, #e6c88a) !important;
   color: var(--accent-ink, #111214) !important;
   border-color: var(--accent, #e6c88a) !important;
   box-shadow: 0 0 12px rgba(var(--accent-rgb, 230, 200, 138), 0.52) !important;
+}
+.sk-top-pip,
+.skill-arrow-only-indicator {
+  background: rgba(10, 11, 16, 0.92) !important;
+  color: var(--accent, #e6c88a) !important;
+  border-color: var(--accent, #e6c88a) !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.92), 0 0 10px rgba(var(--accent-rgb, 230, 200, 138), 0.38) !important;
 }
 .sk-top-pip-arrow {
   border-top-color: var(--accent, #e6c88a) !important;

@@ -198,11 +198,27 @@ export const rustBridge = {
     isTauri
       ? invoke('compute_player_analytics_cmd', { matches: Array.isArray(matches) ? matches : [] })
       : Promise.resolve(null),
+  rankAugmentsRs: (req) =>
+    isTauri ? invoke('rank_augments_cmd', { req }) : Promise.resolve(null),
   evaluateRerollDecision: (req) =>
     isTauri ? invoke('evaluate_reroll_decision_cmd', { req }) : Promise.resolve(null),
-  evaluatePentakillChoice: (skillOrder = [], level = 3, ultDependent = false, empoweredSlots = []) =>
+  matchAugmentFromTextRs: (rawText, detectedRarity = null) =>
     isTauri
-      ? invoke('evaluate_pentakill_choice_cmd', { skillOrder, level, ultDependent, empoweredSlots })
+      ? invoke('match_augment_from_text_cmd', { rawText: String(rawText || ''), detectedRarity })
+      : Promise.resolve(null),
+  matchAugmentFromTooltipRs: (lines = []) =>
+    isTauri
+      ? invoke('match_augment_from_tooltip_cmd', { lines: Array.isArray(lines) ? lines : [] })
+      : Promise.resolve(null),
+  updateLiveMayhemMetaRs: (meta) =>
+    isTauri ? invoke('update_live_mayhem_meta_cmd', { meta }) : Promise.resolve(false),
+  getAugmentMilestoneRs: (level = 0, pickedCount = 0) =>
+    isTauri ? invoke('get_augment_milestone_cmd', { level, pickedCount }) : Promise.resolve(null),
+  analyzeTeamCompRs: (allies = []) =>
+    isTauri ? invoke('analyze_team_comp_cmd', { allies }) : Promise.resolve(null),
+  detectAdaptiveBuildRs: (candidates = [], currentBuildId = '', playerItemIds = []) =>
+    isTauri
+      ? invoke('detect_adaptive_build_cmd', { candidates, currentBuildId, playerItemIds })
       : Promise.resolve(null),
   buildPlayerLearningProfileRs: (matches = []) =>
     isTauri

@@ -1,0 +1,117 @@
+{
+  "patch": "16.24.1",
+  "appRelease": "v0.60.0",
+  "riotUrl": "https://www.leagueoflegends.com/en-us/news/tags/patch-notes/",
+  "sections": [
+    {
+      "id": "chaoshub_v060",
+      "title": "ChaosHub v0.60.0 — Silnik kart w Rust",
+      "icon": "sparkles",
+      "items": [
+        {
+          "name": "Modularny silnik kart w Rust (card_engine)",
+          "kind": "buff",
+          "badge": "Nowość v0.60",
+          "diffs": [
+            { "label": "OnceLock w pamięci", "tone": "buff" },
+            { "label": "Twarde reguły Anti-Trap", "tone": "buff" },
+            { "label": "Uczciwy EV Reroll", "tone": "buff" }
+          ],
+          "detail": "Scoring kart, normalizacja Empirical Bayes per rzadkość, dopasowanie OCR i EV Reroll działają natywnie w Rust. Synergie liczone są wyłącznie z pasywek bohatera lub innych wybranych kart (max 2 krótkie powody)."
+        },
+        {
+          "name": "Czysty interfejs bez scrollbara",
+          "kind": "adj",
+          "badge": "UI / UX",
+          "diffs": [
+            { "label": "Zero scrolla 1280×720 i 1152×648", "tone": "buff" },
+            { "label": "Usunięto Headlinery, Historię i EOG", "tone": "adj" }
+          ],
+          "detail": "Główny ekran Lobby mieści się w 100% w oknie bez paska przewijania. Lekkie Podsumowanie sesji działa niezależnie w zakładce Profil."
+        }
+      ]
+    },
+    {
+      "id": "augments",
+      "title": "Karty (Augmenty)",
+      "icon": "sparkles",
+      "items": [
+        {
+          "name": "Stackosaurus Rex",
+          "kind": "nerf",
+          "badge": "Wycofana",
+          "augmentNames": ["Stackosaurus Rex"],
+          "diffs": [{ "label": "Usunięta z puli Mayhem", "tone": "nerf" }],
+          "detail": "Tymczasowo wycofana z ARAM: Mayhem."
+        },
+        {
+          "name": "Infernal Conduit · Jeweled Gauntlet",
+          "kind": "adj",
+          "badge": "Balans",
+          "augmentNames": ["Infernal Conduit", "Jeweled Gauntlet"],
+          "diffs": [
+            { "label": "Tier S+ (DoT / Burst)", "tone": "adj" },
+            { "label": "Skalowanie late-game", "tone": "neutral" }
+          ],
+          "detail": "Dostrojenie skalowania w późnej fazie meczu na magach."
+        },
+        {
+          "name": "ADAPt · Big Brain · Surge Field · With Haste",
+          "kind": "adj",
+          "badge": "Opisy",
+          "augmentNames": ["ADAPt", "Big Brain", "With Haste"],
+          "diffs": [{ "label": "Przeliczniki CDragon", "tone": "neutral" }],
+          "detail": "Zaktualizowane przeliczniki i warunki aktywacji."
+        },
+        {
+          "name": "Dual Wield · Typhoon · Tap Dancer",
+          "kind": "buff",
+          "badge": "Meta On-Hit",
+          "augmentNames": ["Dual Wield", "Typhoon", "Tap Dancer"],
+          "diffs": [{ "label": "Top WR On-Hit / AS", "tone": "buff" }],
+          "detail": "Najwyższa skuteczność na strzelcach z wysokim zasięgiem."
+        }
+      ]
+    },
+    {
+      "id": "champions",
+      "title": "Bohaterowie (ARAM)",
+      "icon": "swords",
+      "items": [
+        {
+          "name": "Magowie dalekiego zasięgu",
+          "kind": "nerf",
+          "badge": "Nerf",
+          "championIds": ["Lux", "Xerath", "Ziggs", "Brand"],
+          "diffs": [
+            { "label": "-8% do -15% dmg", "tone": "nerf" },
+            { "label": "Poke / AoE", "tone": "neutral" }
+          ],
+          "detail": "Ograniczenie obrażeń z dystansu dla utrzymania tempa walk."
+        },
+        {
+          "name": "Zabójcy i wojownicy melee",
+          "kind": "buff",
+          "badge": "Buff",
+          "championIds": ["Akali", "Qiyana", "LeeSin", "Evelynn"],
+          "diffs": [
+            { "label": "-5% do -10% dmg otrzym.", "tone": "buff" },
+            { "label": "+Tenacity", "tone": "buff" }
+          ],
+          "detail": "Wyższa przeżywalność przy inicjacji na moście."
+        },
+        {
+          "name": "Enchanterzy i wsparcie",
+          "kind": "adj",
+          "badge": "Korekta",
+          "championIds": ["Sona", "Seraphine", "Soraka"],
+          "diffs": [
+            { "label": "-50% leczenia sojuszników", "tone": "nerf" },
+            { "label": "Tarcze / Haste", "tone": "adj" }
+          ],
+          "detail": "Globalna redukcja leczenia poza sobą + modyfikatory tarcz."
+        }
+      ]
+    }
+  ]
+}

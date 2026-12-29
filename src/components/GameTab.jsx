@@ -35,36 +35,13 @@ import {
   TIER2_BOOTS_IDS,
   detectAdaptiveBuild
 } from '../engine/matchHelpers';
-import { HEADLINERS_LIST, HEADLINERS_MAP } from '../engine/cardEngineV40';
 import LobbyControlsPanel from './LobbyControlsPanel';
 import PartyLobbyStage from './PartyLobbyStage';
-import HonorScreenStage from './HonorScreenStage';
-import PostGameEogBoard from './PostGameEogBoard';
 import ChampionBuildsModal from './ChampionBuildsModal';
 import AugmentCard from './AugmentCard';
 import LolStatIcon from './LolStatIcon';
 import { getItemIconUrl, getSpellIconUrl, onIconError } from '../utils/ddragon';
-import { copyMatchSummaryCardPng } from '../utils/matchSummaryPng';
 import { rustBridge } from '../bridge';
-
-const MOCK_HONOR_BALLOT = {
-  gameId: 0,
-  votesRemaining: 3,
-  votesTotal: 4,
-  allies: [
-    { summonerId: 1, puuid: 'a1', summonerName: 'FierceHobbit', championKey: 202, championName: 'Jhin', skinNum: 1, isAlly: true, honored: false },
-    { summonerId: 2, puuid: 'a2', summonerName: 'two peaches', championKey: 79, championName: 'Gragas', skinNum: 6, isAlly: true, honored: false },
-    { summonerId: 3, puuid: 'a3', summonerName: 'Daejvid', championKey: 166, championName: 'Akshan', skinNum: 0, isAlly: true, honored: false },
-    { summonerId: 4, puuid: 'a4', summonerName: 'FoczkaObiboczka', championKey: 61, championName: 'Orianna', skinNum: 0, isAlly: true, honored: true }
-  ],
-  opponents: [
-    { summonerId: 5, puuid: 'e1', summonerName: 'King Crimson', championKey: 9, championName: 'Fiddlesticks', skinNum: 6, isAlly: false, honored: false },
-    { summonerId: 6, puuid: 'e2', summonerName: 'sielunsarkija', championKey: 412, championName: 'Thresh', skinNum: 0, isAlly: false, honored: false },
-    { summonerId: 7, puuid: 'e3', summonerName: 'JustASHad0w', championKey: 59, championName: 'JarvanIV', skinNum: 0, isAlly: false, honored: false },
-    { summonerId: 8, puuid: 'e4', summonerName: 'Rina', championKey: 1, championName: 'Annie', skinNum: 0, isAlly: false, honored: false },
-    { summonerId: 9, puuid: 'e5', summonerName: 'MUTEALL', championKey: 72, championName: 'Skarner', skinNum: 0, isAlly: false, honored: false }
-  ]
-};
 
 const AUG_MILESTONE_LEVELS = [3, 7, 11, 15];
 
@@ -175,8 +152,6 @@ const GameTab = React.memo(function GameTab({
   pickedAugmentIds,
   rankedAugments,
   liveScannedAugments = [],
-  activeHeadliner = null,
-  onSelectHeadliner = null,
   liveMayhemMeta = null,
   enemyIds,
   quickCounters,
@@ -186,11 +161,6 @@ const GameTab = React.memo(function GameTab({
   levelProgress = null,
   liveMatchClockSec = 0,
   liveEnemyProfile = null,
-  postGameSummary = null,
-  onDismissPostGame,
-  onPlayAgain,
-  onHonorPlayer,
-  onSkipHonor,
   skillRec,
   teamCompAnalysis,
   personalProfile,
@@ -224,7 +194,6 @@ const GameTab = React.memo(function GameTab({
 }) {
   const [previewMatchLayout, setPreviewMatchLayout] = useState(false);
   const [previewChampSelect, setPreviewChampSelect] = useState(false);
-  const [previewHonor, setPreviewHonor] = useState(false);
   const [liveTab, setLiveTab] = useState('match'); // 'match' | 'teams'
   const [flippedCardKey, setFlippedCardKey] = useState(null);
   const [scoutPlayers, setScoutPlayers] = useState([]);
@@ -237,7 +206,6 @@ const GameTab = React.memo(function GameTab({
     if (lobbyResetSeq > 0) {
       setPreviewMatchLayout(false);
       setPreviewChampSelect(false);
-      setPreviewHonor(false);
       setFlippedCardKey(null);
     }
   }, [lobbyResetSeq]);
@@ -250,7 +218,6 @@ const GameTab = React.memo(function GameTab({
   const isInQueue = Boolean(leagueStatus.inQueue);
   const showMatchCockpit = isLivePhase || previewMatchLayout;
   const showChampSelect = isChampSelect || previewChampSelect;
-  const activeHonorBallot = !isLivePhase && !showChampSelect ? leagueStatus.honorBallot || (previewHonor ? MOCK_HONOR_BALLOT : null) : null;
 
   const liveScoutKey = `${phase}_${leagueStatus?.gameId || 0}_${(leagueStatus?.liveRoster || []).length}`;
   useEffect(() => {
@@ -570,163 +537,11 @@ const GameTab = React.memo(function GameTab({
   );
 
   // =========================================================================
-  // PHASE A0: 1:1 POST-GAME HONOR SCREEN (AUTOMATIC RIGHT AFTER MATCH!)
-  // =========================================================================
-  if (activeHonorBallot && !showMatchCockpit) {
-    return (
-      <div className="gra-queue-wrap tab-view-enter">
-        <HonorScreenStage
-          ballot={activeHonorBallot}
-          isPreview={!leagueStatus.honorBallot && previewHonor}
-          onHonorPlayer={onHonorPlayer}
-          onSkipHonor={onSkipHonor}
-          onClosePreview={() => setPreviewHonor(false)}
-        />
-      </div>
-    );
-  }
-
-  // =========================================================================
   // PHASE A: SEARCHING / QUEUE / READY-CHECK / CLIENT LOBBY
   // =========================================================================
   if (!showChampSelect && !showMatchCockpit) {
-    const pgChamp = postGameSummary ? getChampionById(postGameSummary.championId) : null;
-    const pgLearned =
-      postGameSummary && personalProfile?.byChampion?.[postGameSummary.championId]
-        ? personalProfile.byChampion[postGameSummary.championId]
-        : null;
-    const pgWr =
-      pgLearned && (pgLearned.ratedGames || 0) >= 5
-        ? Math.round((pgLearned.wins / pgLearned.ratedGames) * 100)
-        : null;
-    const pgAvgKda =
-      pgLearned && pgLearned.games > 0
-        ? (pgLearned.kdaSum / pgLearned.games).toFixed(1)
-        : null;
-
     return (
       <div className="gra-queue-wrap tab-view-enter">
-        {/* v0.50: NEVER show 10-player Post-Game EOG summary inside Lobby (full EOG lives in Profil -> Historia) */}
-        {postGameSummary && pgChamp && !leagueStatus?.partyLobby && !leagueStatus?.inQueue && (
-          <div className={`card-surface postgame-summary-card ${postGameSummary.result === 'Win' ? 'win' : 'lose'}`}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-                <img
-                  src={pgChamp.icon}
-                  alt={pgChamp.name}
-                  style={{ width: 42, height: 42, borderRadius: 9 }}
-                />
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <span className={`history-res-badge ${postGameSummary.result === 'Win' ? 'win' : 'lose'}`}>
-                      {postGameSummary.result === 'Win' ? 'WYGRANA' : 'PORAŻKA'}
-                    </span>
-                    <span style={{ fontSize: 15, fontWeight: 800 }}>{pgChamp.name}</span>
-                    {postGameSummary.buildName && (
-                      <span style={{ fontSize: 12, color: 'var(--text-2)' }}>· {postGameSummary.buildName}</span>
-                    )}
-                    <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-1)', fontVariantNumeric: 'tabular-nums' }}>
-                      {postGameSummary.kills}/{postGameSummary.deaths}/{postGameSummary.assists}
-                    </span>
-                    {postGameSummary.duration > 0 && (
-                      <span style={{ fontSize: 11.5, color: 'var(--text-3)' }}>
-                        · {formatDuration(postGameSummary.duration)}
-                      </span>
-                    )}
-                  </div>
-                  <div style={{ fontSize: 11.5, color: 'var(--text-2)', marginTop: 3, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <Brain size={12} color="var(--cyan)" />
-                    <span>
-                      Zaktualizowano profil uczenia: <strong>{pgChamp.name}</strong>
-                      {pgWr != null
-                        ? ` ma teraz ${pgWr}% WR (${pgLearned.wins}W/${pgLearned.ratedGames}G · śr. KDA ${pgAvgKda})`
-                        : pgLearned
-                        ? ` (${pgLearned.games} zapisanych meczów · śr. KDA ${pgAvgKda})`
-                        : ' — zapisano statystyki i przedmioty.'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={async () => {
-                    const res = await copyMatchSummaryCardPng(postGameSummary, settings.languageMode);
-                    if (onToast && res?.message) onToast(res.message);
-                  }}
-                  title="Kopiuj gotową Kartę Meczu PNG do schowka (Ctrl+V na Discorda)"
-                >
-                  <Camera size={12} /> Karta PNG
-                </button>
-                {leagueStatus.connected && !isInQueue && !isReadyCheck && onPlayAgain && (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-cyan"
-                    onClick={onPlayAgain}
-                  >
-                    <Play size={12} /> Zagraj ponownie
-                  </button>
-                )}
-                {onDismissPostGame && (
-                  <button
-                    type="button"
-                    className="icon-btn-sm"
-                    onClick={onDismissPostGame}
-                    title="Ukryj podsumowanie"
-                  >
-                    <X size={13} />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {((postGameSummary.finalItems || []).length > 0 || (postGameSummary.pickedAugmentIds || []).length > 0) && (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', paddingTop: 9, marginTop: 9, borderTop: '1px solid var(--border-1)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
-                  {(postGameSummary.finalItems || [])
-                    .filter((id) => id > 0 && id !== 2052)
-                    .slice(0, 6)
-                    .map((iid, idx) => (
-                      <img
-                        key={`${iid}-${idx}`}
-                        src={itemIconUrl(iid)}
-                        alt=""
-                        title={itemLabel(iid, settings.languageMode)}
-                        className="roster-item-ico"
-                        style={{ width: 24, height: 24 }}
-                      />
-                    ))}
-                </div>
-
-                {(postGameSummary.pickedAugmentIds || []).length > 0 && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-                    {postGameSummary.pickedAugmentIds.map((aid) => {
-                      const aug = rankedAugments.find((a) => a.id === aid);
-                      if (!aug) return null;
-                      return (
-                        <span key={aid} className="history-aug-chip">
-                          {aug.icon && <img src={aug.icon} alt="" />}
-                          {settings.languageMode === 'en_only' ? aug.name : aug.namePl || aug.name}
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {Array.isArray(postGameSummary.eogPlayers) && postGameSummary.eogPlayers.length > 0 && (
-              <PostGameEogBoard
-                players={postGameSummary.eogPlayers}
-                localTeamId={postGameSummary.localTeamId || 100}
-                languageMode={settings.languageMode}
-              />
-            )}
-          </div>
-        )}
-
         <PartyLobbyStage
           leagueStatus={leagueStatus}
           summonerInfo={summonerInfo}
@@ -741,7 +556,6 @@ const GameTab = React.memo(function GameTab({
           onSendChat={onSendChat}
           onPreviewMatchLayout={() => setPreviewMatchLayout(true)}
           onPreviewChampSelect={() => setPreviewChampSelect(true)}
-          onPreviewHonor={() => setPreviewHonor(true)}
           onToast={onToast}
           sharedRoomCtrl={sharedRoomCtrl}
         />
@@ -1263,11 +1077,7 @@ const GameTab = React.memo(function GameTab({
                     aug,
                     liveScannedAugments.map((x) => ({ augment: x })),
                     rankedAugments,
-                    {
-                      headlinerId: activeHeadliner,
-                      hackedRerollAvailable: activeHeadliner === 'command_line',
-                      pickedAugmentIds
-                    }
+                    { pickedAugmentIds }
                   );
                   return (
                     <AugmentCard
@@ -1286,49 +1096,21 @@ const GameTab = React.memo(function GameTab({
             </div>
           )}
 
-          {/* v0.40 HEADLINER & PATCH 26.24 ENGINE BAR */}
+          {/* PATCH 26.24 ENGINE STATUS BAR */}
           <div
             className="card-surface"
             style={{
-              padding: '8px 12px',
+              padding: '6px 12px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: 10,
-              flexWrap: 'wrap'
+              gap: 10
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-3)', marginRight: 2 }}>
-                Headliner:
-              </span>
-              <button
-                type="button"
-                className={`pill-btn ${!activeHeadliner ? 'active' : ''}`}
-                style={{ padding: '2px 8px', fontSize: 11 }}
-                onClick={() => onSelectHeadliner && onSelectHeadliner(null)}
-              >
-                Brak
-              </button>
-              {HEADLINERS_LIST.map((hl) => (
-                <button
-                  key={hl.id}
-                  type="button"
-                  className={`pill-btn ${activeHeadliner === hl.id ? 'active' : ''}`}
-                  style={{ padding: '2px 8px', fontSize: 11 }}
-                  title={hl.summaryPl}
-                  onClick={() => onSelectHeadliner && onSelectHeadliner(hl.id)}
-                >
-                  {hl.shortLabel}
-                </button>
-              ))}
-            </div>
+            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-3)' }}>
+              Silnik kart Rust v0.60 · ARAM: Mayhem
+            </span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: 'var(--text-3)' }}>
-              {activeHeadliner && HEADLINERS_MAP[activeHeadliner] && (
-                <span style={{ color: '#67e8f9', fontWeight: 600 }}>
-                  {HEADLINERS_MAP[activeHeadliner].strategyTipPl}
-                </span>
-              )}
               <span
                 style={{
                   padding: '2px 7px',
@@ -1345,7 +1127,7 @@ const GameTab = React.memo(function GameTab({
                       ? '1px solid rgba(245, 158, 11, 0.4)'
                       : '1px solid rgba(16, 185, 129, 0.35)'
                 }}
-                title={`Silnik v0.40 · Patch bazowy: ${liveMayhemMeta?.expectedPatch || '26.24'} · Live: ${liveMayhemMeta?.livePatch || '26.24'}`}
+                title={`Silnik v0.60 · Patch bazowy: ${liveMayhemMeta?.expectedPatch || '26.24'} · Live: ${liveMayhemMeta?.livePatch || '26.24'}`}
               >
                 Patch {liveMayhemMeta?.livePatch || '26.24'}
                 {liveMayhemMeta?.patchStatus === 'stale' ? ' (aktualizacja!)' : ' · OK'}
@@ -1531,26 +1313,19 @@ const GameTab = React.memo(function GameTab({
                         if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
                         return (words[0] || '?').slice(0, 2).toUpperCase();
                       };
-                      const showBonusSlot =
-                        activeHeadliner === 'kda' ||
-                        activeHeadliner === 'superfans' ||
-                        uniqueCards.length >= 5;
-                      const slotLevels = showBonusSlot ? [3, 7, 11, 15, 'Bonus'] : [3, 7, 11, 15];
+                      const slotLevels = [3, 7, 11, 15];
                       return slotLevels.map((reqLv, idx) => {
                         const card = uniqueCards[idx];
-                        const isBonus = reqLv === 'Bonus';
                         const cardName = card ? card.namePl || card.name : '';
                         const sharedIcon = Boolean(card && card.icon && (iconCounts.get(card.icon) || 0) > 1);
                         const tip = card
-                          ? `${cardName} (${isBonus ? 'Bonus +5' : `Poz. ${reqLv}`}) — kliknij, aby zmienić w Kartach`
-                          : isBonus
-                          ? '5. karta Bonus (K/DA / Superfans · poz. 21) — kliknij → Baza → Karty'
+                          ? `${cardName} (Poz. ${reqLv}) — kliknij, aby zmienić w Kartach`
                           : `Karta na Poz. ${reqLv} (kliknij → Baza → Karty)`;
                         return (
                           <button
                             key={String(reqLv)}
                             type="button"
-                            className={`live-aug-slot ${card ? 'filled' : ''} ${isBonus && !card ? 'bonus-empty' : ''}`}
+                            className={`live-aug-slot ${card ? 'filled' : ''}`}
                             data-rarity={card?.tier || undefined}
                             title={tip}
                             onClick={() => onOpenTab && onOpenTab('cards')}

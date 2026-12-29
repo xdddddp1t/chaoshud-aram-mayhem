@@ -215,7 +215,6 @@ export default function PartyLobbyStage({
   onSendChat,
   onPreviewMatchLayout,
   onPreviewChampSelect,
-  onPreviewHonor,
   onToast,
   sharedRoomCtrl = null
 }) {
@@ -936,11 +935,6 @@ export default function PartyLobbyStage({
             {settings?.developerMode && onPreviewMatchLayout && (
               <button type="button" className="party-ghost-pill" onClick={onPreviewMatchLayout}>
                 <Eye size={12} /> Podgląd meczu
-              </button>
-            )}
-            {settings?.developerMode && onPreviewHonor && (
-              <button type="button" className="party-ghost-pill" onClick={onPreviewHonor}>
-                <Award size={12} /> Podgląd Honoru
               </button>
             )}
           </div>

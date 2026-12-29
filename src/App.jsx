@@ -39,8 +39,7 @@ import {
 } from './engine/recommender';
 import {
   syncLiveMayhemDataset,
-  getCachedMayhemMeta,
-  HEADLINERS_MAP
+  getCachedMayhemMeta
 } from './engine/cardEngineV40';
 import {
   analyzeTeamComposition,
@@ -66,7 +65,6 @@ import {
   applyThemeToDocument,
   normalizeUiSkin
 } from './engine/themeAccents';
-import { normalizeAndDedupeHistory } from './engine/historyMerge';
 import { getNextSkillRecommendation } from './data/skillOrders';
 import { setDdragonVersion, getPatchMismatchInfo, getProfileIconUrl, fetchChampionPassive } from './utils/ddragon';
 import { APP_VERSION } from './utils/appVersion';
@@ -94,7 +92,6 @@ function DiscordMarkSvg({ size = 16 }) {
 const TierListTab = React.lazy(() => import('./components/TierListTab'));
 const ChampionsCatalogTab = React.lazy(() => import('./components/ChampionsCatalogTab'));
 const CombosExplorerTab = React.lazy(() => import('./components/CombosExplorerTab'));
-const MatchHistoryTab = React.lazy(() => import('./components/MatchHistoryTab'));
 const SettingsTab = React.lazy(() => import('./components/SettingsTab'));
 const AutoPickTab = React.lazy(() => import('./components/AutoPickTab'));
 const ItemsCatalogTab = React.lazy(() => import('./components/ItemsCatalogTab'));
@@ -103,7 +100,18 @@ const PatchNotesView = React.lazy(() => import('./components/PatchNotesView'));
 
 const SETTINGS_KEY = 'chaoshud_settings_v6';
 const LOCAL_FAV_FALLBACK_KEY = 'mayhem_favorites_fallback_v1';
-const LOCAL_HISTORY_FALLBACK_KEY = 'mayhem_history_fallback_v1';
+
+function dedupeSessionMatches(list, limit = 60) {
+  const map = new Map();
+  for (const item of Array.isArray(list) ? list : []) {
+    if (!item || typeof item !== 'object') continue;
+    const key = item.gameId ? `g:${item.gameId}` : item.id || `${item.championId}_${item.playedAt}`;
+    map.set(key, item);
+  }
+  return Array.from(map.values())
+    .sort((a, b) => Number(b.playedAt || 0) - Number(a.playedAt || 0))
+    .slice(0, limit);
+}
 
 function loadFallbackSettings() {
   try {
@@ -152,13 +160,12 @@ const ChampionTile = React.memo(function ChampionTile({ champ, selected, favCoun
 });
 
 export default function App() {
-  // CLEAN TOP-LEVEL TABS: 'gra' | 'baza' | 'history' | 'patch' | 'settings'
+  // CLEAN TOP-LEVEL TABS: 'gra' | 'baza' | 'profile' | 'patch' | 'settings'
   const [activeTab, setActiveTab] = useState('gra');
   const [lobbyResetSeq, setLobbyResetSeq] = useState(0);
   const [visitedTabs, setVisitedTabs] = useState({ gra: true });
   const [bazaSubView, setBazaSubView] = useState('champions'); // 'champions' | 'cards' | 'items'
   const [cardsSubView, setCardsSubView] = useState('tierlist'); // 'tierlist' | 'combos' | 'catalog'
-  const [profileSubView, setProfileSubView] = useState('account'); // 'account' | 'history'
   const [settingsSubView, setSettingsSubView] = useState('general');
   const [settingsNavReq, setSettingsNavReq] = useState(null); // 'general' | 'autopick'
   const [quickBuildOpen, setQuickBuildOpen] = useState(false);
@@ -237,8 +244,6 @@ export default function App() {
   const [itemSetStatus, setItemSetStatus] = useState(null);
   const [toastMsg, setToastMsg] = useState(null);
   const [lolHudInfo, setLolHudInfo] = useState(null);
-  const [postGameSummary, setPostGameSummary] = useState(null);
-  const [dismissedHonorGameId, setDismissedHonorGameId] = useState(null);
   const autoHonoredGameIdRef = useRef(null);
   const fastReturnDoneGameIdRef = useRef(null);
   const autoJoinHandledInviteIdsRef = useRef(new Set());
@@ -247,13 +252,11 @@ export default function App() {
   const [clockTick, setClockTick] = useState(0);
   const [champExplicitlySet, setChampExplicitlySet] = useState(false);
   const [summonerInfo, setSummonerInfo] = useState({ riotId: '', region: 'eune' });
-  const [syncingHistory, setSyncingHistory] = useState(false);
   const [windowActive, setWindowActive] = useState(() =>
     typeof document !== 'undefined' ? !document.hidden && document.hasFocus() : true
   );
   const [hoverSync, setHoverSync] = useState({ active: false, remainingSec: 0 });
   const [liveXpPct, setLiveXpPct] = useState(null);
-  const [activeHeadliner, setActiveHeadliner] = useState(null);
   const [liveMayhemMeta, setLiveMayhemMeta] = useState(() => getCachedMayhemMeta());
   const lcuHistorySyncedRef = useRef(false);
   const leagueStatusRef = useRef({ connected: false, phase: 'offline' });
@@ -574,14 +577,12 @@ export default function App() {
   const syncLcuMatchHistory = useCallback(
     async (silent = false) => {
       if (!rustBridge.isDesktop) return;
-      setSyncingHistory(true);
       try {
         const res = await rustBridge.fetchLcuMatchHistory();
         if (res?.riotId) {
           setSummonerInfo({ riotId: res.riotId, region: res.region || 'eune' });
         }
         if (res?.ok && Array.isArray(res.matches) && res.matches.length > 0) {
-          let newestSummary = null;
           setMatchHistory((prev) => {
             const incomingRecords = [];
             for (const m of res.matches) {
@@ -605,41 +606,24 @@ export default function App() {
                 result: m.result,
                 playedAt: m.playedAt || Date.now()
               };
-              if (
-                !newestSummary ||
-                Number(lcuRecord.playedAt || 0) > Number(newestSummary.playedAt || 0)
-              ) {
-                newestSummary = lcuRecord;
-              }
               incomingRecords.push(lcuRecord);
             }
-            const trimmed = normalizeAndDedupeHistory([...prev, ...incomingRecords], 80);
-            try {
-              localStorage.setItem(LOCAL_HISTORY_FALLBACK_KEY, JSON.stringify(trimmed));
-            } catch (_) {}
+            const trimmed = dedupeSessionMatches([...prev, ...incomingRecords], 60);
             rustBridge.saveMatchHistory(trimmed);
             return trimmed;
           });
-          if (
-            newestSummary &&
-            Date.now() - Number(newestSummary.playedAt || 0) < 60 * 60 * 1000
-          ) {
-            setPostGameSummary((cur) => cur || newestSummary);
-          }
           if (!silent && res.message) showToast(res.message);
         } else if (!silent && res?.message) {
           showToast(res.message);
         }
       } catch (_) {
-        if (!silent) showToast('Nie udało się pobrać historii z klienta LoL');
-      } finally {
-        setSyncingHistory(false);
+        if (!silent) showToast('Nie udało się zsynchronizować sesji z klienta LoL');
       }
     },
     [showToast]
   );
 
-  // Auto-sync official LoL match history once when LoL client connects (resets on disconnect/restart)!
+  // Auto-sync official LoL session matches once when LoL client connects (resets on disconnect/restart)!
   useEffect(() => {
     if (!leagueStatus.connected) {
       lcuHistorySyncedRef.current = false;
@@ -651,23 +635,9 @@ export default function App() {
     syncLcuMatchHistory(true);
   }, [leagueStatus.connected, syncLcuMatchHistory]);
 
-  const persistHistory = useCallback((nextList) => {
-    const trimmed = normalizeAndDedupeHistory(nextList || [], 80);
-    setMatchHistory(trimmed);
-    try {
-      localStorage.setItem(LOCAL_HISTORY_FALLBACK_KEY, JSON.stringify(trimmed));
-    } catch (_) {}
-    if (rustBridge.isDesktop) {
-      rustBridge.saveMatchHistory(trimmed);
-    }
-  }, []);
-
   const upsertHistoryEntry = useCallback((entry) => {
     setMatchHistory((prev) => {
-      const trimmed = normalizeAndDedupeHistory([...prev, entry], 80);
-      try {
-        localStorage.setItem(LOCAL_HISTORY_FALLBACK_KEY, JSON.stringify(trimmed));
-      } catch (_) {}
+      const trimmed = dedupeSessionMatches([...prev, entry], 60);
       if (rustBridge.isDesktop) {
         rustBridge.saveMatchHistory(trimmed);
       }
@@ -915,10 +885,6 @@ export default function App() {
           togglePickAugment(partial.__togglePickAugId);
           return;
         }
-        if (partial.__setHeadlinerId !== undefined) {
-          setActiveHeadliner(partial.__setHeadlinerId || null);
-          return;
-        }
         updateSettings({ ...(settingsRef.current || DEFAULT_SETTINGS), ...partial });
       });
 
@@ -1047,8 +1013,6 @@ export default function App() {
       try {
         const raw = localStorage.getItem(LOCAL_FAV_FALLBACK_KEY);
         if (raw) setFavoritesByChamp(JSON.parse(raw));
-        const rawHist = localStorage.getItem(LOCAL_HISTORY_FALLBACK_KEY);
-        if (rawHist) setMatchHistory(JSON.parse(rawHist));
       } catch (_) {}
     }
   }, [showToast, updateSettings, togglePickAugment]);
@@ -1246,9 +1210,8 @@ export default function App() {
         playedAt: Date.now()
       };
       upsertHistoryEntry(summaryEntry);
-      setPostGameSummary(summaryEntry);
       showToast(
-        `Zapisano wynik meczu: ${eog.result === 'Win' ? 'WYGRANA' : 'PORAŻKA'} (${eog.kills}/${eog.deaths}/${eog.assists})`
+        `Zapisano wynik sesji: ${eog.result === 'Win' ? 'WYGRANA' : 'PORAŻKA'} (${eog.kills}/${eog.deaths}/${eog.assists})`
       );
       // Opt-in anonymous Supabase community stats submission (ZERO PII — only patch, champ, W/L, KDA, items, augments!)
       if (
@@ -1284,7 +1247,6 @@ export default function App() {
       const gid = st.honorBallot.gameId;
       const mode = settingsRef.current.autoHonorMode;
       autoHonoredGameIdRef.current = gid;
-      setDismissedHonorGameId(gid);
       rustBridge
         .autoHonorBallot(mode)
         .then((res) => {
@@ -1324,19 +1286,10 @@ export default function App() {
     }
 
     if (
-      phaseChanged &&
-      (st.phase === 'champ_select' || st.phase === 'in_game' || st.phase === 'offline')
-    ) {
-      setDismissedHonorGameId(null);
-    }
-    if (
       prevPhase === 'in_game' &&
       (st.phase === 'lobby' || st.phase === 'offline' || st.phase === 'champ_select')
     ) {
       setEnemyIds([]);
-    }
-    if (phaseChanged && (st.phase === 'champ_select' || st.phase === 'in_game')) {
-      setPostGameSummary(null);
     }
     if (
       (prevPhase === 'in_game' && st.phase !== 'in_game') ||
@@ -1512,13 +1465,6 @@ export default function App() {
     };
   }, []);
 
-  // Reset active Headliner when leaving an active match back to lobby/idle
-  useEffect(() => {
-    if (leagueStatus.phase === 'lobby' || leagueStatus.phase === 'idle' || leagueStatus.phase === 'offline') {
-      setActiveHeadliner(null);
-    }
-  }, [leagueStatus.phase]);
-
   // rAF-coalesced state sync to lightweight Overlay window
   useEffect(() => {
     if (!rustBridge.isDesktop || !configLoadedFromDisk) return;
@@ -1528,13 +1474,12 @@ export default function App() {
         buildId,
         pickedAugmentIds,
         enemyIds,
-        activeHeadliner,
         liveMayhemMeta,
         settings
       });
     });
     return () => cancelAnimationFrame(rafId);
-  }, [championId, buildId, pickedAugmentIds, enemyIds, activeHeadliner, liveMayhemMeta, settings, configLoadedFromDisk]);
+  }, [championId, buildId, pickedAugmentIds, enemyIds, liveMayhemMeta, settings, configLoadedFromDisk]);
 
   useEffect(() => {
     const activeMatchPhase =
@@ -1698,7 +1643,6 @@ export default function App() {
         pickedAugmentIds,
         stablePlayerItems,
         currentChampFavIds,
-        activeHeadliner,
         enemyIds,
         activeLearningProfile,
         liveEnemyProfile,
@@ -1710,7 +1654,6 @@ export default function App() {
       pickedAugmentIds,
       stablePlayerItems,
       currentChampFavIds,
-      activeHeadliner,
       enemyIds,
       activeLearningProfile,
       liveEnemyProfile,
@@ -1768,10 +1711,9 @@ export default function App() {
       getAugmentMilestoneInfo(
         leagueStatus.liveAbilities?.level || 0,
         pickedAugmentIds.length,
-        activeHeadliner,
         leagueStatus.liveStats
       ),
-    [leagueStatus.liveAbilities?.level, pickedAugmentIds.length, activeHeadliner, leagueStatus.liveStats]
+    [leagueStatus.liveAbilities?.level, pickedAugmentIds.length, leagueStatus.liveStats]
   );
   const skillRec = useMemo(
     () => getNextSkillRecommendation(champion.id, selectedBuild, leagueStatus.liveAbilities),
@@ -2815,19 +2757,6 @@ export default function App() {
   const handleTradeAction = useCallback((tid, act) => runLobbyAction((a, b) => rustBridge.lobbyTradeAction(a, b), tid, act), [runLobbyAction]);
   const handleReroll = useCallback(() => runLobbyAction(() => rustBridge.lobbyReroll()), [runLobbyAction]);
   const handleSelectSkin = useCallback((sid) => runLobbyAction((x) => rustBridge.lobbySelectSkin(x), sid), [runLobbyAction]);
-  const handleHonorPlayer = useCallback(
-    async (gid, puuid, sid, htype) => runLobbyAction(() => rustBridge.honorPlayer(gid, puuid, sid, htype)),
-    [runLobbyAction]
-  );
-  const handleSkipHonor = useCallback(
-    async (gid) => {
-      // Immediately dismiss the Honor screen locally so the user NEVER gets stuck waiting on LCU PreEndOfGame!
-      if (gid) setDismissedHonorGameId(gid);
-      else setDismissedHonorGameId(-1);
-      return runLobbyAction(() => rustBridge.skipHonor(gid || 0));
-    },
-    [runLobbyAction]
-  );
   const handleSendChat = useCallback(
     async (txt) => {
       const res = await rustBridge.sendLobbyChat(txt);
@@ -2846,7 +2775,6 @@ export default function App() {
     },
     [leagueStatus.championKey, showToast]
   );
-  const handleDismissPostGame = useCallback(() => setPostGameSummary(null), []);
   const handleOpenBuildEditor = useCallback(() => setBuildEditorOpen(true), []);
   const handleOpenOnboarding = useCallback(() => setOnboardingOpen(true), []);
   const handleOpenTabFromGame = useCallback((t) => {
@@ -2884,46 +2812,6 @@ export default function App() {
     },
     [handleSelectChampion]
   );
-  const handleToggleLearning = useCallback(
-    (v) => {
-      const cur = settingsRef.current || DEFAULT_SETTINGS;
-      updateSettings({ ...cur, enablePersonalLearning: Boolean(v) });
-    },
-    [updateSettings]
-  );
-  const handleDeleteHistoryEntry = useCallback(
-    (id) => {
-      setMatchHistory((prev) => {
-        const next = prev.filter((x) => x.id !== id);
-        try {
-          localStorage.setItem(LOCAL_HISTORY_FALLBACK_KEY, JSON.stringify(next));
-        } catch (_) {}
-        if (rustBridge.isDesktop) rustBridge.saveMatchHistory(next);
-        return next;
-      });
-    },
-    []
-  );
-  const handleClearHistory = useCallback(() => {
-    persistHistory([]);
-    showToast('Wyczyszczono historię i wyuczone dane');
-  }, [persistHistory, showToast]);
-  const handleLoadHistoryRun = useCallback(
-    (entry) => {
-      if (entry.championId) setChampionId(entry.championId);
-      if (entry.buildId) {
-        manualBuildSelectedRef.current = true;
-        setBuildId(entry.buildId);
-      }
-      if (Array.isArray(entry.pickedAugmentIds)) {
-        setPickedAugmentIds(entry.pickedAugmentIds);
-      }
-      setQuickChampPickerOpen(false);
-      setQuickBuildOpen(true);
-      showToast(`Wczytano run: ${entry.championId}`);
-    },
-    [showToast]
-  );
   const handleTestNotification = useCallback(() => {
     pushNotification({
       title: 'Podgląd powiadomienia ChaosHub',
@@ -2950,13 +2838,6 @@ export default function App() {
 
   const effectiveLeagueStatus = useMemo(() => {
     let next = leagueStatus;
-    if (
-      next.honorBallot &&
-      dismissedHonorGameId != null &&
-      (dismissedHonorGameId === -1 || next.honorBallot.gameId === dismissedHonorGameId)
-    ) {
-      next = { ...next, honorBallot: null };
-    }
     const mergedSkinNum =
       typeof next.selectedSkinNum === 'number' && next.selectedSkinNum > 0
         ? next.selectedSkinNum
@@ -2971,7 +2852,7 @@ export default function App() {
       next = { ...next, selectedSkinNum: mergedSkinNum, selectedSkinId: mergedSkinId };
     }
     return next;
-  }, [leagueStatus, dismissedHonorGameId, sessionSkinNum, sessionSkinId]);
+  }, [leagueStatus, sessionSkinNum, sessionSkinId]);
 
   const filteredChampions = useMemo(() => {
     const q = champSearch.trim().toLowerCase();
@@ -3159,7 +3040,7 @@ export default function App() {
             {[
               ['gra', 'Gra', Gamepad2],
               ['baza', 'Baza', Layers],
-              ['history', 'Profil', UserCircle]
+              ['profile', 'Profil', UserCircle]
             ].map(([id, label, IconComp]) => (
               <button
                 key={id}
@@ -3229,7 +3110,7 @@ export default function App() {
                   : `Profil LoL: ${sidebarRiotName} (${sidebarRegion})`
               }
               className={`rail-single-avatar-btn v50-avatar-lg ${leagueStatus.connected || settings.discordUser ? 'connected' : ''}`}
-              onClick={() => setActiveTab('history')}
+              onClick={() => setActiveTab('profile')}
             >
               <img
                 src={settings.discordUser?.avatarUrl || getProfileIconUrl(sidebarIconId)}
@@ -3279,7 +3160,7 @@ export default function App() {
                 ? 'GRA · ARAM: Mayhem'
                 : activeTab === 'baza'
                 ? 'BAZA'
-                : activeTab === 'history'
+                : activeTab === 'profile'
                 ? 'PROFIL'
                 : activeTab === 'patch'
                 ? 'PATCH ARAM'
@@ -3398,21 +3279,6 @@ export default function App() {
                 </button>
               ))}
 
-            {activeTab === 'history' &&
-              [
-                ['account', 'Profil LoL'],
-                ['history', 'Historia i EOG']
-              ].map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={`ch-underline-tab ${profileSubView === id ? 'active' : ''}`}
-                  onClick={() => setProfileSubView(id)}
-                >
-                  {label}
-                </button>
-              ))}
-
             {activeTab === 'settings' &&
               [
                 ['general', `Ustawienia (v${APP_VERSION})`],
@@ -3518,8 +3384,6 @@ export default function App() {
                 pickedAugmentIds={pickedAugmentIds}
                 rankedAugments={rankedAugments}
                 liveScannedAugments={liveScannedAugments}
-                activeHeadliner={activeHeadliner}
-                onSelectHeadliner={setActiveHeadliner}
                 liveMayhemMeta={liveMayhemMeta}
                 enemyIds={enemyIds}
                 quickCounters={quickCounters}
@@ -3529,11 +3393,6 @@ export default function App() {
                 levelProgress={levelProgress}
                 liveMatchClockSec={liveMatchClockSec}
                 liveEnemyProfile={liveEnemyProfile}
-                postGameSummary={postGameSummary}
-                onDismissPostGame={handleDismissPostGame}
-                onPlayAgain={handlePlayAgain}
-                onHonorPlayer={handleHonorPlayer}
-                onSkipHonor={handleSkipHonor}
                 skillRec={skillRec}
                 teamCompAnalysis={teamCompAnalysis}
                 personalProfile={personalProfile}
@@ -3725,35 +3584,18 @@ export default function App() {
             )}
 
             {/* TAB 4: PROFIL (KEEP-MOUNTED + CONTENT-VISIBILITY -> ZERO OFFLINE FLASH!) */}
-            {visitedTabs.history && (
-              <div className={activeTab === 'history' ? 'keep-pane-active' : 'keep-pane-hidden'}>
-                <div className={profileSubView === 'account' ? 'keep-pane-active' : 'keep-pane-hidden'}>
-                  <ProfileAndRunesTab
-                    champion={champion}
-                    leagueConnected={leagueStatus.connected}
-                    leagueProfile={leagueStatus.summonerProfile}
-                    settings={settings}
-                    personalProfile={personalProfile}
-                    matchHistory={matchHistory}
-                    summonerInfo={summonerInfo}
-                    onToast={showToast}
-                  />
-                </div>
-                {profileSubView === 'history' && (
-                  <MatchHistoryTab
-                    history={matchHistory}
-                    learningEnabled={settings.enablePersonalLearning !== false}
-                    summonerInfo={summonerInfo}
-                    syncingHistory={syncingHistory}
-                    onSyncLcuHistory={syncLcuMatchHistory}
-                    onToggleLearning={handleToggleLearning}
-                    languageMode={settings.languageMode}
-                    onToast={showToast}
-                    onDeleteEntry={handleDeleteHistoryEntry}
-                    onClearHistory={handleClearHistory}
-                    onLoadRun={handleLoadHistoryRun}
-                  />
-                )}
+            {visitedTabs.profile && (
+              <div className={activeTab === 'profile' ? 'keep-pane-active' : 'keep-pane-hidden'}>
+                <ProfileAndRunesTab
+                  champion={champion}
+                  leagueConnected={leagueStatus.connected}
+                  leagueProfile={leagueStatus.summonerProfile}
+                  settings={settings}
+                  personalProfile={personalProfile}
+                  matchHistory={matchHistory}
+                  summonerInfo={summonerInfo}
+                  onToast={showToast}
+                />
               </div>
             )}
 

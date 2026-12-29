@@ -132,6 +132,189 @@ pub fn analyze_enemy_comp_rs(enemies: &[EnemyRosterUnit], our_damage_type: &str)
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AugmentMilestoneRs {
+    pub current_level: u8,
+    pub unlocked_slots: u8,
+    pub max_slots: u8,
+    pub next_level: Option<u8>,
+    pub remaining_to_pick: u8,
+    pub label_pl: String,
+}
+
+/// Computes ARAM: Mayhem augment milestone state (levels 3 / 7 / 11 / 15, max 4 slots).
+pub fn get_augment_milestone_rs(level: u8, picked_count: u8) -> AugmentMilestoneRs {
+    const MILESTONES: [u8; 4] = [3, 7, 11, 15];
+    let unlocked = MILESTONES.iter().filter(|&&m| level >= m).count() as u8;
+    let next_level = MILESTONES.iter().copied().find(|&m| m > level);
+    let remaining = unlocked.saturating_sub(picked_count);
+    let label_pl = if remaining > 0 {
+        format!("Gotowe losowanie karty (poz. {})", level)
+    } else if let Some(nxt) = next_level {
+        format!("Następna karta na poz. {}", nxt)
+    } else {
+        "Wszystkie 4 karty odblokowane".to_string()
+    };
+    AugmentMilestoneRs {
+        current_level: level,
+        unlocked_slots: unlocked,
+        max_slots: 4,
+        next_level,
+        remaining_to_pick: remaining,
+        label_pl,
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AllyCompUnit {
+    #[serde(default)]
+    pub damage_type: String, // "AP" | "AD" | "Tank" | "Enchanter" | "Hybrid"
+    #[serde(default)]
+    pub is_ranged: bool,
+    #[serde(default)]
+    pub has_hard_cc: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamCompSummaryRs {
+    pub ap_count: u32,
+    pub ad_count: u32,
+    pub tank_count: u32,
+    pub enchanter_count: u32,
+    pub ranged_count: u32,
+    pub cc_count: u32,
+    pub missing_role: Option<String>,
+    pub advice_pl: String,
+}
+
+/// Analyzes ally team composition in Champ Select / In-Game to highlight missing damage or frontline.
+pub fn analyze_team_comp_rs(allies: &[AllyCompUnit]) -> TeamCompSummaryRs {
+    let mut ap_count = 0u32;
+    let mut ad_count = 0u32;
+    let mut tank_count = 0u32;
+    let mut enchanter_count = 0u32;
+    let mut ranged_count = 0u32;
+    let mut cc_count = 0u32;
+
+    for a in allies {
+        if a.is_ranged {
+            ranged_count += 1;
+        }
+        if a.has_hard_cc {
+            cc_count += 1;
+        }
+        match a.damage_type.as_str() {
+            "AP" => ap_count += 1,
+            "AD" => ad_count += 1,
+            "Tank" => tank_count += 1,
+            "Enchanter" => enchanter_count += 1,
+            _ => {
+                ap_count += 1;
+                ad_count += 1;
+            }
+        }
+    }
+
+    let (missing_role, advice_pl) = if allies.len() >= 3 && tank_count == 0 {
+        (
+            Some("Tank".to_string()),
+            "Brak frontu — rozważ build Tank / Bruiser lub defensywne karty.".to_string(),
+        )
+    } else if allies.len() >= 3 && ap_count == 0 {
+        (
+            Some("AP".to_string()),
+            "Pełny skład AD — wrogowie złożą pancerz, build AP lub przebicie ma ogromną wartość.".to_string(),
+        )
+    } else if allies.len() >= 3 && ad_count == 0 {
+        (
+            Some("AD".to_string()),
+            "Pełny skład AP — wrogowie złożą MR, rozważ build AD lub wczesne przebicie magii.".to_string(),
+        )
+    } else {
+        (
+            None,
+            "Zbalansowana drużyna — graj swój najsilniejszy build.".to_string(),
+        )
+    };
+
+    TeamCompSummaryRs {
+        ap_count,
+        ad_count,
+        tank_count,
+        enchanter_count,
+        ranged_count,
+        cc_count,
+        missing_role,
+        advice_pl,
+    }
+}
+
+#[cfg(test)]
+pub fn xp_for_next_level_rs(level: u8) -> u32 {
+    if level >= 18 {
+        return 0;
+    }
+    let lv = level.max(1) as u32;
+    180 + lv * 100
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AdaptiveBuildMatchRs {
+    pub build_id: String,
+    pub matched_items: u32,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BuildCandidateInput {
+    pub build_id: String,
+    #[serde(default)]
+    pub core_item_ids: Vec<u32>,
+}
+
+/// Detects if the player pivoted into another preferred build based on bought completed items.
+pub fn detect_adaptive_build_rs(
+    candidates: &[BuildCandidateInput],
+    current_build_id: &str,
+    player_item_ids: &[u32],
+) -> Option<AdaptiveBuildMatchRs> {
+    if player_item_ids.is_empty() || candidates.len() < 2 {
+        return None;
+    }
+    let owned: HashSet<u32> = player_item_ids.iter().copied().collect();
+    let current_hits = candidates
+        .iter()
+        .find(|c| c.build_id == current_build_id)
+        .map(|c| c.core_item_ids.iter().filter(|id| owned.contains(id)).count() as u32)
+        .unwrap_or(0);
+
+    let mut best: Option<AdaptiveBuildMatchRs> = None;
+    for cand in candidates {
+        if cand.build_id == current_build_id {
+            continue;
+        }
+        let hits = cand
+            .core_item_ids
+            .iter()
+            .filter(|id| owned.contains(id))
+            .count() as u32;
+        if hits >= 2
+            && hits >= current_hits + 2
+            && best.as_ref().map(|b| hits > b.matched_items).unwrap_or(true)
+        {
+            best = Some(AdaptiveBuildMatchRs {
+                build_id: cand.build_id.clone(),
+                matched_items: hits,
+            });
+        }
+    }
+    best
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -164,5 +347,22 @@ mod tests {
         assert!(prof.urgent_counters.contains(&"anti_heal".to_string()));
         assert!(prof.urgent_counters.contains(&"anti_tank".to_string()));
         assert!(prof.summary_pl.contains("Głębokie Rany"));
+    }
+
+    #[test]
+    fn test_augment_milestone_and_team_comp() {
+        let m7 = get_augment_milestone_rs(7, 1);
+        assert_eq!(m7.unlocked_slots, 2);
+        assert_eq!(m7.remaining_to_pick, 1);
+        assert_eq!(m7.next_level, Some(11));
+        assert_eq!(xp_for_next_level_rs(3), 480);
+
+        let allies = vec![
+            AllyCompUnit { damage_type: "AD".into(), is_ranged: true, has_hard_cc: false },
+            AllyCompUnit { damage_type: "AD".into(), is_ranged: false, has_hard_cc: false },
+            AllyCompUnit { damage_type: "AD".into(), is_ranged: true, has_hard_cc: false },
+        ];
+        let tc = analyze_team_comp_rs(&allies);
+        assert_eq!(tc.missing_role.as_deref(), Some("Tank"));
     }
 }

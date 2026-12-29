@@ -3,14 +3,17 @@
 mod card_engine;
 mod discord_rpc;
 mod favorites;
+mod item_catalog;
 mod itemsets;
 mod league;
+mod live_match;
 mod match_logic;
+mod party_room;
 mod player_learner;
 mod rso;
 mod scanner;
+mod skill_orders;
 mod stats_engine;
-mod party_room;
 mod telemetry;
 mod updater;
 
@@ -1264,6 +1267,13 @@ fn normalize_augment_baseline_cmd(
 }
 
 #[tauri::command]
+fn rank_augments_cmd(
+    req: card_engine::RankAugmentsRequest,
+) -> Vec<card_engine::RankedAugmentScore> {
+    card_engine::rank_augments_rs(&req)
+}
+
+#[tauri::command]
 fn evaluate_reroll_decision_cmd(
     req: card_engine::RerollEvalRequest,
 ) -> card_engine::RerollVerdict {
@@ -1271,13 +1281,128 @@ fn evaluate_reroll_decision_cmd(
 }
 
 #[tauri::command]
-fn evaluate_pentakill_choice_cmd(
-    skill_order: Vec<String>,
+fn match_augment_from_text_cmd(
+    raw_text: String,
+    detected_rarity: Option<String>,
+) -> Option<card_engine::OcrMatchResult> {
+    card_engine::match_augment_from_text_rs(&raw_text, detected_rarity.as_deref())
+}
+
+#[tauri::command]
+fn match_augment_from_tooltip_cmd(lines: Vec<String>) -> Option<card_engine::OcrMatchResult> {
+    card_engine::match_augment_from_tooltip_lines_rs(&lines)
+}
+
+#[tauri::command]
+fn update_live_mayhem_meta_cmd(meta: card_engine::LiveMayhemMeta) -> bool {
+    card_engine::update_live_meta(meta);
+    true
+}
+
+#[tauri::command]
+fn get_augment_milestone_cmd(level: u8, picked_count: u8) -> match_logic::AugmentMilestoneRs {
+    match_logic::get_augment_milestone_rs(level, picked_count)
+}
+
+#[tauri::command]
+fn analyze_team_comp_cmd(allies: Vec<match_logic::AllyCompUnit>) -> match_logic::TeamCompSummaryRs {
+    match_logic::analyze_team_comp_rs(&allies)
+}
+
+#[tauri::command]
+fn detect_adaptive_build_cmd(
+    candidates: Vec<match_logic::BuildCandidateInput>,
+    current_build_id: String,
+    player_item_ids: Vec<u32>,
+) -> Option<match_logic::AdaptiveBuildMatchRs> {
+    match_logic::detect_adaptive_build_rs(&candidates, &current_build_id, &player_item_ids)
+}
+
+#[tauri::command]
+fn get_next_skill_recommendation_cmd(
+    champion_id: String,
+    build_id: String,
+    live_abilities: Option<skill_orders::LiveAbilitiesInput>,
+) -> skill_orders::SkillRecommendationRs {
+    skill_orders::get_next_skill_recommendation_rs(&champion_id, &build_id, live_abilities.as_ref())
+}
+
+#[tauri::command]
+fn classify_item_cmd(item: item_catalog::ItemClassifyInput) -> Vec<String> {
+    item_catalog::classify_item_rs(&item)
+}
+
+#[tauri::command]
+fn get_combo_hunt_targets_cmd(
+    picked_ids: Vec<String>,
+    rarity_filter: Option<String>,
+) -> Vec<card_engine::ComboHuntTargetRs> {
+    card_engine::get_combo_hunt_targets_rs(&picked_ids, rarity_filter.as_deref())
+}
+
+#[tauri::command]
+fn get_augment_adapted_items_cmd(
+    picked_augment_ids: Vec<String>,
+    damage_type: String,
+) -> Vec<card_engine::AdaptedItemRecRs> {
+    card_engine::get_augment_adapted_items_rs(&picked_augment_ids, &damage_type)
+}
+
+#[tauri::command]
+fn get_counter_recommendations_cmd(
+    enemy_ids: Vec<String>,
+    damage_type: String,
+    enemy_item_ids: Vec<u32>,
+) -> Vec<card_engine::CounterRecRs> {
+    card_engine::get_counter_recommendations_rs(&enemy_ids, &damage_type, &enemy_item_ids)
+}
+
+#[tauri::command]
+fn build_riot_item_set_cmd(
+    champion_name: String,
+    build_name: String,
+    starter_ids: Vec<String>,
+    core_ids: Vec<String>,
+    boots_ids: Vec<String>,
+    situational_ids: Vec<String>,
+    adapted_ids: Vec<String>,
+) -> card_engine::RiotItemSetRs {
+    card_engine::build_riot_item_set_rs(
+        &champion_name,
+        &build_name,
+        &starter_ids,
+        &core_ids,
+        &boots_ids,
+        &situational_ids,
+        &adapted_ids,
+    )
+}
+
+#[tauri::command]
+fn classify_enemy_live_build_cmd(items: Vec<u32>) -> live_match::EnemyBuildClassRs {
+    live_match::classify_enemy_live_build_rs(&items)
+}
+
+#[tauri::command]
+fn detect_enemy_power_spikes_cmd(
+    enemies: Vec<live_match::LiveUnitInput>,
+    already_seen_keys: Vec<String>,
+) -> Vec<live_match::PowerSpikeAlertRs> {
+    live_match::detect_enemy_power_spikes_rs(&enemies, &already_seen_keys)
+}
+
+#[tauri::command]
+fn get_team_wipe_advantage_cmd(roster: Vec<live_match::LiveUnitInput>) -> live_match::TeamWipeAdvantageRs {
+    live_match::get_team_wipe_advantage_rs(&roster)
+}
+
+#[tauri::command]
+fn compute_level_progress_cmd(
     level: u8,
-    ult_dependent: bool,
-    empowered_slots: Vec<String>,
-) -> Vec<card_engine::PentakillOption> {
-    card_engine::evaluate_pentakill_choice_rs(&skill_order, level, ult_dependent, &empowered_slots)
+    xp_pct: u8,
+    game_time_sec: f64,
+) -> live_match::LevelProgressRs {
+    live_match::compute_level_progress_rs(level, xp_pct, game_time_sec)
 }
 
 #[tauri::command]
@@ -2312,8 +2437,24 @@ fn main() {
             compute_session_summary_cmd,
             compute_player_analytics_cmd,
             normalize_augment_baseline_cmd,
+            rank_augments_cmd,
             evaluate_reroll_decision_cmd,
-            evaluate_pentakill_choice_cmd,
+            match_augment_from_text_cmd,
+            match_augment_from_tooltip_cmd,
+            update_live_mayhem_meta_cmd,
+            get_augment_milestone_cmd,
+            analyze_team_comp_cmd,
+            detect_adaptive_build_cmd,
+            get_next_skill_recommendation_cmd,
+            classify_item_cmd,
+            get_combo_hunt_targets_cmd,
+            get_augment_adapted_items_cmd,
+            get_counter_recommendations_cmd,
+            build_riot_item_set_cmd,
+            classify_enemy_live_build_cmd,
+            detect_enemy_power_spikes_cmd,
+            get_team_wipe_advantage_cmd,
+            compute_level_progress_cmd,
             build_player_learning_profile_cmd,
             analyze_enemy_comp_cmd,
             honor_player,

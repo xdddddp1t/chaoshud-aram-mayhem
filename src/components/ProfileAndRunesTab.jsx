@@ -8,17 +8,13 @@ import {
   Image as ImageIcon,
   User,
   RotateCcw,
-  Search,
-  ChevronRight,
-  Sparkles
+  Search
 } from 'lucide-react';
 import { rustBridge } from '../bridge';
 import { ALL_CHAMPIONS, ALL_AUGMENTS, getChampionById, getChampionByKey } from '../engine/recommender';
-import { getProfileIconUrl, getItemIconUrl, onIconError } from '../utils/ddragon';
-import PostGameEogBoard from './PostGameEogBoard';
+import { getProfileIconUrl, onIconError } from '../utils/ddragon';
 
 const CACHE = { account: null, fetchedAt: 0, icons: [] };
-const MATCH_DETAIL_CACHE = new Map();
 
 function splashUrlFromSkinId(skinId) {
   const sid = Number(skinId || 0);
@@ -26,28 +22,6 @@ function splashUrlFromSkinId(skinId) {
   const ch = getChampionByKey(Math.floor(sid / 1000));
   if (!ch?.id) return null;
   return `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${ch.id}_${sid % 1000}.jpg`;
-}
-
-function formatMatchDuration(sec) {
-  const s = Math.max(0, Math.round(Number(sec || 0)));
-  if (s <= 0) return '';
-  const m = Math.floor(s / 60);
-  const rem = s % 60;
-  return `${m}:${rem < 10 ? '0' : ''}${rem}`;
-}
-
-function formatMatchAgo(ts) {
-  const t = Number(ts || 0);
-  if (!t || t < 1e11) return '';
-  const diffMin = Math.max(1, Math.round((Date.now() - t) / 60000));
-  if (diffMin < 60) return `${diffMin} min temu`;
-  const diffH = Math.round(diffMin / 60);
-  if (diffH < 24) return `${diffH} godz. temu`;
-  const diffD = Math.round(diffH / 24);
-  if (diffD === 1) return 'wczoraj';
-  if (diffD < 7) return `${diffD} dni temu`;
-  const d = new Date(t);
-  return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
 function ProfileAndRunesTab({
@@ -64,47 +38,6 @@ function ProfileAndRunesTab({
   const [loading, setLoading] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [saving, setSaving] = useState('');
-  const [selectedMatch, setSelectedMatch] = useState(null);
-  const [matchDetail, setMatchDetail] = useState(null);
-  const [loadingDetail, setLoadingDetail] = useState(false);
-
-  const openMatchDetail = useCallback(async (match) => {
-    if (!match) return;
-    setSelectedMatch(match);
-    if (Array.isArray(match.eogPlayers) && match.eogPlayers.length > 0) {
-      setMatchDetail({
-        ok: true,
-        localTeamId: match.localTeamId || 100,
-        players: match.eogPlayers,
-        duration: match.durationSec || match.duration || 0
-      });
-      setLoadingDetail(false);
-      return;
-    }
-    const gid = Number(match.gameId || 0);
-    if (gid > 0 && MATCH_DETAIL_CACHE.has(gid)) {
-      setMatchDetail(MATCH_DETAIL_CACHE.get(gid));
-      setLoadingDetail(false);
-      return;
-    }
-    setMatchDetail(null);
-    if (gid > 0 && rustBridge.isDesktop) {
-      setLoadingDetail(true);
-      try {
-        const res = await rustBridge.fetchLcuMatchDetail(gid);
-        if (res?.ok && Array.isArray(res.players) && res.players.length > 0) {
-          MATCH_DETAIL_CACHE.set(gid, res);
-          setMatchDetail(res);
-        } else {
-          setMatchDetail({ ok: false, players: [], message: res?.message || 'Brak pełnych danych 5v5 dla tego meczu.' });
-        }
-      } catch (_) {
-        setMatchDetail({ ok: false, players: [], message: 'Nie udało się pobrać danych 5v5 z klienta LoL.' });
-      } finally {
-        setLoadingDetail(false);
-      }
-    }
-  }, []);
 
   // Compact Profile Editor (Background Splash + Owned Icons + Presence — NO Titles/Medallions)
   const [bgChampId, setBgChampId] = useState(champion?.id || 'Ahri');
@@ -212,8 +145,6 @@ function ProfileAndRunesTab({
       topChamps
     };
   }, [personalProfile]);
-
-  const recentMatches = useMemo(() => (matchHistory || []).slice(0, 6), [matchHistory]);
 
   const prof = account?.profile || leagueProfile || null;
   const connected = Boolean(account?.connected && account?.profile);
@@ -572,266 +503,48 @@ function ProfileAndRunesTab({
         })()}
       </section>
 
-      {/* 2. TWO-COLUMN BODY: NAJCZĘŚCIEJ GRANE (LEFT 280PX) + OSTATNIE MECZE (RIGHT 1FR) */}
-      <div className="v31-prof-grid">
-        <section className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <span className="v31-label">Najczęściej grane</span>
-          {stats.topChamps.length === 0 ? (
-            <div className="v31-muted">Zagraj kilka meczów ARAM: Mayhem, aby zobaczyć top bohaterów.</div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-              {stats.topChamps.map((tc) => (
-                <div key={tc.champ.id} className="v31-top-champ-row">
-                  <img src={tc.champ.icon} alt={tc.champ.name} onError={onIconError} />
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ fontSize: 13, fontWeight: 750, color: 'var(--text-1)' }}>{tc.champ.name}</div>
-                    <div className="v31-muted">{tc.games} gier · KDA {tc.avgKda}</div>
-                  </div>
-                  <div className="v31-top-wr-col">
-                    <span
-                      style={{
-                        fontSize: 12.5,
-                        fontWeight: 800,
-                        fontVariantNumeric: 'tabular-nums',
-                        color: tc.wr == null ? 'var(--text-3)' : tc.wr >= 50 ? '#6ee7b7' : '#f87171'
-                      }}
-                    >
-                      {tc.wr != null ? `${tc.wr}%` : '—'}
-                    </span>
-                    {tc.wr != null && (
-                      <div className="v31-top-wr-bar">
-                        <div
-                          className="v31-top-wr-fill"
-                          style={{
-                            width: `${Math.max(8, Math.min(100, tc.wr))}%`,
-                            background: tc.wr >= 50 ? '#34d399' : '#f87171'
-                          }}
-                        />
-                      </div>
-                    )}
-                  </div>
+      {/* 2. NAJCZĘŚCIEJ GRANE */}
+      <section className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <span className="v31-label">Najczęściej grane</span>
+        {stats.topChamps.length === 0 ? (
+          <div className="v31-muted">Zagraj kilka meczów ARAM: Mayhem, aby zobaczyć top bohaterów.</div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 8 }}>
+            {stats.topChamps.map((tc) => (
+              <div key={tc.champ.id} className="v31-top-champ-row">
+                <img src={tc.champ.icon} alt={tc.champ.name} onError={onIconError} />
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontSize: 13, fontWeight: 750, color: 'var(--text-1)' }}>{tc.champ.name}</div>
+                  <div className="v31-muted">{tc.games} gier · KDA {tc.avgKda}</div>
                 </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className="v31-card" style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0, overflow: 'hidden' }}>
-          <span className="v31-label">Ostatnie mecze</span>
-          {recentMatches.length === 0 ? (
-            <div className="v31-muted">Brak zapisanych meczów — historia zapisuje się automatycznie po grze.</div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-              {recentMatches.map((m, idx) => {
-                const ch = getChampionById(m.championId);
-                const isWin = m.result === 'Win';
-                const rawItems =
-                  Array.isArray(m.items) && m.items.length > 0
-                    ? m.items
-                    : Array.isArray(m.finalItems)
-                    ? m.finalItems
-                    : [];
-                const items = rawItems
-                  .map(Number)
-                  .filter((id) => id > 0 && id !== 2052 && id !== 220013)
-                  .slice(0, 6);
-                const durLabel = formatMatchDuration(m.durationSec || m.gameDuration || m.duration);
-                const agoLabel = formatMatchAgo(m.playedAt || m.timestamp || m.endedAt);
-                return (
-                  <button
-                    key={m.id || idx}
-                    type="button"
-                    className={`v31-match-row v31-match-clickable ${isWin ? 'win' : 'lose'}`}
-                    onClick={() => openMatchDetail(m)}
-                    title="Kliknij, aby zobaczyć pełne podsumowanie 5v5"
+                <div className="v31-top-wr-col">
+                  <span
+                    style={{
+                      fontSize: 12.5,
+                      fontWeight: 800,
+                      fontVariantNumeric: 'tabular-nums',
+                      color: tc.wr == null ? 'var(--text-3)' : tc.wr >= 50 ? '#6ee7b7' : '#f87171'
+                    }}
                   >
-                    <div className="v31-row" style={{ gap: 10, minWidth: 0, flex: 1 }}>
-                      {ch && (
-                        <img
-                          src={ch.icon}
-                          alt={ch.name}
-                          style={{ width: 32, height: 32, borderRadius: 8, flexShrink: 0 }}
-                          onError={onIconError}
-                        />
-                      )}
-                      <div style={{ minWidth: 0, textAlign: 'left' }}>
-                        <div style={{ fontSize: 13, fontWeight: 750, color: 'var(--text-1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {ch?.name || m.championId}
-                          <span style={{ marginLeft: 8, fontSize: 11.5, color: isWin ? '#6ee7b7' : '#f87171' }}>
-                            {isWin ? 'Wygrana' : 'Porażka'}
-                          </span>
-                        </div>
-                        <div className="v31-muted" style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {m.kills ?? 0} / {m.deaths ?? 0} / {m.assists ?? 0}
-                          {m.buildName ? ` · ${m.buildName}` : ''}
-                        </div>
-                      </div>
+                    {tc.wr != null ? `${tc.wr}%` : '—'}
+                  </span>
+                  {tc.wr != null && (
+                    <div className="v31-top-wr-bar">
+                      <div
+                        className="v31-top-wr-fill"
+                        style={{
+                          width: `${Math.max(8, Math.min(100, tc.wr))}%`,
+                          background: tc.wr >= 50 ? '#34d399' : '#f87171'
+                        }}
+                      />
                     </div>
-
-                    <div className="v31-match-right">
-                      <div className="v31-match-items">
-                        {[0, 1, 2, 3, 4, 5].map((slot) => {
-                          const iid = items[slot];
-                          return iid ? (
-                            <img key={`${iid}-${slot}`} src={getItemIconUrl(iid)} alt="" onError={onIconError} />
-                          ) : (
-                            <span key={`empty-${slot}`} className="v31-match-item-empty" />
-                          );
-                        })}
-                      </div>
-                      {(durLabel || agoLabel) && (
-                        <div className="v31-match-meta">
-                          {durLabel && <span className="v31-match-dur">{durLabel}</span>}
-                          {agoLabel && <span className="v31-match-ago">{agoLabel}</span>}
-                        </div>
-                      )}
-                      <ChevronRight size={14} className="v31-match-chev" />
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      </div>
-
-      {/* CLICKABLE 5v5 MATCH DETAIL MODAL */}
-      {selectedMatch &&
-        createPortal(
-          <div
-            className="v31-modal-backdrop"
-            onMouseDown={(e) => {
-              if (e.target === e.currentTarget) setSelectedMatch(null);
-            }}
-          >
-            <div className="v31-modal-card v31-match-detail-modal v50-match-modal-frame">
-              {(() => {
-                const ch = getChampionById(selectedMatch.championId);
-                const isWin = selectedMatch.result === 'Win';
-                const dur = formatMatchDuration(
-                  matchDetail?.duration || selectedMatch.durationSec || selectedMatch.gameDuration || selectedMatch.duration
-                );
-                const ago = formatMatchAgo(selectedMatch.playedAt || selectedMatch.timestamp || selectedMatch.endedAt);
-                const rawItems =
-                  Array.isArray(selectedMatch.items) && selectedMatch.items.length > 0
-                    ? selectedMatch.items
-                    : Array.isArray(selectedMatch.finalItems)
-                    ? selectedMatch.finalItems
-                    : [];
-                const myItems = rawItems
-                  .map(Number)
-                  .filter((id) => id > 0 && id !== 2052 && id !== 220013)
-                  .slice(0, 6);
-                const pickedCards = (selectedMatch.pickedAugmentIds || [])
-                  .map((aid) => ALL_AUGMENTS.find((a) => a.id === aid))
-                  .filter(Boolean);
-
-                return (
-                  <>
-                    <div className="v31-modal-head">
-                      <div className="v31-row" style={{ gap: 11 }}>
-                        {ch && (
-                          <img
-                            src={ch.icon}
-                            alt={ch.name}
-                            style={{ width: 38, height: 38, borderRadius: 10, border: '1px solid var(--border-2)' }}
-                            onError={onIconError}
-                          />
-                        )}
-                        <div>
-                          <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-1)', display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <span>{ch?.name || selectedMatch.championId}</span>
-                            <span style={{ fontSize: 12, color: isWin ? '#6ee7b7' : '#f87171' }}>
-                              {isWin ? 'Wygrana' : 'Porażka'}
-                            </span>
-                            <span className="v31-chip" style={{ height: 22, fontSize: 11 }}>
-                              {selectedMatch.kills ?? 0} / {selectedMatch.deaths ?? 0} / {selectedMatch.assists ?? 0}
-                            </span>
-                          </div>
-                          <div className="v31-muted" style={{ fontSize: 11.5, marginTop: 2 }}>
-                            ARAM: Mayhem{dur ? ` · ${dur}` : ''}{ago ? ` · ${ago}` : ''}
-                            {selectedMatch.buildName ? ` · ${selectedMatch.buildName}` : ''}
-                          </div>
-                        </div>
-                      </div>
-                      <button type="button" className="icon-btn-sm" onClick={() => setSelectedMatch(null)} aria-label="Zamknij">
-                        <X size={15} />
-                      </button>
-                    </div>
-
-                    <div className="v31-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 12, maxHeight: '70vh', overflowY: 'auto' }}>
-                      {(myItems.length > 0 || pickedCards.length > 0) && (
-                        <div className="v31-card" style={{ padding: '10px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-                          {myItems.length > 0 && (
-                            <div className="v31-row" style={{ gap: 5 }}>
-                              <span className="v31-label" style={{ marginRight: 4 }}>Twoje przedmioty</span>
-                              {myItems.map((iid, i2) => (
-                                <img
-                                  key={`${iid}-${i2}`}
-                                  src={getItemIconUrl(iid)}
-                                  alt=""
-                                  style={{ width: 28, height: 28, borderRadius: 7, border: '1px solid var(--border-2)' }}
-                                  onError={onIconError}
-                                />
-                              ))}
-                            </div>
-                          )}
-                          {pickedCards.length > 0 && (() => {
-                            const isHlCard = (c) =>
-                              /^(heavy|power|thrash|doom|ciężki|ciezki|moc|chaos|zagłada|zaglada|pentakill)$/i.test(
-                                String(c.name || c.namePl || '').trim()
-                              );
-                            const hlCards = pickedCards.filter(isHlCard);
-                            const normCards = pickedCards.filter((c) => !isHlCard(c));
-                            return (
-                              <div className="v31-row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                                {hlCards.map((c) => (
-                                  <span key={c.id} className="v50-headliner-pill" title="Headliner">
-                                    ⚡ {c.namePl || c.name}
-                                  </span>
-                                ))}
-                                {normCards.length > 0 && <Sparkles size={12} color="#c084fc" />}
-                                {normCards.map((c) => (
-                                  <span
-                                    key={c.id}
-                                    data-rarity={c.tier || 'Gold'}
-                                    className="v31-chip v50-aug-pill"
-                                    style={{ height: 24, fontSize: 11 }}
-                                  >
-                                    {c.icon && <img src={c.icon} alt="" style={{ width: 15, height: 15, borderRadius: 4 }} />}
-                                    {c.namePl || c.name}
-                                  </span>
-                                ))}
-                              </div>
-                            );
-                          })()}
-                        </div>
-                      )}
-
-                      {loadingDetail ? (
-                        <div className="v31-card v31-muted" style={{ padding: 24, textAlign: 'center' }}>
-                          Wczytywanie pełnego składu 5v5 z klienta LoL...
-                        </div>
-                      ) : matchDetail?.ok && matchDetail.players?.length > 0 ? (
-                        <PostGameEogBoard
-                          players={matchDetail.players}
-                          localTeamId={matchDetail.localTeamId || 100}
-                          languageMode={settings?.languageMode || 'pl_dual'}
-                        />
-                      ) : (
-                        <div className="v31-card v31-muted" style={{ padding: 16, textAlign: 'center', fontSize: 12 }}>
-                          {matchDetail?.message ||
-                            'Pełna tabela 5v5 ładuje się z otwartego klienta LoL (lub dla meczów zapisanych z ekranu EOG).'}
-                        </div>
-                      )}
-                    </div>
-                  </>
-                );
-              })()}
-            </div>
-          </div>,
-          document.body
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
         )}
+      </section>
     </div>
   );
 }

@@ -49,18 +49,9 @@ pub struct ScanResult {
     pub clusters: Vec<ScannedTextCluster>,
     #[serde(default)]
     pub forced: bool,
-    /// 0 = no cards, 3 = standard 3-card offer, 4 = Maestro Jhin 4-card offer
+    /// 0 = no cards, 3 = standard 3-card offer, 4 = 4-card offer
     #[serde(default)]
     pub card_layout: u8,
-    /// Detected Headliner ID from screen (e.g. "pentakill", "command_line", "jhin")
-    #[serde(default)]
-    pub detected_headliner: Option<String>,
-    /// True when PENTAKILL ability empowerment modal (HEAVY/POWER/THRASH/DOOM) is on screen
-    #[serde(default)]
-    pub pentakill_modal: bool,
-    /// True when COMMAND LINE cyan/glitch Hacked Reroll badge is detected below cards
-    #[serde(default)]
-    pub hacked_reroll_visible: bool,
 }
 
 impl ScanResult {
@@ -73,9 +64,6 @@ impl ScanResult {
             clusters: vec![],
             forced,
             card_layout: 0,
-            detected_headliner: None,
-            pentakill_modal: false,
-            hacked_reroll_visible: false,
         }
     }
 }
@@ -640,7 +628,6 @@ pub fn scan_cards_fast(
     ) {
         Ok(clusters) => {
             let card_layout = detect_card_layout(&clusters);
-            // v0.50: Automatic Headliner detection removed per user request (manual toggle only).
             Some(ScanResult {
                 ok: true,
                 error: None,
@@ -649,9 +636,6 @@ pub fn scan_cards_fast(
                 clusters,
                 forced: force,
                 card_layout,
-                detected_headliner: None,
-                pentakill_modal: false,
-                hacked_reroll_visible: false,
             })
         }
         Err(e) => Some(ScanResult::empty(target.width, target.height, force, Some(e))),

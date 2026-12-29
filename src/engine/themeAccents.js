@@ -1,339 +1,105 @@
 /**
- * ChaosHub v0.20.0 Elevated Slate Theme & Full User Color Customization Engine.
- * Supports lighter, legible surface presets + custom Canvas/Card/Accent hex colors
- * + JS-baked Brightness & Contrast (ZERO CSS `filter:` so transparent overlay click-through never breaks!).
+ * ChaosHub Elevated Slate Theme & User Color Customization Engine (`v0.60.0`).
+ * Presets live in `src/data/themePresets.json`.
  */
+import presets from '../data/themePresets.json';
 
-export const SURFACE_PRESETS = [
-  {
-    id: 'cinematic',
-    name: 'Cinematic',
-    desc: 'Głęboki antracyt #111214 / #1e1f22 — styl Discord × Cinematic Art.',
-    canvas: '#111214',
-    card: '#1e1f22',
-    elevated: '#2b2d31',
-    subtle: '#35373c',
-    border: '#2c2e33',
-    borderStrong: '#3f424a'
-  },
-  {
-    id: 'oled_black',
-    name: 'OLED',
-    desc: 'Czysta głęboka czerń #090a0c z miękkimi ciemnymi kartami.',
-    canvas: '#090a0c',
-    card: '#121317',
-    elevated: '#1c1e24',
-    subtle: '#262932',
-    border: '#23262f',
-    borderStrong: '#343946'
-  },
-  {
-    id: 'elevated_slate',
-    name: 'Slate',
-    desc: 'Chłodniejszy matowy grafit o wyższym kontraście kart.',
-    canvas: '#14171f',
-    card: '#1d212b',
-    elevated: '#272c39',
-    subtle: '#313848',
-    border: '#2f3646',
-    borderStrong: '#434d63'
-  },
-  {
-    id: 'outbound',
-    name: 'Outbound',
-    desc: 'Ciepły, miękki grafit o spokojnym kontraście na długie sesje.',
-    canvas: '#161619',
-    card: '#212126',
-    elevated: '#2c2c33',
-    subtle: '#373740',
-    border: '#32323b',
-    borderStrong: '#474754'
-  },
-  {
-    id: 'custom',
-    name: 'Własne kolory',
-    desc: 'Wybierz samodzielnie kolor tła i kolor paneli.',
-    canvas: '#111214',
-    card: '#1e1f22',
-    elevated: '#2b2d31',
-    subtle: '#35373c',
-    border: '#2c2e33',
-    borderStrong: '#3f424a'
-  }
-];
+export const SURFACE_PRESETS = presets.surfacePresets || [];
+export const SURFACE_STYLES = presets.surfaceStyles || [];
+export const ACCENT_PRESETS = presets.accentPresets || [];
+export const ARGB_PALETTE = ['#a855f7', '#38bdf8', '#10b981', '#f59e0b', '#f43f5e'];
 
-export const SURFACE_STYLES = [
-  {
-    id: 'obsidian_glow',
-    name: 'Subtelna poświata',
-    desc: 'Delikatna poświata w Twoim kolorze akcentu u góry ekranu.'
-  },
-  {
-    id: 'obsidian_grid',
-    name: 'Mikrosiatka HUD',
-    desc: 'Czyste tło z lekką mikrosiatką (0% obciążenia GPU).'
-  },
-  {
-    id: 'obsidian_pure',
-    name: 'Gładkie tło',
-    desc: 'Jednolita powierzchnia bez dodatkowych efektów w tle.'
-  }
-];
-
-export function normalizeUiSkin() {
-  return 'obsidian';
-}
-
-export const ACCENT_PRESETS = [
-  { id: 'white', label: 'Biały', hex: '#f2f3f5' },
-  { id: 'champion', label: 'Auto (Postać)', hex: null },
-  { id: 'amethyst', label: 'Fiolet', hex: '#a855f7' },
-  { id: 'emerald', label: 'Szmaragd', hex: '#10b981' },
-  { id: 'sky', label: 'Błękit', hex: '#38bdf8' },
-  { id: 'hextech', label: 'Złoto', hex: '#f59e0b' },
-  { id: 'crimson', label: 'Karmazyn', hex: '#f43f5e' },
-  { id: 'custom', label: 'Własny', hex: null }
-];
-
-const CHAMPION_PALETTES = {
-  ice: [
-    'Anivia', 'Ashe', 'Lissandra', 'Sejuani', 'Braum', 'Nunu', 'Trundle', 'Olaf',
-    'Volibear', 'Tryndamere', 'Gragas', 'Nami', 'Fizz', 'Nilah', 'AurelionSol',
-    'Ryze', 'Xerath', 'Ezreal', 'Hecarim', 'Kindred', 'Taric', 'Janna', 'Sona'
-  ],
-  void: [
-    'Malzahar', 'Kassadin', 'Kaisa', 'Velkoz', 'Belveth', 'Chogath', 'Khazix', 'KogMaw',
-    'Reksai', 'Syndra', 'Morgana', 'Evelynn', 'Vex', 'Veigar', 'Viktor', 'Leblanc',
-    'Lulu', 'Jhin', 'Aphelios', 'Varus', 'Alune', 'Skarner', 'Jax', 'Shaco', 'Kennen'
-  ],
-  emerald: [
-    'Thresh', 'Viego', 'Karthus', 'Mordekaiser', 'Kalista', 'Yorick', 'Maokai', 'Gwen',
-    'Akali', 'Singed', 'Twitch', 'Cassiopeia', 'Zac', 'Amumu', 'Pyke', 'Nautilus',
-    'Urgot', 'Renata', 'Zeri', 'Akshan', 'Karma', 'Ivern', 'Milio', 'MasterYi'
-  ],
-  crimson: [
-    'Brand', 'Annie', 'Aatrox', 'Darius', 'Swain', 'Vladimir', 'Samira', 'Katarina',
-    'Zed', 'Briar', 'Draven', 'Sion', 'Kled', 'Riven', 'Yasuo', 'Yone', 'Kayn',
-    'Shyvana', 'Ornn', 'Smolder', 'Ambessa', 'Mel', 'Talon', 'Naafiri', 'Rumble',
-    'MissFortune', 'Graves', 'LeeSin', 'Vi', 'Jinx', 'Lucian', 'Caitlyn'
-  ],
-  gold: [
-    'Azir', 'Leona', 'Kayle', 'Lux', 'Sivir', 'Sett', 'Garen', 'JarvanIV', 'XinZhao',
-    'Pantheon', 'Renekton', 'Nasus', 'Rammus', 'Taliyah', 'Ksante', 'Rell', 'Bard',
-    'Heimerdinger', 'Corki', 'Teemo', 'Tristana', 'Poppy', 'Galio', 'Malphite', 'Alistar'
-  ],
-  rose: [
-    'Ahri', 'Seraphine', 'Neeko', 'Zoe', 'Yuumi', 'Soraka', 'Hwei', 'Aurora',
-    'Lillia', 'Xayah', 'Rakan', 'Irelia', 'Fiora', 'Qiyana', 'Gnar', 'Nidalee', 'Zyra'
-  ],
-  hextech: [
-    'Jayce', 'Ekko', 'Orianna', 'Blitzcrank', 'Camille', 'Zilean', 'TwistedFate',
-    'Gangplank', 'Illaoi', 'TahmKench', 'Shen', 'Udyr', 'Warwick', 'DrMundo', 'Rengar'
-  ]
-};
-
-const PALETTE_HEX = {
-  ice: '#38bdf8',
-  void: '#c084fc',
-  emerald: '#34d399',
-  crimson: '#fb7185',
-  gold: '#f59e0b',
-  rose: '#f472b6',
-  hextech: '#22d3ee'
-};
-
+const PALETTE_HEX = presets.paletteHex || {};
 const CHAMP_GROUP_MAP = new Map();
-for (const [group, ids] of Object.entries(CHAMPION_PALETTES)) {
-  for (const id of ids) {
-    CHAMP_GROUP_MAP.set(id.toLowerCase(), group);
-  }
+for (const [group, list] of Object.entries(presets.championPalettes || {})) {
+  for (const cid of list) CHAMP_GROUP_MAP.set(String(cid).toLowerCase(), group);
 }
 
-function clampByte(n) {
-  return Math.max(0, Math.min(255, Math.round(n)));
-}
+export function normalizeUiSkin() { return 'obsidian'; }
 
-function isHex6(str) {
-  return /^#[0-9a-f]{6}$/i.test(String(str || '').trim());
-}
+const isHex6 = (v) => /^#[0-9a-fA-F]{6}$/.test(String(v || '').trim());
+const clamp255 = (n) => Math.max(0, Math.min(255, Math.round(n)));
+const hexToRgb = (hex) => {
+  const s = isHex6(hex) ? hex.trim().slice(1) : '111214';
+  return { r: parseInt(s.slice(0, 2), 16), g: parseInt(s.slice(2, 4), 16), b: parseInt(s.slice(4, 6), 16) };
+};
+const rgbToHex = (r, g, b) =>
+  '#' + [clamp255(r), clamp255(g), clamp255(b)].map((v) => v.toString(16).padStart(2, '0')).join('');
+const mixHex = (a, b, w = 0.5) => {
+  const ca = hexToRgb(a), cb = hexToRgb(b), t = Math.max(0, Math.min(1, w));
+  return rgbToHex(ca.r + (cb.r - ca.r) * t, ca.g + (cb.g - ca.g) * t, ca.b + (cb.b - ca.b) * t);
+};
 
-function hexToRgb(hex) {
-  const clean = (hex || '#ffffff').replace('#', '');
-  const n = parseInt(clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean, 16);
-  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
-}
-
-function rgbToHex(r, g, b) {
-  return (
-    '#' +
-    [clampByte(r), clampByte(g), clampByte(b)]
-      .map((x) => x.toString(16).padStart(2, '0'))
-      .join('')
-  );
-}
-
-function mixHex(hexA, hexB, weightB = 0.5) {
-  const a = hexToRgb(hexA);
-  const b = hexToRgb(hexB);
-  const w = Math.max(0, Math.min(1, weightB));
-  return rgbToHex(
-    a.r + (b.r - a.r) * w,
-    a.g + (b.g - a.g) * w,
-    a.b + (b.b - a.b) * w
-  );
-}
-
-/**
- * Pure-JS brightness (85..115) & contrast (90..115) tone adjustment.
- * Avoids CSS `filter: brightness()` which breaks WebView2 transparent overlay click-through!
- */
 export function applyToneToHex(hex, brightness = 100, contrast = 100) {
   const bVal = Math.max(85, Math.min(115, Number(brightness || 100)));
   const cVal = Math.max(90, Math.min(115, Number(contrast || 100)));
-  let out = hex;
-  if (bVal > 100) {
-    out = mixHex(out, '#f4f7fb', ((bVal - 100) / 15) * 0.16);
-  } else if (bVal < 100) {
-    out = mixHex(out, '#040508', ((100 - bVal) / 15) * 0.35);
-  }
+  let out = bVal > 100 ? mixHex(hex, '#f4f7fb', ((bVal - 100) / 15) * 0.16)
+    : bVal < 100 ? mixHex(hex, '#040508', ((100 - bVal) / 15) * 0.35) : hex;
   if (cVal !== 100) {
     const { r, g, b } = hexToRgb(out);
-    const pivot = 42; // keeps dark surfaces crisp & bright text readable
-    const factor = cVal / 100;
-    out = rgbToHex(
-      pivot + (r - pivot) * factor,
-      pivot + (g - pivot) * factor,
-      pivot + (b - pivot) * factor
-    );
+    const f = cVal / 100;
+    out = rgbToHex(42 + (r - 42) * f, 42 + (g - 42) * f, 42 + (b - 42) * f);
   }
   return out;
 }
 
 export function resolveSurfaceTokens(settings = {}) {
-  const rawPresetId = settings.surfacePreset || 'cinematic';
-  const presetId =
-    rawPresetId === 'graphite'
-      ? 'cinematic'
-      : rawPresetId === 'midnight'
-      ? 'elevated_slate'
-      : rawPresetId;
+  const raw = settings.surfacePreset || 'cinematic';
+  const presetId = raw === 'graphite' ? 'cinematic' : raw === 'midnight' ? 'elevated_slate' : raw;
   const preset = SURFACE_PRESETS.find((p) => p.id === presetId) || SURFACE_PRESETS[0];
-  const brightness = Number(settings.toneBrightness ?? 100);
-  const contrast = Number(settings.toneContrast ?? 100);
-  const borderStyle = settings.borderStyle || 'hairline';
+  const br = Number(settings.toneBrightness ?? 100);
+  const ct = Number(settings.toneContrast ?? 100);
+  const bs = settings.borderStyle || 'hairline';
 
-  let canvas = preset.canvas;
-  let card = preset.card;
-  let elevated = preset.elevated;
-  let subtle = preset.subtle;
+  let canvas = presetId === 'custom' && isHex6(settings.customCanvasHex) ? settings.customCanvasHex.trim() : preset.canvas;
+  let card = presetId === 'custom' ? (isHex6(settings.customCardHex) ? settings.customCardHex.trim() : mixHex(canvas, '#ffffff', 0.055)) : preset.card;
+  let elevated = presetId === 'custom' ? mixHex(card, '#ffffff', 0.065) : preset.elevated;
+  let subtle = presetId === 'custom' ? mixHex(card, '#ffffff', 0.12) : preset.subtle;
 
-  if (presetId === 'custom') {
-    canvas = isHex6(settings.customCanvasHex) ? settings.customCanvasHex.trim() : '#111214';
-    card = isHex6(settings.customCardHex) ? settings.customCardHex.trim() : mixHex(canvas, '#ffffff', 0.055);
-    elevated = mixHex(card, '#ffffff', 0.065);
-    subtle = mixHex(card, '#ffffff', 0.12);
-  }
-
-  canvas = applyToneToHex(canvas, brightness, contrast);
-  card = applyToneToHex(card, brightness, contrast);
-  elevated = applyToneToHex(elevated, brightness, contrast);
-  subtle = applyToneToHex(subtle, brightness, contrast);
-
+  [canvas, card, elevated, subtle] = [canvas, card, elevated, subtle].map((c) => applyToneToHex(c, br, ct));
   const { r, g, b } = hexToRgb(canvas);
-  const canvasLum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  const isLightCanvas = canvasLum > 0.56;
-
-  // Quiet hairline borders by default (Variant B), adjustable via borderStyle
-  const bAlpha1 = borderStyle === 'strong' ? 0.14 : borderStyle === 'soft' ? 0.095 : 0.068;
-  const bAlpha2 = borderStyle === 'strong' ? 0.22 : borderStyle === 'soft' ? 0.15 : 0.12;
-  const bAlpha3 = borderStyle === 'strong' ? 0.32 : borderStyle === 'soft' ? 0.22 : 0.18;
-  const bRgb = isLightCanvas ? '15, 23, 42' : '255, 255, 255';
+  const isLight = (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.56;
+  const bRgb = isLight ? '15, 23, 42' : '255, 255, 255';
+  const [a1, a2, a3] = bs === 'strong' ? [0.14, 0.22, 0.32] : bs === 'soft' ? [0.095, 0.15, 0.22] : [0.068, 0.12, 0.18];
 
   return {
-    bg0: canvas,
-    bg1: card,
-    bg2: elevated,
-    bg3: subtle,
-    bgHover: isLightCanvas ? mixHex(subtle, '#000000', 0.06) : mixHex(subtle, '#ffffff', 0.06),
-    border1: `rgba(${bRgb}, ${bAlpha1})`,
-    border2: `rgba(${bRgb}, ${bAlpha2})`,
-    border3: `rgba(${bRgb}, ${bAlpha3})`,
-    text1: isLightCanvas ? '#0f172a' : '#f2f3f5',
-    text2: isLightCanvas ? '#334155' : '#b5bac1',
-    text3: isLightCanvas ? '#64748b' : '#949ba4'
+    bg0: canvas, bg1: card, bg2: elevated, bg3: subtle,
+    bgHover: mixHex(subtle, isLight ? '#000000' : '#ffffff', 0.06),
+    border1: `rgba(${bRgb}, ${a1})`, border2: `rgba(${bRgb}, ${a2})`, border3: `rgba(${bRgb}, ${a3})`,
+    text1: isLight ? '#0f172a' : '#f2f3f5', text2: isLight ? '#334155' : '#b5bac1', text3: isLight ? '#64748b' : '#949ba4'
   };
-}
-
-function getChampionPaletteGroup(champion) {
-  if (!champion) return 'void';
-  const exact = CHAMP_GROUP_MAP.get(String(champion.id || '').toLowerCase());
-  if (exact) return exact;
-  const primary = (champion.builds || champion.preferredBuilds || [])[0] || '';
-  if (primary.startsWith('ap_')) return 'void';
-  if (primary.includes('enchanter')) return 'emerald';
-  if (primary.includes('tank')) return 'ice';
-  if (primary.includes('lethality')) return 'crimson';
-  if (primary.includes('adc')) return 'gold';
-  return 'hextech';
 }
 
 export function getChampionAccentHex(champion) {
-  const group = getChampionPaletteGroup(champion);
-  return PALETTE_HEX[group] || '#a855f7';
+  if (!champion) return '#a855f7';
+  const exact = CHAMP_GROUP_MAP.get(String(champion.id || '').toLowerCase());
+  if (exact && PALETTE_HEX[exact]) return PALETTE_HEX[exact];
+  const p = (champion.builds || champion.preferredBuilds || [])[0] || '';
+  const g = p.startsWith('ap_') ? 'void' : p.includes('enchanter') ? 'emerald' : p.includes('tank') ? 'ice' : p.includes('lethality') ? 'crimson' : p.includes('adc') ? 'gold' : 'hextech';
+  return PALETTE_HEX[g] || '#a855f7';
 }
 
-export function resolveAccentTheme(accentPreset = 'white', champion = null, _unused = false, customHex = '') {
-  let hex = '#f2f3f5';
-  const normPreset =
-    accentPreset === 'vodka' || accentPreset === 'titanium' || accentPreset === 'argb'
-      ? 'white'
-      : accentPreset === 'prismatic'
-      ? 'amethyst'
-      : accentPreset === 'mint'
-      ? 'emerald'
-      : accentPreset;
-
-  if (normPreset === 'custom' && isHex6(customHex)) {
-    hex = String(customHex).trim();
-  } else if (normPreset === 'champion') {
-    hex = getChampionAccentHex(champion);
-  } else {
-    const found = ACCENT_PRESETS.find((p) => p.id === normPreset);
-    hex = found?.hex || '#f2f3f5';
-  }
+export function resolveAccentTheme(accentPreset = 'white', champion = null, _u = false, customHex = '') {
+  const norm = ['vodka', 'titanium', 'argb'].includes(accentPreset) ? 'white'
+    : accentPreset === 'prismatic' ? 'amethyst' : accentPreset === 'mint' ? 'emerald' : accentPreset;
+  const hex = norm === 'custom' && isHex6(customHex) ? customHex.trim()
+    : norm === 'champion' ? getChampionAccentHex(champion)
+    : ACCENT_PRESETS.find((p) => p.id === norm)?.hex || '#f2f3f5';
   const { r, g, b } = hexToRgb(hex);
   const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return {
-    hex,
-    rgb: `${r}, ${g}, ${b}`,
-    ink: lum > 0.58 ? '#111214' : '#ffffff',
-    soft: `rgba(${r}, ${g}, ${b}, 0.12)`,
-    border: `rgba(${r}, ${g}, ${b}, 0.34)`,
-    glow: `rgba(${r}, ${g}, ${b}, 0.16)`
-  };
+  return { hex, rgb: `${r}, ${g}, ${b}`, ink: lum > 0.58 ? '#111214' : '#ffffff', soft: `rgba(${r}, ${g}, ${b}, 0.12)`, border: `rgba(${r}, ${g}, ${b}, 0.34)`, glow: `rgba(${r}, ${g}, ${b}, 0.16)` };
 }
-
-export const ARGB_PALETTE = [
-  '#a855f7',
-  '#38bdf8',
-  '#10b981',
-  '#f59e0b',
-  '#f43f5e'
-];
 
 function applyHexVars(root, hex, explicitInk = null) {
   const { r, g, b } = hexToRgb(hex);
-  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  const ink = explicitInk || (lum > 0.58 ? '#0b0e14' : '#ffffff');
-  root.style.setProperty('--cyan', hex);
-  root.style.setProperty('--accent', hex);
-  root.style.setProperty('--cyan-soft', `rgba(${r}, ${g}, ${b}, 0.14)`);
-  root.style.setProperty('--accent-soft', `rgba(${r}, ${g}, ${b}, 0.14)`);
-  root.style.setProperty('--cyan-border', `rgba(${r}, ${g}, ${b}, 0.42)`);
-  root.style.setProperty('--accent-border', `rgba(${r}, ${g}, ${b}, 0.42)`);
-  root.style.setProperty('--accent-rgb', `${r}, ${g}, ${b}`);
-  root.style.setProperty('--accent-glow', `rgba(${r}, ${g}, ${b}, 0.22)`);
-  root.style.setProperty('--accent-ink', ink);
+  const ink = explicitInk || ((0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.58 ? '#0b0e14' : '#ffffff');
+  const vars = {
+    '--cyan': hex, '--accent': hex, '--cyan-soft': `rgba(${r}, ${g}, ${b}, 0.14)`,
+    '--accent-soft': `rgba(${r}, ${g}, ${b}, 0.14)`, '--cyan-border': `rgba(${r}, ${g}, ${b}, 0.42)`,
+    '--accent-border': `rgba(${r}, ${g}, ${b}, 0.42)`, '--accent-rgb': `${r}, ${g}, ${b}`,
+    '--accent-glow': `rgba(${r}, ${g}, ${b}, 0.22)`, '--accent-ink': ink
+  };
+  for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
 }
 
 export function applyArgbStepToDocument(stepIndex = 0) {
@@ -346,85 +112,40 @@ export function applyArgbStepToDocument(stepIndex = 0) {
 export function applyUiSkinToDocument(_uiSkin = 'obsidian', surfaceStyle = 'obsidian_glow') {
   if (typeof document === 'undefined') return 'obsidian';
   document.documentElement.dataset.uiSkin = 'obsidian';
-  const validSurface = SURFACE_STYLES.some((s) => s.id === surfaceStyle)
-    ? surfaceStyle
-    : 'obsidian_glow';
-  document.documentElement.dataset.surfaceStyle = validSurface;
+  document.documentElement.dataset.surfaceStyle = SURFACE_STYLES.some((s) => s.id === surfaceStyle) ? surfaceStyle : 'obsidian_glow';
   return 'obsidian';
 }
 
-export function applyAccentThemeToDocument(
-  accentPreset = 'white',
-  champion = null,
-  _useArgbIdle = false,
-  _uiSkin = 'obsidian',
-  customHex = ''
-) {
+export function applyAccentThemeToDocument(accentPreset = 'white', champion = null, _u = false, _s = 'obsidian', customHex = '') {
   if (typeof document === 'undefined') return null;
-  const root = document.documentElement;
-  root.classList.remove('argb-active');
+  document.documentElement.classList.remove('argb-active');
   const theme = resolveAccentTheme(accentPreset, champion, false, customHex);
-  applyHexVars(root, theme.hex, theme.ink);
+  applyHexVars(document.documentElement, theme.hex, theme.ink);
   return theme;
 }
 
-/**
- * Master theme applier used by BOTH desktop `App.jsx` and transparent `OverlayRoot.jsx`.
- * Writes inline surface & accent CSS custom properties in one tick (overlay stays transparent!).
- */
-export function applyThemeToDocument(settings = {}, champion = null, useArgbIdle = false) {
+export function applyThemeToDocument(settings = {}, champion = null) {
   if (typeof document === 'undefined') return null;
   const root = document.documentElement;
   applyUiSkinToDocument('obsidian', settings.surfaceStyle || 'obsidian_pure');
-  const tokens = resolveSurfaceTokens(settings);
-
-  root.style.setProperty('--bg-0', tokens.bg0);
-  root.style.setProperty('--bg-1', tokens.bg1);
-  root.style.setProperty('--bg-2', tokens.bg2);
-  root.style.setProperty('--bg-3', tokens.bg3);
-  root.style.setProperty('--bg-hover', tokens.bgHover);
-  root.style.setProperty('--bg-canvas', tokens.bg0);
-  root.style.setProperty('--bg-surface', tokens.bg1);
-  root.style.setProperty('--bg-elevated', tokens.bg2);
-  root.style.setProperty('--bg-subtle', tokens.bg3);
-  root.style.setProperty('--border-1', tokens.border1);
-  root.style.setProperty('--border-2', tokens.border2);
-  root.style.setProperty('--border-3', tokens.border3);
-  root.style.setProperty('--border-subtle', tokens.border1);
-  root.style.setProperty('--border-default', tokens.border2);
-  root.style.setProperty('--text-1', tokens.text1);
-  root.style.setProperty('--text-2', tokens.text2);
-  root.style.setProperty('--text-3', tokens.text3);
-  root.style.setProperty('--text-primary', tokens.text1);
-  root.style.setProperty('--text-secondary', tokens.text2);
-  root.style.setProperty('--text-muted', tokens.text3);
-
-  // Variant B Appearance Customization attributes (safe, zero CSS filter!)
+  const t = resolveSurfaceTokens(settings);
+  const vars = {
+    '--bg-0': t.bg0, '--bg-1': t.bg1, '--bg-2': t.bg2, '--bg-3': t.bg3, '--bg-hover': t.bgHover,
+    '--bg-canvas': t.bg0, '--bg-surface': t.bg1, '--bg-elevated': t.bg2, '--bg-subtle': t.bg3,
+    '--border-1': t.border1, '--border-2': t.border2, '--border-3': t.border3,
+    '--border-subtle': t.border1, '--border-default': t.border2,
+    '--text-1': t.text1, '--text-2': t.text2, '--text-3': t.text3,
+    '--text-primary': t.text1, '--text-secondary': t.text2, '--text-muted': t.text3
+  };
+  for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
   root.dataset.borderStyle = settings.borderStyle || 'hairline';
   root.dataset.radius = settings.uiRadius || 'balanced';
   root.dataset.density = settings.uiDensity || 'comfortable';
-  const animLevel =
-    settings.enableUiAnimations === false
-      ? 'eco'
-      : settings.animationLevel || 'full';
-  root.dataset.anim = animLevel;
-  const scaleNum = Number(settings.uiScale || 100);
-  const clampedScale = [90, 100, 110].includes(scaleNum) ? scaleNum : 100;
-  root.dataset.uiScale = String(clampedScale);
-  root.style.setProperty('--ui-scale', String(clampedScale / 100));
-
-  const rCard =
-    settings.uiRadius === 'sharp' ? '6px' : settings.uiRadius === 'soft' ? '16px' : '12px';
-  const rCtrl =
-    settings.uiRadius === 'sharp' ? '4px' : settings.uiRadius === 'soft' ? '12px' : '8px';
-  root.style.setProperty('--radius-card', rCard);
-  root.style.setProperty('--radius-ctrl', rCtrl);
-
-  return applyAccentThemeToDocument(
-    settings.accentTheme || 'white',
-    champion,
-    false,
-    'obsidian',
-    settings.customAccentHex || ''
-  );
+  root.dataset.anim = settings.enableUiAnimations === false ? 'eco' : settings.animationLevel || 'full';
+  const sc = [90, 100, 110].includes(Number(settings.uiScale || 100)) ? Number(settings.uiScale || 100) : 100;
+  root.dataset.uiScale = String(sc);
+  root.style.setProperty('--ui-scale', String(sc / 100));
+  root.style.setProperty('--radius-card', settings.uiRadius === 'sharp' ? '6px' : settings.uiRadius === 'soft' ? '16px' : '12px');
+  root.style.setProperty('--radius-ctrl', settings.uiRadius === 'sharp' ? '4px' : settings.uiRadius === 'soft' ? '12px' : '8px');
+  return applyAccentThemeToDocument(settings.accentTheme || 'white', champion, false, 'obsidian', settings.customAccentHex || '');
 }

@@ -1,2 +1,4 @@
-export const APP_VERSION = '0.69.7';
+import { version } from '../../package.json';
+
+export const APP_VERSION = version;
 export const APP_NAME = 'ChaosHub';

@@ -423,6 +423,11 @@ mod tests {
             evaluate_trap("jeweled_gauntlet", "Lux", &empty),
             TrapVerdict::None
         );
+        // Maokai saplings (E) are minions -> Minionmancer is NOT a trap
+        assert_eq!(
+            evaluate_trap("minionmancer", "Maokai", &empty),
+            TrapVerdict::None
+        );
     }
 
     #[test]

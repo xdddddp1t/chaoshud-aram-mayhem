@@ -174,6 +174,7 @@ describe('src-tauri/data_v2/champions_v2.json schema & Data Dragon 16.24.1 integ
     expect(champs.Renata.damageStyle).toBe('support');
     expect(champs.Renata.plannedBuildArchetypes[0]).toBe('enchanter');
     expect(champs.Braum.kit.hasAllyHealShield).toBe(false);
+    expect(champs.Maokai.kit.hasMinion).toBe(true);
 
     // Hybrid/flex archetypes never conflict with weight 0
     for (const id of ['Ezreal', 'Lucian', 'MissFortune', 'Smolder', 'Twitch', 'Varus', 'Jax', 'Shyvana']) {

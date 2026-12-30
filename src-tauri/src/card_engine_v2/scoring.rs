@@ -8,9 +8,9 @@ use super::load::engine_data_v2;
 #[cfg(test)]
 use super::types::Trace;
 use super::types::{
-    AugmentTier, AugmentV2, ChampionDamageType, ChampionV2, ChampionWeightsV2, DamageStyle,
-    EngineDataV2, EvalDamageType, EvalTrigger, PickStatus, PublicPick, SpellDamageKind,
-    SpellScalingV2, Tier,
+    AugmentCategory, AugmentTier, AugmentV2, ChampionDamageType, ChampionV2, ChampionWeightsV2,
+    DamageStyle, EngineDataV2, EvalDamageType, EvalTrigger, PickStatus, PublicPick,
+    SpellDamageKind, SpellScalingV2, Tier,
 };
 use super::upgrades::evaluate_upgrade;
 use std::collections::{BTreeMap, BTreeSet};
@@ -529,6 +529,20 @@ fn score_fortified(
     (score, comps)
 }
 
+fn archetype_family(arch: &str) -> &'static str {
+    if arch.starts_with("tank_") {
+        "tank"
+    } else if arch.starts_with("ap_") {
+        "ap"
+    } else if arch.starts_with("enchanter") {
+        "support"
+    } else if arch.starts_with("ad_") || arch.starts_with("adc_") || arch.starts_with("bruiser_") {
+        "ad"
+    } else {
+        "other"
+    }
+}
+
 fn score_general_card(
     data: &EngineDataV2,
     aug: &AugmentV2,
@@ -540,20 +554,20 @@ fn score_general_card(
 ) -> (i32, Vec<(&'static str, f64)>) {
     let eff = resolve_effective_champion(data, champ, inv, ctx);
     let mut comps: Vec<(&'static str, f64)> = Vec::new();
-    let mut score = 46.0_f64;
+    let mut score = 44.0_f64;
 
     // 1. Rarity baseline adjustment
     let rarity_adj = match aug.tier {
-        AugmentTier::Prismatic => 4.0,
-        AugmentTier::Gold => 1.0,
+        AugmentTier::Prismatic => 5.0,
+        AugmentTier::Gold => 1.5,
         AugmentTier::Silver => -1.0,
     };
     score += rarity_adj;
     comps.push(("rarity", rarity_adj));
 
-    // 2. Structured evalProfile scoring (guarantees all 238 active cards get differentiated fit!)
+    // 2. Structured evalProfile scoring (calibrated across all 173 x 238 pairs for real 30..96 spread)
     if let Some(ep) = &aug.eval_profile {
-        // 2a. Stat-scaling weight match (deterministic average of top relevant scales)
+        // 2a. Stat-scaling weight match (weighted toward average so weak dual-scale cards aren't pulled up)
         let mut scale_sum = 0.0;
         let mut scale_max = 0.0_f64;
         for s in &ep.scales_with {
@@ -568,32 +582,60 @@ fn score_general_card(
         } else {
             scale_sum / ep.scales_with.len() as f64
         };
-        let scale_delta = ((scale_avg * 0.55 + scale_max * 0.45) - 5.0) * 3.1;
+        let scale_delta = ((scale_avg * 0.65 + scale_max * 0.35) - 5.0) * 3.7;
         score += scale_delta;
         comps.push(("eval_scales", scale_delta));
 
-        // 2b. Archetype fit against effective live/planned build archetypes
+        // 2b. Archetype fit against effective live/planned build archetypes (same-family aware)
+        let primary_fam = eff
+            .archetypes
+            .first()
+            .map(|a| archetype_family(a))
+            .unwrap_or("other");
         let arch_pos = eff
             .archetypes
             .iter()
             .position(|arch| ep.archetype_fit.iter().any(|f| f == arch));
         let arch_delta = match arch_pos {
-            Some(0) => 9.0,
-            Some(1) => 5.0,
+            Some(0) => 11.0,
+            Some(1) => {
+                if archetype_family(&eff.archetypes[1]) == primary_fam {
+                    9.0
+                } else {
+                    6.0
+                }
+            }
             Some(_) => 2.0,
-            None => -5.0,
+            None => {
+                if ep
+                    .archetype_fit
+                    .iter()
+                    .any(|f| archetype_family(f) == primary_fam)
+                {
+                    -2.0
+                } else {
+                    -9.5
+                }
+            }
         };
         score += arch_delta;
         comps.push(("eval_archetype", arch_delta));
 
-        // 2c. Damage-type alignment (uses effective live style!)
+        // 2c. Damage-type alignment (uses effective live style + champion magic/physical damage type)
         let dmg_delta = match (ep.damage_type, eff.damage_style) {
-            (EvalDamageType::Magic, DamageStyle::Ap | DamageStyle::Support) => 3.0,
-            (EvalDamageType::Physical, DamageStyle::Ad) => 3.0,
-            (EvalDamageType::True, _) => 3.0,
-            (EvalDamageType::Adaptive, _) => 2.0,
-            (EvalDamageType::Physical, DamageStyle::Ap) => -3.0,
-            (EvalDamageType::Magic, DamageStyle::Ad) => -1.5,
+            (EvalDamageType::Magic, DamageStyle::Ap | DamageStyle::Support) => 4.0,
+            (EvalDamageType::Magic, DamageStyle::Tank)
+                if champ.damage_type == ChampionDamageType::Magic =>
+            {
+                2.5
+            }
+            (EvalDamageType::Physical, DamageStyle::Ad) => 4.0,
+            (EvalDamageType::True, _) => 3.5,
+            (EvalDamageType::Adaptive, _) => 2.5,
+            (EvalDamageType::Physical, DamageStyle::Ap | DamageStyle::Tank | DamageStyle::Support) => {
+                -4.5
+            }
+            (EvalDamageType::Magic, DamageStyle::Ad) => -2.5,
             _ => 0.0,
         };
         if dmg_delta != 0.0 {
@@ -601,44 +643,69 @@ fn score_general_card(
             comps.push(("eval_dmg_type", dmg_delta));
         }
 
-        // 2d. Trigger alignment with champion kit
-        let trig_delta = match ep.trigger {
+        // 2d. Trigger & ultimate-impact alignment with champion kit
+        let mut trig_delta = match ep.trigger {
             EvalTrigger::HealShield => {
                 if champ.kit.has_ally_heal_shield {
-                    5.0
+                    8.0
                 } else if champ.kit.has_self_heal_shield {
-                    2.0
+                    3.0
                 } else {
                     0.0
                 }
             }
             EvalTrigger::Cc => {
                 if champ.kit.has_immobilize || champ.kit.has_ground {
-                    5.0
+                    7.5
                 } else {
                     0.0
                 }
             }
             EvalTrigger::Dash => {
                 if champ.kit.has_dash || champ.kit.has_blink {
-                    5.0
+                    6.5
                 } else {
                     0.0
                 }
             }
             EvalTrigger::Auto => {
                 if eff.auto_damage_share >= 60 {
-                    4.0
-                } else if eff.auto_damage_share <= 20 {
-                    -3.0
+                    6.0
+                } else if eff.auto_damage_share <= 25 {
+                    -4.5
                 } else {
                     0.0
                 }
             }
-            EvalTrigger::Ability if eff.weights.ah >= 8 => 3.0,
-            EvalTrigger::Ultimate if !picked.contains("back_to_basics") => 3.0,
+            EvalTrigger::Ability => {
+                if eff.weights.ah >= 8 {
+                    4.0
+                } else if eff.weights.ah >= 6 {
+                    3.0
+                } else {
+                    0.0
+                }
+            }
             _ => 0.0,
         };
+
+        if !picked.contains("back_to_basics")
+            && (ep.trigger == EvalTrigger::Ultimate || aug.category == AugmentCategory::Ultimate)
+        {
+            let r_impact = champ
+                .spells
+                .iter()
+                .find(|s| s.slot == "R")
+                .map(|r| {
+                    r.scaling.has_cc
+                        || r.scaling.has_heal_shield
+                        || r.scaling.ap_ratio >= 0.75
+                        || r.scaling.ad_ratio >= 1.0
+                })
+                .unwrap_or(false);
+            trig_delta += if r_impact { 8.0 } else { 4.5 };
+        }
+
         if trig_delta != 0.0 {
             score += trig_delta;
             comps.push(("eval_trigger", trig_delta));
@@ -684,13 +751,13 @@ fn score_general_card(
         comps.push(("group_hug_ally_target", gh_bonus));
     }
 
-    // Bread trio synergy (`0` -> +0, `1` -> +12, `2` -> +24) + Q / W / E slot-priority differentiation
+    // Bread trio synergy (`0` -> +0, `1` -> +8, `2` -> +16) + +100 AH slot value & Q/W/E fit
     if aug.combo_group.as_deref() == Some("bread_trio") {
         let other_breads = ["bread_and_butter", "bread_and_jam", "bread_and_cheese"]
             .iter()
             .filter(|&&bid| bid != aug.id.as_str() && picked.contains(bid))
             .count();
-        let bread_bonus = (other_breads as f64) * 12.0;
+        let bread_bonus = (other_breads as f64) * 8.0;
         if bread_bonus > 0.0 {
             score += bread_bonus;
             comps.push(("bread_trio_synergy", bread_bonus));
@@ -698,10 +765,12 @@ fn score_general_card(
 
         if let Some(slot_map) = aug.grants.get("slotAbilityHaste").and_then(|v| v.as_object()) {
             if let Some(slot_key) = slot_map.keys().next().map(String::as_str) {
+                let ah_slot_base = (1.5 + (eff.weights.ah as f64 / 10.0) * 3.0).clamp(1.5, 4.5);
                 let slot_delta = bread_slot_delta(champ, &eff, slot_key);
-                if slot_delta.abs() > 0.01 {
-                    score += slot_delta;
-                    comps.push(("bread_slot_priority", slot_delta));
+                let total_slot = ah_slot_base + slot_delta;
+                if total_slot.abs() > 0.01 {
+                    score += total_slot;
+                    comps.push(("bread_slot_priority", total_slot));
                 }
             }
         }

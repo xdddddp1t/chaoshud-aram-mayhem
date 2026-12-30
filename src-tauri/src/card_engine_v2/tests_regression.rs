@@ -579,3 +579,102 @@ fn regression_ap_miss_fortune_live_style_bread_slots_and_polish_ocr() {
         );
     }
 }
+
+#[test]
+fn regression_sejuani_and_global_173x238_distribution_calibration() {
+    let data = engine_data_v2();
+    let ctx = ctx_lvl(11);
+
+    // 1. Sejuani real-game screenshot check: Q (bread_and_butter) & arcane_axiom >> get_jinxed (>= +18 pkt)
+    let sej_q = score_card_v2(data, "Sejuani", "bread_and_butter", &ctx)
+        .public
+        .score
+        .unwrap();
+    let sej_ax = score_card_v2(data, "Sejuani", "arcane_axiom", &ctx)
+        .public
+        .score
+        .unwrap();
+    let sej_jinx = score_card_v2(data, "Sejuani", "get_jinxed", &ctx)
+        .public
+        .score
+        .unwrap();
+    println!(
+        "SEJUANI_SCORES: bread_and_butter(Q)={sej_q}, arcane_axiom={sej_ax}, get_jinxed={sej_jinx}"
+    );
+    let mao_mm = score_card_v2(data, "Maokai", "minionmancer", &ctx);
+    assert!(!mao_mm.is_trap, "Maokai + minionmancer must NOT be a trap");
+    let ap_mf_ctx = ScoreContextV2 {
+        level: 14,
+        owned_item_ids: vec!["2503", "3158", "6653", "3116", "1058"]
+            .into_iter()
+            .map(String::from)
+            .collect(),
+        picked_ids: vec!["eureka".into(), "jeweled_gauntlet".into()],
+        ..Default::default()
+    };
+    let mf_e = score_card_v2(data, "MissFortune", "bread_and_cheese", &ap_mf_ctx).public.score.unwrap();
+    let mf_q = score_card_v2(data, "MissFortune", "bread_and_butter", &ap_mf_ctx).public.score.unwrap();
+    let mf_w = score_card_v2(data, "MissFortune", "bread_and_jam", &ap_mf_ctx).public.score.unwrap();
+    println!(
+        "MAOKAI_MINIONMANCER={} | AP_MF_BREADS: E={mf_e}, Q={mf_q}, W={mf_w}",
+        mao_mm.public.score.unwrap()
+    );
+    assert!(
+        sej_q >= 65 && sej_q >= sej_jinx + 18,
+        "Sejuani bread_and_butter ({sej_q}) must be >= 65 and beat get_jinxed ({sej_jinx}) by >= +18 pkt"
+    );
+    assert!(
+        sej_ax >= 65 && sej_ax >= sej_jinx + 18,
+        "Sejuani arcane_axiom ({sej_ax}) must be >= 65 and beat get_jinxed ({sej_jinx}) by >= +18 pkt"
+    );
+    assert!(
+        sej_jinx <= 46,
+        "Sejuani get_jinxed ({sej_jinx}) should stay weak (<= 46)"
+    );
+
+    // 2. Global 173 x 238 active non-trap score distribution must have healthy real spread
+    let mut scores: Vec<u8> = Vec::with_capacity(173 * 238);
+    let active_ids: Vec<&str> = data
+        .augments
+        .iter()
+        .filter(|(_, a)| !a.retired && !a.is_unknown_placeholder)
+        .map(|(k, _)| k.as_str())
+        .collect();
+    for cid in data.champions.keys() {
+        for &aid in &active_ids {
+            let res = score_card_v2(data, cid, aid, &ctx);
+            if !res.is_trap {
+                if let Some(s) = res.public.score {
+                    scores.push(s);
+                }
+            }
+        }
+    }
+    scores.sort_unstable();
+    let n = scores.len();
+    let pct = |p: usize| scores[(n * p / 100).min(n - 1)];
+    let p10 = pct(10);
+    let p25 = pct(25);
+    let p50 = pct(50);
+    let p75 = pct(75);
+    let p90 = pct(90);
+    let p95 = pct(95);
+    println!(
+        "GLOBAL_173x238_NON_TRAP (n={n}): p10={p10} p25={p25} p50={p50} p75={p75} p90={p90} p95={p95}"
+    );
+    assert!(
+        p10 <= 45,
+        "p10 ({p10}) must reach weak band (<= 45), not stay compressed at 50+"
+    );
+    assert!(
+        p90 >= 70,
+        "p90 ({p90}) must reach good/great band (>= 70)"
+    );
+    assert!(
+        p90 - p10 >= 28,
+        "Global p90 - p10 spread ({} - {} = {}) must be >= 28 pts",
+        p90,
+        p10,
+        p90 - p10
+    );
+}

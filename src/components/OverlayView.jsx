@@ -31,7 +31,6 @@ import {
   getAugmentMilestoneInfo,
   getRerollVerdict,
   getEnemyWeaknessProfile,
-  getComboHuntTargets,
   detectEnemyPowerSpikes,
   getTeamWipeAdvantage
 } from '../engine/matchHelpers';
@@ -691,15 +690,6 @@ export default function OverlayView({
     () => computeHighlightedIds(activeSlots, cfg.highlightTopCard !== false),
     [activeSlots, cfg.highlightTopCard]
   );
-
-  const comboHuntTargets = useMemo(() => {
-    if (activeSlots.length < 2 || !pickedAugmentIds || pickedAugmentIds.length === 0) return [];
-    const roundTier = activeSlots[0]?.augment?.tier || null;
-    const onScreen = new Set(activeSlots.map((s) => s.augment.id));
-    return getComboHuntTargets(pickedAugmentIds, roundTier, rankedAugments).filter(
-      (t) => !onScreen.has(t.augment.id)
-    );
-  }, [activeSlots, pickedAugmentIds, rankedAugments]);
 
   const syncHitRects = useCallback(() => {
     if (!canvasRef.current) return;
@@ -1651,27 +1641,6 @@ export default function OverlayView({
               })
             )}
           </div>
-        </div>
-      )}
-
-      {/* 2a. COMBO-HUNT REROLL HINT BAR WHEN HOLDING 1/2 OF A COMBO! */}
-      {activeSlots.length >= 2 && comboHuntTargets.length > 0 && (
-        <div
-          className="hud-combo-hunt-bar"
-          style={{
-            bottom: `${Math.min(95, (cfg.crestBottomPct || 82.6) + 9.2)}%`,
-            transform: `translateX(-50%) scale(${scale})`,
-            transformOrigin: 'bottom center'
-          }}
-        >
-          <Target size={12} color="#34d399" />
-          <span style={{ fontWeight: 700, color: '#6ee7b7' }}>Polujesz na Combo (Reroll):</span>
-          {comboHuntTargets.map((t) => (
-            <span key={t.augment.id} className="hud-combo-hunt-chip">
-              {t.augment.icon && <img src={t.augment.icon} alt="" />}
-              {cfg.languageMode === 'en_only' ? t.augment.name : t.augment.namePl || t.augment.name}
-            </span>
-          ))}
         </div>
       )}
 

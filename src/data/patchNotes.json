@@ -11,18 +11,34 @@
           "name": "Stackosaurus Rex",
           "kind": "nerf",
           "badge": "Wycofana",
-          "augmentNames": ["Stackosaurus Rex"],
-          "diffs": [{ "label": "Usunięta z puli Mayhem", "tone": "nerf" }],
+          "augmentNames": [
+            "Stackosaurus Rex"
+          ],
+          "diffs": [
+            {
+              "label": "Usunięta z puli Mayhem",
+              "tone": "nerf"
+            }
+          ],
           "detail": "Tymczasowo wycofana z aktywnej puli ARAM: Mayhem."
         },
         {
           "name": "Infernal Conduit · Jeweled Gauntlet",
           "kind": "adj",
           "badge": "Balans",
-          "augmentNames": ["Infernal Conduit", "Jeweled Gauntlet"],
+          "augmentNames": [
+            "Infernal Conduit",
+            "Jeweled Gauntlet"
+          ],
           "diffs": [
-            { "label": "Tier S+ (DoT / Burst)", "tone": "adj" },
-            { "label": "Skalowanie late-game", "tone": "neutral" }
+            {
+              "label": "Tier S+ (DoT / Burst)",
+              "tone": "adj"
+            },
+            {
+              "label": "Skalowanie late-game",
+              "tone": "neutral"
+            }
           ],
           "detail": "Dostrojenie skalowania w późnej fazie meczu na magach zadających obrażenia w czasie (DoT) i burst."
         },
@@ -30,26 +46,53 @@
           "name": "ADAPt · Big Brain · With Haste",
           "kind": "adj",
           "badge": "Konwersje",
-          "augmentNames": ["ADAPt", "Big Brain", "With Haste"],
-          "diffs": [{ "label": "Przeliczniki CDragon", "tone": "neutral" }],
+          "augmentNames": [
+            "ADAPt",
+            "Big Brain",
+            "With Haste"
+          ],
+          "diffs": [
+            {
+              "label": "Przeliczniki CDragon",
+              "tone": "neutral"
+            }
+          ],
           "detail": "Zaktualizowane przeliczniki statystyk oraz warunki aktywacji efektów konwersji."
         },
         {
           "name": "Dual Wield · Typhoon · Tap Dancer",
           "kind": "buff",
           "badge": "Meta On-Hit",
-          "augmentNames": ["Dual Wield", "Typhoon", "Tap Dancer"],
-          "diffs": [{ "label": "Top WR On-Hit / AS", "tone": "buff" }],
+          "augmentNames": [
+            "Dual Wield",
+            "Typhoon",
+            "Tap Dancer"
+          ],
+          "diffs": [
+            {
+              "label": "Meta On-Hit / AS",
+              "tone": "buff"
+            }
+          ],
           "detail": "Najwyższa skuteczność na strzelcach z wysokim zasięgiem oraz buildach AS/on-hit."
         },
         {
           "name": "Cruelty · Ulepszenia przedmiotów",
           "kind": "buff",
           "badge": "Synergie",
-          "augmentNames": ["Cruelty", "Upgrade Stormsurge"],
+          "augmentNames": [
+            "Cruelty",
+            "Upgrade Stormsurge"
+          ],
           "diffs": [
-            { "label": "Kometa po CC / Root", "tone": "buff" },
-            { "label": "+500g wartości ulepszenia", "tone": "buff" }
+            {
+              "label": "Kometa po CC / Root",
+              "tone": "buff"
+            },
+            {
+              "label": "+500g wartości ulepszenia",
+              "tone": "buff"
+            }
           ],
           "detail": "Mocne interakcje z bohaterami kontrolującymi tłum (root/knockup) oraz ulepszeniami głównych przedmiotów AP."
         }
@@ -64,10 +107,21 @@
           "name": "Magowie dalekiego zasięgu",
           "kind": "nerf",
           "badge": "Nerf",
-          "championIds": ["Lux", "Xerath", "Ziggs", "Brand"],
+          "championIds": [
+            "Lux",
+            "Xerath",
+            "Ziggs",
+            "Brand"
+          ],
           "diffs": [
-            { "label": "-8% do -15% dmg", "tone": "nerf" },
-            { "label": "Poke / AoE", "tone": "neutral" }
+            {
+              "label": "-8% do -15% dmg",
+              "tone": "nerf"
+            },
+            {
+              "label": "Poke / AoE",
+              "tone": "neutral"
+            }
           ],
           "detail": "Ograniczenie obrażeń z dystansu dla utrzymania równego tempa walk na moście."
         },
@@ -75,10 +129,21 @@
           "name": "Zabójcy i wojownicy melee",
           "kind": "buff",
           "badge": "Buff",
-          "championIds": ["Akali", "Qiyana", "LeeSin", "Evelynn"],
+          "championIds": [
+            "Akali",
+            "Qiyana",
+            "LeeSin",
+            "Evelynn"
+          ],
           "diffs": [
-            { "label": "-5% do -10% dmg otrzym.", "tone": "buff" },
-            { "label": "+Tenacity", "tone": "buff" }
+            {
+              "label": "-5% do -10% dmg otrzym.",
+              "tone": "buff"
+            },
+            {
+              "label": "+Tenacity",
+              "tone": "buff"
+            }
           ],
           "detail": "Wyższa przeżywalność oraz nieustępliwość przy inicjacji na krótkim moście."
         },
@@ -86,10 +151,20 @@
           "name": "Enchanterzy i wsparcie",
           "kind": "adj",
           "badge": "Korekta",
-          "championIds": ["Sona", "Seraphine", "Soraka"],
+          "championIds": [
+            "Sona",
+            "Seraphine",
+            "Soraka"
+          ],
           "diffs": [
-            { "label": "-50% leczenia sojuszników", "tone": "nerf" },
-            { "label": "Tarcze / Haste", "tone": "adj" }
+            {
+              "label": "-50% leczenia sojuszników",
+              "tone": "nerf"
+            },
+            {
+              "label": "Tarcze / Haste",
+              "tone": "adj"
+            }
           ],
           "detail": "Globalna redukcja leczenia poza sobą oraz modyfikatory siły tarcz i przyspieszenia."
         },
@@ -97,10 +172,21 @@
           "name": "Strzelcy (Marksmen)",
           "kind": "adj",
           "badge": "Balans",
-          "championIds": ["Ashe", "Jinx", "Kaisa", "Jhin"],
+          "championIds": [
+            "Ashe",
+            "Jinx",
+            "Kaisa",
+            "Jhin"
+          ],
           "diffs": [
-            { "label": "Modyfikatory poke W/R", "tone": "nerf" },
-            { "label": "Skalowanie kryt/on-hit", "tone": "buff" }
+            {
+              "label": "Modyfikatory poke W/R",
+              "tone": "nerf"
+            },
+            {
+              "label": "Skalowanie kryt/on-hit",
+              "tone": "buff"
+            }
           ],
           "detail": "Przesunięcie siły z bezpiecznego poke'u w kierunku regularnych walk drużynowych i autoataków."
         }
@@ -117,8 +203,14 @@
           "badge": "Przedmiot Mayhem",
           "sysIcon": "heart",
           "diffs": [
-            { "label": "Heal & Shield → AS", "tone": "buff" },
-            { "label": "Leczenie sojusznika on-hit", "tone": "buff" }
+            {
+              "label": "Heal & Shield → AS",
+              "tone": "buff"
+            },
+            {
+              "label": "Leczenie sojusznika on-hit",
+              "tone": "buff"
+            }
           ],
           "detail": "Wyjątkowy przedmiot trybu ARAM: Mayhem dla wsparcia i enchanterów: zamienia siłę leczenia i tarcz na prędkość ataku oraz leczy sojusznika przy atakach."
         },
@@ -128,8 +220,14 @@
           "badge": "System",
           "sysIcon": "layers",
           "diffs": [
-            { "label": "4 gwarantowane + opcj. 5. karta", "tone": "adj" },
-            { "label": "Srebro / Złoto / Pryzmatyczne", "tone": "neutral" }
+            {
+              "label": "4 gwarantowane + opcj. 5. karta",
+              "tone": "adj"
+            },
+            {
+              "label": "Srebro / Złoto / Pryzmatyczne",
+              "tone": "neutral"
+            }
           ],
           "detail": "Równomierny rytm losowania kart na kluczowych progach poziomów z okazjonalnym 5. slotem bonusowym w ARAM: Mayhem."
         },
@@ -139,8 +237,14 @@
           "badge": "Mapa",
           "sysIcon": "shopping",
           "diffs": [
-            { "label": "Szybsze tempo walk", "tone": "neutral" },
-            { "label": "Relikty zdrowia co 90s", "tone": "adj" }
+            {
+              "label": "Szybsze tempo walk",
+              "tone": "neutral"
+            },
+            {
+              "label": "Relikty zdrowia co 90s",
+              "tone": "adj"
+            }
           ],
           "detail": "Relikty uzdrawiające oraz redukcja leczenia sojuszników utrzymują dynamiczne walki i nagradzają przemyślany zakup anty-heal."
         }

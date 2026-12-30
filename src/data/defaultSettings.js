@@ -5,6 +5,7 @@ export const DEFAULT_SETTINGS = {
   crestOffsetXPct: 0,
   crestOpacity: 94,
   crestCompact: false,
+  highlightTopCard: true,
   showFavoriteVfx: true,
   favoriteVfxStyle: 'gold_crown', // 'gold_crown' | 'prismatic_crystal' | 'minimal_glow'
   capsulePos: 'top-left', // 'top-left' | 'top-center' | 'top-right' | 'bottom-left' | 'hidden'

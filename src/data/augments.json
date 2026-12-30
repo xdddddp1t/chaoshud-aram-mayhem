@@ -182,7 +182,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.8,
         "pickRate": 3.4,
         "stages": [
           1,
@@ -242,7 +241,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 47.6,
         "pickRate": 0.3,
         "stages": [
           1,
@@ -277,7 +275,7 @@
       "mechanics": {
         "requiresAllySupport": true
       },
-      "descPl": "Twoje leczenie i tarcze są o 25% silniejsze, jeśli zostaną użyte na sojuszniku.",
+      "descPl": "Twoje leczenie i tarcze na sojusznikach są o 30% silniejsze.",
       "mechanicTags": [
         "shield_heal_amp"
       ],
@@ -308,7 +306,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 50.4,
         "pickRate": 0.3,
         "stages": [
           1,
@@ -368,7 +365,6 @@
       "profile": {},
       "aramkit": {
         "tier": "C",
-        "winRate": 47.4,
         "pickRate": 1,
         "stages": [
           1,
@@ -424,7 +420,6 @@
       },
       "aramkit": {
         "tier": "D",
-        "winRate": 46,
         "pickRate": 3.4,
         "stages": [
           1,
@@ -453,7 +448,7 @@
       "synergyGroups": [],
       "namePl": "Arcymag",
       "mechanics": {},
-      "descPl": "Twoje umiejętności mają szansę na ponowne rzucenie lub zyskują ogromną moc umiejętności i zwrot czasu odnowienia przy częstym spamowaniu czarów.",
+      "descPl": "Gdy rzucasz umiejętność, skracasz czas odnowienia innej, losowo wybranej umiejętności o 30% podstawowego czasu odnowienia rzuconego czaru.",
       "mechanicTags": [
         "ability_haste"
       ],
@@ -484,7 +479,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 47,
         "pickRate": 4,
         "stages": [
           1,
@@ -543,7 +537,6 @@
       },
       "aramkit": {
         "tier": "S",
-        "winRate": 53,
         "pickRate": 2,
         "stages": [
           1,
@@ -606,7 +599,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 51.2,
         "pickRate": 6.4,
         "stages": [
           1,
@@ -667,7 +659,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 50.8,
         "pickRate": 0.8,
         "stages": [
           1,
@@ -698,7 +689,7 @@
       "mechanics": {
         "isTrueHaste": true
       },
-      "descPl": "Twoja superumiejętność jest zablokowana. Zyskujesz 25% obrażeń od umiejętności, leczenia, siły tarcz i 45 jedn. przyspieszenia umiejętności.",
+      "descPl": "Twoja superumiejętność (R) jest trwale zablokowana. Zyskujesz +35% obrażeń z umiejętności, +70 przyspieszenia umiejętności oraz +35% leczenia i tarcz ze wszystkich źródeł.",
       "mechanicTags": [
         "ability_haste"
       ],
@@ -730,7 +721,6 @@
       },
       "aramkit": {
         "tier": "S",
-        "winRate": 53.8,
         "pickRate": 3.3,
         "stages": [
           1,
@@ -792,7 +782,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 50.4,
         "pickRate": 0.8,
         "stages": [
           1,
@@ -857,7 +846,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.5,
         "pickRate": 2.7,
         "stages": [
           1,
@@ -925,7 +913,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.9,
         "pickRate": 2.6,
         "stages": [
           1,
@@ -995,7 +982,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.1,
         "pickRate": 1.1,
         "stages": [
           1,
@@ -1049,7 +1035,6 @@
       },
       "aramkit": {
         "tier": "S",
-        "winRate": 53.5,
         "pickRate": 0.9,
         "stages": [
           1,
@@ -1080,7 +1065,7 @@
       "mechanics": {
         "isPhysicalOnly": true
       },
-      "descPl": "Zyskujesz 10% ( pkt.) obrażeń od ataku.",
+      "descPl": "Zwiększa Twoje obrażenia od ataku (AD) o 20%.",
       "mechanicTags": [
         "ad_amp"
       ],
@@ -1112,7 +1097,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 51.4,
         "pickRate": 4.7,
         "stages": [
           1,
@@ -1168,7 +1152,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.5,
         "pickRate": 0.5,
         "stages": [
           1,
@@ -1227,7 +1210,6 @@
       },
       "aramkit": {
         "tier": "S",
-        "winRate": 54.2,
         "pickRate": 1.2,
         "stages": [
           1,
@@ -1280,7 +1262,6 @@
       },
       "aramkit": {
         "tier": "D",
-        "winRate": 45.6,
         "pickRate": 0.8,
         "stages": [
           1,
@@ -1313,7 +1294,7 @@
       "mechanics": {
         "isTrueHaste": true
       },
-      "descPl": "Twoja umiejętność zyskuje 100 jedn. przyspieszenia umiejętności.",
+      "descPl": "Twoja pierwsza podstawowa umiejętność (Q) zyskuje +100 przyspieszenia umiejętności. Komplet 3 kart Chleba (Q+W+E) daje +250 Ult Haste i +50 Basic Haste!",
       "mechanicTags": [
         "ability_haste"
       ],
@@ -1344,7 +1325,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 47.5,
         "pickRate": 2.8,
         "stages": [
           1,
@@ -1377,7 +1357,7 @@
       "mechanics": {
         "isTrueHaste": true
       },
-      "descPl": "Twoja umiejętność zyskuje 100 jedn. przyspieszenia umiejętności.",
+      "descPl": "Twoja trzecia podstawowa umiejętność (E) zyskuje +100 przyspieszenia umiejętności. Komplet 3 kart Chleba (Q+W+E) daje +250 Ult Haste i +50 Basic Haste!",
       "mechanicTags": [
         "ability_haste"
       ],
@@ -1408,7 +1388,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 47.5,
         "pickRate": 1.9,
         "stages": [
           2,
@@ -1439,7 +1418,7 @@
       "mechanics": {
         "isTrueHaste": true
       },
-      "descPl": "Twoja umiejętność zyskuje 100 jedn. przyspieszenia umiejętności.",
+      "descPl": "Twoja druga podstawowa umiejętność (W) zyskuje +100 przyspieszenia umiejętności. Komplet 3 kart Chleba (Q+W+E) daje +250 Ult Haste i +50 Basic Haste!",
       "mechanicTags": [
         "ability_haste"
       ],
@@ -1470,7 +1449,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 46.7,
         "pickRate": 1.6,
         "stages": [
           2,
@@ -1531,7 +1509,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 47.6,
         "pickRate": 2.3,
         "stages": [
           1,
@@ -1585,7 +1562,6 @@
       "profile": {},
       "aramkit": {
         "tier": "C",
-        "winRate": 47.7,
         "pickRate": 1.2,
         "stages": [
           1,
@@ -1617,7 +1593,7 @@
       ],
       "namePl": "Ciało Astralne",
       "mechanics": {},
-      "descPl": "Zyskujesz 1000 pkt. zdrowia, ale zadajesz o 10% mniej obrażeń.",
+      "descPl": "Zyskujesz 1500 pkt. bonusowego zdrowia, ale zadajesz o 10% mniej obrażeń.",
       "mechanicTags": [
         "hp_stack"
       ],
@@ -1649,7 +1625,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.9,
         "pickRate": 2,
         "stages": [
           1,
@@ -1702,10 +1677,11 @@
         64,
         134
       ],
-      "profile": {},
+      "profile": {
+        "requiresKnockback": true
+      },
       "aramkit": {
         "tier": "C",
-        "winRate": 46.2,
         "pickRate": 0.5,
         "stages": [
           1,
@@ -1763,7 +1739,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 52,
         "pickRate": 0.9,
         "stages": [
           1,
@@ -1821,7 +1796,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 51.1,
         "pickRate": 2.9,
         "stages": [
           1,
@@ -1881,10 +1855,11 @@
         412,
         12
       ],
-      "profile": {},
+      "profile": {
+        "requiresImmobilize": true
+      },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.3,
         "pickRate": 0.9,
         "stages": [
           1,
@@ -1953,7 +1928,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 50.1,
         "pickRate": 0.3,
         "stages": [
           1,
@@ -2020,7 +1994,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.6,
         "pickRate": 2,
         "stages": [
           1,
@@ -2089,11 +2062,11 @@
       ],
       "profile": {
         "scalesAP": true,
-        "scalesSelfHP": true
+        "scalesSelfHP": true,
+        "requiresImmobilize": true
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.8,
         "pickRate": 0.8,
         "stages": [
           1,
@@ -2128,7 +2101,7 @@
         "requiresDash": true,
         "isTrueHaste": true
       },
-      "descPl": "Twoje umiejętności doskoku, skoku, mignięcia i teleportacji zyskują 200 jedn. przyspieszenia umiejętności.",
+      "descPl": "Twoje umiejętności zawierające doskok lub mignięcie zyskują +175 przyspieszenia umiejętności.",
       "mechanicTags": [
         "ability_haste"
       ],
@@ -2156,11 +2129,11 @@
         114
       ],
       "profile": {
-        "grantsHaste": true
+        "grantsHaste": true,
+        "requiresDash": true
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.5,
         "pickRate": 1.5,
         "stages": [
           1,
@@ -2224,7 +2197,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 50.1,
         "pickRate": 1.1,
         "stages": [
           1,
@@ -2290,7 +2262,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 50.3,
         "pickRate": 2.2,
         "stages": [
           1,
@@ -2348,7 +2319,6 @@
       "profile": {},
       "aramkit": {
         "tier": "C",
-        "winRate": 48,
         "pickRate": 1.7,
         "stages": [
           1,
@@ -2403,7 +2373,6 @@
       "profile": {},
       "aramkit": {
         "tier": "C",
-        "winRate": 47.5,
         "pickRate": 0.7,
         "stages": [
           1,
@@ -2468,7 +2437,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 51,
         "pickRate": 0.5,
         "stages": [
           1,
@@ -2528,7 +2496,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 50.3,
         "pickRate": 0.4,
         "stages": [
           1,
@@ -2555,7 +2522,7 @@
       "synergyGroups": [],
       "namePl": "Dotacja",
       "mechanics": {},
-      "descPl": "Get Gold. No questions asked.",
+      "descPl": "Otrzymujesz 1750 szt. złota natychmiast po wyborze tej karty.",
       "mechanicTags": [],
       "bestUsers": [
         "Any Champion"
@@ -2572,7 +2539,6 @@
       "profile": {},
       "aramkit": {
         "tier": "B",
-        "winRate": 50,
         "pickRate": 2.4,
         "stages": [
           1,
@@ -2639,7 +2605,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 48.2,
         "pickRate": 1.3,
         "stages": [
           1,
@@ -2695,7 +2660,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.3,
         "pickRate": 0.8,
         "stages": [
           1,
@@ -2728,7 +2692,7 @@
         "requiresAutoAttack": true,
         "isPhysicalOnly": true
       },
-      "descPl": "Teraz walczysz w zwarciu. Zyskujesz 25% obrażeń od ataku, 25% zdrowia, 20% prędkości ataku, 25% kradzieży życia i 15% prędkości ruchu (każde kolejne zwiększenie statystyk jest zależne od utraconego zasięgu ataku).",
+      "descPl": "Stajesz się bohaterem walczącym w zwarciu (zasięg 200). Zyskujesz +24% bonus AD, +20% AS, +24% bonus HP, +20% prędkości ruchu i +20% kradzieży życia — bonusy rosną o 0%–100% zależnie od bazowego zasięgu postaci.",
       "mechanicTags": [
         "ad_amp",
         "move_speed",
@@ -2764,7 +2728,6 @@
       },
       "aramkit": {
         "tier": "S",
-        "winRate": 57.5,
         "pickRate": 1.5,
         "stages": [
           1,
@@ -2832,7 +2795,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 51.9,
         "pickRate": 2.5,
         "stages": [
           1,
@@ -2866,7 +2828,7 @@
       "mechanics": {
         "requiresDash": true
       },
-      "descPl": "Doskoki i mignięcia pozostawiają ślad, który wybucha po 0,75 sek. (promień 300), zadając 90–250 (zależnie od poziomu) + 125% bonus AD + 50% AP obrażeń fizycznych.",
+      "descPl": "Doskoki i mignięcia zostawiają ślad wybuchający po 0,75 s (promień 300) za 90–250 (+125% bonus AD, +60% AP) obrażeń fizycznych (70% przeciwko stworom).",
       "mechanicTags": [],
       "bestUsers": [
         "Aurora",
@@ -2893,11 +2855,11 @@
       "profile": {
         "scalesAP": true,
         "scalesAD": true,
-        "scalesAdaptive": true
+        "scalesAdaptive": true,
+        "requiresDash": true
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.8,
         "pickRate": 0.3,
         "stages": [
           1,
@@ -2954,7 +2916,6 @@
       "profile": {},
       "aramkit": {
         "tier": "A",
-        "winRate": 50.8,
         "pickRate": 0.7,
         "stages": [
           1,
@@ -2987,7 +2948,7 @@
       "mechanics": {
         "requiresAllySupport": true
       },
-      "descPl": "Leczenie lub tarczowanie sojusznika błogosławi go na 8 s. Gdy błogosławiony sojusznik zadaje obrażenia wrogom, zbierasz ładunki Oddania (do 50), które mocno zwiększają Twoje AP i siłę leczenia/tarcz.",
+      "descPl": "Leczenie lub tarcza na sojuszniku błogosławi go na 8 s. Jego trafienia w wrogów zbierają ładunki Oddania (do 50). Przy maksimum wyzwalasz falę zadającą 50–300 (+750% siły leczenia/tarcz) obrażeń magicznych i wykonującą wrogów poniżej 25% Twojej siły leczenia/tarcz maks. HP.",
       "mechanicTags": [
         "shield_heal_amp"
       ],
@@ -3018,7 +2979,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.1,
         "pickRate": 0.3,
         "stages": [
           1,
@@ -3081,7 +3041,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 51.1,
         "pickRate": 0.1,
         "stages": [
           1,
@@ -3139,7 +3098,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.8,
         "pickRate": 0.6,
         "stages": [
           1,
@@ -3197,7 +3155,6 @@
       },
       "aramkit": {
         "tier": "S",
-        "winRate": 54.4,
         "pickRate": 0.8,
         "stages": [
           1,
@@ -3265,7 +3222,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 47.9,
         "pickRate": 1.7,
         "stages": [
           1,
@@ -3327,7 +3283,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 50.7,
         "pickRate": 1.5,
         "stages": [
           1,
@@ -3387,7 +3342,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 51.2,
         "pickRate": 1.8,
         "stages": [
           1,
@@ -3450,7 +3404,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 52.4,
         "pickRate": 2.7,
         "stages": [
           1,
@@ -3512,7 +3465,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 50.7,
         "pickRate": 4.8,
         "stages": [
           1,
@@ -3547,7 +3499,7 @@
         "isMagicOnly": true,
         "isTrueHaste": true
       },
-      "descPl": "Zyskujesz bonus jedn. przyspieszenia umiejętności.",
+      "descPl": "Zyskujesz przyspieszenie umiejętności równe 30% Twojej mocy umiejętności (AP).",
       "mechanicTags": [
         "ap_amp",
         "ability_haste"
@@ -3580,7 +3532,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 50.6,
         "pickRate": 4.9,
         "stages": [
           1,
@@ -3642,7 +3593,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 47,
         "pickRate": 1.1,
         "stages": [
           1,
@@ -3703,7 +3653,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 50.2,
         "pickRate": 2,
         "stages": [
           1,
@@ -3770,7 +3719,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 47.8,
         "pickRate": 1,
         "stages": [
           1,
@@ -3801,7 +3749,7 @@
       "synergyGroups": [],
       "namePl": "Ognisty Lis",
       "mechanics": {},
-      "descPl": "Automatyczne użycie: Zyskujesz 40% prędkości ruchu i co 7 sek. przyzywasz trzy płomienie, które cię okrążają. Płomienie obierają za cel najbliższego widocznego wroga będącego w zasięgu i zadają pkt. obrażeń magicznych. Kolejne ciosy zadane temu samemu celowi zadają 30% obrażeń.",
+      "descPl": "Co 7 s automatycznie przywołujesz 3 płomienie (zasięg 550) i zyskujesz +25% zanikającej prędkości ruchu na 2 s. Płomienie zadają 45–200 (zależnie od poziomu) (+25% bonus AD, +40% AP) obrażeń adaptacyjnych (30% przy kolejnych trafieniach z tego samego użycia; 200% w stwory poniżej 20% HP).",
       "mechanicTags": [
         "move_speed"
       ],
@@ -3831,7 +3779,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.3,
         "pickRate": 0.6,
         "stages": [
           1,
@@ -3897,7 +3844,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 51.7,
         "pickRate": 0.4,
         "stages": [
           1,
@@ -3951,7 +3897,6 @@
       "profile": {},
       "aramkit": {
         "tier": "C",
-        "winRate": 46.7,
         "pickRate": 0,
         "stages": [
           2,
@@ -4014,7 +3959,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 47.5,
         "pickRate": 0,
         "stages": [
           2,
@@ -4041,7 +3985,7 @@
       ],
       "namePl": "Zabłysnąć z Przytupem",
       "mechanics": {},
-      "descPl": "Twój Błysk ma następującą liczbę ładunków amunicji: 4 i 2 sek. odnowienia.",
+      "descPl": "Twój Błysk ma teraz 3 ładunki z 2 s przerwy między użyciami (120 s odnowienia wszystkich 3 ładunków). Jeśli nie masz Błysku, zostaniesz poproszony o zastąpienie jednego z czarów.",
       "mechanicTags": [],
       "bestUsers": [
         "Zaahen",
@@ -4068,7 +4012,6 @@
       "profile": {},
       "aramkit": {
         "tier": "B",
-        "winRate": 48.9,
         "pickRate": 1.3,
         "stages": [
           1,
@@ -4122,7 +4065,6 @@
       "profile": {},
       "aramkit": {
         "tier": "A",
-        "winRate": 51.8,
         "pickRate": 1.1,
         "stages": [
           1,
@@ -4181,7 +4123,6 @@
       "profile": {},
       "aramkit": {
         "tier": "B",
-        "winRate": 49.9,
         "pickRate": 2.5,
         "stages": [
           1,
@@ -4236,7 +4177,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.4,
         "pickRate": 1.3,
         "stages": [
           1,
@@ -4295,7 +4235,6 @@
       "profile": {},
       "aramkit": {
         "tier": "A",
-        "winRate": 50.6,
         "pickRate": 3.1,
         "stages": [
           1,
@@ -4358,7 +4297,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.4,
         "pickRate": 1.4,
         "stages": [
           1,
@@ -4379,16 +4317,12 @@
       "icon": "https://wiki.leagueoflegends.com/en-us/images/thumb/Fruitify_mayhem_augment.png/80px-Fruitify_mayhem_augment.png?565d1",
       "description": "Enemy champions that you score a takedown against drop 3 / 4 / 5 / 6 (based on level) Honeyfruit at the location of their death for 10 seconds. You and allied champions can step over a Honeyfruit to consume it, healing for 6% of maximum health and restoring 6% of maximum mana as well as 10 energy and Fury (if applicable).",
       "notes": "",
-      "tags": [
-        "mana"
-      ],
+      "tags": [],
       "synergyGroups": [],
       "namePl": "Owocowo",
       "mechanics": {},
       "descPl": "Zabójstwa i asysty sprawiają, że wrogowie upuszczają 3–6 Miodowych Owoców. Podniesienie każdego leczy 6% maks. HP i przywraca 6% maks. many Tobie lub sojusznikom.",
-      "mechanicTags": [
-        "mana_scaling"
-      ],
+      "mechanicTags": [],
       "bestUsers": [],
       "synergyItems": [
         "rod_of_ages",
@@ -4405,11 +4339,11 @@
         427
       ],
       "profile": {
-        "scalesMana": true
+        "scalesMana": false,
+        "selfSustain": true
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 50.9,
         "pickRate": 0.5,
         "stages": [
           1,
@@ -4471,7 +4405,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.8,
         "pickRate": 1.5,
         "stages": [
           1,
@@ -4527,7 +4460,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.8,
         "pickRate": 1.8,
         "stages": [
           1,
@@ -4561,7 +4493,7 @@
       ],
       "namePl": "Pogromca Olbrzymów",
       "mechanics": {},
-      "descPl": "Zmniejszasz się do maleńkich rozmiarów, zyskujesz 25% prędkości ruchu i zadajesz 5-25% dodatkowych obrażeń bohaterom w zależności od tego, o ile są od ciebie więksi.",
+      "descPl": "Zmniejszasz swój rozmiar o 75% i zyskujesz +20% prędkości ruchu. Dodatkowo zadajesz o 10% / 15% / 25% / 30% (zależnie od rozmiaru celu) więcej obrażeń bohaterom większym od Ciebie.",
       "mechanicTags": [
         "move_speed",
         "burst_proc"
@@ -4593,7 +4525,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 51.5,
         "pickRate": 2.8,
         "stages": [
           1,
@@ -4643,7 +4574,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 47.3,
         "pickRate": 0.7,
         "stages": [
           1,
@@ -4700,7 +4630,6 @@
       },
       "aramkit": {
         "tier": "D",
-        "winRate": 43.6,
         "pickRate": 0.4,
         "stages": [
           1,
@@ -4768,7 +4697,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.6,
         "pickRate": 0.6,
         "stages": [
           1,
@@ -4800,7 +4728,7 @@
       ],
       "namePl": "Goliat",
       "mechanics": {},
-      "descPl": "Zwiększasz swój rozmiar i zyskujesz 15% zdrowia i 10% siły adaptacyjnej.",
+      "descPl": "Zyskujesz +35% dodatkowego zdrowia, +15% siły adaptacyjnej oraz +50% większy rozmiar.",
       "mechanicTags": [
         "hp_stack"
       ],
@@ -4831,7 +4759,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 51.9,
         "pickRate": 3.9,
         "stages": [
           1,
@@ -4889,7 +4816,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 50.2,
         "pickRate": 2.9,
         "stages": [
           1,
@@ -4943,10 +4869,12 @@
         350,
         43
       ],
-      "profile": {},
+      "profile": {
+        "scalesHealShield": false,
+        "worksOnSelfHealShield": false
+      },
       "aramkit": {
         "tier": "A",
-        "winRate": 51.9,
         "pickRate": 0.2,
         "stages": [
           1,
@@ -5009,7 +4937,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 50,
         "pickRate": 1.2,
         "stages": [
           1,
@@ -5041,7 +4968,7 @@
       "mechanics": {
         "requiresHardCC": true
       },
-      "descPl": "Unieruchomienie lub uziemienie wrogiego bohatera leczy Cię o 10–180 (+1,5% maks. HP) (CD 1 s).",
+      "descPl": "Unieruchomienie lub uziemienie wrogiego bohatera leczy Cię o 30–250 (zależnie od poziomu) (+1,5% maks. HP) (CD 5 s).",
       "mechanicTags": [
         "hp_stack"
       ],
@@ -5054,7 +4981,11 @@
       ],
       "blitzTier": 3,
       "blitzTopChamps": [],
-      "profile": {}
+      "profile": {
+        "requiresImmobilize": true
+      },
+      "retired": true,
+      "retiredReason": "Poza aktualną pulą ARAM: Mayhem"
     },
     {
       "id": "hand_of_baron",
@@ -5101,7 +5032,6 @@
       },
       "aramkit": {
         "tier": "S",
-        "winRate": 53.1,
         "pickRate": 0.5,
         "stages": [
           2,
@@ -5162,7 +5092,6 @@
       },
       "aramkit": {
         "tier": "D",
-        "winRate": 45.4,
         "pickRate": 0.6,
         "stages": [
           1,
@@ -5227,7 +5156,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 51.8,
         "pickRate": 2.1,
         "stages": [
           1,
@@ -5290,7 +5218,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.1,
         "pickRate": 1.6,
         "stages": [
           1,
@@ -5358,7 +5285,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.7,
         "pickRate": 0.5,
         "stages": [
           1,
@@ -5414,7 +5340,6 @@
       "profile": {},
       "aramkit": {
         "tier": "C",
-        "winRate": 47.9,
         "pickRate": 1.1,
         "stages": [
           1,
@@ -5477,7 +5402,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 46.4,
         "pickRate": 0.7,
         "stages": [
           1,
@@ -5508,7 +5432,7 @@
       ],
       "namePl": "Obrona Terytorialna",
       "mechanics": {},
-      "descPl": "Zyskujesz 70% prędkości ruchu. Po otrzymaniu obrażeń efekt zostaje zablokowany na 3 sek.",
+      "descPl": "Zyskujesz +100% dodatkowej prędkości ruchu. Bonus znika na 6 s po otrzymaniu obrażeń.",
       "mechanicTags": [
         "move_speed"
       ],
@@ -5538,7 +5462,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 51.4,
         "pickRate": 2,
         "stages": [
           1,
@@ -5593,11 +5516,11 @@
         27
       ],
       "profile": {
-        "grantsMS": true
+        "grantsMS": true,
+        "requiresSlow": true
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 48.2,
         "pickRate": 1.5,
         "stages": [
           1,
@@ -5661,7 +5584,6 @@
       "profile": {},
       "aramkit": {
         "tier": "B",
-        "winRate": 48.3,
         "pickRate": 0.4,
         "stages": [
           1,
@@ -5729,7 +5651,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 50.9,
         "pickRate": 2,
         "stages": [
           1,
@@ -5785,7 +5706,6 @@
       "profile": {},
       "aramkit": {
         "tier": "C",
-        "winRate": 47.7,
         "pickRate": 1,
         "stages": [
           1,
@@ -5847,7 +5767,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 51,
         "pickRate": 3.9,
         "stages": [
           1,
@@ -5909,7 +5828,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 48.2,
         "pickRate": 1.3,
         "stages": [
           1,
@@ -5940,7 +5858,7 @@
       "mechanics": {
         "isSkillUpgrade": true
       },
-      "descPl": "Ulepsza umiejętność działającą przez czas trwania: jej aktywacja zapewnia Ci wysoką dodatkową prędkość ruchu na czas jej trwania.",
+      "descPl": "Ulepsza umiejętność działającą przez czas trwania: aktywacja daje +25%–45% (zależnie od poziomu) dodatkowej prędkości ruchu na czas jej trwania.",
       "mechanicTags": [
         "move_speed"
       ],
@@ -5966,7 +5884,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.6,
         "pickRate": 0.5,
         "stages": [
           1,
@@ -5995,7 +5912,7 @@
       "synergyGroups": [],
       "namePl": "Czas na Mord",
       "mechanics": {},
-      "descPl": "Po użyciu swojej superumiejętności naznaczasz wszystkich wrogich bohaterów symbolem śmierci. Naznaczenie zachowuje 35% zadanych im obrażeń, a po 5 sek. wybucha, zadając obrażenia równe zachowanym obrażeniom. (8 sek. odnowienia).",
+      "descPl": "Po użyciu superumiejętności (R) nakładasz Znak Śmierci na wszystkich wrogich bohaterów (CD 8 s). Znak przechowuje 40% zadanych obrażeń i po 5 s wybucha jako obrażenia nieuchronne.",
       "mechanicTags": [
         "burst_proc"
       ],
@@ -6026,7 +5943,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 46.5,
         "pickRate": 1.9,
         "stages": [
           1,
@@ -6083,7 +5999,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.6,
         "pickRate": 3.6,
         "stages": [
           1,
@@ -6116,7 +6031,7 @@
       ],
       "namePl": "Brylantowa Rękawica",
       "mechanics": {},
-      "descPl": "Twoje umiejętności mogą trafiać krytycznie, zadając 140% obrażeń całkowitych. Zyskujesz 25% szansy na trafienie krytyczne.\n\nZyskujesz szansy na trafienie krytyczne.",
+      "descPl": "Twoje umiejętności mogą trafiać krytycznie za 145% (+bonusowe obrażenia krytyczne) obrażeń. Dodatkowo zyskujesz 25% (+4,5% za każde 100 AP) szansy na trafienie krytyczne. W parze z Brylantową Bransoletką superumiejętność (R) może trafić podwójnym krytem.",
       "mechanicTags": [
         "ap_amp",
         "crit_spell",
@@ -6151,7 +6066,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.9,
         "pickRate": 7.1,
         "stages": [
           1,
@@ -6184,7 +6098,7 @@
         "requiresAutoAttack": true,
         "requiresMana": true
       },
-      "descPl": "Twoje ataki podstawowe zadają dodatkowe obrażenia magiczne przy trafieniu (On-Hit), które mogą dodatkowo trafiać krytycznie!",
+      "descPl": "Ataki podstawowe przeciwko bohaterom zadają dodatkowe obrażenia magiczne przy trafieniu równe 7% (5,6% zasięgowi) Twojej maks. many. Te obrażenia mogą trafiać krytycznie (100% + 30%).",
       "mechanicTags": [
         "mana_scaling",
         "on_hit"
@@ -6217,7 +6131,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 47.9,
         "pickRate": 0.9,
         "stages": [
           1,
@@ -6273,7 +6186,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.9,
         "pickRate": 0.6,
         "stages": [
           1,
@@ -6323,7 +6235,6 @@
       "profile": {},
       "aramkit": {
         "tier": "D",
-        "winRate": 31.4,
         "pickRate": 0.3,
         "stages": [
           1,
@@ -6352,7 +6263,7 @@
       "synergyGroups": [],
       "namePl": "Dzień Robienia Nóg",
       "mechanics": {},
-      "descPl": "Zyskujesz 40 jedn. prędkości ruchu i 35% odporności na spowolnienia.",
+      "descPl": "Zyskujesz +50 prędkości ruchu oraz +50% odporności na spowolnienia.",
       "mechanicTags": [
         "move_speed"
       ],
@@ -6378,7 +6289,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 50.4,
         "pickRate": 1.7,
         "stages": [
           1,
@@ -6429,7 +6339,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 50.8,
         "pickRate": 1.6,
         "stages": [
           1,
@@ -6462,7 +6371,7 @@
       "mechanics": {
         "requiresAutoAttack": true
       },
-      "descPl": "Co 4. atak podstawowy wystrzeliwuje 4 pociski w cel, z których każdy zadaje 11–80 (+35% bonus AD + 20% AP) obrażeń magicznych.",
+      "descPl": "Co 4. atak podstawowy wystrzeliwuje 4 pociski po 11–80 (+35% bonus AD, +19% AP) obrażeń magicznych przy trafieniu (łącznie 44–320 +140% bonus AD +76% AP).",
       "mechanicTags": [
         "ap_amp",
         "ad_amp",
@@ -6499,7 +6408,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.4,
         "pickRate": 0.5,
         "stages": [
           1,
@@ -6563,7 +6471,6 @@
       "profile": {},
       "aramkit": {
         "tier": "B",
-        "winRate": 49,
         "pickRate": 1.2,
         "stages": [
           1,
@@ -6619,7 +6526,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.5,
         "pickRate": 1.3,
         "stages": [
           1,
@@ -6681,7 +6587,6 @@
       },
       "aramkit": {
         "tier": "S",
-        "winRate": 52.7,
         "pickRate": 3.8,
         "stages": [
           1,
@@ -6741,7 +6646,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 48.2,
         "pickRate": 2.2,
         "stages": [
           1,
@@ -6806,7 +6710,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.6,
         "pickRate": 1.8,
         "stages": [
           1,
@@ -6872,7 +6775,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.4,
         "pickRate": 1,
         "stages": [
           1,
@@ -6936,7 +6838,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 51,
         "pickRate": 0.2,
         "stages": [
           1,
@@ -6995,7 +6896,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.7,
         "pickRate": 0.2,
         "stages": [
           1,
@@ -7058,7 +6958,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 51.5,
         "pickRate": 1.2,
         "stages": [
           1,
@@ -7085,7 +6984,7 @@
       "synergyGroups": [],
       "namePl": "Stworomanta",
       "mechanics": {},
-      "descPl": "Twoje przywołańce zyskują 55% rozmiaru, zdrowia i obrażeń.",
+      "descPl": "Twoje przywołańce zyskują +40% obrażeń, maksymalnego zdrowia oraz rozmiaru.",
       "mechanicTags": [],
       "bestUsers": [
         "Zyra",
@@ -7110,7 +7009,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.1,
         "pickRate": 0.5,
         "stages": [
           1,
@@ -7169,7 +7067,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49,
         "pickRate": 0.2,
         "stages": [
           1,
@@ -7223,7 +7120,6 @@
       "profile": {},
       "aramkit": {
         "tier": "C",
-        "winRate": 48.2,
         "pickRate": 0.2,
         "stages": [
           1,
@@ -7276,7 +7172,6 @@
       "profile": {},
       "aramkit": {
         "tier": "D",
-        "winRate": 45.6,
         "pickRate": 0.6,
         "stages": [
           1,
@@ -7329,7 +7224,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.9,
         "pickRate": 1,
         "stages": [
           1,
@@ -7393,7 +7287,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 52.1,
         "pickRate": 3.2,
         "stages": [
           1,
@@ -7452,7 +7345,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 47.3,
         "pickRate": 0.5,
         "stages": [
           1,
@@ -7511,7 +7403,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 46.8,
         "pickRate": 1.4,
         "stages": [
           1,
@@ -7570,7 +7461,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.1,
         "pickRate": 1.3,
         "stages": [
           1,
@@ -7600,7 +7490,7 @@
       "synergyGroups": [],
       "namePl": "OK, Bumerangu",
       "mechanics": {},
-      "descPl": "Automatycznie rzuca ulepszony Bumerang Sivir w najbliższego wroga (zasięg 1250), zadając 40–200 (+30% bonus AD + 24% AP) obrażeń adaptacyjnych.",
+      "descPl": "Automatycznie rzuca ulepszony Bumerang Sivir w najbliższego wroga (zasięg 1250), zadając 40–200 (zależnie od poziomu) (+30% bonus AD) (+20% AP) obrażeń adaptacyjnych (CD 7 s).",
       "mechanicTags": [
         "ap_amp",
         "ad_amp"
@@ -7634,7 +7524,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49,
         "pickRate": 0.2,
         "stages": [
           1,
@@ -7693,7 +7582,6 @@
       "profile": {},
       "aramkit": {
         "tier": "B",
-        "winRate": 50.2,
         "pickRate": 1.1,
         "stages": [
           1,
@@ -7755,7 +7643,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.4,
         "pickRate": 0.8,
         "stages": [
           1,
@@ -7784,7 +7671,7 @@
       ],
       "namePl": "Wszechdusza",
       "mechanics": {},
-      "descPl": "Otrzymujesz losowe Dusze Smoków w liczbie: 2.",
+      "descPl": "Otrzymujesz 3 losowe Dusze Smoków.",
       "mechanicTags": [],
       "bestUsers": [
         "Any champion"
@@ -7807,7 +7694,6 @@
       "profile": {},
       "aramkit": {
         "tier": "A",
-        "winRate": 50.9,
         "pickRate": 0.8,
         "stages": [
           1,
@@ -7864,7 +7750,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.3,
         "pickRate": 3.1,
         "stages": [
           1,
@@ -7921,11 +7806,11 @@
         38
       ],
       "profile": {
-        "scalesArmorMR": true
+        "scalesArmorMR": true,
+        "requiresDash": true
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 52.3,
         "pickRate": 0.7,
         "stages": [
           1,
@@ -7975,7 +7860,6 @@
       "profile": {},
       "aramkit": {
         "tier": "B",
-        "winRate": 50,
         "pickRate": 0.2,
         "stages": [
           1,
@@ -8037,7 +7921,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 50.5,
         "pickRate": 1,
         "stages": [
           1,
@@ -8089,7 +7972,6 @@
       "profile": {},
       "aramkit": {
         "tier": "C",
-        "winRate": 47.4,
         "pickRate": 1.4,
         "stages": [
           1,
@@ -8143,7 +8025,6 @@
       "profile": {},
       "aramkit": {
         "tier": "D",
-        "winRate": 45.3,
         "pickRate": 1.6,
         "stages": []
       }
@@ -8326,7 +8207,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 50.5,
         "pickRate": 2.9,
         "stages": [
           1,
@@ -8386,7 +8266,6 @@
       },
       "aramkit": {
         "tier": "D",
-        "winRate": 45.9,
         "pickRate": 0.4,
         "stages": [
           1,
@@ -8449,7 +8328,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 46.7,
         "pickRate": 0.8,
         "stages": [
           1,
@@ -8509,7 +8387,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 47.1,
         "pickRate": 0.2,
         "stages": [
           1,
@@ -8539,7 +8416,7 @@
       "synergyGroups": [],
       "namePl": "Jeżozwierz",
       "mechanics": {},
-      "descPl": "Otrzymywanie obrażeń od bohaterów ładuje salwę kolców, które wystrzeliwują wokół Ciebie, zadając obrażenia obszarowe wrogom.",
+      "descPl": "Otrzymywanie obrażeń ładuje kolce; po zapełnieniu wybuchają w promieniu 400 jedn. za 75–200 (+125% bonus pancerza, +125% bonus MR) obrażeń fizycznych i spowalniają o 30% na 2 s.",
       "mechanicTags": [
         "hp_stack",
         "tank_burn"
@@ -8571,7 +8448,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.9,
         "pickRate": 0.6,
         "stages": [
           1,
@@ -8638,7 +8514,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 50.5,
         "pickRate": 1.2,
         "stages": [
           1,
@@ -8696,7 +8571,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 48,
         "pickRate": 0.2,
         "stages": [
           1,
@@ -8763,7 +8637,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 51.6,
         "pickRate": 0.3,
         "stages": [
           1,
@@ -8828,7 +8701,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 48,
         "pickRate": 3.7,
         "stages": [
           1,
@@ -8887,7 +8759,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 47.5,
         "pickRate": 2.3,
         "stages": [
           1,
@@ -8935,7 +8806,6 @@
       "profile": {},
       "aramkit": {
         "tier": "C",
-        "winRate": 46.9,
         "pickRate": 2.1,
         "stages": [
           1,
@@ -9002,7 +8872,7 @@
       "synergyGroups": [],
       "namePl": "Zadanie: Stalowe Serce",
       "mechanics": {},
-      "descPl": "Wymaganie: Musisz mieć Stalowe Serce (co najmniej następującą liczbę ładunków: 400).\n\nNagroda: Mnożysz ładunki Stalowego Serca o 3. Zwiększa regenerację zdrowia o 12.5% twoich ładunków Stalowego Serca.",
+      "descPl": "Zadanie: kup Stalowe Serce i zbierz ponad 300 bonusowego zdrowia z Kolosalnego Pochłonięcia. Nagroda: zwiększa bonusowe HP z Kolosalnego Pochłonięcia o +200% (×3).",
       "mechanicTags": [
         "hp_stack"
       ],
@@ -9144,7 +9014,6 @@
       "profile": {},
       "aramkit": {
         "tier": "C",
-        "winRate": 46.6,
         "pickRate": 0.6,
         "stages": [
           1,
@@ -9173,7 +9042,7 @@
       "synergyGroups": [],
       "namePl": "POWSTAŃ",
       "mechanics": {},
-      "descPl": "If you use to kill an enemy champion, you may Recast it.\nEach subsequentRecast\ndeals additional damage.",
+      "descPl": "Jeśli zabijesz wrogiego bohatera w ciągu 3 s od zadania mu obrażeń superumiejętnością (R), możesz użyć jej ponownie w ciągu 5 s (maks. 2 razy). Każde kolejne użycie zadaje o 25% więcej obrażeń niż poprzednie.",
       "mechanicTags": [
         "burst_proc"
       ],
@@ -9198,7 +9067,6 @@
       },
       "aramkit": {
         "tier": "D",
-        "winRate": 43.6,
         "pickRate": 1,
         "stages": [
           1,
@@ -9253,11 +9121,11 @@
       "profile": {
         "scalesAP": true,
         "scalesSelfHP": true,
-        "selfSustain": true
+        "selfSustain": true,
+        "requiresImmobilize": true
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.3,
         "pickRate": 1.8,
         "stages": [
           1,
@@ -9307,7 +9175,6 @@
       "profile": {},
       "aramkit": {
         "tier": "B",
-        "winRate": 49.3,
         "pickRate": 1,
         "stages": [
           1,
@@ -9340,7 +9207,7 @@
       "mechanics": {
         "isTrueHaste": true
       },
-      "descPl": "Zyskujesz 40 jedn. przyspieszenia umiejętności.",
+      "descPl": "Zyskujesz 60 jedn. przyspieszenia umiejętności.",
       "mechanicTags": [
         "ability_haste"
       ],
@@ -9371,7 +9238,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.6,
         "pickRate": 7,
         "stages": [
           1,
@@ -9432,7 +9298,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.6,
         "pickRate": 0.3,
         "stages": [
           1,
@@ -9472,7 +9337,9 @@
       ],
       "blitzTier": 3,
       "blitzTopChamps": [],
-      "profile": {}
+      "profile": {},
+      "retired": true,
+      "retiredReason": "Wyłączona w aktualnej puli ARAM: Mayhem"
     },
     {
       "id": "rite_of_ascension",
@@ -9531,7 +9398,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 47.4,
         "pickRate": 1.1,
         "stages": [
           1,
@@ -9561,7 +9427,7 @@
       "synergyGroups": [],
       "namePl": "Zbawienie",
       "mechanics": {},
-      "descPl": "Gdy spadniesz poniżej 50% HP, po 0,5 s uwalniasz falę (1200 jedn.), która leczy Ciebie i sojuszników o 200–550 (+200% bonus AD, +120% AP) (CD 70 s).",
+      "descPl": "Gdy spadniesz poniżej 50% HP, po 0,5 s uwalniasz falę (1200 jedn.) leczącą Ciebie i sojuszników o 200–550 (+200% bonus AD, +120% AP). Wrogowie w promieniu 600 jedn. otrzymują 100–500 (+125% bonus AD, +75% AP) obrażeń magicznych i są odrzucani (CD 70 s).",
       "mechanicTags": [
         "ap_amp",
         "ad_amp"
@@ -9590,7 +9456,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 51.8,
         "pickRate": 1.5,
         "stages": [
           1,
@@ -9647,7 +9512,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 51.2,
         "pickRate": 1.6,
         "stages": [
           1,
@@ -9713,7 +9577,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.3,
         "pickRate": 1.5,
         "stages": [
           1,
@@ -9779,7 +9642,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.6,
         "pickRate": 3,
         "stages": [
           1,
@@ -9846,7 +9708,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.5,
         "pickRate": 1.9,
         "stages": [
           1,
@@ -9900,7 +9761,6 @@
       "profile": {},
       "aramkit": {
         "tier": "C",
-        "winRate": 48.2,
         "pickRate": 0.3,
         "stages": [
           1,
@@ -9931,7 +9791,7 @@
       "mechanics": {
         "requiresDash": true
       },
-      "descPl": "Po użyciu umiejętności doskoku, skoku, mignięcia lub teleportacji lub zaprzestaniu ukrywania się zyskujesz 200 jedn. prędkości ruchu na 2 sek.",
+      "descPl": "Po doskoku, mignięciu lub wyjściu z ukrycia zyskujesz +300 dodatkowej prędkości ruchu na 2 s.",
       "mechanicTags": [
         "move_speed"
       ],
@@ -9957,11 +9817,11 @@
         114
       ],
       "profile": {
-        "grantsMS": true
+        "grantsMS": true,
+        "requiresDash": true
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 52.5,
         "pickRate": 1.9,
         "stages": [
           1,
@@ -10021,7 +9881,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 47.9,
         "pickRate": 0.4,
         "stages": [
           1,
@@ -10086,7 +9945,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.6,
         "pickRate": 6.3,
         "stages": [
           1,
@@ -10149,7 +10007,6 @@
       },
       "aramkit": {
         "tier": "D",
-        "winRate": 45.9,
         "pickRate": 0.8,
         "stages": [
           1,
@@ -10203,7 +10060,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.2,
         "pickRate": 1.1,
         "stages": [
           1,
@@ -10232,7 +10088,7 @@
       "mechanics": {
         "isTrueHaste": true
       },
-      "descPl": "Trafienie wroga umiejętnością podstawową z zasięgu ponad 600 jedn. skraca jej czas odnowienia do 0.5 sek., a czas odnowienia umiejętności rozłożonych w czasie zostaje odświeżony do 3 sek.",
+      "descPl": "Trafienie wrogiego bohatera podstawową umiejętnością z odległości co najmniej 600 jedn. skraca jej obecny czas odnowienia o 80% całkowitego CD (65% dla umiejętności DoT).",
       "mechanicTags": [],
       "bestUsers": [
         "Mel",
@@ -10259,7 +10115,6 @@
       "profile": {},
       "aramkit": {
         "tier": "C",
-        "winRate": 47.6,
         "pickRate": 2.4,
         "stages": [
           1,
@@ -10291,7 +10146,7 @@
       "mechanics": {
         "requiresHardCC": true
       },
-      "descPl": "Każde unieruchomienie lub uziemienie wroga zapewnia +15 siły adaptacyjnej (kumuluje się przez rundę, a część zostaje na stałe!).",
+      "descPl": "Unieruchomienie lub uziemienie wrogiego bohatera daje +6 AD lub +10 AP (adaptacyjnie), kumuluje się bez limitu (CD 5 s). Tracisz 50% ładunków po śmierci.",
       "mechanicTags": [
         "ap_amp",
         "ad_amp"
@@ -10321,11 +10176,11 @@
       "profile": {
         "scalesAP": true,
         "scalesAD": true,
-        "scalesAdaptive": true
+        "scalesAdaptive": true,
+        "requiresImmobilize": true
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.9,
         "pickRate": 1,
         "stages": [
           1,
@@ -10384,7 +10239,6 @@
       },
       "aramkit": {
         "tier": "S",
-        "winRate": 53.1,
         "pickRate": 0.7,
         "stages": [
           1,
@@ -10434,7 +10288,9 @@
         "scalesAP": true,
         "scalesAD": true,
         "scalesAdaptive": true
-      }
+      },
+      "retired": true,
+      "retiredReason": "Poza aktualną pulą ARAM: Mayhem"
     },
     {
       "id": "snowblast",
@@ -10474,7 +10330,9 @@
       "blitzTopChamps": [],
       "profile": {
         "grantsHaste": true
-      }
+      },
+      "retired": true,
+      "retiredReason": "Wyłączona w aktualnej puli ARAM: Mayhem"
     },
     {
       "id": "snowday",
@@ -10522,7 +10380,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 47.2,
         "pickRate": 0.7,
         "stages": [
           1,
@@ -10590,7 +10447,6 @@
       },
       "aramkit": {
         "tier": "S",
-        "winRate": 53.7,
         "pickRate": 0.4,
         "stages": [
           1,
@@ -10651,10 +10507,12 @@
         427,
         37
       ],
-      "profile": {},
+      "profile": {
+        "scalesHealShield": true,
+        "worksOnSelfHealShield": false
+      },
       "aramkit": {
         "tier": "A",
-        "winRate": 51,
         "pickRate": 0.3,
         "stages": [
           1,
@@ -10713,11 +10571,11 @@
         412
       ],
       "profile": {
-        "scalesSelfHP": true
+        "scalesSelfHP": true,
+        "requiresImmobilize": true
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 52.3,
         "pickRate": 0.8,
         "stages": [
           1,
@@ -10777,7 +10635,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 50.8,
         "pickRate": 3.4,
         "stages": [
           1,
@@ -10809,7 +10666,7 @@
       "synergyGroups": [],
       "namePl": "Bariera Dźwięku",
       "mechanics": {},
-      "descPl": "Nałożenie tarczy na sojusznika zapewnia celowi dodatkową prędkość ruchu oraz przenikanie przez jednostki na kilka sekund.",
+      "descPl": "Twoje tarcze na sobie lub sojusznikach dają przenikanie oraz +20%–40% (zależnie od poziomu) (+0,5% za każde 1% siły leczenia/tarcz) zanikającej prędkości ruchu na 1,5 s (CD 1,5 s na cel).",
       "mechanicTags": [
         "move_speed",
         "shield_heal_amp"
@@ -10832,11 +10689,11 @@
       ],
       "profile": {
         "scalesHealShield": true,
-        "grantsMS": true
+        "grantsMS": true,
+        "worksOnSelfHealShield": true
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 51.9,
         "pickRate": 0.2,
         "stages": [
           1,
@@ -10891,7 +10748,6 @@
       "profile": {},
       "aramkit": {
         "tier": "B",
-        "winRate": 49.6,
         "pickRate": 0.8,
         "stages": [
           1,
@@ -10956,7 +10812,6 @@
       },
       "aramkit": {
         "tier": "D",
-        "winRate": 45.3,
         "pickRate": 0.2,
         "stages": [
           1,
@@ -11020,7 +10875,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 51.3,
         "pickRate": 1.3,
         "stages": [
           1,
@@ -11052,7 +10906,7 @@
       "synergyGroups": [],
       "namePl": "Duchowa Bomba",
       "mechanics": {},
-      "descPl": "Twoje leczenie i tarcze ładują Duchową Bombę (200–3000 zależnie od poziomu), która po naładowaniu leci na najbardziej rannego sojusznika, lecząc sojuszników i raniąc wrogów.",
+      "descPl": "Twoje leczenie i tarcze na sobie lub sojusznikach ładują Duchową Bombę (200–3000). Po rzucie wybucha (promień 475), lecząc sojuszników o 12% (+2,5% za każde 100 AP) brakującego HP i dając tarczę na 15% (+2% za każde 100 AP) obecnego HP na 2 s.",
       "mechanicTags": [
         "ap_amp",
         "shield_heal_amp"
@@ -11085,7 +10939,6 @@
       },
       "aramkit": {
         "tier": "S",
-        "winRate": 54.2,
         "pickRate": 0.4,
         "stages": [
           1,
@@ -11146,7 +10999,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.3,
         "pickRate": 0.4,
         "stages": [
           1,
@@ -11196,7 +11048,6 @@
       "profile": {},
       "aramkit": {
         "tier": "B",
-        "winRate": 49,
         "pickRate": 0.6,
         "stages": [
           1,
@@ -11246,7 +11097,6 @@
       "profile": {},
       "aramkit": {
         "tier": "B",
-        "winRate": 49.9,
         "pickRate": 1.3,
         "stages": [
           1,
@@ -11296,7 +11146,6 @@
       "profile": {},
       "aramkit": {
         "tier": "B",
-        "winRate": 48.4,
         "pickRate": 0.6,
         "stages": [
           1,
@@ -11358,7 +11207,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 51.7,
         "pickRate": 0.6,
         "stages": [
           1,
@@ -11412,7 +11260,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.4,
         "pickRate": 2.5,
         "stages": [
           1,
@@ -11469,7 +11316,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 52.4,
         "pickRate": 4.5,
         "stages": [
           1,
@@ -11533,7 +11379,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 47.8,
         "pickRate": 0.5,
         "stages": [
           1,
@@ -11592,7 +11437,6 @@
       },
       "aramkit": {
         "tier": "D",
-        "winRate": 44.3,
         "pickRate": 0.1,
         "stages": [
           1,
@@ -11648,10 +11492,11 @@
         7,
         114
       ],
-      "profile": {},
+      "profile": {
+        "requiresDash": true
+      },
       "aramkit": {
         "tier": "S",
-        "winRate": 52.6,
         "pickRate": 0.8,
         "stages": [
           1,
@@ -11715,7 +11560,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.5,
         "pickRate": 1.1,
         "stages": [
           1,
@@ -11768,7 +11612,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 51.9,
         "pickRate": 3.8,
         "stages": [
           1,
@@ -11798,7 +11641,7 @@
       "synergyGroups": [],
       "namePl": "Taran",
       "mechanics": {},
-      "descPl": "Zwiększasz swój rozmiar o 10% i zyskujesz % dodatkowego zdrowia (2% ( pkt.) za każdy udział w zabójstwie).",
+      "descPl": "Każdy udział w zabójstwie daje ładunek zwiększający Twoje maksymalne zdrowie i rozmiar o +5% (kumuluje się bez limitu). Tracisz 65% ładunków po śmierci.",
       "mechanicTags": [
         "hp_stack"
       ],
@@ -11829,7 +11672,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 51.8,
         "pickRate": 4.2,
         "stages": [
           1,
@@ -11887,7 +11729,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 51.9,
         "pickRate": 1.5,
         "stages": [
           1,
@@ -11923,7 +11764,7 @@
       "mechanics": {
         "requiresAutoAttack": true
       },
-      "descPl": "Ataki podstawowe dają +10 prędkości ruchu na 5 sek. (kumuluje się w nieskończoność) oraz dodatkową prędkość ataku zależną od prędkości ruchu.",
+      "descPl": "Ataki podstawowe dają +10 prędkości ruchu na 5 s (kumuluje się bez limitu) oraz dodatkową prędkość ataku równą 10% całkowitej prędkości ruchu.",
       "mechanicTags": [
         "move_speed",
         "on_hit",
@@ -11958,7 +11799,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.2,
         "pickRate": 1,
         "stages": [
           1,
@@ -11989,7 +11829,7 @@
       "mechanics": {
         "isSkillUpgrade": true
       },
-      "descPl": "Ulepsza umiejętność tworzącą teren/ściany: wrogowie przy terenie otrzymują 20–180 (+20% AP) obrażeń magicznych na sekundę (potrojone przeciwko celom unieruchomionym).",
+      "descPl": "Ulepsza umiejętność tworzącą teren/ściany: wrogowie przy terenie otrzymują 20–180 (+20% AP) obrażeń magicznych/s. Dla superumiejętności (R) obrażenia rosną o +200% (60–540 +60% AP/s).",
       "mechanicTags": [
         "ap_amp"
       ],
@@ -12015,11 +11855,11 @@
         163
       ],
       "profile": {
-        "scalesAP": true
+        "scalesAP": true,
+        "requiresTerrain": true
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.9,
         "pickRate": 0.4,
         "stages": [
           1,
@@ -12072,7 +11912,6 @@
       "profile": {},
       "aramkit": {
         "tier": "C",
-        "winRate": 47.1,
         "pickRate": 0.2,
         "stages": [
           1,
@@ -12138,7 +11977,6 @@
       },
       "aramkit": {
         "tier": "S",
-        "winRate": 53.7,
         "pickRate": 6,
         "stages": [
           1,
@@ -12194,7 +12032,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.3,
         "pickRate": 0.7,
         "stages": [
           1,
@@ -12222,7 +12059,7 @@
       "synergyGroups": [],
       "namePl": "Przebitka",
       "mechanics": {},
-      "descPl": "Zyskujesz 15% przebicia pancerza i przebicia odporności na magię.",
+      "descPl": "Zyskujesz +18% przebicia pancerza oraz +18% przebicia odporności na magię.",
       "mechanicTags": [
         "burst_proc"
       ],
@@ -12253,7 +12090,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 46.9,
         "pickRate": 2.5,
         "stages": [
           1,
@@ -12312,7 +12148,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 46.5,
         "pickRate": 0.8,
         "stages": [
           1,
@@ -12377,7 +12212,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.7,
         "pickRate": 1.8,
         "stages": [
           1,
@@ -12438,7 +12272,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 51.2,
         "pickRate": 5.3,
         "stages": [
           1,
@@ -12497,7 +12330,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.9,
         "pickRate": 0.4,
         "stages": [
           1,
@@ -12524,7 +12356,7 @@
       "synergyGroups": [],
       "namePl": "Transmutacja: Chaos",
       "mechanics": {},
-      "descPl": "Otrzymujesz 2 losowe ulepszenia.",
+      "descPl": "Otrzymujesz 2 całkowicie losowe ulepszenia (z pominięciem dwóch pozostałych kart z obecnego wyboru).",
       "mechanicTags": [],
       "bestUsers": [
         "Any Champion"
@@ -12547,7 +12379,6 @@
       "profile": {},
       "aramkit": {
         "tier": "B",
-        "winRate": 49.4,
         "pickRate": 2.7,
         "stages": [
           1,
@@ -12597,7 +12428,6 @@
       "profile": {},
       "aramkit": {
         "tier": "B",
-        "winRate": 49,
         "pickRate": 3.8,
         "stages": [
           1,
@@ -12650,7 +12480,6 @@
       "profile": {},
       "aramkit": {
         "tier": "B",
-        "winRate": 49.7,
         "pickRate": 7.7,
         "stages": [
           1,
@@ -12713,7 +12542,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 47.5,
         "pickRate": 1.4,
         "stages": [
           1,
@@ -12771,7 +12599,6 @@
       "profile": {},
       "aramkit": {
         "tier": "B",
-        "winRate": 49.3,
         "pickRate": 0.5,
         "stages": [
           1,
@@ -12800,7 +12627,7 @@
       "mechanics": {
         "isSkillUpgrade": true
       },
-      "descPl": "Ulepsza umiejętność: trafianie nią wrogów buduje ładunki Przyjaźni, wzmacniając obrażenia i efekty tej umiejętności.",
+      "descPl": "Ulepsza umiejętność: trafianie wrogów buduje ładunki Przyjaźni na 6 s (bez limitu). Każdy ładunek zwiększa obrażenia tej umiejętności o +5%.",
       "mechanicTags": [
         "burst_proc"
       ],
@@ -12826,7 +12653,6 @@
       "profile": {},
       "aramkit": {
         "tier": "C",
-        "winRate": 47.5,
         "pickRate": 0.5,
         "stages": [
           1,
@@ -12857,7 +12683,7 @@
       "synergyGroups": [],
       "namePl": "Bliźniaczy Ogień",
       "mechanics": {},
-      "descPl": "Trafianie wrogów umiejętnościami wystrzeliwuje 1 (+1 za każde 33% szansy na kryt) pocisków po 10–30 (+7% bonus AD, +7% AP) obrażeń magicznych (CD 5 s) i daje +25% szansy na kryt.",
+      "descPl": "Trafianie wrogów umiejętnościami wystrzeliwuje 1 (+1 za każde 33,33% szansy na kryt) pocisk po 10–30 (+7% bonus AD, +7% AP) obrażeń magicznych (CD 5 s) i daje +25% szansy na kryt.",
       "mechanicTags": [
         "ap_amp",
         "ad_amp",
@@ -12894,7 +12720,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.8,
         "pickRate": 2.5,
         "stages": [
           1,
@@ -12963,7 +12788,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.5,
         "pickRate": 1.1,
         "stages": [
           1,
@@ -13028,7 +12852,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 48,
         "pickRate": 2.1,
         "stages": [
           1,
@@ -13082,7 +12905,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 46.3,
         "pickRate": 3.7,
         "stages": [
           1,
@@ -13144,7 +12966,6 @@
       },
       "aramkit": {
         "tier": "D",
-        "winRate": 45.9,
         "pickRate": 1.9,
         "stages": [
           1,
@@ -13202,7 +13023,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 46.9,
         "pickRate": 1.3,
         "stages": [
           1,
@@ -13253,7 +13073,6 @@
       "profile": {},
       "aramkit": {
         "tier": "A",
-        "winRate": 51.7,
         "pickRate": 1.6,
         "stages": [
           1,
@@ -13284,7 +13103,7 @@
       "mechanics": {
         "isPhysicalOnly": true
       },
-      "descPl": "Ulepsza Zbieracza: próg egzekucji rośnie o +0,5% za każde zabójstwo (do 12,5% maks. HP), a zabójstwa dają dodatkowe +25 złota (łącznie 50 złota) + bonusowe statystyki.",
+      "descPl": "Ulepsza Kolekcjonera: próg egzekucji rośnie o +0,5% za każde zabójstwo (maks. 12,5% HP), a zabójstwa dają dodatkowe +25 złota (łącznie 50). Dodatkowo +250 złota.",
       "mechanicTags": [
         "ad_amp",
         "burst_proc",
@@ -13316,7 +13135,6 @@
       },
       "aramkit": {
         "tier": "C",
-        "winRate": 48,
         "pickRate": 2.5,
         "stages": [
           1,
@@ -13347,7 +13165,7 @@
       "mechanics": {
         "isPhysicalOnly": true
       },
-      "descPl": "Ulepsza Taniec Śmierci: zwiększa redukcję obrażeń (40%/15%), wzmacnia leczenie po zabójstwie do 125% bonus AD i leczy natychmiastowo zamiast w czasie.",
+      "descPl": "Ulepsza Taniec Śmierci: zwiększa redukcję obrażeń (40%/15%), wzmacnia leczenie po zabójstwie do 125% bonus AD i leczy natychmiastowo. Dodatkowo +250 złota.",
       "mechanicTags": [
         "ad_amp",
         "upgrade_item"
@@ -13372,7 +13190,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 50.3,
         "pickRate": 2,
         "stages": [
           1,
@@ -13441,7 +13258,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 52.3,
         "pickRate": 1.1,
         "stages": [
           1,
@@ -13504,7 +13320,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.8,
         "pickRate": 3.7,
         "stages": [
           1,
@@ -13557,7 +13372,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.8,
         "pickRate": 0.7,
         "stages": [
           1,
@@ -13614,7 +13428,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.6,
         "pickRate": 1.2,
         "stages": [
           1,
@@ -13672,7 +13485,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.9,
         "pickRate": 3.5,
         "stages": [
           1,
@@ -13729,7 +13541,6 @@
       },
       "aramkit": {
         "tier": "D",
-        "winRate": 46.1,
         "pickRate": 0.5,
         "stages": [
           1,
@@ -13799,7 +13610,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.4,
         "pickRate": 0.1,
         "stages": [
           1,
@@ -13863,7 +13673,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49,
         "pickRate": 1.5,
         "stages": [
           1,
@@ -13917,7 +13726,6 @@
       "profile": {},
       "aramkit": {
         "tier": "B",
-        "winRate": 49.7,
         "pickRate": 0.6,
         "stages": [
           1,
@@ -13948,7 +13756,7 @@
       ],
       "namePl": "Wrażliwość",
       "mechanics": {},
-      "descPl": "Twoje efekty przedmiotów i obrażenia w czasie mogą trafić krytycznie i zadać 140% dodatkowych obrażeń. \n\nZyskujesz 25% szansy na trafienie krytyczne.",
+      "descPl": "Obrażenia z przedmiotów oraz obrażenia w czasie (DoT) mogą trafiać krytycznie za 145% (+bonusowe obrażenia krytyczne) (CD 5 s na użycie). Dodatkowo zyskujesz +25% szansy na kryt.",
       "mechanicTags": [
         "crit_spell"
       ],
@@ -13979,7 +13787,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.7,
         "pickRate": 2.8,
         "stages": [
           1,
@@ -14041,7 +13848,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 50.9,
         "pickRate": 4.2,
         "stages": [
           1,
@@ -14095,7 +13901,6 @@
       "profile": {},
       "aramkit": {
         "tier": "S",
-        "winRate": 52.8,
         "pickRate": 7.4,
         "stages": [
           1,
@@ -14159,7 +13964,6 @@
       },
       "aramkit": {
         "tier": "S",
-        "winRate": 54.2,
         "pickRate": 0.3,
         "stages": [
           1,
@@ -14226,7 +14030,6 @@
       },
       "aramkit": {
         "tier": "S",
-        "winRate": 57.7,
         "pickRate": 0.2,
         "stages": [
           1,
@@ -14257,7 +14060,7 @@
       "mechanics": {
         "isMagicOnly": true
       },
-      "descPl": "Zyskujesz 60 pkt. mocy umiejętności.",
+      "descPl": "Zyskujesz 20–80 pkt. mocy umiejętności (zależnie od poziomu).",
       "mechanicTags": [
         "ap_amp"
       ],
@@ -14288,7 +14091,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 48.5,
         "pickRate": 2.2,
         "stages": [
           1,
@@ -14356,7 +14158,6 @@
       },
       "aramkit": {
         "tier": "B",
-        "winRate": 49.9,
         "pickRate": 1.6,
         "stages": [
           1,
@@ -14392,7 +14193,9 @@
       ],
       "blitzTier": 3,
       "blitzTopChamps": [],
-      "profile": {}
+      "profile": {},
+      "retired": true,
+      "retiredReason": "Poza aktualną pulą ARAM: Mayhem"
     },
     {
       "id": "zealot",
@@ -14446,7 +14249,6 @@
       },
       "aramkit": {
         "tier": "A",
-        "winRate": 50.5,
         "pickRate": 2.5,
         "stages": [
           1,
@@ -14461,6 +14263,55 @@
         3,
         4
       ]
+    },
+    {
+      "id": "stackosaurus_rex",
+      "name": "Stackosaurus Rex",
+      "namePl": "Ładunkozaurus Rex",
+      "tier": "Silver",
+      "icon": "https://wiki.leagueoflegends.com/en-us/images/thumb/Stackosaurus_Rex_mayhem_augment.png/80px-Stackosaurus_Rex_mayhem_augment.png",
+      "description": "Increase the number of permanent stacks you gain from abilities, augments, and items by 75%.",
+      "descPl": "Zwiększa liczbę trwałych ładunków (stacków) zdobywanych z umiejętności, kart i przedmiotów o 75%.",
+      "tags": [],
+      "mechanicTags": [],
+      "synergyGroups": [],
+      "synergyItems": [
+        "heartsteel",
+        "rod_of_ages"
+      ],
+      "bestUsers": [
+        "AurelionSol",
+        "Veigar",
+        "Nasus",
+        "Sion",
+        "Chogath",
+        "Senna",
+        "Smolder",
+        "Swain",
+        "Thresh",
+        "Bard",
+        "Kindred",
+        "Belveth"
+      ],
+      "blitzTopChamps": [],
+      "blitzTier": null,
+      "ocrAliases": [
+        "Stackosaurus Rex",
+        "Ładunkozaurus Rex",
+        "Ladunkozaurus Rex"
+      ],
+      "stages": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "notes": "Wyjątkowo silna wczesna karta dla postaci i przedmiotów (Heartsteel) ze stałym stackowaniem.",
+      "profile": {
+        "scalesPermanentStacks": true
+      },
+      "retired": true,
+      "retiredReason": "Tymczasowo wycofana z aktywnej puli ARAM: Mayhem"
     }
   ]
 }

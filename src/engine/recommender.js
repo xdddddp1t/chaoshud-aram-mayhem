@@ -393,33 +393,52 @@ export function getRankedAugments(
   const scored = ALL_AUGMENTS.map((aug) => {
     const prof = aug.profile || {};
     const tags = new Set([...(aug.tags || []), ...(aug.mechanicTags || [])].map((t) => String(t).toLowerCase()));
-    const wr = Number(aug.aramkit?.winRate || 50);
-    let score = Math.round(32 + Math.max(0, Math.min(1, (wr - 44) / 14)) * 28);
+    let score = 50;
     let hardTrap = false;
+    const isRetired = Boolean(aug.retired);
     const reasons = [];
     const activeSynergies = [];
 
+    const isPlaceholder = Boolean(aug.isPlaceholder || aug.id === '3176' || String(aug.name || '').toLowerCase().includes('goh_pentakillaug_generic'));
+    if (isPlaceholder) {
+      return {
+        ...aug,
+        score: 50,
+        dynamicTier: '?',
+        letterTier: '?',
+        isFavorite: favSet.has(aug.id),
+        isPicked: pickedSet.has(aug.id),
+        isHardTrap: false,
+        isRetired,
+        confidence: { level: 'LOW', score: 0, sampleEst: 0 },
+        activeSynergies: [],
+        reasons: ['Karta bez pełnego opisu — brak automatycznej oceny']
+      };
+    }
+
+    const isSkillCritOrSelfCrit = ['jeweled_gauntlet', 'jeweled_bracelet', 'vulnerability', 'critical_healing', 'twin_fire', 'tank_it_or_leave_it'].includes(aug.id);
+    const hasSkillOnhit = pickedSet.has('ethereal_weapon') || pickedSet.has('bees');
     if (isManaless && (prof.scalesMana || tags.has('mana') || tags.has('mana_scaling'))) {
       hardTrap = true;
       reasons.push('Pułapka: postać nie używa many');
-    } else if (!canOnHit && (prof.isOnHitPayload || prof.isSustainedAA || tags.has('onhit'))) {
+    } else if (!canOnHit && !(hasSkillOnhit && prof.isOnHitPayload) && (prof.isOnHitPayload || prof.isSustainedAA || tags.has('onhit'))) {
       hardTrap = true;
       reasons.push('Pułapka: brak AA / on-hit w kicie');
     } else if (prof.scalesHealShield && !prof.worksOnSelfHealShield && !kit.hasAllySupport && build.damageType !== 'Enchanter') {
       hardTrap = true;
       reasons.push('Pułapka: brak leczenia/tarcz na sojuszników');
-    } else if (pureAp && !pickedSet.has('adapt') && !tags.has('spell_crit') && (prof.scalesAD || tags.has('lethality'))) {
+    } else if (pureAp && !pickedSet.has('adapt') && !isSkillCritOrSelfCrit && (prof.scalesAD || tags.has('lethality'))) {
       hardTrap = true;
       reasons.push('Pułapka: karta AD/Lethality pod build AP');
-    } else if (pureAd && !pickedSet.has('escapade') && !kit.isAPAutoAttacker && prof.scalesAP && !prof.scalesAD && !prof.scalesAdaptive) {
+    } else if (pureAd && !pickedSet.has('escapade') && !kit.isAPAutoAttacker && aug.id !== 'jeweled_gauntlet' && prof.scalesAP && !prof.scalesAD && !prof.scalesAdaptive) {
       hardTrap = true;
       reasons.push('Pułapka: karta AP pod czysty build AD');
     }
 
     if (!hardTrap) {
       if ((aug.bestUsers || []).includes(ch.id) || (aug.blitzTopChamps || []).includes(ch.key)) {
-        score += 14;
-        reasons.push('Top WR na tym bohaterze');
+        score += 12;
+        reasons.push('Świetnie dopasowana do tego bohatera');
       }
       for (const t of aug.tags || []) score += Math.round((build.augmentWeights?.[t] || 0) / 4);
 
@@ -443,10 +462,10 @@ export function getRankedAugments(
         activeSynergies.push({ kind: 'passive', label: 'Synergia z pasywką', partnerName: `Pasywka ${ch.name}`, bonus: 11 });
         reasons.unshift('Synergia z pasywką');
       }
-      if (favSet.has(aug.id)) score += 6;
-      score = Math.max(18, Math.min(99, score));
+      if (isRetired) score -= 30;
+      score = Math.max(20, Math.min(99, score));
     } else {
-      score = Math.max(14, Math.min(40, score - 30));
+      score = Math.max(10, Math.min(37, score - 30));
     }
 
     const letter = hardTrap ? 'D' : scoreToTier(score);
@@ -458,7 +477,8 @@ export function getRankedAugments(
       isFavorite: favSet.has(aug.id),
       isPicked: pickedSet.has(aug.id),
       isHardTrap: hardTrap,
-      confidence: { level: Number(aug.aramkit?.sampleSize || 0) >= 220 ? 'HIGH' : 'MED', score: 0.72 },
+      isRetired,
+      confidence: { level: 'LOW', score: 0.45, sampleEst: 0 },
       activeSynergies,
       reasons: reasons.slice(0, 2)
     };
@@ -519,29 +539,86 @@ export function normalizePl(str) {
     .trim();
 }
 
+function levenshteinDistance(a, b) {
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+  let prev = new Array(n + 1);
+  let curr = new Array(n + 1);
+  for (let j = 0; j <= n; j++) prev[j] = j;
+  for (let i = 1; i <= m; i++) {
+    curr[0] = i;
+    const ca = a.charCodeAt(i - 1);
+    for (let j = 1; j <= n; j++) {
+      const cost = ca === b.charCodeAt(j - 1) ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    const tmp = prev;
+    prev = curr;
+    curr = tmp;
+  }
+  return prev[n];
+}
+
+function ocrNameSimilarity(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  if (a.includes(b) || b.includes(a)) {
+    const minLen = Math.min(a.length, b.length);
+    const maxLen = Math.max(a.length, b.length);
+    if (minLen >= 4) {
+      const ratio = minLen / maxLen;
+      if (ratio >= 0.65) {
+        return Math.min(0.98, 0.78 + 0.2 * ratio);
+      }
+      return Math.min(0.74, 0.45 + 0.42 * ratio);
+    }
+  }
+  const maxLen = Math.max(a.length, b.length, 1);
+  const levSim = Math.max(0, 1 - levenshteinDistance(a, b) / maxLen);
+  const ta = a.split(' ');
+  const tb = b.split(' ');
+  if (ta.length >= 2 && tb.length >= 2) {
+    const hits = ta.filter((w) => tb.some((bw) => bw === w || (w.length >= 4 && bw.startsWith(w)))).length;
+    const tokSim = (2 * hits) / (ta.length + tb.length);
+    return Math.max(levSim, tokSim * 0.96);
+  }
+  return levSim;
+}
+
 export function matchAugmentFromText(rawText, rankedAugments = ALL_AUGMENTS, detectedRarity = null) {
   const norm = normalizePl(rawText);
   if (norm.length < 3) return null;
   let best = null;
+  let secondBest = 0;
   for (const aug of rankedAugments || ALL_AUGMENTS) {
     const cands = [aug.name, aug.namePl, ...(aug.ocrAliases || [])].map(normalizePl).filter(Boolean);
     const rBonus = detectedRarity ? (aug.tier?.toLowerCase() === detectedRarity.toLowerCase() ? 0.04 : -0.04) : 0;
+    let augBest = 0;
+    let augExact = false;
     for (const c of cands) {
-      let sim = 0;
-      if (norm === c) sim = 1;
-      else if ((norm.includes(c) || c.includes(norm)) && Math.min(norm.length, c.length) >= 4) {
-        sim = 0.78 + 0.2 * (Math.min(norm.length, c.length) / Math.max(norm.length, c.length));
-      } else {
-        const ta = norm.split(' ');
-        const tb = c.split(' ');
-        const hits = ta.filter((w) => tb.some((bw) => bw === w || (w.length >= 4 && bw.startsWith(w)))).length;
-        sim = (2 * hits) / (ta.length + tb.length);
-      }
-      const conf = Math.max(0, Math.min(1, sim + rBonus));
-      if (!best || conf > best.confidence) best = { augment: aug, confidence: conf };
+      if (norm === c) augExact = true;
+      const conf = Math.max(0, Math.min(1, ocrNameSimilarity(norm, c) + rBonus));
+      if (conf > augBest) augBest = conf;
+    }
+    const isBetter =
+      !best ||
+      (augExact && !best.exact) ||
+      (augExact === best.exact && augBest > best.confidence);
+    if (isBetter) {
+      if (best) secondBest = Math.max(secondBest, best.confidence);
+      best = { augment: aug, confidence: augBest, exact: augExact };
+    } else if (augBest > secondBest) {
+      secondBest = augBest;
     }
   }
-  return best && best.confidence >= 0.66 ? best : null;
+  if (!best || best.confidence < 0.66) return null;
+  // Reject ambiguous generic prefixes (e.g. "Upgrade", "Ulepszenie") unless exact match
+  if (!best.exact && best.confidence < 0.85 && best.confidence - secondBest < 0.05) {
+    return null;
+  }
+  return { augment: best.augment, confidence: best.confidence };
 }
 
 export function matchAugmentFromTooltipLines(lines = [], rankedAugments = ALL_AUGMENTS) {

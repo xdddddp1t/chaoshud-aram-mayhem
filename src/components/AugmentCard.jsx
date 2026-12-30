@@ -1,6 +1,7 @@
 import React from 'react';
 import { Sparkles, Check, Plus, Star } from 'lucide-react';
 import { Badge, Button, Popover, PopoverTrigger, PopoverContent } from './ui';
+import { onIconError } from '../utils/ddragon';
 import { cn } from '../lib/utils';
 
 const RARITY_BORDER = {
@@ -73,6 +74,7 @@ const AugmentCard = React.memo(function AugmentCard({
             src={augment.icon}
             alt={primaryName}
             loading="lazy"
+            onError={onIconError}
             className={cn(
               'rounded-[9px] border border-solid border-[rgba(255,255,255,0.14)] object-cover shrink-0 bg-[#12141b]',
               compact ? 'w-[34px] h-[34px]' : 'w-10 h-10'
@@ -120,8 +122,8 @@ const AugmentCard = React.memo(function AugmentCard({
               <Badge variant={tierVariant(dynTier)} className="px-1.5 py-[1px] text-[10.5px] font-black">
                 {dynTier}
               </Badge>
-              <span className="text-[11.5px] font-extrabold text-[var(--ch-secondary)] tabular-nums">
-                {augment.score}
+              <span className="text-[11.5px] font-extrabold text-[var(--ch-secondary)] tabular-nums whitespace-nowrap">
+                {augment.score} pkt
               </span>
             </div>
           </div>
@@ -138,6 +140,11 @@ const AugmentCard = React.memo(function AugmentCard({
             {augment.isFavorite && (
               <span className="inline-flex items-center rounded-[5px] border border-solid border-[rgba(251,191,36,0.4)] bg-[rgba(251,191,36,0.14)] px-1.5 py-[1px] text-[9.5px] font-bold text-[#fde68a] leading-tight">
                 Ulubiona
+              </span>
+            )}
+            {augment.isRetired && (
+              <span className="inline-flex items-center rounded-[5px] border border-solid border-[rgba(248,113,113,0.42)] bg-[rgba(239,68,68,0.14)] px-1.5 py-[1px] text-[9.5px] font-bold text-[#fca5a5] leading-tight">
+                Wycofana
               </span>
             )}
             {highlightBest && (
@@ -240,9 +247,7 @@ const AugmentCard = React.memo(function AugmentCard({
       {/* FOOTER */}
       <div className="flex items-center justify-between gap-2 pt-1.5 mt-auto border-0 border-t border-solid border-[var(--ch-border)]">
         <span className="text-[10.5px] font-semibold text-[var(--ch-muted)] truncate">
-          {augment.aramkit
-            ? `ARAMKit ${augment.aramkit.tier} · ${augment.aramkit.winRate}% WR`
-            : rarity}
+          {rarity}
         </span>
 
         <div className="flex items-center gap-1.5 shrink-0">
@@ -290,19 +295,9 @@ const AugmentCard = React.memo(function AugmentCard({
                     <strong className="text-[var(--ch-fg)]">Notatka:</strong> {augment.notes}
                   </div>
                 )}
-                {(augment.aramkit || (augment.stages && augment.stages.length > 0)) && (
+                {augment.stages && augment.stages.length > 0 && (
                   <div className="flex items-center gap-2 text-[10.5px] text-[var(--ch-muted)] pt-1.5 border-0 border-t border-solid border-[var(--ch-border)]">
-                    {augment.aramkit && (
-                      <span>
-                        ARAMKit:{' '}
-                        <strong className="text-[var(--ch-fg)]">
-                          {augment.aramkit.tier} · {augment.aramkit.winRate}% WR
-                        </strong>
-                      </span>
-                    )}
-                    {augment.stages && augment.stages.length > 0 && (
-                      <span>Rundy: {augment.stages.join(', ')}</span>
-                    )}
+                    <span>Rundy: {augment.stages.join(', ')}</span>
                   </div>
                 )}
               </PopoverContent>

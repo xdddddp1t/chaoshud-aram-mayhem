@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod card_engine;
+#[allow(dead_code)]
+mod card_engine_v2;
 mod discord_rpc;
 mod favorites;
 mod item_catalog;
@@ -1300,45 +1301,35 @@ fn compute_player_analytics_cmd(
 }
 
 #[tauri::command]
-fn normalize_augment_baseline_cmd(
-    raw_wr: f64,
-    sample_n: f64,
-    prior_m: f64,
-    sorted_rarity_wrs: Vec<f64>,
-) -> card_engine::NormalizedBaselineRs {
-    card_engine::normalize_augment_baseline_rs(raw_wr, sample_n, prior_m, &sorted_rarity_wrs)
-}
-
-#[tauri::command]
 fn rank_augments_cmd(
-    req: card_engine::RankAugmentsRequest,
-) -> Vec<card_engine::RankedAugmentScore> {
-    card_engine::rank_augments_rs(&req)
+    req: card_engine_v2::RankAugmentsRequest,
+) -> Vec<card_engine_v2::RankedAugmentScore> {
+    card_engine_v2::rank_augments_ipc(&req)
 }
 
 #[tauri::command]
 fn evaluate_reroll_decision_cmd(
-    req: card_engine::RerollEvalRequest,
-) -> card_engine::RerollVerdict {
-    card_engine::evaluate_reroll_decision_rs(&req)
+    req: card_engine_v2::RerollEvalRequest,
+) -> card_engine_v2::RerollVerdict {
+    card_engine_v2::evaluate_reroll_decision_v2(&req)
 }
 
 #[tauri::command]
 fn match_augment_from_text_cmd(
     raw_text: String,
     detected_rarity: Option<String>,
-) -> Option<card_engine::OcrMatchResult> {
-    card_engine::match_augment_from_text_rs(&raw_text, detected_rarity.as_deref())
+) -> Option<card_engine_v2::OcrMatchResult> {
+    card_engine_v2::match_augment_from_text_v2(&raw_text, detected_rarity.as_deref())
 }
 
 #[tauri::command]
-fn match_augment_from_tooltip_cmd(lines: Vec<String>) -> Option<card_engine::OcrMatchResult> {
-    card_engine::match_augment_from_tooltip_lines_rs(&lines)
+fn match_augment_from_tooltip_cmd(lines: Vec<String>) -> Option<card_engine_v2::OcrMatchResult> {
+    card_engine_v2::match_augment_from_tooltip_lines_v2(&lines)
 }
 
 #[tauri::command]
-fn update_live_mayhem_meta_cmd(meta: card_engine::LiveMayhemMeta) -> bool {
-    card_engine::update_live_meta(meta);
+fn update_live_mayhem_meta_cmd(_meta: serde_json::Value) -> bool {
+    // Riot Developer Policy: external live meta winrates/pickrates are intentionally ignored.
     true
 }
 
@@ -1373,52 +1364,6 @@ fn get_next_skill_recommendation_cmd(
 #[tauri::command]
 fn classify_item_cmd(item: item_catalog::ItemClassifyInput) -> Vec<String> {
     item_catalog::classify_item_rs(&item)
-}
-
-#[tauri::command]
-fn get_combo_hunt_targets_cmd(
-    picked_ids: Vec<String>,
-    rarity_filter: Option<String>,
-) -> Vec<card_engine::ComboHuntTargetRs> {
-    card_engine::get_combo_hunt_targets_rs(&picked_ids, rarity_filter.as_deref())
-}
-
-#[tauri::command]
-fn get_augment_adapted_items_cmd(
-    picked_augment_ids: Vec<String>,
-    damage_type: String,
-) -> Vec<card_engine::AdaptedItemRecRs> {
-    card_engine::get_augment_adapted_items_rs(&picked_augment_ids, &damage_type)
-}
-
-#[tauri::command]
-fn get_counter_recommendations_cmd(
-    enemy_ids: Vec<String>,
-    damage_type: String,
-    enemy_item_ids: Vec<u32>,
-) -> Vec<card_engine::CounterRecRs> {
-    card_engine::get_counter_recommendations_rs(&enemy_ids, &damage_type, &enemy_item_ids)
-}
-
-#[tauri::command]
-fn build_riot_item_set_cmd(
-    champion_name: String,
-    build_name: String,
-    starter_ids: Vec<String>,
-    core_ids: Vec<String>,
-    boots_ids: Vec<String>,
-    situational_ids: Vec<String>,
-    adapted_ids: Vec<String>,
-) -> card_engine::RiotItemSetRs {
-    card_engine::build_riot_item_set_rs(
-        &champion_name,
-        &build_name,
-        &starter_ids,
-        &core_ids,
-        &boots_ids,
-        &situational_ids,
-        &adapted_ids,
-    )
 }
 
 #[tauri::command]
@@ -2518,7 +2463,6 @@ fn main() {
             get_friend_preview,
             compute_session_summary_cmd,
             compute_player_analytics_cmd,
-            normalize_augment_baseline_cmd,
             rank_augments_cmd,
             evaluate_reroll_decision_cmd,
             match_augment_from_text_cmd,
@@ -2529,10 +2473,6 @@ fn main() {
             detect_adaptive_build_cmd,
             get_next_skill_recommendation_cmd,
             classify_item_cmd,
-            get_combo_hunt_targets_cmd,
-            get_augment_adapted_items_cmd,
-            get_counter_recommendations_cmd,
-            build_riot_item_set_cmd,
             classify_enemy_live_build_cmd,
             detect_enemy_power_spikes_cmd,
             get_team_wipe_advantage_cmd,

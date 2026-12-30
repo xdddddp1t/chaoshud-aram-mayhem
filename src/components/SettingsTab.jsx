@@ -1194,6 +1194,17 @@ function SettingsTab({
                     onChange={(v) => set('languageMode', v)}
                   />
                 </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1 border-0 border-t border-solid border-[var(--ch-border)]">
+                  <span className="text-[11.5px] font-bold text-[var(--ch-fg)]">
+                    Wyróżniaj najwyższą ocenę (złota ramka / ★)
+                  </span>
+                  <SwitchBtn
+                    on={settings.highlightTopCard !== false}
+                    onToggle={() => set('highlightTopCard', settings.highlightTopCard === false)}
+                    label="Wyróżniaj najwyższą ocenę"
+                  />
+                </div>
               </div>
             </div>
           </Card>

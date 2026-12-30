@@ -48,6 +48,7 @@ import { rustBridge } from '../bridge';
 import { DEFAULT_SETTINGS } from '../data/defaultSettings';
 import { playSoftNotify, playSoftTap, playFavoriteFanfare } from '../engine/sfx';
 import { getItemIconUrl } from '../utils/ddragon';
+import { computeHighlightedIds, formatOverlayScore } from '../utils/cardHighlight';
 
 function overlayItemIcon(numId) {
   const known = getItemByNumericId(numId);
@@ -686,9 +687,9 @@ export default function OverlayView({
     return [];
   }, [scannedSlots, rankedAugments, isPreview]);
 
-  const bestScore = useMemo(
-    () => Math.max(0, ...activeSlots.map((s) => s.augment.score)),
-    [activeSlots]
+  const highlightedIds = useMemo(
+    () => computeHighlightedIds(activeSlots, cfg.highlightTopCard !== false),
+    [activeSlots, cfg.highlightTopCard]
   );
 
   const comboHuntTargets = useMemo(() => {
@@ -1677,7 +1678,7 @@ export default function OverlayView({
       {/* 2. FLOATING CRESTS ABOVE CARDS + RADIANT GOLDEN FAVORITE CARD VFX */}
       {activeSlots.map((slot, slotIdx) => {
         const aug = slot.augment;
-        const isBest = activeSlots.length >= 2 && aug.score === bestScore;
+        const isBest = highlightedIds.has(aug.id);
         const hasPrevCardSynergy = aug.activeSynergies && aug.activeSynergies.length > 0;
         const synItems = aug.resolvedSynergyItems || [];
         const isHovered = hoveredAugId === aug.id;
@@ -1788,8 +1789,9 @@ export default function OverlayView({
                       ? synObj
                       : synObj.label || ''
                     : '';
-                  const isReroll = !aug.isFavorite && verdict?.code === 'REROLL';
+                  const isReroll = !aug.isFavorite && !aug.isRetired && aug.dynamicTier !== '?' && verdict?.code === 'REROLL';
                   const showBest = !isReroll && isBest;
+                  const scoreDisp = formatOverlayScore(aug);
 
                   return (
                     <>
@@ -1799,10 +1801,11 @@ export default function OverlayView({
                             className={`hextech-tier-pill v67-tier-${String(tierCssKey || 'b').toLowerCase()} ${showBest || aug.isFavorite ? 'is-best' : ''}`}
                             style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
                           >
-                            {aug.isFavorite ? `★ ULUB · ${tierLabel}` : showBest ? `★ #1 BIERZ · ${tierLabel}` : tierLabel}
+                            {aug.isFavorite ? `★ ULUB · ${tierLabel}` : showBest ? `★ ${tierLabel}` : tierLabel}
                           </span>
                           <span className="hextech-score-num" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
-                            {aug.score}<span className="v67-score-denom">/100</span>
+                            {scoreDisp.value}
+                            {scoreDisp.showUnit && <span className="v67-score-denom"> pkt</span>}
                           </span>
                         </div>
                         {isReroll && (
